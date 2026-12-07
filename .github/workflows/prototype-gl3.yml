@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     
     steps:
     - uses: actions/checkout@v7
@@ -34,22 +34,25 @@ jobs:
 
     - name: Install dependencies
       run: |
+        ok=0
         for i in 1 2 3; do
-          timeout 120 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
-          timeout 240 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y \
+          if timeout 120 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
+             timeout 240 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y \
             cmake \
             g++ \
             libgl1-mesa-dev \
+            libopengl-dev \
             libgl1-mesa-dri \
             mesa-utils \
             xvfb \
             libglew-dev \
             libsdl2-dev \
             zlib1g-dev \
-            libsdl2-mixer-dev && break
+            libsdl2-mixer-dev; then ok=1; break; fi
           echo "::warning::apt attempt $i failed, retrying"
           sleep $((i * 15))
         done
+        if [ "$ok" != 1 ]; then echo "::error::apt install failed after 3 attempts"; exit 1; fi
     
     - name: Configure
       run: |
