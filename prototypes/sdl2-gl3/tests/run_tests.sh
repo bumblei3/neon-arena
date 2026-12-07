@@ -173,6 +173,11 @@ echo ""
 echo "=== Building Coop Tests ==="
 g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $(pkg-config --cflags sdl2) -o test_coop test_coop.cpp ../src/coop.cpp $(pkg-config --libs sdl2)
 
+# --- Playtest Simulation Tests ---
+echo ""
+echo "=== Building Playtest Tests ==="
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_playtest test_playtest.cpp ../src/playtest.cpp ../src/balancing.cpp
+
 echo ""
 echo "=== Running Coop Tests ==="
 ./test_coop
@@ -180,6 +185,10 @@ echo "=== Running Coop Tests ==="
 echo ""
 echo "=== Running Balancing Tests ==="
 ./test_balancing
+
+echo ""
+echo "=== Running Playtest Tests ==="
+./test_playtest
 
 echo ""
 echo "=== Running Replay Recorder Tests ==="
@@ -204,4 +213,4 @@ echo "=== Running Achievement Tests ==="
 ./test_achievements
 
 # Cleanup
-rm -f test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_integration test_overclock test_echo test_bot_ai test_ghost test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements
+rm -f test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_integration test_overclock test_echo test_bot_ai test_ghost test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest

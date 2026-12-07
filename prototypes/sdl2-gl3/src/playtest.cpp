@@ -16,6 +16,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     std::vector<SimBot> bots;
     
     float gameTime = 0;
+    float deathTimer = 0.0f; // revive delay accumulator (not static: per-run)
     float dt = 1.0f / 60.0f; // 60 FPS simulation
     int wave = startWave;
     int upgradePoints = 0;
@@ -102,7 +103,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         
         // Simulate wave
         bool waveComplete = false;
-        while (!waveComplete && player.alive && gameTime - waveStartTime < 120.0f) {
+        while (!waveComplete && gameTime - waveStartTime < 120.0f) {
             gameTime += dt;
             
             // Update bots
@@ -119,8 +120,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     bot.posZ += (dz / dist) * bot.moveSpeed * dt;
                 }
                 
-                // Attack player
-                if (dist < bot.attackRange) {
+                // Attack player (dead players cannot be hit again)
+                if (player.alive && dist < bot.attackRange) {
                     bot.attackCooldown -= dt;
                     if (bot.attackCooldown <= 0.0f) {
                         player.health -= bot.attackDamage;
@@ -209,7 +210,6 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             
             // Revive after 3 seconds
             if (!player.alive && result.deaths < 3) {
-                static float deathTimer = 0;
                 deathTimer += dt;
                 if (deathTimer >= 3.0f) {
                     player.alive = true;

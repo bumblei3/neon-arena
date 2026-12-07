@@ -130,6 +130,14 @@ void testPlaytestSimulation() {
     TEST("sim_dps_efficiency", result.dpsEfficiency > 0.0f && result.dpsEfficiency <= 1.0f);
     TEST("sim_no_nonsense_deaths", result.deaths <= 3);
     TEST("sim_upgrade_levels", result.railgunLevel >= 1 && result.plasmaLevel >= 1 && result.lightningLevel >= 1);
+
+    // Regression: revives were unreachable before (inner loop exited on
+    // death), so waves after the first death completed instantly with no
+    // kills/time and 20w/50w reports were identical. Invariant now:
+    // every death below the 3-death cap is followed by a revive.
+    auto result50 = PlaytestSimulator::run(50);
+    TEST("sim_revives_after_death",
+         result50.revives == (result50.deaths == 3 ? 2 : result50.deaths));
     
     // Print detailed report
     PlaytestSimulator::printReport(result);
