@@ -125,7 +125,28 @@ void renderHUD(Game& game) {
     float healthPct = game.player.health / game.maxHealth;
     Vec3 hpColor(1.0f - healthPct, healthPct, 0.0f);
 
-    // Background
+    // Background (filled dark track + outline)
+    Vertex bgFill[] = {
+        Vertex(Vec3(hbX, hbY, 0), Vec3(0.2f, 0.2f, 0.2f)),
+        Vertex(Vec3(hbX + hbWidth, hbY, 0), Vec3(0.2f, 0.2f, 0.2f)),
+        Vertex(Vec3(hbX + hbWidth, hbY + hbHeight, 0), Vec3(0.2f, 0.2f, 0.2f)),
+        Vertex(Vec3(hbX, hbY, 0), Vec3(0.2f, 0.2f, 0.2f)),
+        Vertex(Vec3(hbX + hbWidth, hbY + hbHeight, 0), Vec3(0.2f, 0.2f, 0.2f)),
+        Vertex(Vec3(hbX, hbY + hbHeight, 0), Vec3(0.2f, 0.2f, 0.2f)),
+    };
+    game.renderer_->drawTriangles(bgFill, 6, Vec3(0.2f, 0.2f, 0.2f));
+
+    // Health fill (filled quad, width = health fraction)
+    Vertex fill[] = {
+        Vertex(Vec3(hbX, hbY, 0), hpColor),
+        Vertex(Vec3(hbX + hbWidth * healthPct, hbY, 0), hpColor),
+        Vertex(Vec3(hbX + hbWidth * healthPct, hbY + hbHeight, 0), hpColor),
+        Vertex(Vec3(hbX, hbY, 0), hpColor),
+        Vertex(Vec3(hbX + hbWidth * healthPct, hbY + hbHeight, 0), hpColor),
+        Vertex(Vec3(hbX, hbY + hbHeight, 0), hpColor),
+    };
+    game.renderer_->drawTriangles(fill, 6, hpColor);
+
     Vertex bg[] = {
         Vertex(Vec3(hbX, hbY, 0), Vec3(0.2f, 0.2f, 0.2f)),
         Vertex(Vec3(hbX + hbWidth, hbY, 0), Vec3(0.2f, 0.2f, 0.2f)),
@@ -133,15 +154,6 @@ void renderHUD(Game& game) {
         Vertex(Vec3(hbX, hbY + hbHeight, 0), Vec3(0.2f, 0.2f, 0.2f)),
     };
     game.renderer_->drawLineLoop(bg, 4, Vec3(0.2f, 0.2f, 0.2f));
-
-    // Health fill
-    Vertex fill[] = {
-        Vertex(Vec3(hbX, hbY, 0), hpColor),
-        Vertex(Vec3(hbX + hbWidth * healthPct, hbY, 0), hpColor),
-        Vertex(Vec3(hbX + hbWidth * healthPct, hbY + hbHeight, 0), hpColor),
-        Vertex(Vec3(hbX, hbY + hbHeight, 0), hpColor),
-    };
-    game.renderer_->drawLineLoop(fill, 4, hpColor);
 
     // Score, Wave, Kills (using text)
     game.text_.drawText("SCORE: " + std::to_string(game.score), -0.95f, 0.9f, 1.0f, Vec3(1.0f, 0.8f, 0.0f));

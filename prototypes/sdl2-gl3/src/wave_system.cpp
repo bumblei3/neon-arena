@@ -32,6 +32,17 @@ void WaveSystem::nextWave(Game& game) {
     if (game.echoSystem) game.echoSystem->startRecording();
 }
 
+// Spawn around the player in a 70-degree arc facing their view direction,
+// so every wave starts visible instead of ringing the whole arena (with 2
+// bots the old full-circle spawn put both at the screen edges).
+static float spawnAngleFor(int i, int count, float playerYaw) {
+    const float front = atan2f(-cosf(playerYaw), sinf(playerYaw));
+    if (count <= 1) return front;
+    const float arc = 1.222f; // 70 degrees: inside the ~90-degree horizontal FOV
+    return front + ((float)i / (float)(count - 1) - 0.5f) * arc;
+}
+
+
 void WaveSystem::spawnWave(Game& game) {
     game.wave++;
     game.bots.clear();
@@ -52,9 +63,13 @@ void WaveSystem::spawnBossWave(Game& game, int wave_num, int boss_count, int min
 
     for (int i = 0; i < totalCount; i++) {
         Entity bot;
-        float angle = (float)i / totalCount * 6.28318f;
+        float angle = spawnAngleFor(i, totalCount, game.player.yaw);
         float radius = game.arenaSize * 0.6f;
-        bot.pos = Vec3(cosf(angle) * radius, 0.5f, sinf(angle) * radius);
+        bot.pos = Vec3(game.player.pos.x + cosf(angle) * radius, 0.5f,
+                       game.player.pos.z + sinf(angle) * radius);
+        float lim = game.arenaSize * 0.9f;
+        if (bot.pos.x > lim) bot.pos.x = lim; else if (bot.pos.x < -lim) bot.pos.x = -lim;
+        if (bot.pos.z > lim) bot.pos.z = lim; else if (bot.pos.z < -lim) bot.pos.z = -lim;
         bot.yaw = 0;
         bot.pitch = 0;
         bot.alive = true;
@@ -96,9 +111,13 @@ void WaveSystem::spawnNormalWave(Game& game, int wave_num, int bot_count) {
     WaveConfig config = generateWaveConfig(wave_num);
     for (int i = 0; i < bot_count; i++) {
         Entity bot;
-        float angle = (float)i / bot_count * 6.28318f;
+        float angle = spawnAngleFor(i, bot_count, game.player.yaw);
         float radius = game.arenaSize * 0.7f;
-        bot.pos = Vec3(cosf(angle) * radius, 0.5f, sinf(angle) * radius);
+        bot.pos = Vec3(game.player.pos.x + cosf(angle) * radius, 0.5f,
+                       game.player.pos.z + sinf(angle) * radius);
+        float limB = game.arenaSize * 0.9f;
+        if (bot.pos.x > limB) bot.pos.x = limB; else if (bot.pos.x < -limB) bot.pos.x = -limB;
+        if (bot.pos.z > limB) bot.pos.z = limB; else if (bot.pos.z < -limB) bot.pos.z = -limB;
         bot.yaw = 0;
         bot.pitch = 0;
         bot.alive = true;
