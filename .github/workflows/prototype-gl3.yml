@@ -66,6 +66,16 @@ jobs:
         cmake -S prototypes/sdl2-gl3/tools -B /tmp/proto-tools
         cmake --build /tmp/proto-tools -j$(nproc)
 
+    - name: Package Linux tarball
+      run: bash prototypes/sdl2-gl3/scripts/package-linux.sh
+
+    - name: Upload prototype package
+      uses: actions/upload-artifact@v4
+      with:
+        name: neonarena-prototype-linux
+        path: prototypes/sdl2-gl3/dist/*.tar.gz
+        if-no-files-found: error
+
     - name: Headless smoke run (Xvfb + llvmpipe)
       run: |
         cd prototypes/sdl2-gl3

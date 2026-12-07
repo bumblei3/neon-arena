@@ -76,7 +76,9 @@
 - [x] **Phase 4a — Persistent quad VAO**: drawQuad/drawSceneQuad reuse
   VAOQuad/VBOQuad (streaming upload, no per-call gen/delete).
 - [ ] **Phase 4b — Soak + ASan runs** beyond the existing CI sanitizer pass.
-- [ ] **Phase 5 — Packaging**: clean out-of-source build, Linux tarball/AppImage.
+- [x] **Phase 5a — Linux tarball**: scripts/package-linux.sh (clean
+  out-of-source build + smoke gate) and CI artifact upload.
+- [ ] **Phase 5b — AppImage / Windows installer**.
 - [x] **OA-compat Stufe 0a**: neon-bsp-info tool reads OA pk3 archives and
   BSP38/BSP46 maps (lumps, entity classnames, shader names, world bounds).
 - [ ] **OA-compat Stufe 0b/1**: render the BSP scene in the prototype

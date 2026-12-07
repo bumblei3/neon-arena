@@ -3,3 +3,9 @@ CMakeFiles/
 Makefile
 cmake_install.cmake
 neon-arena
+build-release/
+dist/
+savegame.dat
+highscore.dat
+replay.nrp
+neon-prototype-options.cfg
