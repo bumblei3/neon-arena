@@ -102,18 +102,25 @@ void Game::renderPauseMenu() {
     renderer_->endFrame();
     renderer_->beginOverlay();
 
-    // Dark overlay (drawn after post-processing)
-    float cx = 0.0f, cy = 0.0f;
-    Vertex box[] = {
-        Vertex(Vec3(cx - 0.2f, cy - 0.12f, 0), Vec3(0, 0, 0.25f)),
-        Vertex(Vec3(cx + 0.2f, cy - 0.12f, 0), Vec3(0, 0, 0.25f)),
-        Vertex(Vec3(cx + 0.2f, cy + 0.12f, 0), Vec3(0, 0, 0.25f)),
-        Vertex(Vec3(cx - 0.2f, cy + 0.12f, 0), Vec3(0, 0, 0.25f)),
+    // Framed panel (same style as main menu)
+    auto quad = [&](float x0, float y0, float x1, float y1, Vec3 c) {
+        Vertex box[] = {
+            Vertex(Vec3(x0, y0, 0), c), Vertex(Vec3(x1, y0, 0), c),
+            Vertex(Vec3(x1, y1, 0), c), Vertex(Vec3(x0, y1, 0), c),
+        };
+        renderer_->drawQuad(box);
     };
-    renderer_->drawQuad(box);
+    quad(-0.345f, -0.245f, 0.345f, 0.245f, Vec3(0.0f, 0.45f, 0.5f));
+    quad(-0.335f, -0.235f, 0.335f, 0.235f, Vec3(0.01f, 0.02f, 0.06f));
 
-    text_.drawTextCentered("PAUSED", 0.05f, 1.5f, Vec3(0.0f, 0.8f, 1.0f));
-    text_.drawTextCentered("ESC: RESUME    Q: QUIT TO MENU", -0.08f, 0.8f, Vec3(0.4f, 0.4f, 0.5f));
+    text_.drawTextCentered("PAUSED", 0.11f, 1.5f, Vec3(0.0f, 0.8f, 1.0f));
+    Vertex divider[] = {
+        Vertex(Vec3(-0.26f, 0.045f, 0), Vec3(0.0f, 0.5f, 0.55f)),
+        Vertex(Vec3(0.26f, 0.045f, 0), Vec3(0.0f, 0.5f, 0.55f)),
+    };
+    renderer_->drawLineLoop(divider, 2, Vec3(0.0f, 0.5f, 0.55f));
+    text_.drawTextCentered("ESC: RESUME", -0.02f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
+    text_.drawTextCentered("Q: QUIT TO MENU", -0.11f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
 
     SDL_GL_SwapWindow(window_);
 }
@@ -141,17 +148,24 @@ void Game::renderOptions() {
     renderer_->endFrame();
     renderer_->beginOverlay();
 
-    // Overlay box (drawn after post-processing)
-    Vertex box[] = {
-        Vertex(Vec3(-0.35f, -0.35f, 0), Vec3(0, 0, 0.15f)),
-        Vertex(Vec3(0.35f, -0.35f, 0), Vec3(0, 0, 0.15f)),
-        Vertex(Vec3(0.35f, 0.35f, 0), Vec3(0, 0, 0.15f)),
-        Vertex(Vec3(-0.35f, 0.35f, 0), Vec3(0, 0, 0.15f)),
+    // Framed panel (same geometry/style as the main menu)
+    auto quad = [&](float x0, float y0, float x1, float y1, Vec3 c) {
+        Vertex box[] = {
+            Vertex(Vec3(x0, y0, 0), c), Vertex(Vec3(x1, y0, 0), c),
+            Vertex(Vec3(x1, y1, 0), c), Vertex(Vec3(x0, y1, 0), c),
+        };
+        renderer_->drawQuad(box);
     };
-    renderer_->drawQuad(box);
+    quad(-0.455f, -0.535f, 0.455f, 0.535f, Vec3(0.0f, 0.45f, 0.5f));
+    quad(-0.44f, -0.52f, 0.44f, 0.52f, Vec3(0.01f, 0.02f, 0.06f));
 
-    // Title
-    text_.drawTextCentered("OPTIONS", 0.28f, 1.8f, Vec3(0.0f, 0.8f, 1.0f));
+    // Title (inside the panel)
+    text_.drawTextCentered("OPTIONS", 0.33f, 1.35f, Vec3(0.0f, 0.8f, 1.0f));
+    Vertex divider[] = {
+        Vertex(Vec3(-0.36f, 0.26f, 0), Vec3(0.0f, 0.5f, 0.55f)),
+        Vertex(Vec3(0.36f, 0.26f, 0), Vec3(0.0f, 0.5f, 0.55f)),
+    };
+    renderer_->drawLineLoop(divider, 2, Vec3(0.0f, 0.5f, 0.55f));
 
     // Options items
     Vec3 selColor(0.0f, 1.0f, 0.8f);
@@ -159,31 +173,31 @@ void Game::renderOptions() {
 
     // Sensitivity
     Vec3 sensColor = (menuSelection == 0) ? selColor : normColor;
-    text_.drawText("SENSITIVITY: ", -0.2f, 0.1f, 1.0f, sensColor);
+    text_.drawText("SENSITIVITY: ", -0.2f, 0.12f, 1.0f, sensColor);
     // Show value bar
     float sensPct = mouseSensitivity / 0.005f;
     Vertex sensBar[] = {
-        Vertex(Vec3(0.1f, 0.09f, 0), sensColor),
-        Vertex(Vec3(0.1f + sensPct * 0.3f, 0.09f, 0), sensColor),
+        Vertex(Vec3(0.1f, 0.11f, 0), sensColor),
+        Vertex(Vec3(0.1f + sensPct * 0.3f, 0.11f, 0), sensColor),
     };
     renderer_->drawLineLoop(sensBar, 2, sensColor);
 
     // Bloom intensity (value bar like sensitivity; LEFT/RIGHT adjusts)
     Vec3 bloomColor = (menuSelection == 1) ? selColor : normColor;
-    text_.drawText("BLOOM: ", -0.2f, -0.02f, 1.0f, bloomColor);
+    text_.drawText("BLOOM: ", -0.2f, 0.0f, 1.0f, bloomColor);
     float bloomPct = bloomIntensity / 2.0f;
     Vertex bloomBar[] = {
-        Vertex(Vec3(0.1f, -0.03f, 0), bloomColor),
-        Vertex(Vec3(0.1f + bloomPct * 0.3f, -0.03f, 0), bloomColor),
+        Vertex(Vec3(0.1f, -0.01f, 0), bloomColor),
+        Vertex(Vec3(0.1f + bloomPct * 0.3f, -0.01f, 0), bloomColor),
     };
     renderer_->drawLineLoop(bloomBar, 2, bloomColor);
 
     // Back
     Vec3 backColor = (menuSelection == 2) ? selColor : normColor;
-    text_.drawTextCentered("BACK", -0.2f, 1.0f, backColor);
+    text_.drawTextCentered("BACK", -0.18f, 1.0f, backColor);
 
-    // Controls
-    text_.drawTextCentered("LEFT/RIGHT: CHANGE    ESC: BACK", -0.32f, 0.7f, Vec3(0.3f, 0.3f, 0.4f));
+    // Controls (short enough to fit the panel)
+    text_.drawTextCentered("LEFT/RIGHT: CHANGE    ESC: BACK", -0.38f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
 
     SDL_GL_SwapWindow(window_);
 }
@@ -218,21 +232,28 @@ void Game::renderGameOver() {
     renderer_->endFrame();
     renderer_->beginOverlay();
 
-    // Red overlay (drawn after post-processing)
-    float cx = 0.0f, cy = 0.0f;
-    Vertex box[] = {
-        Vertex(Vec3(cx - 0.25f, cy - 0.18f, 0), Vec3(0.15f, 0, 0)),
-        Vertex(Vec3(cx + 0.25f, cy - 0.18f, 0), Vec3(0.15f, 0, 0)),
-        Vertex(Vec3(cx + 0.25f, cy + 0.18f, 0), Vec3(0.15f, 0, 0)),
-        Vertex(Vec3(cx - 0.25f, cy + 0.18f, 0), Vec3(0.15f, 0, 0)),
+    // Framed panel in red (same style as the other menus)
+    auto quad = [&](float x0, float y0, float x1, float y1, Vec3 c) {
+        Vertex box[] = {
+            Vertex(Vec3(x0, y0, 0), c), Vertex(Vec3(x1, y0, 0), c),
+            Vertex(Vec3(x1, y1, 0), c), Vertex(Vec3(x0, y1, 0), c),
+        };
+        renderer_->drawQuad(box);
     };
-    renderer_->drawQuad(box);
+    quad(-0.415f, -0.415f, 0.415f, 0.415f, Vec3(0.5f, 0.12f, 0.12f));
+    quad(-0.40f, -0.40f, 0.40f, 0.40f, Vec3(0.05f, 0.01f, 0.02f));
 
-    text_.drawTextCentered("GAME OVER", 0.12f, 1.8f, Vec3(1.0f, 0.2f, 0.2f));
-    text_.drawTextCentered("SCORE: " + std::to_string(score), 0.0f, 1.0f, Vec3(1.0f, 0.8f, 0.0f));
-    text_.drawTextCentered("HIGH:  " + std::to_string(highScore), -0.08f, 1.0f, Vec3(0.6f, 0.6f, 0.6f));
-    text_.drawTextCentered("WAVES: " + std::to_string(wave - 1) + "  KILLS: " + std::to_string(kills), -0.16f, 0.9f, Vec3(0.5f, 0.5f, 0.5f));
-    text_.drawTextCentered("SPACE: RETRY    ESC: MENU", -0.24f, 0.8f, Vec3(0.5f, 0.5f, 0.5f));
+    text_.drawTextCentered("GAME OVER", 0.24f, 1.5f, Vec3(1.0f, 0.2f, 0.2f));
+    Vertex divider[] = {
+        Vertex(Vec3(-0.32f, 0.18f, 0), Vec3(0.5f, 0.15f, 0.15f)),
+        Vertex(Vec3(0.32f, 0.18f, 0), Vec3(0.5f, 0.15f, 0.15f)),
+    };
+    renderer_->drawLineLoop(divider, 2, Vec3(0.5f, 0.15f, 0.15f));
+    text_.drawTextCentered("SCORE: " + std::to_string(score), 0.08f, 1.0f, Vec3(1.0f, 0.8f, 0.0f));
+    text_.drawTextCentered("HIGH:  " + std::to_string(highScore), -0.01f, 1.0f, Vec3(0.6f, 0.6f, 0.6f));
+    text_.drawTextCentered("WAVES: " + std::to_string(wave - 1), -0.10f, 0.9f, Vec3(0.5f, 0.5f, 0.5f));
+    text_.drawTextCentered("KILLS: " + std::to_string(kills), -0.19f, 0.9f, Vec3(0.5f, 0.5f, 0.5f));
+    text_.drawTextCentered("SPACE: RETRY   ESC: MENU", -0.30f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     SDL_GL_SwapWindow(window_);
 }

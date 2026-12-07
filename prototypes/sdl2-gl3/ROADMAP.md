@@ -70,7 +70,8 @@
   bottom-right with recoil kick (hidden in ghost ADS), crosshair hitmarker
   on damaging hits / kills.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
-- [ ] **Phase 3 — UX consistency**: pause/options/game-over panels, help/credits.
+- [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
+- [ ] **Phase 3b — Help/credits screen** in the menu.
 - [ ] **Phase 4 — Stability/perf**: persistent quad VAO, soak + ASan runs.
 - [ ] **Phase 5 — Packaging**: clean out-of-source build, Linux tarball/AppImage.
 - [x] **OA-compat Stufe 0a**: neon-bsp-info tool reads OA pk3 archives and
