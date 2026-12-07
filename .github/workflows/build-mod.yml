@@ -145,13 +145,14 @@ jobs:
       - name: Cache openarena tree
         uses: actions/cache@v6
         with:
-          path: ${{ runner.temp }}/openarena-tree
-          key: openarena-tree-${{ runner.os }}-v1
-          restore-keys: openarena-tree-${{ runner.os }}-
+          path: .cache/openarena-tree
+          key: neon-openarena-tree-${{ runner.os }}-v2
+          restore-keys: neon-openarena-tree-${{ runner.os }}-
 
       - name: Install test dependencies
         run: |
-          TREE="${{ runner.temp }}/openarena-tree"
+          TREE="$GITHUB_WORKSPACE/.cache/openarena-tree"
+          ls -R "$TREE/usr/lib" 2>/dev/null | head -n 20 || true
           if [ -x "$TREE/usr/lib/ioquake3/ioq3ded" ] && [ -f "$TREE/usr/lib/openarena/baseoa/pak0.pk3" ]; then
             echo "using cached openarena tree, skipping apt"
             sudo mkdir -p /usr/lib/ioquake3 /usr/lib/openarena
