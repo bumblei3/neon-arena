@@ -99,7 +99,15 @@
 - [x] **Phase 5b-i — AppImage**: scripts/package-appimage.sh (linuxdeploy
   core bundling SDL2/GLEW/zlib via ldd; upstream SDL plugin repo is gone)
   plus CI artifact upload. Verified extract-and-run playtest + Xvfb smoke.
-- [ ] **Phase 5b-ii — Windows installer**.
+- [ ] **Phase 5b-ii — Windows installer**. (Build half done 2026-12-07:
+  `build-windows` CI job builds with MSVC via vcpkg manifest
+  (`vcpkg.json`: sdl2/sdl2-mixer/glew, installed tree cached), smokes
+  `--playtest` headless and uploads `neonarena-prototype-windows`
+  (exe + runtime DLLs). Required two fixes: `src/math.h` renamed to
+  `game_math.h` (shadowed CRT `<math.h>` for MSVC `<cmath>`) and
+  linking `SDL2::SDL2main` (SDL renames `main`). Installer packaging
+  (Inno Setup / zip layout) on top of the artifact is still open;
+  tools/ targets are not built on Windows yet (bsp-view: dirent.h).
 - [x] **OA-compat Stufe 0a**: neon-bsp-info tool reads OA pk3 archives and
   BSP38/BSP46 maps (lumps, entity classnames, shader names, world bounds).
 - [x] **OA-compat Stufe 0b**: neon-bsp-view renders BSP46 maps (surfaces,
