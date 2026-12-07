@@ -301,6 +301,7 @@ GLuint makeWhiteTexture() {
 struct SurfaceDraw {
     int shaderNum = 0;
     int lightmapNum = -1;
+    int modelIdx = 0;
     uint32_t indexOffset = 0; // in indices
     uint32_t indexCount = 0;
 };
@@ -379,6 +380,18 @@ int main(int argc, char* argv[]) {
     float spawnOrgQ[3] = {0, 0, 0}; // Q3 coords of chosen spawn (feet)
     struct EntMarker { std::string cn; float org[3]; };
     std::vector<EntMarker> entMarkers; // renderable entities (pickups/spawns/flags)
+    struct Door {
+        int modelIdx = -1;
+        float originQ[3] = {0, 0, 0};
+        float dirQ[3] = {0, 0, 1};
+        float centerQ[3] = {0, 0, 0};
+        float travel = 0.0f, speed = 100.0f, wait = 3.0f;
+        float amount = 0.0f, waitTimer = 0.0f;
+        int state = 0; // 0 closed, 1 opening, 2 open, 3 closing
+    };
+    std::vector<Door> doors;
+    struct ModelOrg { int modelIdx; float org[3]; };
+    std::vector<ModelOrg> modelOrgs; // entity origins by submodel index
     {
         std::string ents((const char*)lumpPtr(0), lumpLen[0]);
         // Pick a spawn entity by priority (DM maps have no info_player_start)
@@ -418,6 +431,67 @@ int main(int argc, char* argv[]) {
                                 sscanf(block.c_str() + q1 + 1, "%f %f %f", &o3[0], &o3[1], &o3[2]);
                         }
                         entMarkers.push_back({cn, {o3[0], o3[1], o3[2]}});
+                    }
+                    // Submodel origin (any entity with a "model" key)
+                    {
+                        size_t mk = block.find("\"model\"");
+                        if (mk != std::string::npos) {
+                            size_t q1 = block.find('"', mk + 7);
+                            if (q1 != std::string::npos) {
+                                int mi = -1;
+                                if (sscanf(block.c_str() + q1 + 1, "*%d", &mi) == 1 && mi > 0) {
+                                    float o3[3] = {0, 0, 0};
+                                    size_t ok2 = block.find("\"origin\"");
+                                    if (ok2 != std::string::npos) {
+                                        size_t a1 = block.find('"', ok2 + 8);
+                                        size_t a2 = a1 == std::string::npos ? a1 : block.find('"', a1 + 1);
+                                        if (a1 != std::string::npos && a2 != std::string::npos)
+                                            sscanf(block.c_str() + a1 + 1, "%f %f %f", &o3[0], &o3[1], &o3[2]);
+                                    }
+                                    modelOrgs.push_back({mi, {o3[0], o3[1], o3[2]}});
+                                    if (cn == "func_door") {
+                                        auto keyF = [&](const char* key, float dflt) -> float {
+                                            std::string pat = "\"" + std::string(key) + "\"";
+                                            size_t k = block.find(pat);
+                                            if (k == std::string::npos) return dflt;
+                                            size_t v1 = block.find('"', k + pat.size());
+                                            if (v1 == std::string::npos) return dflt;
+                                            return (float)atof(block.c_str() + v1 + 1);
+                                        };
+                                        Door door;
+                                        door.modelIdx = mi;
+                                        for (int a = 0; a < 3; a++) door.originQ[a] = o3[a];
+                                        door.speed = keyF("speed", 100.0f);
+                                        door.wait = keyF("wait", 2.0f);
+                                        door.travel = keyF("lip", 0.0f); // finalize adds model extent after models parse
+                                        float md[3] = {0, 0, 0};
+                                        bool hasMd = false;
+                                        {
+                                            size_t k = block.find("\"movedir\"");
+                                            if (k != std::string::npos) {
+                                                size_t v1 = block.find('"', k + 9);
+                                                size_t v2 = v1 == std::string::npos ? v1 : block.find('"', v1 + 1);
+                                                if (v1 != std::string::npos && v2 != std::string::npos)
+                                                    hasMd = sscanf(block.c_str() + v1 + 1, "%f %f %f", &md[0], &md[1], &md[2]) == 3;
+                                            }
+                                        }
+                                        if (hasMd) {
+                                            float l = sqrtf(md[0] * md[0] + md[1] * md[1] + md[2] * md[2]);
+                                            if (l > 0.001f) { door.dirQ[0] = md[0] / l; door.dirQ[1] = md[1] / l; door.dirQ[2] = md[2] / l; }
+                                        } else {
+                                            float ang = keyF("angle", -1.0f);
+                                            if (ang == -1.0f) { door.dirQ[0] = 0; door.dirQ[1] = 0; door.dirQ[2] = 1; }
+                                            else if (ang == -2.0f) { door.dirQ[0] = 0; door.dirQ[1] = 0; door.dirQ[2] = -1; }
+                                            else {
+                                                float yr = ang * 3.14159265f / 180.0f;
+                                                door.dirQ[0] = cosf(yr); door.dirQ[1] = sinf(yr); door.dirQ[2] = 0;
+                                            }
+                                        }
+                                        doors.push_back(door);
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -465,6 +539,47 @@ int main(int argc, char* argv[]) {
                l.find("trigger") != std::string::npos || l.find("noshader") != std::string::npos ||
                l.find("/sky") != std::string::npos || l.find("fog") != std::string::npos;
     };
+    // Submodels (lump 7, 40-byte records): surface/brush ranges per model,
+    // door finalize (travel = model extent along dir + lip).
+    struct BspModel { float mins[3], maxs[3]; int firstSurface, numSurfaces, firstBrush, numBrushes; };
+    std::vector<BspModel> bspModels;
+    std::vector<int> surfModel(surfaceCount, 0);
+    std::vector<int> brushModel;
+    struct OrgQ { float v[3] = {0, 0, 0}; };
+    std::vector<OrgQ> modelOffsetQ; // per-model Q3 translation (entity origin + door anim)
+    {
+        uint32_t nModels = lumpLen[7] / 40;
+        brushModel.assign(lumpLen[8] / 12, 0);
+        modelOffsetQ.assign(nModels, OrgQ{});
+        for (uint32_t mi = 0; mi < nModels; mi++) {
+            const unsigned char* m = lumpPtr(7) + mi * 40;
+            BspModel bm;
+            for (int a = 0; a < 3; a++) { bm.mins[a] = rdf32(m + a * 4); bm.maxs[a] = rdf32(m + (3 + a) * 4); }
+            bm.firstSurface = rdi32(m + 24); bm.numSurfaces = rdi32(m + 28);
+            bm.firstBrush = rdi32(m + 32); bm.numBrushes = rdi32(m + 36);
+            bspModels.push_back(bm);
+            for (int i = bm.firstSurface; i < bm.firstSurface + bm.numSurfaces && i >= 0 && (uint32_t)i < surfaceCount; i++)
+                surfModel[i] = (int)mi;
+            for (int i = bm.firstBrush; i < bm.firstBrush + bm.numBrushes && i >= 0 && (uint32_t)i < brushModel.size(); i++)
+                brushModel[i] = (int)mi;
+        }
+        for (const auto& mo : modelOrgs) {
+            if (mo.modelIdx >= 0 && (uint32_t)mo.modelIdx < modelOffsetQ.size())
+                for (int a = 0; a < 3; a++) modelOffsetQ[mo.modelIdx].v[a] = mo.org[a];
+        }
+        for (auto& door : doors) {
+            if (door.modelIdx < 0 || (uint32_t)door.modelIdx >= bspModels.size()) continue;
+            const BspModel& bm = bspModels[door.modelIdx];
+            float extent = fabsf(door.dirQ[0]) * (bm.maxs[0] - bm.mins[0]) +
+                             fabsf(door.dirQ[1]) * (bm.maxs[1] - bm.mins[1]) +
+                             fabsf(door.dirQ[2]) * (bm.maxs[2] - bm.mins[2]);
+            door.travel = fmaxf(0.0f, extent + door.travel); // travel currently holds lip
+            for (int a = 0; a < 3; a++)
+                door.centerQ[a] = door.originQ[a] + (bm.mins[a] + bm.maxs[a]) * 0.5f;
+        }
+        printf("submodels: %zu, doors: %zu\n", bspModels.size(), doors.size());
+    }
+
     for (uint32_t si = 0; si < surfaceCount; si++) {
         const unsigned char* s = lumpPtr(13) + si * 104;
         int shaderNum = rdi32(s + 0);
@@ -480,6 +595,7 @@ int main(int argc, char* argv[]) {
         SurfaceDraw d;
         d.shaderNum = shaderNum;
         d.lightmapNum = lightmapNum;
+        d.modelIdx = surfModel[si];
         if (surfType == 3 && patchW > 0 && patchH > 0) { // MST_PATCH: grid tessellation
             patches++;
             int firstVert = rdi32(s + 12);
@@ -520,7 +636,7 @@ int main(int argc, char* argv[]) {
     // box-corner sampling. Plane convention per qfiles.h: brushside
     // planeNum sign flips the plane; point is inside when it lies on the
     // negative side of every side plane.
-    struct BrushSolid { int firstSide, numSides; };
+    struct BrushSolid { int firstSide, numSides, modelIdx; };
     std::vector<BrushSolid> solidBrushes;
     {
         uint32_t nBrush = lumpLen[8] / 12;
@@ -529,7 +645,7 @@ int main(int argc, char* argv[]) {
             int firstSide = rdi32(b + 0), numSides = rdi32(b + 4), shaderNum = rdi32(b + 8);
             if (shaderNum < 0 || shaderNum >= (int)shaderNames.size()) continue;
             int cflags = rdi32(lumpPtr(1) + shaderNum * 72 + 68);
-            if (cflags & 1) solidBrushes.push_back({firstSide, numSides}); // CONTENTS_SOLID
+            if (cflags & 1) solidBrushes.push_back({firstSide, numSides, brushModel[i]}); // CONTENTS_SOLID
         }
         printf("collision brushes: %zu solid of %u\n", solidBrushes.size(), nBrush);
     }
@@ -553,11 +669,18 @@ int main(int argc, char* argv[]) {
         const float ys[2] = {fy - 15.0f, fy + 15.0f};
         const float zs[2] = {fz + 1.0f, fz + 55.0f};
         for (const auto& b : solidBrushes) {
+            // Submodel brushes live in model space: shift sample by -offset
+            float ox = 0.0f, oy = 0.0f, oz = 0.0f;
+            if (b.modelIdx > 0 && (size_t)b.modelIdx < modelOffsetQ.size()) {
+                ox = modelOffsetQ[b.modelIdx].v[0];
+                oy = modelOffsetQ[b.modelIdx].v[1];
+                oz = modelOffsetQ[b.modelIdx].v[2];
+            }
             for (float px : xs)
                 for (float py : ys)
                     for (float pz : zs)
-                        if (pointInBrush(px, py, pz, b)) return true;
-            if (pointInBrush(fx, fy, fz + 28.0f, b)) return true;
+                        if (pointInBrush(px - ox, py - oy, pz - oz, b)) return true;
+            if (pointInBrush(fx - ox, fy - oy, fz + 28.0f - oz, b)) return true;
         }
         return false;
     };
@@ -743,6 +866,28 @@ int main(int argc, char* argv[]) {
     float feetQ[3] = {spawnOrgQ[0], spawnOrgQ[1], spawnOrgQ[2]};
     float velY = 0.0f;
     bool grounded = boxCollides(feetQ[0], feetQ[1], feetQ[2] - 2.0f);
+    if (getenv("BSPVIEW_DOORTEST") && !doors.empty()) {
+        int best = -1;
+        float bd = 1e30f;
+        for (int i = 0; i < (int)doors.size(); i++) {
+            float dx = doors[i].centerQ[0] - spawnOrgQ[0];
+            float dy = doors[i].centerQ[1] - spawnOrgQ[1];
+            float dz = doors[i].centerQ[2] - spawnOrgQ[2];
+            float d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 < bd) { bd = d2; best = i; }
+        }
+        if (best >= 0) {
+            flyMode = false;
+            // Stand opposite the slide direction, facing the door
+            yaw = atan2f(doors[best].dirQ[1], doors[best].dirQ[0]);
+            pitch = -0.35f;
+            feetQ[0] = doors[best].centerQ[0] - doors[best].dirQ[0] * 140.0f;
+            feetQ[1] = doors[best].centerQ[1] - doors[best].dirQ[1] * 140.0f;
+            feetQ[2] = doors[best].centerQ[2] + 40.0f;
+            velY = 0.0f;
+            printf("doortest: standing near door *%d\n", doors[best].modelIdx);
+        }
+    }
     bool running = true;
     Uint32 last = SDL_GetTicks();
     printf("viewer running (%s): WASD + mouse (click to grab), F fly/walk, ESC quit\n",
@@ -821,6 +966,43 @@ int main(int argc, char* argv[]) {
             camPos = {feetQ[0], feetQ[2] + 44.0f, -feetQ[1]};
         }
 
+        // Doors: proximity state machine; offsets feed render + collision.
+        {
+            float pq[3];
+            if (flyMode) { pq[0] = camPos.x; pq[1] = -camPos.z; pq[2] = camPos.y; }
+            else { pq[0] = feetQ[0]; pq[1] = feetQ[1]; pq[2] = feetQ[2] + 28.0f; }
+            for (auto& door : doors) {
+                if (door.modelIdx < 0 || (size_t)door.modelIdx >= modelOffsetQ.size()) continue;
+                float dx = pq[0] - door.centerQ[0], dy = pq[1] - door.centerQ[1], dz = pq[2] - door.centerQ[2];
+                bool triggered = (dx * dx + dy * dy + dz * dz) < 384.0f * 384.0f;
+                int prev = door.state;
+                float rate = door.travel > 1.0f ? door.speed / door.travel : 1.0f;
+                switch (door.state) {
+                    case 0: if (triggered) door.state = 1; break;
+                    case 1:
+                        door.amount += rate * dt;
+                        if (door.amount >= 1.0f) { door.amount = 1.0f; door.state = 2; door.waitTimer = door.wait; }
+                        break;
+                    case 2:
+                        door.waitTimer -= dt;
+                        if (door.waitTimer <= 0.0f && !triggered) door.state = 3;
+                        break;
+                    case 3:
+                        door.amount -= rate * dt;
+                        if (door.amount <= 0.0f) { door.amount = 0.0f; door.state = 0; }
+                        break;
+                }
+                if (door.state != prev) {
+                    const char* names[4] = {"closed", "opening", "open", "closing"};
+                    printf("door *%d %s (amount %.2f)\n", door.modelIdx, names[door.state], door.amount);
+                }
+                float off = door.amount * door.travel;
+                modelOffsetQ[door.modelIdx].v[0] = door.originQ[0] + door.dirQ[0] * off;
+                modelOffsetQ[door.modelIdx].v[1] = door.originQ[1] + door.dirQ[1] * off;
+                modelOffsetQ[door.modelIdx].v[2] = door.originQ[2] + door.dirQ[2] * off;
+            }
+        }
+
         BMat4 proj = matPerspective(1.2f, 1280.0f / 720.0f, 1.0f, 3000.0f);
         BVec3 center{camPos.x + fwd.x, camPos.y + fwd.y, camPos.z + fwd.z};
         BMat4 vp = matMul(proj, matLookAt(camPos, center, BVec3{0, 1, 0}));
@@ -832,7 +1014,17 @@ int main(int argc, char* argv[]) {
         glClearColor(0.05f, 0.02f, 0.08f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glBindVertexArray(vao);
+        int curModel = -1;
         for (const auto& d : draws) {
+            if (d.modelIdx != curModel) {
+                curModel = d.modelIdx;
+                BMat4 mm = matIdentity();
+                if (curModel > 0 && (size_t)curModel < modelOffsetQ.size()) {
+                    const OrgQ& o = modelOffsetQ[curModel];
+                    mm.m[12] = o.v[0]; mm.m[13] = o.v[2]; mm.m[14] = -o.v[1];
+                }
+                glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, mm.m);
+            }
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, diffuseFor(d.shaderNum));
             glActiveTexture(GL_TEXTURE1);

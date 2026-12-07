@@ -94,8 +94,11 @@
 - [x] **OA-compat Stufe 1b-i**: entity markers in the viewer (pickups,
   spawns, flags as colored spinning boxes by classname; E toggles,
   own spawn skipped).
-- [ ] **OA-compat Stufe 1b-ii**: doors/movers, then wave gameplay on
-  OA geometry (entities as actual pickups/spawn logic).
+- [x] **OA-compat Stufe 1b-ii**: animated func_door in the viewer
+  (proximity state machine, travel from model extent + lip, collision
+  follows the panel; other submodels get their entity-origin offset).
+- [ ] **OA-compat Stufe 1b-iii**: func_plat/bobbing/train animation, then
+  wave gameplay on OA geometry (entities as actual pickups/spawn logic).
   MD3 models (Stufe 2) and IOQ3 savegame/demo formats stay out of scope.
 
 ---
