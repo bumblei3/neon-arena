@@ -20,14 +20,40 @@ jobs:
         with:
           submodules: true
 
+      - name: Cache openarena tree
+        uses: actions/cache@v6
+        with:
+          path: .cache/openarena-tree
+          key: neon-openarena-tree-${{ runner.os }}-v3
+          restore-keys: neon-openarena-tree-${{ runner.os }}-
+
       - name: Install build dependencies
         run: |
+          TREE="$GITHUB_WORKSPACE/.cache/openarena-tree"
+          PKGS="build-essential bison flex zip xvfb openarena x11-utils"
+          if [ -x "$TREE/usr/lib/ioquake3/ioq3ded" ] && [ -f "$TREE/usr/lib/openarena/baseoa/pak0.pk3" ]; then
+            echo "using cached openarena tree, skipping openarena apt install"
+            sudo mkdir -p /usr/lib/ioquake3 /usr/lib/openarena /usr/share/games/openarena
+            sudo cp -a "$TREE/usr/lib/ioquake3/." /usr/lib/ioquake3/
+            sudo cp -a "$TREE/usr/lib/openarena/." /usr/lib/openarena/
+            sudo cp -a "$TREE/usr/share/games/openarena/." /usr/share/games/openarena/
+            PKGS="build-essential bison flex zip"
+          fi
           for i in 1 2 3; do
             timeout 120 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
-            timeout 240 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y build-essential bison flex zip xvfb openarena x11-utils && break
+            timeout 240 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y $PKGS && break
             echo "::warning::apt attempt $i failed, retrying"
             sleep $((i * 15))
           done
+          case " $PKGS " in
+            *" openarena "*)
+              dpkg -s openarena >/dev/null || { echo "::error::apt install failed after retries"; exit 1; }
+              mkdir -p "$TREE/usr/lib/ioquake3" "$TREE/usr/lib/openarena" "$TREE/usr/share/games/openarena"
+              sudo cp -a /usr/lib/ioquake3/. "$TREE/usr/lib/ioquake3/"
+              sudo cp -a /usr/lib/openarena/. "$TREE/usr/lib/openarena/"
+              sudo cp -a /usr/share/games/openarena/. "$TREE/usr/share/games/openarena/"
+              ;;
+          esac
 
       - name: Cache QVMs
         uses: actions/cache@v6
