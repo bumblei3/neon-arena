@@ -124,5 +124,6 @@ jobs:
           name: neonarena-installer
           path: NeonArena-${{ steps.ver.outputs.version }}-portable.zip
 
-      # workflow_run github.ref is the default branch, never a tag — do not
-      # attach this zip to a GitHub Release here. Tag releases come from build-mod.
+      # Release attachment (portable zip + Setup.exe + engine archives) is
+      # handled by release-assets.yml after build-mod publishes a tag release.
+      # This workflow is the main-branch smoke chain for the packaging.

@@ -1,0 +1,313 @@
+name: release-assets
+
+# Attaches the portable ZIP, Setup.exe and the three engine archives to a
+# tag release (the pk3s are published by build-mod.yml's release job).
+#
+# Automatic path — on a `v*` tag push all runs share the tag commit:
+#   build-mod        tests -> package -> release job publishes the pk3s
+#   engine-quake3e   engine artifacts (looked up here by head_sha)
+#   this workflow    triggered by workflow_run on build-mod success, so the
+#                    release already exists when we attach to it
+# Manual path: workflow_dispatch with a tag input (e.g. to backfill v0.91).
+#
+# The assemble/setup steps mirror build-installer.yml / build-setup-exe.yml
+# (the main-branch smoke chain) — keep the package layout in sync with them.
+
+on:
+  workflow_run:
+    workflows: ["build-mod"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach assets to (e.g. v0.92)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-assets-${{ inputs.tag || github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  assemble:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - name: Resolve tag and commit
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -e
+          TAG="${INPUT_TAG:-$RUN_BRANCH}"
+          [ -n "$TAG" ] || { echo "no tag resolved"; exit 1; }
+          if [ -n "${INPUT_TAG:-}" ]; then
+            SHA=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq '.sha')
+          else
+            SHA="$RUN_SHA"
+          fi
+          [ -n "$SHA" ] || { echo "no commit resolved for $TAG"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "Tag: $TAG  Sha: $SHA"
+
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.resolve.outputs.tag }}
+          submodules: recursive
+
+      - name: Resolve version
+        id: ver
+        run: |
+          V=$(grep -m1 'define[[:space:]]*GAMEVERSION' oa-gamecode/code/game/g_local.h \
+              | sed -n 's/.*\"NeonArena-\(.*\)\".*/\1/p')
+          [ -n "$V" ] || { echo "GAMEVERSION not found"; exit 1; }
+          case "v$V" in
+            "${{ steps.resolve.outputs.tag }}") ;;
+            *) echo "GAMEVERSION $V does not match tag ${{ steps.resolve.outputs.tag }}"; exit 1 ;;
+          esac
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Mod version: NeonArena-$V"
+
+      - name: Find engine run for this commit
+        id: engine
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          SHA="${{ steps.resolve.outputs.sha }}"
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/engine-quake3e.yml/runs?head_sha=$SHA&status=success&per_page=10" --jq '.workflow_runs[0].id // empty')
+          [ -n "$ID" ] || { echo "no successful engine-quake3e run for $SHA (dispatch it on the tag first)"; exit 1; }
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          echo "engine run: $ID"
+
+      - name: Download engine artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p engine-dist engine-artifacts/windows
+          gh run download "${{ steps.engine.outputs.id }}" -n neonarena-engine-windows -D engine-artifacts/windows
+          gh run download "${{ steps.engine.outputs.id }}" -n neonarena-engine-linux -D engine-artifacts/linux
+          gh run download "${{ steps.engine.outputs.id }}" -n neonarena-engine-macos -D engine-artifacts/macos
+          find engine-artifacts -type f -name 'neonarena-engine-*' -exec cp {} engine-dist/ \;
+          ls -la engine-dist/
+          [ "$(find engine-dist -type f | grep -c .)" -eq 3 ] || { echo "expected 3 engine archives"; exit 1; }
+
+      - name: Download release pk3s and build neon-look.pk3
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p release-pk3
+          gh release download "${{ steps.resolve.outputs.tag }}" --repo "$GITHUB_REPOSITORY" -p '*.pk3' -D release-pk3
+          test -f release-pk3/neonarena.pk3 && test -f release-pk3/neonarena-qvm.pk3
+          # neon-look.pk3 is not a release asset (it ships inside neonarena.pk3
+          # upstream-side too) — rebuild it from the tag's assets like the
+          # package job in build-mod.yml does.
+          (cd assets && zip -rq ../release-pk3/neon-look.pk3 scripts textures gfx env sound autoexec.cfg neon-look.cfg)
+          ls -la release-pk3/
+
+      - name: Extract engine
+        run: |
+          set -e
+          mkdir -p installer/engine
+          cd engine-artifacts/windows
+          unzip -q *.zip -d ../../engine-extract
+          cd ../..
+          # the engine artifact wraps its files in a neonarena-engine/ dir —
+          # flatten so quake3e.exe sits directly in installer/engine/
+          if [ -d engine-extract/neonarena-engine ]; then
+            mv engine-extract/neonarena-engine/* installer/engine/
+            rmdir engine-extract/neonarena-engine 2>/dev/null || true
+          else
+            mv engine-extract/* installer/engine/
+          fi
+          # baseq3 is unused — the engine is patched to BASEGAME=baseoa
+          rmdir installer/engine/baseq3 2>/dev/null || true
+          test -f installer/engine/quake3e.exe || { echo "quake3e.exe missing after extract"; exit 1; }
+          ls -la installer/engine/
+
+      - name: Fetch OpenArena base content
+        run: |
+          # The engine is patched with BASEGAME=baseoa — ship the OA pak
+          # files (GPL content) so the portable zip is playable.
+          for i in 1 2 3; do
+            sudo apt-get -qq -o Acquire::Retries=5 update && \
+            sudo apt-get -qq -y -o Acquire::Retries=5 install openarena && break
+            echo "::warning::apt attempt $i failed, retrying"
+            sleep $((i * 15))
+          done
+          BASE=$(dpkg -L openarena 2>/dev/null | grep -m1 '/baseoa/pak0.pk3' | xargs dirname)
+          [ -n "$BASE" ] || { echo "openarena baseoa not found"; exit 1; }
+          echo "baseoa source: $BASE"
+          mkdir -p installer/engine/baseoa
+          cp "$BASE"/*.pk3 installer/engine/baseoa/
+          ls -la installer/engine/baseoa/
+
+      - name: Assemble portable package
+        run: |
+          set -e
+          # fs_game=neonarena loads pk3s from neonarena\ next to the exe
+          mkdir -p installer/engine/neonarena
+          cp release-pk3/neonarena.pk3 release-pk3/neonarena-qvm.pk3 release-pk3/neon-look.pk3 installer/engine/neonarena/
+          cp installer/neonarena.bat installer/engine/
+          cp README.md installer/engine/README.txt
+
+      - name: Create and verify portable ZIP
+        run: |
+          set -e
+          Z="NeonArena-${{ steps.ver.outputs.version }}-portable.zip"
+          (cd installer/engine && zip -rq "../../$Z" .)
+          ls -lh "$Z"
+          unzip -l "$Z" | awk '{print $NF}' | grep -v '/$' > /tmp/pkgfiles.txt
+          for f in \
+            quake3e.exe \
+            quake3e_opengl_x86_64.dll \
+            quake3e_vulkan_x86_64.dll \
+            neonarena/neonarena.pk3 \
+            neonarena/neonarena-qvm.pk3 \
+            neonarena/neon-look.pk3 \
+            neonarena.bat \
+            README.txt; do
+            grep -qxF "$f" /tmp/pkgfiles.txt || { echo "MISSING in package: $f"; exit 1; }
+          done
+          grep -q 'baseoa/pak' /tmp/pkgfiles.txt || { echo "MISSING: baseoa content"; exit 1; }
+          grep -q 'SDL2' /tmp/pkgfiles.txt || { echo "MISSING: SDL2 dll"; exit 1; }
+          echo "portable package layout verified"
+
+      - name: Upload portable ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: neonarena-installer
+          path: NeonArena-${{ steps.ver.outputs.version }}-portable.zip
+
+      - name: Upload engine archives
+        uses: actions/upload-artifact@v7
+        with:
+          name: neonarena-engine-archives
+          path: engine-dist/neonarena-engine-*
+
+  setup:
+    needs: assemble
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.assemble.outputs.tag }}
+          submodules: recursive
+
+      - name: Download Portable Package
+        uses: actions/download-artifact@v7
+        with:
+          name: neonarena-installer
+          path: portable-zip
+
+      - name: Extract Portable Package
+        shell: bash
+        run: |
+          # portable-zip/ and installer/ both live directly under the repo root
+          ROOT="$GITHUB_WORKSPACE"
+          mkdir -p "$ROOT/installer-staging"
+          cd portable-zip
+          unzip -q *.zip -d "$ROOT/installer-staging"
+          cd "$ROOT/installer-staging"
+          # ISS expects: engine/ (exe+dlls+baseoa), neonarena/ (pk3s), neonarena.bat
+          # tolerate a nested neonarena-engine/ wrapper if one is present
+          if [ -d neonarena-engine ]; then
+            cd neonarena-engine
+          fi
+          mkdir -p "$ROOT/installer/engine" "$ROOT/installer/neonarena"
+          mv quake3e*.exe quake3e*.dll SDL2*.dll "$ROOT/installer/engine/" 2>/dev/null || true
+          mv baseoa "$ROOT/installer/engine/" 2>/dev/null || true
+          if [ -d neonarena ]; then
+            mv neonarena/*.pk3 "$ROOT/installer/neonarena/" 2>/dev/null || true
+          fi
+          mv neonarena.bat "$ROOT/installer/" 2>/dev/null || true
+          ls -la "$ROOT/installer/engine/"
+          test -f "$ROOT/installer/engine/quake3e.exe" || { echo "quake3e.exe missing after extract"; exit 1; }
+          test -f "$ROOT/installer/neonarena/neonarena.pk3" || { echo "neonarena.pk3 missing after extract"; exit 1; }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Compile Setup.exe
+        shell: cmd
+        env:
+          VERSION: ${{ needs.assemble.outputs.version }}
+        run: |
+          set PATH=%PATH%;C:\ProgramData\chocolatey\bin;C:\Program Files (x86)\Inno Setup 6
+          iscc /DMyAppVersion=%VERSION% installer\neonarena.iss
+          dir installer\*Setup*.exe
+
+      - name: Upload Setup.exe
+        uses: actions/upload-artifact@v7
+        with:
+          name: neonarena-setup-exe
+          path: installer/NeonArena-*-Setup.exe
+
+  attach:
+    needs: [assemble, setup]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v7
+        with:
+          path: assets-to-attach
+          pattern: neonarena-*
+          merge-multiple: true
+
+      - name: Attach to GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.assemble.outputs.tag }}
+          VERSION: ${{ needs.assemble.outputs.version }}
+        run: |
+          set -e
+          find assets-to-attach -type f | sort
+          ZIP=$(find assets-to-attach -name "NeonArena-$VERSION-portable.zip" | head -1)
+          EXE=$(find assets-to-attach -name "NeonArena-$VERSION-Setup.exe" | head -1)
+          [ -n "$ZIP" ] || { echo "portable zip missing for $VERSION"; exit 1; }
+          [ -n "$EXE" ] || { echo "Setup.exe missing for $VERSION"; exit 1; }
+          ENGINES=$(find assets-to-attach -name 'neonarena-engine-*' -type f | sort)
+          [ "$(echo "$ENGINES" | grep -c .)" -eq 3 ] || { echo "expected 3 engine archives, got: $ENGINES"; exit 1; }
+          # shellcheck disable=SC2086
+          gh release upload "$TAG" "$ZIP" "$EXE" $ENGINES --repo "$GITHUB_REPOSITORY" --clobber
+          echo "attached to $TAG:"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | sort
+
+      - name: Verify release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.assemble.outputs.tag }}
+          VERSION: ${{ needs.assemble.outputs.version }}
+        run: |
+          set -e
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > /tmp/release-assets.txt
+          cat /tmp/release-assets.txt
+          for f in \
+            "NeonArena-$VERSION-portable.zip" \
+            "NeonArena-$VERSION-Setup.exe" \
+            neonarena-engine-linux64.tar.gz \
+            neonarena-engine-win64.zip \
+            neonarena-engine-macos-universal.tar.gz \
+            neonarena.pk3 \
+            neonarena-qvm.pk3; do
+            grep -qxF "$f" /tmp/release-assets.txt || { echo "MISSING on release $TAG: $f"; exit 1; }
+          done
+          echo "release $TAG is complete"

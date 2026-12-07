@@ -83,7 +83,6 @@ jobs:
           name: neonarena-setup-exe
           path: installer/NeonArena-*-Setup.exe
 
-      # workflow_run github.ref is the default branch, never a tag — do not
-      # attach the setup exe to a GitHub Release here. Tag releases come
-      # from build-mod; the exe is uploaded as a CI artifact for manual
-      # attachment.
+      # Release attachment is handled by release-assets.yml (it rebuilds the
+      # zip + Setup.exe from the published release pk3s on tag runs). This
+      # workflow is the main-branch smoke chain for the packaging.
