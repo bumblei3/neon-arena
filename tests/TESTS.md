@@ -133,6 +133,7 @@ Test-Hooks via `g_neonwave_*` Cvars.
 | 119 | ghost-humans-only | ghost, failrun | UnnamedPlayer Ghost join, `starting wave 1 (1 bots`, no `Sarge ENERGY` | keine Fatal-Warnung |
 | 120 | drone-cap | startwave 6, modifier 2 (SWARM), ghost 0, failrun | `drone cap 8: 14 -> 8`, `starting wave 6 (8 bots, skill 3)`, `[SWARM]` | keine Fatal-Warnung |
 | 121 | ghost-no-chain | ghost, loadout 0, startwave 1, autokill, fastbreak | `PERK OFFER F1=SECOND WIND F2=PIERCE F3=SKIP` | kein `PERK OFFER` mit CHAIN, keine Fatal-Warnung |
+| 122 | ghost-drain-cvar | ghost 1, g_ghost_drain_amt 10, autostart, failrun | `Ghost: kit drain=10/s regen=4/s max=100` | keine Fatal-Warnung |
 | 82 | boss-shielder | bosstype 9 | `boss spawned: SHIELDER`, `SHIELDER deploys energy shield` | keine Fatal-Warnung |
 | 83 | boss-snipelite | bosstype 10 | `boss spawned: SNIPER ELITE`, `SNIPER ELITE rapid rail` | keine Fatal-Warnung |
 | 84 | boss-demolisher | bosstype 11 | `boss spawned: DEMOLISHER`, `DEMOLISHER fires rocket barrage` | keine Fatal-Warnung |

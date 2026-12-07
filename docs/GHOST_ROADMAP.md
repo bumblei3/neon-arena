@@ -45,7 +45,7 @@ J/LB cloak · H/RB emp · K/X lockdown · N/Y nuke · M/RS scan · L/Back next k
 |-------|--------|-------------|-------|
 | Treffer im Scope | Cyan/Gold im Iris | Snipe zeigt Treffer | G6 ✅ |
 | Detector | Bot + Turm ab W8 (Rail-Ping, 800 ms) | SC Missile Turret analog | G7 ✅ |
-| Balance | Drain 5/s; Loadout-Start 80/70/90 | eine Zahl nach einer Runde | G8 ✅ · G12 |
+| Balance | Drain 5/s (`g_ghost_drain_amt`, Dec 2026 tunebar); Loadout-Start 80/70/90 | eine Zahl nach einer Runde | G8 ✅ · G12 |
 | Sounds | PK3 `ghost_*.wav` | eigene Short-Cues | G9 ✅ |
 | Modell | Sarge + Cyan-Shell cloaked | Ghost-Look auch uncloaked | G10 ✅ |
 | Tests in CI | Chunk 4: 73–75 single (echte Asserts) | 61–72 weiter nur lokal | G6 ✅ |

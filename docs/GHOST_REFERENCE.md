@@ -63,7 +63,7 @@ Kosten/CDs gelten für Infiltrator; Saboteur/Spectre siehe Loadout-Tabelle.
 
 | Taste | Command | Cost | Cooldown | Effekt |
 |-------|---------|------|----------|--------|
-| J | `cloak` | 25 | — (Drain 5/s) | Toggle `PW_INVIS`. Bots sehen dich nicht jenseits von 80 u, außer Detector / Swarm / Boss Phase 2. Nicht Spectre. |
+| J | `cloak` | 25 | — (Drain 5/s, `g_ghost_drain_amt`) | Toggle `PW_INVIS`. Bots sehen dich nicht jenseits von 80 u, außer Detector / Swarm / Boss Phase 2. Nicht Spectre. |
 | H | `emp` | 35 | 25 s | Plasma-Bolt: 400 u Armor auf 0 + 1.5 s Stun. |
 | K | `lockdown` | 50 | 20 s | Raketen-Bolt (900 u/s). Nur Boss/Detector; Miss refundet Energy, kein CD. |
 | N | `nuke` | 85 | 45 s | Calldown: 1.5 s stehen + 4 s inbound. Nur Spectre. |
@@ -71,7 +71,7 @@ Kosten/CDs gelten für Infiltrator; Saboteur/Spectre siehe Loadout-Tabelle.
 
 ### Cloak
 
-- J an (25 Energy), J nochmal aus. Drain 5 Energy/s, kein Regen solange cloaked. 0 Energy = auto-decloak.
+- J an (25 Energy), J nochmal aus. Drain 5 Energy/s (`g_ghost_drain_amt`, Default 5), kein Regen solange cloaked. 0 Energy = auto-decloak.
 - Bricht bei Schuss (`FireWeapon`), EMP, Lockdown, eingehendem Schaden und im Detector-Cone.
 - Nach jedem Break: 2 s **Ambush** — nächster Rail 2× Schaden (`AMBUSH`), goldener Rail-Trail + Hit-Cue.
 - Solange cloaked: kühle Cyan-Vignette auf dem eigenen Bildschirm; andere sehen eine schwache Cyan-Shell (G5, kein volles Stock-Invis).

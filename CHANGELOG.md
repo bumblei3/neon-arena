@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - CI: `release-assets.yml` hängt Portable-Zip, Setup.exe und die drei Engine-Archive automatisch an Tag-Releases (aus den Release-PK3s + Engine-Artefakten desselben Commits); `engine-quake3e` baut jetzt auch auf `v*`-Tags. Damit ist das v0.91-Release komplett.
 - 12 Test-Hook-CVars (autopick, botasplayer, codex, dashforce, fakecombo, fakekills, hardcore, maxwave, perkforce, perkr, rageforce, wardenforce) in `gameCvarTable` registriert.
+- Ghost: Cloak-Drain per CVar `g_ghost_drain_amt` tunebar (Default 5/s wie bisher) — Balance-Zahlen lassen sich jetzt ohne QVM-Rebuild im Playtest variieren; Test 122.
 - Test-Grundlage für Ghost-EMP-Kosten: `g_ghost_emptest` Cvar + EMP-Kosten-Log beim Cast; EMP-Kosten/CD je Loadout in `GH_EmpCostAndCd()` extrahiert.
 
 ### Fixed
