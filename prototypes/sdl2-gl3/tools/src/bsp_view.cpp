@@ -8,7 +8,8 @@
 //
 // Usage: neon-bsp-view <map.pk3> [map-name-substring]
 //        neon-bsp-view <map.bsp>   (texture pk3s taken from same dir)
-// Controls: WASD + mouse look (click to grab), F toggles walk/fly, ESC quit.
+// Controls: WASD + mouse look (click to grab), F toggles walk/fly,
+// E toggles entity markers, ESC quit.
 // Walk mode uses brush collision + gravity/jump (stage 1a); fly is free.
 #include <SDL.h>
 #include <GL/glew.h>
@@ -224,6 +225,7 @@ const char* kVertSrc = R"(
     layout(location = 2) in vec2 aST;
     layout(location = 3) in vec2 aLM;
     uniform mat4 uVP;
+    uniform mat4 uModel;
     uniform vec3 uCamPos;
     out vec2 vST;
     out vec2 vLM;
@@ -232,9 +234,10 @@ const char* kVertSrc = R"(
     void main() {
         vST = aST;
         vLM = aLM; // v46 drawverts already store normalized lm uv
-        vNormal = aNormal;
-        vDist = length(aPos - uCamPos);
-        gl_Position = uVP * vec4(aPos, 1.0);
+        vec3 wp = (uModel * vec4(aPos, 1.0)).xyz;
+        vNormal = mat3(uModel) * aNormal;
+        vDist = length(wp - uCamPos);
+        gl_Position = uVP * vec4(wp, 1.0);
     }
 )";
 const char* kFragSrc = R"(
@@ -245,6 +248,8 @@ const char* kFragSrc = R"(
     in float vDist;
     uniform sampler2D uDiffuse;
     uniform sampler2D uLightmap;
+    uniform vec3 uFlatColor;
+    uniform float uFlatMix;
     out vec4 frag;
     void main() {
         vec3 diff = texture(uDiffuse, vST).rgb;
@@ -252,7 +257,12 @@ const char* kFragSrc = R"(
         vec3 n = normalize(vNormal);
         vec3 lightDir = normalize(vec3(0.45, 0.8, 0.35));
         float ndl = max(dot(n, lightDir), 0.0);
-        vec3 col = diff * lm * (0.40 + 0.60 * ndl);
+        vec3 col;
+        if (uFlatMix > 0.5) {
+            col = uFlatColor * (0.40 + 0.60 * ndl); // entity markers
+        } else {
+            col = diff * lm * (0.40 + 0.60 * ndl);
+        }
         // Q3 lightmaps/textures are gamma-encoded; lift like the engine does
         col = pow(col, vec3(1.0 / 2.2));
         vec3 fogColor = vec3(0.05, 0.02, 0.08);
@@ -367,6 +377,8 @@ int main(int argc, char* argv[]) {
     BVec3 camPos{0, 0, 0};
     float camYaw = 0.0f; // radians, Q3 angle convention mapped below
     float spawnOrgQ[3] = {0, 0, 0}; // Q3 coords of chosen spawn (feet)
+    struct EntMarker { std::string cn; float org[3]; };
+    std::vector<EntMarker> entMarkers; // renderable entities (pickups/spawns/flags)
     {
         std::string ents((const char*)lumpPtr(0), lumpLen[0]);
         // Pick a spawn entity by priority (DM maps have no info_player_start)
@@ -392,6 +404,20 @@ int main(int argc, char* argv[]) {
                             chosenRank = r;
                             chosenBlock = block;
                         }
+                    }
+                    bool renderable = cn.rfind("weapon_", 0) == 0 || cn.rfind("item_", 0) == 0 ||
+                                      cn.rfind("ammo_", 0) == 0 || cn.rfind("team_", 0) == 0 ||
+                                      cn.rfind("info_player", 0) == 0;
+                    if (renderable) {
+                        float o3[3] = {0, 0, 0};
+                        size_t ok2 = block.find("\"origin\"");
+                        if (ok2 != std::string::npos) {
+                            size_t q1 = block.find('"', ok2 + 8);
+                            size_t q2 = q1 == std::string::npos ? q1 : block.find('"', q1 + 1);
+                            if (q1 != std::string::npos && q2 != std::string::npos)
+                                sscanf(block.c_str() + q1 + 1, "%f %f %f", &o3[0], &o3[1], &o3[2]);
+                        }
+                        entMarkers.push_back({cn, {o3[0], o3[1], o3[2]}});
                     }
                 }
             }
@@ -593,6 +619,41 @@ int main(int argc, char* argv[]) {
     glEnableVertexAttribArray(3);
     glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(8 * sizeof(float)));
 
+    // Unit cube for entity markers (pos+normal, 36 non-indexed verts)
+    GLuint cubeVAO = 0, cubeVBO = 0;
+    {
+        struct CV { float p[3]; float n[3]; };
+        const float kCorners[6][4][3] = {
+            {{0.5f,-0.5f,0.5f},{0.5f,-0.5f,-0.5f},{0.5f,0.5f,-0.5f},{0.5f,0.5f,0.5f}},
+            {{-0.5f,-0.5f,-0.5f},{-0.5f,-0.5f,0.5f},{-0.5f,0.5f,0.5f},{-0.5f,0.5f,-0.5f}},
+            {{-0.5f,0.5f,0.5f},{0.5f,0.5f,0.5f},{0.5f,0.5f,-0.5f},{-0.5f,0.5f,-0.5f}},
+            {{-0.5f,-0.5f,-0.5f},{0.5f,-0.5f,-0.5f},{0.5f,-0.5f,0.5f},{-0.5f,-0.5f,0.5f}},
+            {{-0.5f,-0.5f,0.5f},{0.5f,-0.5f,0.5f},{0.5f,0.5f,0.5f},{-0.5f,0.5f,0.5f}},
+            {{0.5f,-0.5f,-0.5f},{-0.5f,-0.5f,-0.5f},{-0.5f,0.5f,-0.5f},{0.5f,0.5f,-0.5f}},
+        };
+        const float kNormals[6][3] = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+        std::vector<CV> cv;
+        const int kIdx[6] = {0, 1, 2, 0, 2, 3};
+        for (int f = 0; f < 6; f++)
+            for (int k = 0; k < 6; k++) {
+                CV v;
+                memcpy(v.p, kCorners[f][kIdx[k]], sizeof(v.p));
+                memcpy(v.n, kNormals[f], sizeof(v.n));
+                cv.push_back(v);
+            }
+        glGenVertexArrays(1, &cubeVAO);
+        glGenBuffers(1, &cubeVBO);
+        glBindVertexArray(cubeVAO);
+        glBindBuffer(GL_ARRAY_BUFFER, cubeVBO);
+        glBufferData(GL_ARRAY_BUFFER, cv.size() * sizeof(CV), cv.data(), GL_STATIC_DRAW);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(CV), (void*)0);
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(CV), (void*)(3 * sizeof(float)));
+        glBindVertexArray(0);
+        printf("entity markers: %zu renderable entities\n", entMarkers.size());
+    }
+
     // Shaders
     GLuint vs = compileShader(GL_VERTEX_SHADER, kVertSrc);
     GLuint fs = compileShader(GL_FRAGMENT_SHADER, kFragSrc);
@@ -606,6 +667,14 @@ int main(int argc, char* argv[]) {
     glUseProgram(prog);
     glUniform1i(glGetUniformLocation(prog, "uDiffuse"), 0);
     glUniform1i(glGetUniformLocation(prog, "uLightmap"), 1);
+    GLint uModelLoc = glGetUniformLocation(prog, "uModel");
+    GLint uFlatColorLoc = glGetUniformLocation(prog, "uFlatColor");
+    GLint uFlatMixLoc = glGetUniformLocation(prog, "uFlatMix");
+    {
+        BMat4 ident = matIdentity();
+        glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, ident.m);
+        glUniform1f(uFlatMixLoc, 0.0f);
+    }
 
     // Lightmap textures
     GLuint whiteTex = makeWhiteTexture();
@@ -670,6 +739,7 @@ int main(int argc, char* argv[]) {
                fwdD.x, fwdD.y, fwdD.z);
     }
     bool flyMode = getenv("BSPVIEW_OVERVIEW") || getenv("BSPVIEW_FLY");
+    bool showEntities = !getenv("BSPVIEW_NOENT");
     float feetQ[3] = {spawnOrgQ[0], spawnOrgQ[1], spawnOrgQ[2]};
     float velY = 0.0f;
     bool grounded = boxCollides(feetQ[0], feetQ[1], feetQ[2] - 2.0f);
@@ -693,6 +763,10 @@ int main(int argc, char* argv[]) {
                     velY = 0.0f;
                 }
                 printf("mode: %s\n", flyMode ? "fly" : "walk");
+            }
+            if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_e) {
+                showEntities = !showEntities;
+                printf("entities: %s\n", showEntities ? "on" : "off");
             }
             if (ev.type == SDL_MOUSEBUTTONDOWN) SDL_SetRelativeMouseMode(SDL_TRUE);
             if (ev.type == SDL_MOUSEMOTION && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)) {
@@ -767,6 +841,62 @@ int main(int argc, char* argv[]) {
                               ? lightmapTex[d.lightmapNum] : whiteTex);
             glDrawElements(GL_TRIANGLES, (GLsizei)d.indexCount, GL_UNSIGNED_INT,
                            (void*)(d.indexOffset * sizeof(uint32_t)));
+        }
+        if (showEntities) {
+            float tNow = SDL_GetTicks() / 1000.0f;
+            glBindVertexArray(cubeVAO);
+            glUniform1f(uFlatMixLoc, 1.0f);
+            for (const auto& e : entMarkers) {
+                // Skip the marker for our own spawn (eye sits inside it)
+                if (e.org[0] == spawnOrgQ[0] && e.org[1] == spawnOrgQ[1] && e.org[2] == spawnOrgQ[2])
+                    continue;
+                const std::string& cn = e.cn;
+                BVec3 col{1, 1, 1};
+                float sx = 28, sy = 22, sz = 28, floatH = 28;
+                bool spin = true;
+                if (cn.rfind("weapon_", 0) == 0) {
+                    col = {1.0f, 0.8f, 0.2f};
+                    sx = 36; sy = 24; sz = 36; floatH = 30;
+                    if (cn.find("railgun") != std::string::npos) col = {0, 0.9f, 1};
+                    else if (cn.find("rocket") != std::string::npos) col = {1, 0.5f, 0};
+                    else if (cn.find("lightning") != std::string::npos) col = {0.5f, 0.7f, 1};
+                    else if (cn.find("plasma") != std::string::npos) col = {1, 0.3f, 0.9f};
+                    else if (cn.find("shotgun") != std::string::npos) col = {0.9f, 0.8f, 0.3f};
+                    else if (cn.find("gauntlet") != std::string::npos) col = {0.7f, 0.7f, 0.7f};
+                } else if (cn.find("item_health") != std::string::npos) {
+                    col = {0.2f, 0.95f, 0.35f};
+                } else if (cn.find("item_armor") != std::string::npos) {
+                    col = {0.3f, 0.6f, 1.0f};
+                    if (cn.find("shard") != std::string::npos) { sx = 18; sy = 18; sz = 18; }
+                    else if (cn.find("combat") != std::string::npos) col = {1, 0.85f, 0.2f};
+                    else if (cn.find("body") != std::string::npos) col = {1, 0.25f, 0.2f};
+                } else if (cn.rfind("ammo_", 0) == 0) {
+                    col = {1, 0.6f, 0.25f};
+                    sx = 18; sy = 14; sz = 18; floatH = 20;
+                } else if (cn.find("redflag") != std::string::npos) {
+                    col = {1, 0.15f, 0.15f};
+                    sx = 24; sy = 40; sz = 24; floatH = 40;
+                } else if (cn.find("blueflag") != std::string::npos) {
+                    col = {0.2f, 0.4f, 1};
+                    sx = 24; sy = 40; sz = 24; floatH = 40;
+                } else if (cn.rfind("info_player", 0) == 0 || cn.rfind("team_player", 0) == 0) {
+                    col = {0.2f, 0.9f, 0.9f};
+                    sx = 20; sy = 56; sz = 20; floatH = 28; spin = false;
+                }
+                float ang = spin ? tNow * 1.5f + e.org[0] * 0.01f : 0.0f;
+                float ca = cosf(ang), sa = sinf(ang);
+                BMat4 mm = matIdentity();
+                mm.m[0] = ca * sx; mm.m[2] = -sa * sx;
+                mm.m[5] = sy;
+                mm.m[8] = sa * sz; mm.m[10] = ca * sz;
+                mm.m[12] = e.org[0]; mm.m[13] = e.org[2] + floatH; mm.m[14] = -e.org[1];
+                glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, mm.m);
+                glUniform3f(uFlatColorLoc, col.x, col.y, col.z);
+                glDrawArrays(GL_TRIANGLES, 0, 36);
+            }
+            glUniform1f(uFlatMixLoc, 0.0f);
+            BMat4 ident = matIdentity();
+            glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, ident.m);
         }
         SDL_GL_SwapWindow(win);
     }

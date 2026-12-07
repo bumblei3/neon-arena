@@ -91,8 +91,11 @@
 - [x] **OA-compat Stufe 1a**: walk mode in the viewer — brush collision
   (point-in-convex-brush, CONTENTS_SOLID), gravity + jump, axis-separated
   movement at the deathmatch spawn; F toggles fly/walk.
-- [ ] **OA-compat Stufe 1b**: entities on OA maps (pickups/weapons spawn
-  placement), doors/movers, then wave gameplay on OA geometry.
+- [x] **OA-compat Stufe 1b-i**: entity markers in the viewer (pickups,
+  spawns, flags as colored spinning boxes by classname; E toggles,
+  own spawn skipped).
+- [ ] **OA-compat Stufe 1b-ii**: doors/movers, then wave gameplay on
+  OA geometry (entities as actual pickups/spawn logic).
   MD3 models (Stufe 2) and IOQ3 savegame/demo formats stay out of scope.
 
 ---
