@@ -221,6 +221,7 @@ Sep 2026  v0.71 Ghost-Kit G1–G11 ✅
           v0.90 Gamepad-Ready Release ✅
 Okt 2026  v0.91 veröffentlicht; Dez 2026 Portable-Zip, Setup.exe und Engine-Archive via release-assets.yml nachgetragen (Release komplett).
 Nov 2026  Ghost-Feinbalance erst nach einer Infiltrator-Runde bis Detector Welle 8
+Dez 2026  CI gehärtet: 12 balancierte Chunks, apt-Bounds + openarena-Cache, Setup-Smoke-Test, Token-Rechte eingegrenzt
 Jan 2027  M10 Netzwerk-Coop Start
 Mär 2027  Release v1.0 (Multiplayer-Ready) — Ziel
 ```
