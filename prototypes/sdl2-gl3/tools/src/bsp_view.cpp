@@ -20,6 +20,8 @@
 #include <cmath>
 #include <string>
 #include <vector>
+#include <array>
+#include <set>
 #include <map>
 #include <algorithm>
 #include <dirent.h>
@@ -388,12 +390,23 @@ int main(int argc, char* argv[]) {
         float travel = 0.0f, speed = 100.0f, wait = 3.0f;
         float amount = 0.0f, waitTimer = 0.0f;
         int state = 0; // 0 closed, 1 opening, 2 open, 3 closing
-        int kind = 0;  // 0 door, 1 plat, 2 bobbing
+        int kind = 0;  // 0 door, 1 plat, 2 bobbing, 3 train
         float lip = 0.0f, phase = 0.0f;
+        // Train path (kind 3): corners in Q3 coords, ping-pong traversal
+        std::vector<std::array<float, 3>> path;
+        float pathLength = 0.0f, pathDist = 0.0f;
+        int pathDir = 1;
     };
     std::vector<Door> doors;
     struct ModelOrg { int modelIdx; float org[3]; };
     std::vector<ModelOrg> modelOrgs; // entity origins by submodel index
+    struct EntRec {
+        std::string cn, targetname, target;
+        float org[3] = {0, 0, 0};
+        int modelIdx = -1;
+        float speed = 100.0f;
+    };
+    std::vector<EntRec> allEnts; // every classname'd entity (train path building)
     {
         std::string ents((const char*)lumpPtr(0), lumpLen[0]);
         // Pick a spawn entity by priority (DM maps have no info_player_start)
@@ -414,6 +427,45 @@ int main(int argc, char* argv[]) {
                 size_t q2 = q1 == std::string::npos ? q1 : block.find('"', q1 + 1);
                 if (q1 != std::string::npos && q2 != std::string::npos) {
                     std::string cn = block.substr(q1 + 1, q2 - q1 - 1);
+                    {
+                        EntRec rec;
+                        rec.cn = cn;
+                        auto getStr = [&](const char* key, std::string& out) {
+                            std::string pat = "\"" + std::string(key) + "\"";
+                            size_t k = block.find(pat);
+                            if (k == std::string::npos) return;
+                            size_t a1 = block.find('"', k + pat.size());
+                            size_t a2 = a1 == std::string::npos ? a1 : block.find('"', a1 + 1);
+                            if (a1 != std::string::npos && a2 != std::string::npos)
+                                out = block.substr(a1 + 1, a2 - a1 - 1);
+                        };
+                        getStr("targetname", rec.targetname);
+                        getStr("target", rec.target);
+                        {
+                            size_t k = block.find("\"origin\"");
+                            if (k != std::string::npos) {
+                                size_t a1 = block.find('"', k + 8);
+                                size_t a2 = a1 == std::string::npos ? a1 : block.find('"', a1 + 1);
+                                if (a1 != std::string::npos && a2 != std::string::npos)
+                                    sscanf(block.c_str() + a1 + 1, "%f %f %f", &rec.org[0], &rec.org[1], &rec.org[2]);
+                            }
+                        }
+                        {
+                            size_t k = block.find("\"model\"");
+                            if (k != std::string::npos) {
+                                size_t a1 = block.find('"', k + 7);
+                                if (a1 != std::string::npos) sscanf(block.c_str() + a1 + 1, "*%d", &rec.modelIdx);
+                            }
+                        }
+                        {
+                            size_t k = block.find("\"speed\"");
+                            if (k != std::string::npos) {
+                                size_t a1 = block.find('"', k + 7);
+                                if (a1 != std::string::npos) rec.speed = (float)atof(block.c_str() + a1 + 1);
+                            }
+                        }
+                        allEnts.push_back(rec);
+                    }
                     for (int r = 0; r < 4; r++) {
                         if (cn == spawnClasses[r] && r < chosenRank) {
                             chosenRank = r;
@@ -561,6 +613,45 @@ int main(int argc, char* argv[]) {
                l.find("trigger") != std::string::npos || l.find("noshader") != std::string::npos ||
                l.find("/sky") != std::string::npos || l.find("fog") != std::string::npos;
     };
+    // Trains: follow target chains from func_train entities (ping-pong)
+    {
+        std::map<std::string, const EntRec*> byName;
+        for (const auto& e : allEnts)
+            if (!e.targetname.empty() && !byName.count(e.targetname)) byName[e.targetname] = &e;
+        for (const auto& e : allEnts) {
+            if (e.cn != "func_train" || e.modelIdx <= 0) continue;
+            Door tr;
+            tr.kind = 3;
+            tr.modelIdx = e.modelIdx;
+            tr.speed = e.speed > 0 ? e.speed : 100.0f;
+            for (int a = 0; a < 3; a++) tr.originQ[a] = e.org[a];
+            tr.path.push_back({e.org[0], e.org[1], e.org[2]});
+            std::string tgt = e.target;
+            std::set<std::string> seen;
+            while (!tgt.empty() && !seen.count(tgt)) {
+                seen.insert(tgt);
+                auto it = byName.find(tgt);
+                if (it == byName.end()) break;
+                const EntRec* c = it->second;
+                tr.path.push_back({c->org[0], c->org[1], c->org[2]});
+                tgt = c->target;
+            }
+            for (size_t i = 1; i < tr.path.size(); i++) {
+                float dx = tr.path[i][0] - tr.path[i - 1][0];
+                float dy = tr.path[i][1] - tr.path[i - 1][1];
+                float dz = tr.path[i][2] - tr.path[i - 1][2];
+                tr.pathLength += sqrtf(dx * dx + dy * dy + dz * dz);
+            }
+            if (tr.path.size() >= 2 && tr.pathLength > 1.0f) {
+                for (int a = 0; a < 3; a++) tr.centerQ[a] = tr.originQ[a];
+                doors.push_back(tr);
+            }
+        }
+        int nTrains = 0;
+        for (const auto& d : doors) if (d.kind == 3) nTrains++;
+        if (nTrains > 0) printf("trains: %d\n", nTrains);
+    }
+
     // Submodels (lump 7, 40-byte records): surface/brush ranges per model,
     // door finalize (travel = model extent along dir + lip).
     struct BspModel { float mins[3], maxs[3]; int firstSurface, numSurfaces, firstBrush, numBrushes; };
@@ -600,6 +691,8 @@ int main(int argc, char* argv[]) {
                                  fabsf(door.dirQ[1]) * (bm.maxs[1] - bm.mins[1]) +
                                  fabsf(door.dirQ[2]) * (bm.maxs[2] - bm.mins[2]);
                 door.travel = fmaxf(0.0f, extent + door.travel); // travel currently holds lip
+            } else if (door.kind == 3) {
+                door.travel = door.pathLength;
             }
             // kind 2 (bobbing): travel already = height key
             for (int a = 0; a < 3; a++)
@@ -1008,7 +1101,33 @@ int main(int argc, char* argv[]) {
                 if (door.modelIdx < 0 || (size_t)door.modelIdx >= modelOffsetQ.size()) continue;
                 float dx = pq[0] - door.centerQ[0], dy = pq[1] - door.centerQ[1], dz = pq[2] - door.centerQ[2];
                 bool triggered = (dx * dx + dy * dy + dz * dz) < 384.0f * 384.0f;
-                if (door.kind == 2) {
+                if (door.kind == 3) {
+                    if (door.pathLength > 1.0f && door.path.size() >= 2) {
+                        door.pathDist += (float)door.pathDir * door.speed * dt;
+                        if (door.pathDist >= door.pathLength) { door.pathDist = door.pathLength; door.pathDir = -1; }
+                        if (door.pathDist <= 0.0f) { door.pathDist = 0.0f; door.pathDir = 1; }
+                        float rem = door.pathDist;
+                        size_t seg = 0;
+                        while (seg + 1 < door.path.size()) {
+                            float dx = door.path[seg + 1][0] - door.path[seg][0];
+                            float dy = door.path[seg + 1][1] - door.path[seg][1];
+                            float dz = door.path[seg + 1][2] - door.path[seg][2];
+                            float segLen = sqrtf(dx * dx + dy * dy + dz * dz);
+                            if (rem <= segLen || seg + 2 == door.path.size()) break;
+                            rem -= segLen;
+                            seg++;
+                        }
+                        float dx = door.path[seg + 1][0] - door.path[seg][0];
+                        float dy = door.path[seg + 1][1] - door.path[seg][1];
+                        float dz = door.path[seg + 1][2] - door.path[seg][2];
+                        float segLen = sqrtf(dx * dx + dy * dy + dz * dz);
+                        float f = segLen > 0.001f ? rem / segLen : 0.0f;
+                        modelOffsetQ[door.modelIdx].v[0] = door.path[seg][0] + dx * f;
+                        modelOffsetQ[door.modelIdx].v[1] = door.path[seg][1] + dy * f;
+                        modelOffsetQ[door.modelIdx].v[2] = door.path[seg][2] + dz * f;
+                        door.amount = door.pathLength > 0.0f ? door.pathDist / door.pathLength : 0.0f;
+                    }
+                } else if (door.kind == 2) {
                     float tt = SDL_GetTicks() / 1000.0f;
                     float ph = door.speed > 0.001f ? (tt / door.speed + door.phase) : 0.0f;
                     door.amount = 0.5f - 0.5f * cosf(6.2831853f * ph);
@@ -1037,11 +1156,14 @@ int main(int argc, char* argv[]) {
                 }
                 } // kind != bobbing
                 float off = door.amount * door.travel;
-                if (door.kind == 2 && moverDbgFrames % 60 == 0 && getenv("BSPVIEW_DEBUGMOVERS"))
-                    printf("bob *%d amount %.3f (travel %.0f)\n", door.modelIdx, door.amount, door.travel);
-                modelOffsetQ[door.modelIdx].v[0] = door.originQ[0] + door.dirQ[0] * off;
-                modelOffsetQ[door.modelIdx].v[1] = door.originQ[1] + door.dirQ[1] * off;
-                modelOffsetQ[door.modelIdx].v[2] = door.originQ[2] + door.dirQ[2] * off;
+                if ((door.kind == 2 || door.kind == 3) && moverDbgFrames % 60 == 0 && getenv("BSPVIEW_DEBUGMOVERS"))
+                    printf("%s *%d amount %.3f (travel %.0f)\n", door.kind == 2 ? "bob" : "train",
+                           door.modelIdx, door.amount, door.travel);
+                if (door.kind != 3) {
+                    modelOffsetQ[door.modelIdx].v[0] = door.originQ[0] + door.dirQ[0] * off;
+                    modelOffsetQ[door.modelIdx].v[1] = door.originQ[1] + door.dirQ[1] * off;
+                    modelOffsetQ[door.modelIdx].v[2] = door.originQ[2] + door.dirQ[2] * off;
+                }
             }
             moverDbgFrames++;
         }

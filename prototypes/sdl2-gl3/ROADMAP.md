@@ -100,8 +100,10 @@
 - [x] **OA-compat Stufe 1b-iii-a**: func_plat (auto-cycle ping-pong,
   height/lip semantics from g_mover.c) and func_bobbing (sine motion,
   spawnflag axis, speed = period) animated in the viewer.
-- [ ] **OA-compat Stufe 1b-iii-b**: func_train target paths, then wave
-  gameplay on OA geometry (entities as actual pickups/spawn logic).
+- [x] **OA-compat Stufe 1b-iii-b**: func_train target-path animation
+  (ping-pong along path_corner chains, collision follows the train).
+- [ ] **OA-compat Stufe 1b-iv**: wave gameplay on OA geometry (entities
+  as actual pickups/spawn logic in a playable mode).
   MD3 models (Stufe 2) and IOQ3 savegame/demo formats stay out of scope.
 
 ---
