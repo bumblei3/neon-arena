@@ -77,7 +77,9 @@
   loadouts in the framed panel; ESC/Return/Space back).
 - [x] **Phase 4a — Persistent quad VAO**: drawQuad/drawSceneQuad reuse
   VAOQuad/VBOQuad (streaming upload, no per-call gen/delete).
-- [ ] **Phase 4b — Soak + ASan runs** beyond the existing CI sanitizer pass.
+- [x] **Phase 4b — Soak + ASan runs**: 174s scripted ghost-mode soak
+  (RSS flat ~175 MB over 10 death/restart cycles, no crash); ASan/UBSan
+  suite clean locally (648 PASS, 0 findings) beyond the CI sanitizer pass.
 - [x] **Phase 5a — Linux tarball**: scripts/package-linux.sh (clean
   out-of-source build + smoke gate) and CI artifact upload.
 - [ ] **Phase 5b — AppImage / Windows installer**.
