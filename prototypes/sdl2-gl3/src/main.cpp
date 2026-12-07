@@ -141,6 +141,7 @@ int main(int argc, char* argv[]) {
         printf("  G scan   H EMP   N/I nuke   J cloak   SPACE next wave   ESC pause\n\n");
     } else {
         printf("\n=== NEON ARENA - OpenGL Prototype ===\n");
+        fflush(stdout); // startup log must survive a later kill (CI smoke)
         printf("Controls:\n");
         printf("  WASD - Move\n");
         printf("  Mouse - Look around\n");
