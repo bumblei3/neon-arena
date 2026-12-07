@@ -186,33 +186,33 @@ void mockLoad(MockGame& g, const std::string& path) {
     FILE* f = fopen(path.c_str(), "rb");
     assert(f);
     char magic[10] = {0};
-    fread(magic, 9, 1, f);
+    assert(fread(magic, 9, 1, f) == 1);
     int ver = 0;
-    fread(&ver, sizeof(int), 1, f);
+    assert(fread(&ver, sizeof(int), 1, f) == 1);
     assert(ver == 1);
-    fread(&g.wave, sizeof(int), 1, f);
-    fread(&g.score, sizeof(int), 1, f);
-    fread(&g.highScore, sizeof(int), 1, f);
-    fread(&g.kills, sizeof(int), 1, f);
-    fread(&g.gameTime, sizeof(float), 1, f);
-    fread(&g.gameOver, sizeof(bool), 1, f);
-    fread(&g.waveComplete, sizeof(bool), 1, f);
-    fread(&g.waveBreak, sizeof(float), 1, f);
-    fread(&g.scoreMultiplier, sizeof(int), 1, f);
-    fread(&g.killStreak, sizeof(int), 1, f);
-    fread(&g.hitFeedbackTimer, sizeof(float), 1, f);
-    fread(&g.waveAnnounceTimer, sizeof(float), 1, f);
+    assert(fread(&g.wave, sizeof(int), 1, f) == 1);
+    assert(fread(&g.score, sizeof(int), 1, f) == 1);
+    assert(fread(&g.highScore, sizeof(int), 1, f) == 1);
+    assert(fread(&g.kills, sizeof(int), 1, f) == 1);
+    assert(fread(&g.gameTime, sizeof(float), 1, f) == 1);
+    assert(fread(&g.gameOver, sizeof(bool), 1, f) == 1);
+    assert(fread(&g.waveComplete, sizeof(bool), 1, f) == 1);
+    assert(fread(&g.waveBreak, sizeof(float), 1, f) == 1);
+    assert(fread(&g.scoreMultiplier, sizeof(int), 1, f) == 1);
+    assert(fread(&g.killStreak, sizeof(int), 1, f) == 1);
+    assert(fread(&g.hitFeedbackTimer, sizeof(float), 1, f) == 1);
+    assert(fread(&g.waveAnnounceTimer, sizeof(float), 1, f) == 1);
 
     size_t bc = 0;
-    fread(&bc, sizeof(size_t), 1, f);
+    assert(fread(&bc, sizeof(size_t), 1, f) == 1);
     g.bots.resize(bc);
     for (auto& b : g.bots) {
-        fread(&b.pos, sizeof(float), 3, f);
-        fread(&b.health, sizeof(float), 1, f);
-        fread(&b.alive, sizeof(bool), 1, f);
-        fread(&b.botType, sizeof(int), 1, f);
-        fread(&b.moveSpeed, sizeof(float), 1, f);
-        fread(&b.splitters, sizeof(int), 1, f);
+        assert(fread(&b.pos, sizeof(float), 3, f) == 3);
+        assert(fread(&b.health, sizeof(float), 1, f) == 1);
+        assert(fread(&b.alive, sizeof(bool), 1, f) == 1);
+        assert(fread(&b.botType, sizeof(int), 1, f) == 1);
+        assert(fread(&b.moveSpeed, sizeof(float), 1, f) == 1);
+        assert(fread(&b.splitters, sizeof(int), 1, f) == 1);
     }
 
     fclose(f);

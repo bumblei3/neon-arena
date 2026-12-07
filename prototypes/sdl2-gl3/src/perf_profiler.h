@@ -88,7 +88,7 @@ private:
     static int frameCount;
     static int writeIndex;
     static uint32_t currentFrameIndex;
-    static float sectionStart[8];
+    static long long sectionStart[8];
     static uint32_t sectionActive;
     static char sectionNames[8][32];
     static int sectionCount;

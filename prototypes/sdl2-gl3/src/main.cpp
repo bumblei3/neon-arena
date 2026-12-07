@@ -6,6 +6,7 @@
 #include "game.h"
 #include "audio_manager.h"
 #include "music_generator.h"
+#include "perf_profiler.h"
 
 // Global music generator
 MusicGenerator* g_music = nullptr;
@@ -153,6 +154,10 @@ int main(int argc, char* argv[]) {
 
     // Main loop
     game.run();
+
+    // Frame-time report from the profiler wired into the game loop.
+    PerfProfiler::printReport();
+    fflush(stdout);
 
     // Cleanup
     music.stop();

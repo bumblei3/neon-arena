@@ -11,7 +11,7 @@ PerfProfiler::FrameMetrics PerfProfiler::frames[MAX_FRAMES];
 int PerfProfiler::frameCount = 0;
 int PerfProfiler::writeIndex = 0;
 uint32_t PerfProfiler::currentFrameIndex = 0;
-float PerfProfiler::sectionStart[8] = {0};
+long long PerfProfiler::sectionStart[8] = {0};
 uint32_t PerfProfiler::sectionActive = 0;
 char PerfProfiler::sectionNames[8][32] = {{0}};
 int PerfProfiler::sectionCount = 0;
@@ -79,7 +79,15 @@ void PerfProfiler::endFrame() {
     if (!frameInProgress) return; // No matching beginFrame
     
     int idx = frameCount;
-    
+
+    // Auto-close sections left open by early returns (menu/pause/game-over
+    // branches in Game::render call endFrame without endSection).
+    for (int i = 0; i < sectionCount; i++) {
+        if (sectionActive & (1 << i)) {
+            endSection(sectionNames[i]);
+        }
+    }
+
     // Calculate total
     frames[idx].totalMs = frames[idx].gameLogicMs + frames[idx].renderMs + 
                           frames[idx].gpuWaitMs + frames[idx].presentMs;
@@ -92,14 +100,18 @@ void PerfProfiler::endFrame() {
 }
 
 void PerfProfiler::beginSection(const char* name) {
-    if (!recording || sectionCount >= 8) return;
-    
-    int idx = sectionCount;
+    if (!recording) return;
+
+    int idx = -1;
+    for (int i = 0; i < 8; i++) {
+        if (!(sectionActive & (1 << i))) { idx = i; break; }
+    }
+    if (idx < 0) return;
     strncpy(sectionNames[idx], name, 31);
     sectionNames[idx][31] = 0;
-    sectionStart[idx] = (float)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    sectionStart[idx] = (long long)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
     sectionActive |= (1 << idx);
-    sectionCount++;
+    if (idx + 1 > sectionCount) sectionCount = idx + 1;
 }
 
 void PerfProfiler::endSection(const char* name) {
@@ -107,7 +119,8 @@ void PerfProfiler::endSection(const char* name) {
     
     for (int i = 0; i < sectionCount; i++) {
         if (strcmp(sectionNames[i], name) == 0) {
-            float elapsed = 0; // In real impl: SDL_GetTicks() - sectionStart[i]
+            long long now = (long long)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+            float elapsed = (float)(now - sectionStart[i]) / 1000.0f;
             
             // Add to current frame
             if (frameCount < MAX_FRAMES) {
@@ -150,7 +163,7 @@ PerfProfiler::Summary PerfProfiler::computeSummary() {
     }
     
     s.avgFrameMs = totalFrameMs / frameCount;
-    s.avgFps = 1000.0f / s.avgFrameMs;
+    s.avgFps = (s.avgFrameMs > 0.0f) ? 1000.0f / s.avgFrameMs : 0.0f;
     s.minFps = minFps;
     s.maxFps = maxFps;
     s.totalFrames = frameCount;

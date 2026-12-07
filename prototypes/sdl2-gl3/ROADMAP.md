@@ -42,7 +42,7 @@
 | Balancing | balancing.cpp/h | ⚠️ Standalone | Playtest sim, not live-tuned |
 | Achievements | achievements.cpp/h | ✅ Active | 25 achievements, hook into kills/waves/combat |
 | MapValidator | map_validator.cpp/h | ⚠️ Standalone | CLI tool, not integrated |
-| PerfProfiler | perf_profiler.cpp/h | ⚠️ Not linked | Frame analysis, not in game loop |
+| PerfProfiler | perf_profiler.cpp/h | ✅ Active | Per-frame recording in the game loop, summary printed on exit |
 | ReplayRecorder | replay_recorder.cpp/h | ⚠️ Not linked | Input recording, not in game |
 | Texture | texture.cpp/h | ✅ Active | stb_image loading |
 | Shader | shader.cpp/h | ✅ Active | GL shader compilation |
