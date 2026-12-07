@@ -1017,7 +1017,6 @@ int main(int argc, char* argv[]) {
     // Unit cube for entity markers (pos+normal, 36 non-indexed verts)
     GLuint cubeVAO = 0, cubeVBO = 0;
     GLuint tracerVAO = 0, tracerVBO = 0;
-    float tracerVerts[12] = {};
     {
         struct CV { float p[3]; float n[3]; };
         const float kCorners[6][4][3] = {
@@ -1056,7 +1055,7 @@ int main(int argc, char* argv[]) {
         glGenBuffers(1, &tracerVBO);
         glBindVertexArray(tracerVAO);
         glBindBuffer(GL_ARRAY_BUFFER, tracerVBO);
-        glBufferData(GL_ARRAY_BUFFER, sizeof(tracerVerts), tracerVerts, GL_DYNAMIC_DRAW);
+        glBufferData(GL_ARRAY_BUFFER, 16 * 12 * sizeof(float), nullptr, GL_DYNAMIC_DRAW);
         glEnableVertexAttribArray(0);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
         glEnableVertexAttribArray(1);
@@ -1160,6 +1159,8 @@ int main(int argc, char* argv[]) {
         float posQ[3] = {0, 0, 0};
         float hp = 40.0f, speed = 170.0f, attackCd = 0.0f, flash = 0.0f;
         bool alive = true;
+        int type = 1; // 0 melee rusher, 1 shooter, 2 tank
+        float scaleMul = 1.0f;
         float stuckTimer = 0.0f;
         float stuckPos[3] = {0, 0, 0};
         float detourTimer = 0.0f;
@@ -1172,8 +1173,8 @@ int main(int argc, char* argv[]) {
     std::vector<BotSim> bots;
     int waveNum = 1;
     float fireCooldown = 0.0f;
-    BVec3 tracerFrom{0, 0, 0}, tracerTo{0, 0, 0};
-    float tracerTimer = 0.0f;
+    struct Tracer { float from[3]; float to[3]; float timer; };
+    std::vector<Tracer> tracers;
     int moverDbgFrames = 0;
     float feetQ[3] = {spawnOrgQ[0], spawnOrgQ[1], spawnOrgQ[2]};
     float velY = 0.0f;
@@ -1250,7 +1251,11 @@ int main(int argc, char* argv[]) {
             BotSim b;
             b.posQ[0] = p[0]; b.posQ[1] = p[1]; b.posQ[2] = p[2];
             for (int a = 0; a < 3; a++) b.stuckPos[a] = b.posQ[a];
-            b.hp = hp; b.speed = spd;
+            b.type = (i + waveNum) % 3;
+            b.hp = hp;
+            b.speed = spd;
+            if (b.type == 0) { b.hp *= 0.7f; b.speed *= 1.25f; }       // melee rusher
+            else if (b.type == 2) { b.hp *= 2.2f; b.speed *= 0.65f; b.scaleMul = 1.45f; } // tank
             bots.push_back(b);
         }
         printf("wave %d: %zu bots spawned\n", waveNum, bots.size());
@@ -1281,19 +1286,13 @@ int main(int argc, char* argv[]) {
             float pz = eyeQ[2] + dirQ[2] * t - (bots[i].posQ[2] + 28.0f);
             if (px * px + py * py + pz * pz < 28.0f * 28.0f) { bestT = t; hitBot = i; }
         }
-        tracerFrom = camPos;
-        tracerTo = {eyeQ[0] + dirQ[0] * bestT, eyeQ[2] + dirQ[2] * bestT, -(eyeQ[1] + dirQ[1] * bestT)};
-        tracerVerts[0] = tracerFrom.x; tracerVerts[1] = tracerFrom.y; tracerVerts[2] = tracerFrom.z;
-        tracerVerts[3] = 0; tracerVerts[4] = 1; tracerVerts[5] = 0;
-        tracerVerts[6] = tracerTo.x; tracerVerts[7] = tracerTo.y; tracerVerts[8] = tracerTo.z;
-        tracerVerts[9] = 0; tracerVerts[10] = 1; tracerVerts[11] = 0;
-        glBindBuffer(GL_ARRAY_BUFFER, tracerVBO);
-        glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(tracerVerts), tracerVerts);
-        tracerTimer = 0.08f;
+        BVec3 endPt{eyeQ[0] + dirQ[0] * bestT, eyeQ[2] + dirQ[2] * bestT, -(eyeQ[1] + dirQ[1] * bestT)};
+        tracers.push_back({{camPos.x, camPos.y, camPos.z}, {endPt.x, endPt.y, endPt.z}, 0.08f});
+        if (tracers.size() > 16) tracers.erase(tracers.begin());
         if (hitBot >= 0) {
             bots[hitBot].hp -= 50.0f;
             bots[hitBot].flash = 0.15f;
-            printf("hit bot %d (hp %.0f)\n", hitBot, bots[hitBot].hp);
+            printf("hit bot %d type%d (hp %.0f)\n", hitBot, bots[hitBot].type, bots[hitBot].hp);
             if (bots[hitBot].hp <= 0) { bots[hitBot].alive = false; printf("bot %d down\n", hitBot); }
         }
     };
@@ -1515,7 +1514,10 @@ int main(int argc, char* argv[]) {
             }
             // Bots: chase with brush collision, melee/ranged damage.
             fireCooldown = fmaxf(0.0f, fireCooldown - dt);
-            tracerTimer = fmaxf(0.0f, tracerTimer - dt);
+            for (size_t ti = tracers.size(); ti-- > 0;) {
+                tracers[ti].timer -= dt;
+                if (tracers[ti].timer <= 0.0f) tracers.erase(tracers.begin() + (long)ti);
+            }
             for (auto& bot : bots) {
                 if (!bot.alive) continue;
                 if (bot.flash > 0.0f) bot.flash -= dt;
@@ -1616,16 +1618,21 @@ int main(int argc, char* argv[]) {
                 float dist3 = sqrtf(dx * dx + dy * dy + dzBot * dzBot);
                 if (dist2d < 48.0f && bot.attackCd <= 0.0f) {
                     bot.attackCd = 1.0f;
-                    playerHealth -= 10.0f;
-                    printf("bot melee hit you -10hp (hp %.0f)\n", playerHealth);
-                } else if (dist3 < 700.0f && bot.attackCd <= 0.0f && dist3 > 0.001f) {
+                    float mdmg = bot.type == 2 ? 20.0f : 10.0f;
+                    playerHealth -= mdmg;
+                    printf("bot melee hit you -%.0fhp (hp %.0f)\n", mdmg, playerHealth);
+                } else if (bot.type != 0 && dist3 < 700.0f && bot.attackCd <= 0.0f && dist3 > 0.001f) {
                     float dirv[3] = {dx / dist3, dy / dist3, dzBot / dist3};
                     float tHit = rayVsBrushes(bot.posQ[0], bot.posQ[1], bot.posQ[2] + 40.0f,
                                               dirv[0], dirv[1], dirv[2], dist3);
                     if (tHit < 0) {
                         bot.attackCd = 1.5f;
-                        playerHealth -= 8.0f;
-                        printf("bot shot you -8hp (hp %.0f)\n", playerHealth);
+                        float rdmg = bot.type == 2 ? 14.0f : 8.0f;
+                        playerHealth -= rdmg;
+                        tracers.push_back({{bot.posQ[0], bot.posQ[2] + 40.0f, -bot.posQ[1]},
+                                           {pq[0], pq[2], -pq[1]}, 0.08f});
+                        if (tracers.size() > 16) tracers.erase(tracers.begin());
+                        printf("bot shot you -%.0fhp (hp %.0f)\n", rdmg, playerHealth);
                     } else {
                         bot.attackCd = 0.3f;
                     }
@@ -1742,29 +1749,69 @@ int main(int argc, char* argv[]) {
             glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, ident.m);
         }
         if (!bots.empty()) {
+            // Primitive humanoid bots: legs swing while moving, torso color
+            // by type (melee orange / shooter red / tank purple), flash on hit.
+            float plyQ[3];
+            if (flyMode) { plyQ[0] = camPos.x; plyQ[1] = -camPos.z; plyQ[2] = camPos.y; }
+            else { plyQ[0] = feetQ[0]; plyQ[1] = feetQ[1]; plyQ[2] = feetQ[2] + 28.0f; }
+            float tNowR = SDL_GetTicks() / 1000.0f;
             glBindVertexArray(cubeVAO);
             glUniform1f(uFlatMixLoc, 1.0f);
-            for (const auto& bot : bots) {
+            for (size_t bi = 0; bi < bots.size(); bi++) {
+                const auto& bot = bots[bi];
                 if (!bot.alive) continue;
-                BVec3 col = bot.flash > 0.0f ? BVec3{1.0f, 0.35f, 0.25f} : BVec3{0.7f, 0.15f, 0.1f};
-                BMat4 mm = matIdentity();
-                mm.m[0] = 30.0f; mm.m[5] = 52.0f; mm.m[10] = 30.0f;
-                mm.m[12] = bot.posQ[0]; mm.m[13] = bot.posQ[2] + 26.0f; mm.m[14] = -bot.posQ[1];
-                glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, mm.m);
-                glUniform3f(uFlatColorLoc, col.x, col.y, col.z);
-                glDrawArrays(GL_TRIANGLES, 0, 36);
+                float yawB = atan2f(plyQ[1] - bot.posQ[1], plyQ[0] - bot.posQ[0]);
+                float ca = cosf(yawB), sa = sinf(yawB);
+                float sm = bot.scaleMul;
+                float swing = sinf(tNowR * 10.0f + (float)bi * 1.7f) * 6.0f;
+                bool flash = bot.flash > 0.0f;
+                BVec3 torsoCol = bot.type == 0 ? BVec3{0.85f, 0.45f, 0.1f}
+                               : bot.type == 2 ? BVec3{0.45f, 0.2f, 0.55f}
+                                               : BVec3{0.7f, 0.15f, 0.1f};
+                if (flash) torsoCol = {1.0f, 0.35f, 0.25f};
+                struct Part { float ox, oy, oz, sx, sy, sz; BVec3 col; };
+                const Part parts[5] = {
+                    { swing, 13,  8, 10, 26, 12, {0.25f, 0.12f, 0.12f}},
+                    {-swing, 13, -8, 10, 26, 12, {0.25f, 0.12f, 0.12f}},
+                    {0, 39, 0, 22, 26, 18, torsoCol},
+                    {0, 56, 0, 16, 16, 16, {0.8f, 0.65f, 0.5f}},
+                    {18, 42, 12, 26, 9, 9, {0.15f, 0.15f, 0.15f}},
+                };
+                for (const auto& pt : parts) {
+                    float ox = pt.ox * sm, oy = pt.oy * sm, oz = pt.oz * sm;
+                    BMat4 mm = matIdentity();
+                    mm.m[0] = ca * pt.sx * sm; mm.m[2] = -sa * pt.sx * sm;
+                    mm.m[5] = pt.sy * sm;
+                    mm.m[8] = sa * pt.sz * sm; mm.m[10] = ca * pt.sz * sm;
+                    mm.m[12] = bot.posQ[0] + ca * ox + sa * oz;
+                    mm.m[13] = bot.posQ[2] + oy;
+                    mm.m[14] = -bot.posQ[1] - sa * ox + ca * oz;
+                    glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, mm.m);
+                    glUniform3f(uFlatColorLoc, pt.col.x, pt.col.y, pt.col.z);
+                    glDrawArrays(GL_TRIANGLES, 0, 36);
+                }
             }
             glUniform1f(uFlatMixLoc, 0.0f);
             BMat4 ident = matIdentity();
             glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, ident.m);
         }
-        if (tracerTimer > 0.0f) {
+        if (!tracers.empty()) {
+            std::vector<float> tv;
+            tv.reserve(tracers.size() * 12);
+            for (const auto& tr : tracers) {
+                tv.push_back(tr.from[0]); tv.push_back(tr.from[1]); tv.push_back(tr.from[2]);
+                tv.push_back(0); tv.push_back(1); tv.push_back(0);
+                tv.push_back(tr.to[0]); tv.push_back(tr.to[1]); tv.push_back(tr.to[2]);
+                tv.push_back(0); tv.push_back(1); tv.push_back(0);
+            }
+            glBindBuffer(GL_ARRAY_BUFFER, tracerVBO);
+            glBufferSubData(GL_ARRAY_BUFFER, 0, tv.size() * sizeof(float), tv.data());
             glBindVertexArray(tracerVAO);
             glUniform1f(uFlatMixLoc, 1.0f);
             glUniform3f(uFlatColorLoc, 1.0f, 0.9f, 0.3f);
             BMat4 ident = matIdentity();
             glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, ident.m);
-            glDrawArrays(GL_LINES, 0, 2);
+            glDrawArrays(GL_LINES, 0, (GLsizei)(tv.size() / 6));
             glUniform1f(uFlatMixLoc, 0.0f);
         }
         SDL_GL_SwapWindow(win);

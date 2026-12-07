@@ -120,8 +120,9 @@
 - [x] **OA-compat Stufe 1b-iv-c-ii**: leaf-graph pathfinding for bots
   (Dijkstra over non-solid BSP leaves, center-following with
   detour/respawn fallback when a path segment wedges).
-- [ ] **OA-compat Stufe 1b-iv-c-iii**: proper bot models (MD3 or richer
-  primitives) and bot weapon variety.
+- [x] **OA-compat Stufe 1b-iv-c-iii**: primitive humanoid bot models
+  (legs/torso/head/gun with walk swing, flash on hit) and bot types
+  (melee rusher / shooter / tank) with distinct stats and tracers.
   MD3 models (Stufe 2) and IOQ3 savegame/demo formats stay out of scope.
 
 ---
