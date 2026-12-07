@@ -71,6 +71,11 @@
 - [ ] **Phase 3 — UX consistency**: pause/options/game-over panels, help/credits.
 - [ ] **Phase 4 — Stability/perf**: persistent quad VAO, soak + ASan runs.
 - [ ] **Phase 5 — Packaging**: clean out-of-source build, Linux tarball/AppImage.
+- [x] **OA-compat Stufe 0a**: neon-bsp-info tool reads OA pk3 archives and
+  BSP38/BSP46 maps (lumps, entity classnames, shader names, world bounds).
+- [ ] **OA-compat Stufe 0b/1**: render the BSP scene in the prototype
+  (textures/lightmaps), then playable collision + entities on OA maps.
+  MD3 models (Stufe 2) and IOQ3 savegame/demo formats stay out of scope.
 
 ---
 

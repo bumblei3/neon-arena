@@ -45,6 +45,7 @@ jobs:
             xvfb \
             libglew-dev \
             libsdl2-dev \
+            zlib1g-dev \
             libsdl2-mixer-dev && break
           echo "::warning::apt attempt $i failed, retrying"
           sleep $((i * 15))
@@ -60,6 +61,11 @@ jobs:
         cd prototypes/sdl2-gl3
         make -j$(nproc)
     
+    - name: Build tools (incl. neon-bsp-info)
+      run: |
+        cmake -S prototypes/sdl2-gl3/tools -B /tmp/proto-tools
+        cmake --build /tmp/proto-tools -j$(nproc)
+
     - name: Headless smoke run (Xvfb + llvmpipe)
       run: |
         cd prototypes/sdl2-gl3

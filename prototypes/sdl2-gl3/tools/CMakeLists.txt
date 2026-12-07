@@ -12,5 +12,8 @@ add_executable(neon-tools
     src/wave_editor.cpp
     src/map_validator.cpp
 )
-
 target_include_directories(neon-tools PRIVATE src)
+
+find_package(ZLIB REQUIRED)
+add_executable(neon-bsp-info src/bsp_info.cpp)
+target_link_libraries(neon-bsp-info PRIVATE ZLIB::ZLIB)
