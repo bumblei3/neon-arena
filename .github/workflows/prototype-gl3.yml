@@ -10,6 +10,8 @@ on:
       - 'prototypes/sdl2-gl3/**'
       - '.github/workflows/prototype-gl3.yml'
 
+permissions: read-all
+
 concurrency:
   group: prototype-gl3-${{ github.ref }}
   cancel-in-progress: true

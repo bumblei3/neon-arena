@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI: Test-Matrix-Chunk 6 (32 Tests) in zwei Chunks 6/7 zu je 16 geteilt — halbiert die Laufzeit des critical-path-Chunks der Matrix.
 - CI: `test-full` läuft wöchentlich (Mo 03:00 UTC) statt täglich — `build-mod.yml` testet bereits bei jedem Push/PR in Chunks.
 - CI: Test-Jobs cachen den openarena-Baum (ioq3ded + Daten, ~9 MB) statt pro Lauf apt — apt läuft nur noch bei Cache-Miss; build-linux installiert kein openarena/xvfb mehr (baut nur QVMs).
+- CI: Token-Rechte auch in prototype-gl3/test-full auf `read-all` eingegrenzt; Release-Assets pollt bis zu 10 min auf die drei Engine-Artefakte (macOS-Queue).
 - CI: Installer/Release-Assets warten auf die Engine-Artefakte statt auf den kompletten Engine-Lauf (macOS-Queue verzögerte sonst den Resolve-Schritt bis zum Failure).
 - CI: build-installer und release-assets beziehen die baseoa-Pakete aus demselben openarena-Baum-Cache statt per apt (apt nur bei Miss).
 - CI: test-full nutzt denselben openarena-Baum-Cache wie die build-mod-Test-Jobs (apt nur bei Miss, Build-Tools separat).
