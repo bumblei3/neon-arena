@@ -132,3 +132,49 @@ jobs:
       run: |
         cd prototypes/sdl2-gl3
         bash tests/run_tests.sh
+
+  # Phase 5b-ii (build half): MSVC build via vcpkg manifest. The tools/
+  # targets are NOT built here — neon-bsp-view uses dirent.h (POSIX only).
+  # Installer packaging on top of this artifact is still open.
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Cache vcpkg installed tree
+      uses: actions/cache@v6
+      with:
+        path: ${{ github.workspace }}/prototypes/sdl2-gl3/build-win/vcpkg_installed
+        key: vcpkg-proto-${{ runner.os }}-v1-${{ hashFiles('prototypes/sdl2-gl3/vcpkg.json') }}
+        restore-keys: |
+          vcpkg-proto-${{ runner.os }}-v1-
+
+    - name: Configure (CMake + vcpkg manifest)
+      run: cmake -S prototypes/sdl2-gl3 -B prototypes/sdl2-gl3/build-win -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+
+    - name: Build
+      run: cmake --build prototypes/sdl2-gl3/build-win --config Release
+
+    - name: Smoke run (--playtest, headless)
+      run: |
+        $text = (& prototypes/sdl2-gl3/build-win/Release/neon-arena.exe --playtest 20) -join "`n"
+        $text -split "`n" | Select-Object -Last 25
+        if ($text -notmatch "PLAYTEST SIMULATION REPORT") { Write-Error "playtest report missing"; exit 1 }
+        if ($text -notmatch "Max Wave Reached:") { Write-Error "max wave missing"; exit 1 }
+        if ($text -notmatch "Boss Kills:") { Write-Error "boss kills line missing"; exit 1 }
+
+    - name: Stage Windows package (exe + runtime DLLs)
+      run: |
+        New-Item -ItemType Directory -Force dist-win | Out-Null
+        Copy-Item prototypes/sdl2-gl3/build-win/Release/neon-arena.exe dist-win/
+        Copy-Item prototypes/sdl2-gl3/build-win/vcpkg_installed/x64-windows/bin/*.dll dist-win/ -ErrorAction SilentlyContinue
+        Get-ChildItem dist-win | Select-Object Name, Length
+
+    - name: Upload Windows prototype
+      uses: actions/upload-artifact@v4
+      with:
+        name: neonarena-prototype-windows
+        path: dist-win
+        if-no-files-found: error
