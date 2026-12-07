@@ -380,7 +380,7 @@ int main(int argc, char* argv[]) {
     BVec3 camPos{0, 0, 0};
     float camYaw = 0.0f; // radians, Q3 angle convention mapped below
     float spawnOrgQ[3] = {0, 0, 0}; // Q3 coords of chosen spawn (feet)
-    struct EntMarker { std::string cn; float org[3]; };
+    struct EntMarker { std::string cn; float org[3]; float respawnTimer = 0.0f; };
     std::vector<EntMarker> entMarkers; // renderable entities (pickups/spawns/flags)
     struct Door {
         int modelIdx = -1;
@@ -1008,6 +1008,9 @@ int main(int argc, char* argv[]) {
     }
     bool flyMode = getenv("BSPVIEW_OVERVIEW") || getenv("BSPVIEW_FLY");
     bool showEntities = !getenv("BSPVIEW_NOENT");
+    float playerHealth = 100.0f, playerArmor = 0.0f;
+    std::string currentWeapon = "none";
+    std::map<std::string, int> ammoCounts;
     int moverDbgFrames = 0;
     float feetQ[3] = {spawnOrgQ[0], spawnOrgQ[1], spawnOrgQ[2]};
     float velY = 0.0f;
@@ -1232,6 +1235,48 @@ int main(int argc, char* argv[]) {
                     modelOffsetQ[door.modelIdx].v[2] = door.originQ[2] + door.dirQ[2] * off;
                 }
             }
+            // Pickups (stage 1b-iv-a): walk/fly over a marker to collect it.
+            // Health/armor pickups are refused at cap (stay in the world),
+            // everything consumed respawns after 30s (marker hidden until then).
+            for (auto& e : entMarkers) {
+                if (e.respawnTimer > 0.0f) { e.respawnTimer -= dt; continue; }
+                float dx = pq[0] - e.org[0], dy = pq[1] - e.org[1], dz = pq[2] - (e.org[2] + 28.0f);
+                if (dx * dx + dy * dy + dz * dz > 56.0f * 56.0f) continue;
+                const std::string& cn = e.cn;
+                char msg[128] = "";
+                bool consumed = true;
+                if (cn.find("item_health_mega") != std::string::npos) {
+                    if (playerHealth >= 200.0f) consumed = false;
+                    else { playerHealth = fminf(200.0f, playerHealth + 100.0f); snprintf(msg, sizeof(msg), "+100hp -> %d", (int)playerHealth); }
+                } else if (cn.find("item_health_small") != std::string::npos) {
+                    if (playerHealth >= 100.0f) consumed = false;
+                    else { playerHealth = fminf(100.0f, playerHealth + 5.0f); snprintf(msg, sizeof(msg), "+5hp -> %d", (int)playerHealth); }
+                } else if (cn.find("item_health") != std::string::npos) {
+                    if (playerHealth >= 100.0f) consumed = false;
+                    else { playerHealth = fminf(100.0f, playerHealth + 25.0f); snprintf(msg, sizeof(msg), "+25hp -> %d", (int)playerHealth); }
+                } else if (cn.find("item_armor_shard") != std::string::npos) {
+                    if (playerArmor >= 100.0f) consumed = false;
+                    else { playerArmor = fminf(100.0f, playerArmor + 5.0f); snprintf(msg, sizeof(msg), "+5armor -> %d", (int)playerArmor); }
+                } else if (cn.find("item_armor_combat") != std::string::npos) {
+                    if (playerArmor >= 100.0f) consumed = false;
+                    else { playerArmor = fminf(100.0f, playerArmor + 50.0f); snprintf(msg, sizeof(msg), "+50armor -> %d", (int)playerArmor); }
+                } else if (cn.find("item_armor_body") != std::string::npos) {
+                    if (playerArmor >= 200.0f) consumed = false;
+                    else { playerArmor = fminf(200.0f, playerArmor + 100.0f); snprintf(msg, sizeof(msg), "+100armor -> %d", (int)playerArmor); }
+                } else if (cn.rfind("weapon_", 0) == 0) {
+                    currentWeapon = cn.substr(7);
+                    snprintf(msg, sizeof(msg), "weapon %s", currentWeapon.c_str());
+                } else if (cn.rfind("ammo_", 0) == 0) {
+                    ammoCounts[cn] += 30;
+                    snprintf(msg, sizeof(msg), "+30 %s (total %d)", cn.c_str(), ammoCounts[cn]);
+                } else {
+                    consumed = false; // spawns/flags are not pickups
+                }
+                if (consumed) {
+                    e.respawnTimer = 30.0f;
+                    printf("pickup %s %s\n", cn.c_str(), msg);
+                }
+            }
             moverDbgFrames++;
         }
 
@@ -1274,6 +1319,7 @@ int main(int argc, char* argv[]) {
                 // Skip the marker for our own spawn (eye sits inside it)
                 if (e.org[0] == spawnOrgQ[0] && e.org[1] == spawnOrgQ[1] && e.org[2] == spawnOrgQ[2])
                     continue;
+                if (e.respawnTimer > 0.0f) continue; // consumed, awaiting respawn
                 const std::string& cn = e.cn;
                 BVec3 col{1, 1, 1};
                 float sx = 28, sy = 22, sz = 28, floatH = 28;

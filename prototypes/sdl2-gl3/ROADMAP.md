@@ -107,8 +107,11 @@
   (ping-pong along path_corner chains, collision follows the train).
 - [x] **OA-compat Stufe 1b-iii-c**: movers carry the player (ground-model
   delta applied per frame in walk mode; velY reset on ground contact).
-- [ ] **OA-compat Stufe 1b-iv**: wave gameplay on OA geometry (entities
-  as actual pickups/spawn logic in a playable mode).
+- [x] **OA-compat Stufe 1b-iv-a**: functional pickups in viewer walk/fly
+  mode (health/armor caps with refusal at cap, weapon/ammo pickup logs,
+  30 s marker respawn).
+- [ ] **OA-compat Stufe 1b-iv-b**: wave gameplay on OA geometry (bots
+  shooting/navigation on BSP collision, spawn logic from DM points).
   MD3 models (Stufe 2) and IOQ3 savegame/demo formats stay out of scope.
 
 ---
