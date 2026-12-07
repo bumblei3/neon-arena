@@ -91,15 +91,26 @@ jobs:
           }
           $log = "$dir\smoke.log"
           $err = "$dir\smoke.err.log"
-          $quitfile = "$dir\quit.txt"
-          Set-Content $quitfile "quit" -Encoding ascii
-          $game = Start-Process "$dir\quake3e.exe" -ArgumentList '+set com_basegame baseoa +set fs_game neonarena +set dedicated 2' -WorkingDirectory $dir -PassThru -RedirectStandardInput $quitfile -RedirectStandardOutput $log -RedirectStandardError $err
-          $exited = $game.WaitForExit(45000)
-          if (-not $exited) { $game.Kill(); $game.WaitForExit() }
-          Get-Content $log -Tail 30 -ErrorAction SilentlyContinue
-          if (-not $exited) { throw "quake3e smoke run timed out (stdin quit not processed)" }
-          if ($game.ExitCode -ne 0) { throw "quake3e smoke run exit code $($game.ExitCode)" }
-          Write-Host "quake3e dedicated smoke run exited cleanly"
+          $game = Start-Process "$dir\quake3e.exe" -ArgumentList '+set com_basegame baseoa +set fs_game neonarena +set dedicated 2' -WorkingDirectory $dir -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
+          Start-Sleep -Seconds 20
+          $game.Refresh()
+          if ($game.HasExited) {
+            Get-Content $log -Tail 30 -ErrorAction SilentlyContinue
+            Get-Content $err -Tail 30 -ErrorAction SilentlyContinue
+            throw "quake3e exited early with code $($game.ExitCode) (expected a running dedicated server)"
+          }
+          $marker = $false
+          $candidates = @()
+          if (Test-Path $log) { $candidates += $log }
+          foreach ($hd in (Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Where-Object Name -like 'Quake*')) {
+            $candidates += (Get-ChildItem $hd.FullName -Recurse -Filter *.log -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
+          }
+          foreach ($lf in $candidates) {
+            if (Select-String -Path $lf -Pattern 'Opening IP socket' -Quiet -ErrorAction SilentlyContinue) { $marker = $true; Write-Host "dedicated init marker found in $lf"; break }
+          }
+          $game.Kill()
+          $game.WaitForExit()
+          if (-not $marker) { throw "no dedicated init marker (Opening IP socket) in engine logs: $($candidates -join ', ')" }
           Write-Host "installer smoke test passed (silent install + dedicated run)"
 
       - name: Upload Setup.exe
