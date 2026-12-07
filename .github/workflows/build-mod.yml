@@ -46,8 +46,8 @@ jobs:
       - name: Install build dependencies
         run: |
           for i in 1 2 3; do
-            sudo apt-get -o Acquire::Retries=5 update && \
-            sudo apt-get -o Acquire::Retries=5 install -y build-essential bison flex zip xvfb openarena x11-utils && break
+            timeout 240 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
+            timeout 300 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y build-essential bison flex zip xvfb openarena x11-utils && break
             echo "::warning::apt attempt $i failed, retrying"
             sleep $((i * 15))
           done
@@ -145,11 +145,12 @@ jobs:
       - name: Install test dependencies
         run: |
           for i in 1 2 3; do
-            sudo apt-get -o Acquire::Retries=5 update && \
-            sudo apt-get -o Acquire::Retries=5 install -y xvfb openarena x11-utils && break
+            timeout 240 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
+            timeout 300 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y xvfb openarena x11-utils && break
             echo "::warning::apt attempt $i failed, retrying"
             sleep $((i * 15))
           done
+          command -v Xvfb >/dev/null && dpkg -s openarena >/dev/null || { echo "::error::apt install failed after retries"; exit 1; }
 
       - name: verify_catalog (pre-flight)
         run: |

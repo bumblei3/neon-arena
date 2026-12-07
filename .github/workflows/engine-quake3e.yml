@@ -50,8 +50,8 @@ jobs:
         if: matrix.platform == 'linux'
         run: |
           for i in 1 2 3; do
-            sudo apt-get -o Acquire::Retries=5 update && \
-            sudo apt-get -o Acquire::Retries=5 install -y build-essential libsdl2-dev libwayland-dev zip unzip libcurl4-openssl-dev libvulkan-dev glslang-tools && break
+            timeout 240 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
+            timeout 300 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y build-essential libsdl2-dev libwayland-dev zip unzip libcurl4-openssl-dev libvulkan-dev glslang-tools && break
             echo "::warning::apt attempt $i failed, retrying"
             sleep $((i * 15))
           done
@@ -60,8 +60,8 @@ jobs:
         if: matrix.platform == 'windows'
         run: |
           for i in 1 2 3; do
-            sudo apt-get -o Acquire::Retries=5 update && \
-            sudo apt-get -o Acquire::Retries=5 install -y gcc-mingw-w64-x86-64 zip && break
+            timeout 240 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
+            timeout 300 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y gcc-mingw-w64-x86-64 zip && break
             echo "::warning::apt attempt $i failed, retrying"
             sleep $((i * 15))
           done
