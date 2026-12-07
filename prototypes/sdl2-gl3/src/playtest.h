@@ -9,6 +9,7 @@ public:
         int totalKills;
         float totalDamageDealt;
         float totalDamageTaken;
+        float plasmaDamageDealt;  // subset of totalDamageDealt from plasma fire
         float gameTimeSeconds;
         int railgunLevel;
         int lightningLevel;
@@ -18,7 +19,7 @@ public:
         int upgradePointsSpent;
         int deaths;
         int revives;
-        bool bossKills[10];  // Boss kills per 5-wave interval
+        int bossKills[10];  // Boss kills per 5-wave interval
         float avgBotAliveTime;
         float dpsEfficiency;  // damage dealt / damage possible
     };

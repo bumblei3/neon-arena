@@ -7,6 +7,9 @@
 #include <vector>
 
 PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int startWave) {
+    // Fixed seed: --playtest numbers must be reproducible run-to-run so
+    // balance passes can attribute changes to the knob they turned.
+    std::srand(12345);
     SimulationResult result = {};
     result.maxWaveReached = startWave - 1;
     result.healthLevel = 1;
@@ -29,6 +32,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     // Weapon stats from DB
     auto* railgun = db.getWeapon("Railgun");
     auto* lightning = db.getWeapon("Lightning Gun");
+    auto* plasma = db.getWeapon("Plasma Rifle");
     
     // Bot stats
     auto* meleeBot = db.getBot("Melee");
@@ -38,8 +42,22 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     auto* bossBot = db.getBot("Boss");
     
     int totalBotDeathTime = 0;
-    int totalBotCount = 0;
+    int totalBotKillCount = 0;
     
+    // Single kill path for railgun/lightning/plasma so kill accounting
+    // (alive-time, boss intervals) cannot drift between weapons.
+    auto killBot = [&](SimBot& b) {
+        b.alive = false;
+        b.deathTime = gameTime;
+        kills++;
+        totalBotDeathTime += (int)(gameTime - b.spawnTime);
+        totalBotKillCount++;
+        if (b.type == 4) {
+            int idx = (wave - 1) / 5;
+            if (idx >= 0 && idx < 10) result.bossKills[idx]++;
+        }
+    };
+
     while (wave <= numWaves && result.deaths < 3) {
         auto waveCfg = db.getWave(wave);
         int botsToSpawn = waveCfg.botCount;
@@ -100,7 +118,6 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             }
             
             bots.push_back(bot);
-            totalBotCount++;
         }
         
         // Simulate wave
@@ -171,17 +188,12 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     target->health -= dmg;
                     totalDamageDealt += dmg;
                     player.railgunCooldown = 1.0f / railgun->fireRate;
-                    if (target->health <= 0) {
-                        target->alive = false;
-                        target->deathTime = gameTime;
-                        kills++;
-                        totalBotDeathTime += (int)(gameTime - target->spawnTime);
-                    }
+                    if (target->health <= 0) killBot(*target);
                 }
                 
                 // Fire lightning
                 player.lightningCooldown -= dt;
-                if (player.lightningCooldown <= 0.0f && target && nearestDist < 15.0f) {
+                if (player.lightningCooldown <= 0.0f && target && target->alive && nearestDist < 15.0f) {
                     float dmg = lightning->damage * (1.0f + 0.12f * (result.lightningLevel - 1));
                     // Chain to nearby bots
                     int chains = 3;
@@ -190,9 +202,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                         current->health -= dmg * (1.0f - c * 0.2f);
                         totalDamageDealt += dmg * (1.0f - c * 0.2f);
                         if (current->health <= 0 && current->alive) {
-                            current->alive = false;
-                            current->deathTime = gameTime;
-                            kills++;
+                            killBot(*current);
                         }
                         // Find next nearest
                         SimBot* next = nullptr;
@@ -209,6 +219,17 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                         current = next;
                     }
                     player.lightningCooldown = 1.0f / lightning->fireRate;
+                }
+
+                // Fire plasma (projectile at nearest bot; no splash in the real game)
+                player.plasmaCooldown -= dt;
+                if (player.plasmaCooldown <= 0.0f && target && target->alive && nearestDist < 50.0f) {
+                    float dmg = plasma->damage * (1.0f + plasma->upgradeMult * (result.plasmaLevel - 1));
+                    target->health -= dmg;
+                    totalDamageDealt += dmg;
+                    result.plasmaDamageDealt += dmg;
+                    player.plasmaCooldown = 1.0f / plasma->fireRate;
+                    if (target->health <= 0) killBot(*target);
                 }
             }
             
@@ -275,8 +296,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     result.healthLevel = result.healthLevel;
     result.upgradePointsEarned = result.upgradePointsEarned;
     result.upgradePointsSpent = result.upgradePointsSpent;
-    if (totalBotCount > 0) {
-        result.avgBotAliveTime = (float)totalBotDeathTime / totalBotCount;
+    if (totalBotKillCount > 0) {
+        result.avgBotAliveTime = (float)totalBotDeathTime / totalBotKillCount;
     }
     float totalDamagePossible = totalDamageDealt + result.totalDamageTaken;
     result.dpsEfficiency = totalDamagePossible > 0 ? totalDamageDealt / totalDamagePossible : 0;
@@ -295,8 +316,16 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
     printf("Game Time:           %.1f seconds (%.1f min)\n", r.gameTimeSeconds, r.gameTimeSeconds / 60.0f);
     printf("Damage Dealt:        %.0f\n", r.totalDamageDealt);
     printf("Damage Taken:        %.0f\n", r.totalDamageTaken);
+    printf("Plasma Damage:       %.0f\n", r.plasmaDamageDealt);
     printf("DPS Efficiency:      %.1f%%\n", r.dpsEfficiency * 100.0f);
     printf("Avg Bot Alive Time:  %.2f seconds\n", r.avgBotAliveTime);
+    int bossKills = 0;
+    for (int i = 0; i < 10; i++) bossKills += r.bossKills[i];
+    printf("Boss Kills:          %d", bossKills);
+    for (int i = 0; i < 10; i++) {
+        if (r.bossKills[i] > 0) printf(" [waves %d-%d: %d]", i * 5 + 1, i * 5 + 5, r.bossKills[i]);
+    }
+    printf("\n");
     printf("\n");
     printf("Final Levels:        Railgun=%d, Lightning=%d, Plasma=%d\n",
            r.railgunLevel, r.lightningLevel, r.plasmaLevel);

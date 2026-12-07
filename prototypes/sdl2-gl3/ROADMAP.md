@@ -1,6 +1,6 @@
 # NeonArena SDL2-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-07 (CI now also smoke-runs the binary headless via Xvfb/llvmpipe)
+> **Last updated:** 2026-12-07 (CI smoke-runs headless via Xvfb/llvmpipe; playtest sim fidelity: plasma fires, bossKills counted, fixed seed)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -76,9 +76,16 @@
   (computeSpatial pan/attenuation, unit-tested against the real manager);
   duplicate railgun shoot sound removed.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
-  (Sim fixed 2026-12-07: revive works, player kites and buys health
-  upgrades like the real menu; sim death wall at wave ~17 — still
-  sim-only evidence, real tuning needs human playtest data.)
+  (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
+  health upgrades like the real menu; plasma now actually fires in the
+  sim — it was leveled but unused, 43% of sim damage at a wave-20 clear,
+  perfect-aim so it overstates the real projectile; bossKills counted
+  per 5-wave interval; avgBotAliveTime now over kills from all weapons,
+  not railgun-kills/all-spawns; fixed srand seed for reproducibility;
+  no more damage dealt to railgun-killed corpses. New baseline:
+  --playtest 20 clears wave 20 (184 kills, 1 death), death wall just
+  past wave 20 — still sim-only evidence, real tuning needs human
+  playtest data.)
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
 - [x] **Phase 3b — Help/credits screen** in the menu (controls for both
   loadouts in the framed panel; ESC/Return/Space back).

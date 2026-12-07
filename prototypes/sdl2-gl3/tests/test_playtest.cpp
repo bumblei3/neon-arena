@@ -131,6 +131,28 @@ void testPlaytestSimulation() {
     TEST("sim_no_nonsense_deaths", result.deaths <= 3);
     TEST("sim_upgrade_levels", result.railgunLevel >= 1 && result.plasmaLevel >= 1 && result.lightningLevel >= 1);
 
+    // Plasma used to be leveled but never fired in the sim (dead
+    // plasmaCooldown field); its damage must now be a positive,
+    // proper subset of total damage dealt.
+    TEST("sim_plasma_fires", result.plasmaDamageDealt > 0.0f &&
+         result.plasmaDamageDealt < result.totalDamageDealt);
+
+    // bossKills[] was never written before; a run clearing boss waves
+    // (5/10/15...) must report at least one boss kill.
+    int bossKillSum = 0;
+    for (int i = 0; i < 10; i++) bossKillSum += result.bossKills[i];
+    TEST("sim_boss_kills_tracked", bossKillSum >= 1);
+
+    // Avg bot alive time: kills happen inside the 120s wave cap.
+    TEST("sim_avg_alive_time_sane", result.avgBotAliveTime > 0.0f && result.avgBotAliveTime <= 120.0f);
+
+    // Fixed seed: identical reruns must reproduce identical results.
+    auto resultAgain = PlaytestSimulator::run(20);
+    TEST("sim_deterministic", resultAgain.maxWaveReached == result.maxWaveReached &&
+         resultAgain.totalKills == result.totalKills &&
+         resultAgain.totalDamageDealt >= result.totalDamageDealt - 0.001f &&
+         resultAgain.totalDamageDealt <= result.totalDamageDealt + 0.001f);
+
     // Regression: revives were unreachable before (inner loop exited on
     // death), so waves after the first death completed instantly with no
     // kills/time and 20w/50w reports were identical. Invariant now:
