@@ -2,7 +2,7 @@ name: build-installer
 
 on:
   workflow_run:
-    workflows: ["engine-quake3e"]
+    workflows: ["build-mod"]
     types:
       - completed
   workflow_dispatch:
@@ -17,20 +17,48 @@ concurrency:
 jobs:
   build-installer:
     runs-on: ubuntu-latest
-    if: github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch'
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && !startsWith(github.event.workflow_run.head_branch, 'v')) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           submodules: recursive
 
+      - name: Resolve build-mod and engine runs
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -e
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            SHA="$RUN_SHA"
+            MOD_ID="$RUN_ID"
+          else
+            SHA="$GITHUB_SHA"
+            MOD_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-mod.yml/runs?head_sha=$SHA&status=success&per_page=10" --jq '.workflow_runs[0].id // empty')
+          fi
+          [ -n "$MOD_ID" ] || { echo "no successful build-mod run for $SHA (needs its neonarena-mod artifact)"; exit 1; }
+          ENG_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/engine-quake3e.yml/runs?head_sha=$SHA&status=success&per_page=10" --jq '.workflow_runs[0].id // empty')
+          [ -n "$ENG_ID" ] || { echo "no successful engine-quake3e run for $SHA"; exit 1; }
+          echo "mod_id=$MOD_ID" >> "$GITHUB_OUTPUT"
+          echo "engine_id=$ENG_ID" >> "$GITHUB_OUTPUT"
+          echo "build-mod run: $MOD_ID  engine run: $ENG_ID  sha: $SHA"
+
       - name: Download Engine Artifacts
-        uses: actions/download-artifact@v7
-        with:
-          name: neonarena-engine-windows
-          path: engine-zip
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ github.event.workflow_run.id || github.run_id }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh run download "${{ steps.resolve.outputs.engine_id }}" -n neonarena-engine-windows -D engine-zip
+
+      - name: Download fresh pk3s from build-mod
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh run download "${{ steps.resolve.outputs.mod_id }}" -n neonarena-mod -D pk3-in
+          find pk3-in -type f | sort
 
       - name: Extract Engine
         run: |
@@ -82,10 +110,18 @@ jobs:
       - name: Assemble portable package
         run: |
           set -e
-          test -f dist/neonarena.pk3 && test -f dist/neonarena-qvm.pk3 && test -f dist/neon-look.pk3
+          # Fresh pk3s from this commit's build-mod package artifact — never
+          # the committed dist/ copies (stale since v0.82).
+          mkdir -p pk3-fresh
+          for f in neonarena.pk3 neonarena-qvm.pk3; do
+            p=$(find pk3-in -name "$f" | head -1)
+            [ -n "$p" ] || { echo "$f missing in neonarena-mod artifact"; exit 1; }
+            cp "$p" pk3-fresh/
+          done
+          (cd assets && zip -rq ../pk3-fresh/neon-look.pk3 scripts textures gfx env sound autoexec.cfg neon-look.cfg)
           # fs_game=neonarena loads pk3s from neonarena\ next to the exe
           mkdir -p installer/engine/neonarena
-          cp dist/neonarena.pk3 dist/neonarena-qvm.pk3 dist/neon-look.pk3 installer/engine/neonarena/
+          cp pk3-fresh/neonarena.pk3 pk3-fresh/neonarena-qvm.pk3 pk3-fresh/neon-look.pk3 installer/engine/neonarena/
           cp installer/neonarena.bat installer/engine/
           cp README.md installer/engine/README.txt
 
@@ -125,5 +161,6 @@ jobs:
           path: NeonArena-${{ steps.ver.outputs.version }}-portable.zip
 
       # Release attachment (portable zip + Setup.exe + engine archives) is
-      # handled by release-assets.yml after build-mod publishes a tag release.
-      # This workflow is the main-branch smoke chain for the packaging.
+      # handled by release-assets.yml after build-mod publishes a tag release
+      # (tag runs are excluded above). This workflow is the main-branch smoke
+      # chain and packs the fresh pk3s from the triggering build-mod run.

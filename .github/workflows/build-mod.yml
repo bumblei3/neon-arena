@@ -190,10 +190,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  # Always package (not only on tags): build-installer downloads the
+  # neonarena-mod artifact with fresh pk3s. The release job stays tag-only.
   package:
     needs: test
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
     steps:
       - uses: actions/checkout@v7
         with:
