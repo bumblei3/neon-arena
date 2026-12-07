@@ -27,44 +27,46 @@ void Game::renderMenu() {
     renderer_->endFrame();
     renderer_->beginOverlay();
 
-    // Overlay box (drawn after post-processing)
-    float cx = 0.0f, cy = 0.0f;
-    Vertex box[] = {
-        Vertex(Vec3(cx - 0.38f, cy - 0.42f, 0), Vec3(0, 0, 0.15f)),
-        Vertex(Vec3(cx + 0.38f, cy - 0.42f, 0), Vec3(0, 0, 0.15f)),
-        Vertex(Vec3(cx + 0.38f, cy + 0.32f, 0), Vec3(0, 0, 0.15f)),
-        Vertex(Vec3(cx - 0.38f, cy + 0.32f, 0), Vec3(0, 0, 0.15f)),
+    // Framed panel: neon edge + dark inner quad. Title, items and
+    // controls all live inside it — the old layout floated the title
+    // above the box and let the control lines run off-screen behind it.
+    auto quad = [&](float x0, float y0, float x1, float y1, Vec3 c) {
+        Vertex box[] = {
+            Vertex(Vec3(x0, y0, 0), c), Vertex(Vec3(x1, y0, 0), c),
+            Vertex(Vec3(x1, y1, 0), c), Vertex(Vec3(x0, y1, 0), c),
+        };
+        renderer_->drawQuad(box);
     };
-    renderer_->drawQuad(box);
+    quad(-0.455f, -0.535f, 0.455f, 0.535f, Vec3(0.0f, 0.45f, 0.5f));
+    quad(-0.44f, -0.52f, 0.44f, 0.52f, Vec3(0.01f, 0.02f, 0.06f));
 
-    // Title
-    text_.drawTextCentered("NEON ARENA", 0.42f, 2.0f, Vec3(0.0f, 0.8f, 1.0f));
-    text_.drawTextCentered("WAVE SURVIVAL", 0.335f, 1.0f, Vec3(0.5f, 0.5f, 0.6f));
+    // Title (inside the panel; scale 1.35 keeps it narrower than the box)
+    text_.drawTextCentered("NEON ARENA", 0.33f, 1.35f, Vec3(0.0f, 0.8f, 1.0f));
+    text_.drawTextCentered("WAVE SURVIVAL", 0.245f, 0.8f, Vec3(0.55f, 0.62f, 0.75f));
 
-    // Menu items with selection highlight
+    Vertex divider[] = {
+        Vertex(Vec3(-0.36f, 0.195f, 0), Vec3(0.0f, 0.5f, 0.55f)),
+        Vertex(Vec3(0.36f, 0.195f, 0), Vec3(0.0f, 0.5f, 0.55f)),
+    };
+    renderer_->drawLineLoop(divider, 2, Vec3(0.0f, 0.5f, 0.55f));
+
+    // Menu items with a highlight bar behind the selection
     for (int i = 0; i < (int)menuItems.size(); i++) {
+        float yPos = 0.105f - i * 0.105f; // text baseline
         Vec3 itemColor = (i == menuSelection) ?
-            Vec3(0.0f, 1.0f, 0.8f) : Vec3(0.5f, 0.5f, 0.5f);
+            Vec3(0.0f, 1.0f, 0.8f) : Vec3(0.55f, 0.58f, 0.62f);
 
-        float yPos = 0.14f - i * 0.09f;
-
-        // Selection arrow
         if (i == menuSelection) {
-            Vertex arrow[] = {
-                Vertex(Vec3(-0.33f, yPos - 0.015f, 0), itemColor),
-                Vertex(Vec3(-0.30f, yPos, 0), itemColor),
-                Vertex(Vec3(-0.33f, yPos + 0.015f, 0), itemColor),
-            };
-            renderer_->drawLineLoop(arrow, 3, itemColor);
+            quad(-0.405f, yPos - 0.012f, 0.405f, yPos + 0.072f, Vec3(0.0f, 0.22f, 0.20f));
         }
-
-        // Draw text
-        text_.drawText(menuItems[i], -0.28f, yPos - 0.025f, 1.0f, itemColor);
+        text_.drawText(menuItems[i], -0.34f, yPos, 1.0f, itemColor);
     }
 
-    // Controls
-    text_.drawTextCentered("ARENA: RAIL / LG / PLASMA    GHOST: SNIPER + CLOAK", -0.32f, 0.7f, Vec3(0.3f, 0.3f, 0.4f));
-    text_.drawTextCentered("WASD MOVE   MOUSE AIM   LMB FIRE   SPACE NEXT WAVE", -0.38f, 0.7f, Vec3(0.3f, 0.3f, 0.4f));
+    // Controls: short lines that fit the panel (max ~28 chars at scale 0.5)
+    const Vec3 ctrlColor(0.55f, 0.6f, 0.72f);
+    text_.drawTextCentered("ARENA: RAIL / LG / PLASMA", -0.355f, 0.5f, ctrlColor);
+    text_.drawTextCentered("GHOST: SNIPER + CLOAK", -0.415f, 0.5f, ctrlColor);
+    text_.drawTextCentered("WASD+MOUSE AIM / LMB FIRE", -0.475f, 0.5f, ctrlColor);
 
     SDL_GL_SwapWindow(window_);
 }

@@ -38,7 +38,7 @@
 | PowerUps | powerups.cpp/h | ✅ Active | Health, score, damage boost |
 | Specials | specials.cpp/h | ✅ Active | Nuclear, time slow, shield, **Scanner/EMP/Nuke/Cloak** |
 | HUD | hud.cpp/h | ✅ Active | Crosshair, minimap, wave announce |
-| Menu | menu.cpp/h | ✅ Active | Basic menu system + Q: Quit to menu from pause |
+| Menu | menu.cpp/h | ✅ Active | Framed panel menu (title/items/controls inside the panel, highlight-bar selection) + Q: Quit to menu from pause |
 | Balancing | balancing.cpp/h | ✅ Active | Balance DB; startup report + --playtest simulation |
 | Achievements | achievements.cpp/h | ✅ Active | 25 achievements, hook into kills/waves/combat |
 | MapValidator | map_validator.cpp/h | ⚠️ Standalone | CLI tool, not integrated |
