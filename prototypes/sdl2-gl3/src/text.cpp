@@ -228,7 +228,7 @@ void TextRenderer::drawText(const std::string& text, float x, float y, float sca
         float vx[6] = {cx, cx + charW, cx + charW, cx, cx + charW, cx};
         float vy[6] = {y, y, y + charH, y, y + charH, y + charH};
         float uu[6] = {u, u + uw, u + uw, u, u + uw, u};
-        float vv[6] = {v, v, v + vh, v, v + vh, v + vh};
+        float vv[6] = {v + vh, v + vh, v, v + vh, v, v};
 
         for (int j = 0; j < 6; j++) {
             float* vptr = &verts[vertCount * 8];
