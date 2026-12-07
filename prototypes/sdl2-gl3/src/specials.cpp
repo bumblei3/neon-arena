@@ -77,6 +77,8 @@ void grantKillCloak(Game& game) {
 }
 
 void notifyPlayerHit(Game& game, float damage) {
+    // MOD_SHIELD: brief invulnerability at wave start
+    if (game.modifierState.shieldActive) return;
     game.player.health -= damage;
     game.tookDamageThisWave = true;
     game.shakeAmount = 3.0f;
@@ -93,6 +95,10 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
     game.kills++;
     game.killStreak++;
     addScore(game, 10);
+    // MOD_VAMPIRE (+ BLOOD WELL synergy): lifesteal on kill
+    int vamp = game.modifierState.vampiricHeal + game.modifierState.synergyVampiricHeal;
+    if (vamp > 0 && game.player.health < game.maxHealth)
+        game.player.health = fminf(game.maxHealth, game.player.health + vamp);
     if (g_audio) g_audio->playKill();
 
     if (feedOverride) {

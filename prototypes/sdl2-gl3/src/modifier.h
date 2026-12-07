@@ -67,8 +67,27 @@ struct ModifierState {
     int synergyPointsMultiplier = 1;
     int synergyBonusArmor = 0;
 
-    ModifierState() { memset(this, 0, sizeof(*this)); }
+    // No memset constructor: member initializers above are the defaults.
+    // (The old memset(this,0) ctor silently zeroed every scale to 0.0f
+    // and synergyIndex to 0 — "first synergy" — instead of -1.)
 };
+
+// --- Consumed-effect scales (gameplay wiring) ---
+// Guards keep a default/unapplied state at exactly 1x, so waves without
+// active modifiers play unchanged.
+inline float ModifierSpeedScale(const ModifierState& s) {
+    float v = s.speedScale * s.synergySpeedScale;
+    return v > 0.0f ? v : 1.0f;
+}
+inline float ModifierDamageScale(const ModifierState& s) {
+    float v = s.damageMultiplier * s.synergyDamageMultiplier;
+    return v > 0.0f ? v : 1.0f;
+}
+inline int ModifierPointsScale(const ModifierState& s) {
+    int a = s.pointsMultiplier > 0 ? s.pointsMultiplier : 1;
+    int b = s.synergyPointsMultiplier > 0 ? s.synergyPointsMultiplier : 1;
+    return a * b;
+}
 
 // --- Functions ---
 

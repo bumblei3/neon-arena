@@ -348,6 +348,38 @@ void testModifiersSeen() {
     MOD_TEST("seen_bitmask", state.modifiersSeen == expected);
 }
 
+void testScaleHelpers() {
+    printf("\n[Consumed Scale Helper Tests]\n");
+
+    // Regression: the old memset ctor zeroed all scales and set
+    // synergyIndex to 0 instead of -1.
+    ModifierState def;
+    MOD_TEST("default_synergy_none", def.synergyIndex == -1);
+    MOD_TEST("default_gravity_neutral", def.gravityScale == 1.0f);
+    MOD_TEST("default_speed_scale_neutral", ModifierSpeedScale(def) == 1.0f);
+    MOD_TEST("default_damage_scale_neutral", ModifierDamageScale(def) == 1.0f);
+    MOD_TEST("default_points_scale_neutral", ModifierPointsScale(def) == 1);
+
+    ModifierState s;
+    s.slot1 = MOD_TIMEWARP;
+    ApplyModifiers(s);
+    MOD_TEST("timewarp_speed_scale_consumed", ModifierSpeedScale(s) > 1.6f);
+
+    ModifierState f;
+    f.slot1 = MOD_FRENZY;
+    ApplyModifiers(f);
+    MOD_TEST("frenzy_damage_scale_consumed", ModifierDamageScale(f) > 1.3f);
+
+    ModifierState d;
+    d.slot1 = MOD_DOUBLEPTS;
+    ApplyModifiers(d);
+    MOD_TEST("doublepts_points_scale_consumed", ModifierPointsScale(d) == 2);
+
+    ModifierState z;
+    z.speedScale = 0.0f;
+    MOD_TEST("zero_speed_guard_neutral", ModifierSpeedScale(z) == 1.0f);
+}
+
 int main() {
     printf("=== Modifier System Tests ===\n");
     
@@ -359,6 +391,7 @@ int main() {
     testSynergyEffects();
     testModifierUpdate();
     testModifiersSeen();
+    testScaleHelpers();
     
     printf("\n=== Results ===\n");
     printf("Passed: %d\n", modTestsPassed);

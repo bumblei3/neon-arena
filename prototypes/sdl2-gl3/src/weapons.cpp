@@ -85,7 +85,7 @@ void fireGhost(Game& game) {
         return;
     }
 
-    hit->health -= damage;
+    hit->health -= damage * ModifierDamageScale(game.modifierState);
     bool killed = hit->health <= 0.0f;
     game.ghostCooldown = GhostRules::sniperLockout(true, killed);
     if (killed) {
@@ -129,11 +129,14 @@ void fireLightning(Game& game) {
             Vec3 start = game.player.pos + forward * 0.5f;
             Vec3 end = targets[i]->pos;
             game.lightningArcs.push_back(LightningArc(start, end, lightningColor, 0.15f, 10));
-            targets[i]->health -= game.lightningDamage + (game.lightningLevel - 1) * 5.0f;
+            targets[i]->health -= (game.lightningDamage + (game.lightningLevel - 1) * 5.0f) * ModifierDamageScale(game.modifierState);
             if (targets[i]->health <= 0 && targets[i]->alive) {
                 targets[i]->alive = false;
                 game.kills++;
-                game.score += 10;
+                game.score += 10 * ModifierPointsScale(game.modifierState);
+                int vamp = game.modifierState.vampiricHeal + game.modifierState.synergyVampiricHeal;
+                if (vamp > 0 && game.player.health < game.maxHealth)
+                    game.player.health = fminf(game.maxHealth, game.player.health + vamp);
                 spawnExplosion(game, targets[i]->pos, Vec3(0.0f, 0.8f, 1.0f), 20);
             }
         }

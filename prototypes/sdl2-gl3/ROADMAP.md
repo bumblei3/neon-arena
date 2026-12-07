@@ -51,6 +51,29 @@
 
 ---
 
+## Playable-State Plan
+
+> Goal: everything the prototype advertises actually affects gameplay,
+> settings persist, and it ships as a runnable package — not just a sketch.
+> Definition of done: cold start → menu → Arena/Ghost → waves → game over →
+> retry without crashes; every announced system has a real effect;
+> ~60 FPS at 720p; runnable package without a source build.
+
+- [x] **Phase 1a — Wire wave modifiers into gameplay**: speed/damage/points
+  scales, lifesteal, swarm double-spawn, glass drones, overshield overheal,
+  wave-start shield, regen (ModifierState default-init fix included).
+- [ ] **Phase 1a2 — Fusion effects applied**, not just announced
+  (WaveConfig fusions: player/bot speed & damage multipliers).
+- [ ] **Phase 1b — Options that work**: adjustable BLOOM row with value bar;
+  persist sensitivity/bloom across sessions.
+- [ ] **Phase 1c — Weapon viewmodel + hit feedback** in first person.
+- [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
+- [ ] **Phase 3 — UX consistency**: pause/options/game-over panels, help/credits.
+- [ ] **Phase 4 — Stability/perf**: persistent quad VAO, soak + ASan runs.
+- [ ] **Phase 5 — Packaging**: clean out-of-source build, Linux tarball/AppImage.
+
+---
+
 ## Milestones
 
 ### Milestone 1: Playable Loop ✅ DONE

@@ -139,7 +139,7 @@ void renderHUD(Game& game) {
     float hbHeight = 0.03f;
     float hbX = -0.8f;
     float hbY = -0.85f;
-    float healthPct = game.player.health / game.maxHealth;
+    float healthPct = fmaxf(0.0f, fminf(1.0f, game.player.health / game.maxHealth));
     Vec3 hpColor(1.0f - healthPct, healthPct, 0.0f);
 
     // Background (filled dark track + outline)

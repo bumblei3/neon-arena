@@ -355,6 +355,9 @@ void Game::updateGameplay(float dt) {
     updateScore(dt, *this);
     updateSpecials(dt, *this);
     UpdateModifiers(modifierState, dt);
+    if (modifierState.regenActive && player.health < maxHealth) {
+        player.health = fminf(maxHealth, player.health + 3.0f * dt);
+    }
     updateKillFeed(dt, *this);
     updateDamageNumbers(dt, *this);
 
@@ -486,12 +489,12 @@ void Game::checkWaveComplete() {
     waveBreak = 0;
     killStreak = 0;
     if (echoSystem) echoSystem->stopRecording();
-    score += wave * 100;
-    upgradePoints += 1 + wave / 3;
+    score += wave * 100 * ModifierPointsScale(modifierState);
+    upgradePoints += (1 + wave / 3) * ModifierPointsScale(modifierState);
     showUpgradeMenu = true;
     AchievementSystem::checkWaveAchievements(achievementProgress, wave, gameTime, tookDamageThisWave);
     if (wave % 5 == 0) {
-        upgradePoints += 3;
+        upgradePoints += 3 * ModifierPointsScale(modifierState);
         printf("BOSS KILLED! Wave %d cleared! Score: %d\n", wave, score);
     } else {
         printf("Wave %d cleared! Score: %d\n", wave, score);
@@ -583,7 +586,7 @@ void Game::checkCollisions() {
             for (auto& bot : bots) {
                 if (!bot.alive) continue;
                 if (distance(it->pos, bot.pos) < 1.5f) {
-                    bot.health -= it->damage;
+                    bot.health -= it->damage * ModifierDamageScale(modifierState);
                     if (bot.health <= 0) {
                         bool ambush = cloakTimer > 0.0f || ghostAmbushActive;
                         registerBotKill(*this, bot, it->weapon, ambush);

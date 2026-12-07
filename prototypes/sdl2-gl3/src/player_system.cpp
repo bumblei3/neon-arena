@@ -85,8 +85,8 @@ void PlayerSystem::update(Game& game, float dt) {
         }
     }
 
-    float speedMult = 1.0f;
-    if (game.cloakTimer > 0.0f) speedMult = game.cloakSpeedBoost;
+    float speedMult = ModifierSpeedScale(game.modifierState);
+    if (game.cloakTimer > 0.0f) speedMult *= game.cloakSpeedBoost;
 
     if (moveX != 0 || moveZ != 0) {
         Vec3 moveDir = Vec3(moveX, 0, moveZ).normalized();

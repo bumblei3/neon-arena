@@ -29,7 +29,7 @@ void addScore(Game& game, int points) {
     } else if (game.comboCount >= 3) {
         game.scoreMultiplier = 2;
     }
-    game.score += points * game.scoreMultiplier;
+    game.score += points * ModifierPointsScale(game.modifierState) * game.scoreMultiplier;
     if (game.score > game.highScore) {
         game.highScore = game.score;
     }

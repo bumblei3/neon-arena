@@ -28,6 +28,12 @@ void WaveSystem::nextWave(Game& game) {
                     game.modifierForce1, game.modifierForce2);
     ApplyModifiers(game.modifierState);
 
+    // MOD_OVERSHIELD: temporary overheal above maxHealth for this wave
+    int bonusArmor = game.modifierState.bonusArmor + game.modifierState.synergyBonusArmor;
+    if (bonusArmor > 0) {
+        game.player.health = fminf(game.maxHealth + bonusArmor, game.player.health + bonusArmor);
+    }
+
     spawnWave(game);
     game.waveAnnounceTimer = 2.0f;
     if (game.echoSystem) game.echoSystem->startRecording();
@@ -53,7 +59,15 @@ void WaveSystem::spawnWave(Game& game) {
     if (config.isBossWave) {
         spawnBossWave(game, game.wave, config.bossCount, config.minionCount);
     } else {
-        spawnNormalWave(game, game.wave, config.baseBotCount);
+        // MOD_SWARM: double drone count
+        int count = config.baseBotCount * (game.modifierState.swarmActive ? 2 : 1);
+        spawnNormalWave(game, game.wave, count);
+    }
+    // MOD_GLASS: non-boss drones die to a single hit
+    if (game.modifierState.glassActive) {
+        for (auto& bot : game.bots) {
+            if (!bot.isBoss) bot.health = 1.0f;
+        }
     }
     game.waveComplete = false;
 }
