@@ -1133,6 +1133,233 @@ int main(int argc, char* argv[]) {
         return tex;
     };
 
+    // --- MD3 bot models (stage 1b-iv-c-iii): first complete player model
+    // (lower+upper+head) found in the sibling pk3s; all animation frames
+    // uploaded once, drawn per part/surface with frame cycling.
+    struct Md3Surf { uint32_t indexOffset = 0, indexCount = 0; int baseVert = 0; int numVerts = 0; GLuint tex = 0; };
+    struct Md3Part {
+        GLuint vao = 0, vbo = 0, ebo = 0;
+        std::vector<Md3Surf> surfs;
+        std::vector<int> walkFrames;
+        float walkFps = 15.0f;
+    };
+    std::vector<Md3Part> md3Parts;
+    bool md3Loaded = false;
+    {
+        // Find a complete player model dir (lower+upper+head .md3)
+        std::string modelDir;
+        for (const auto& pp : pk3paths) {
+            Pk3* pk = loadPk3(pp);
+            if (!pk->loaded) continue;
+            for (const auto& e : pk->entries) {
+                if (e.name.rfind("models/players/", 0) == 0 && endsWith(e.name, "/lower.md3")) {
+                    modelDir = e.name.substr(0, e.name.size() - strlen("/lower.md3"));
+                    break;
+                }
+            }
+            if (!modelDir.empty()) break;
+        }
+        // Animation ranges from animation.cfg (first num loop fps // NAME)
+        struct AnimEntry { std::string name; int first, num; float fps; };
+        std::vector<AnimEntry> anims;
+        if (!modelDir.empty()) {
+            std::vector<unsigned char> acfg;
+            if (findEntry(pk3paths, modelDir + "/animation.cfg", acfg)) {
+                std::string txt((const char*)acfg.data(), acfg.size());
+                size_t pos = 0;
+                while (pos < txt.size()) {
+                    size_t eol = txt.find('\n', pos);
+                    std::string line = txt.substr(pos, eol == std::string::npos ? std::string::npos : eol - pos);
+                    pos = (eol == std::string::npos) ? txt.size() : eol + 1;
+                    size_t cmt = line.find("//");
+                    if (cmt == std::string::npos) continue;
+                    std::string name = line.substr(cmt + 2);
+                    int f0 = 0, nf = 0, lf = 0;
+                    float fps = 0;
+                    if (sscanf(line.c_str(), "%d %d %d %f", &f0, &nf, &lf, &fps) == 4) {
+                        name.erase(0, name.find_first_not_of(" \t\r"));
+                        size_t lastNz = name.find_last_not_of(" \t\r");
+                        if (lastNz != std::string::npos) name.erase(lastNz + 1);
+                        anims.push_back({name, f0, nf, fps});
+                    }
+                }
+            }
+        }
+        auto animFramesFor = [&](const char* partName, const char* want1, const char* want2) {
+            for (const auto& a : anims) {
+                if (a.name == want1 || a.name == want2) {
+                    std::vector<int> frames;
+                    for (int i = 0; i < a.num; i++) frames.push_back(a.first + i);
+                    return std::make_pair(frames, a.fps > 0 ? a.fps : 15.0f);
+                }
+            }
+            // Standard Q3 animation layout fallback (models without animation.cfg)
+            if (strcmp(partName, "lower") == 0) {
+                std::vector<int> frames;
+                for (int i = 0; i < 10; i++) frames.push_back(92 + i); // LEGS_WALK
+                return std::make_pair(frames, 15.0f);
+            }
+            if (strcmp(partName, "upper") == 0) {
+                std::vector<int> frames;
+                for (int i = 0; i < 16; i++) frames.push_back(155 + i); // TORSO_STAND
+                return std::make_pair(frames, 16.0f);
+            }
+            return std::make_pair(std::vector<int>(), 15.0f);
+        };
+        const char* partFiles[3] = {"lower", "upper", "head"};
+        const char* wantA[3] = {"LEGS_WALK", "TORSO_WALK", "HEAD_IDLE"};
+        const char* wantB[3] = {"LEGS_RUN", "TORSO_STAND", ""};
+        bool okAll = !modelDir.empty();
+        for (int pi = 0; pi < 3 && okAll; pi++) {
+            std::vector<unsigned char> bytes;
+            if (!findEntry(pk3paths, modelDir + "/" + partFiles[pi] + ".md3", bytes)) { okAll = false; break; }
+            auto rdI = [&](size_t o) -> int32_t { return rdi32(&bytes[o]); };
+            if (bytes.size() < 108 || memcmp(bytes.data(), "IDP3", 4) != 0 || rdI(4) != 15) { okAll = false; break; }
+            int numFrames = rdI(76), numSurfaces = rdI(84);
+            int ofsSurfaces = rdI(100);
+            Md3Part part;
+            auto [wframes, wfps] = animFramesFor(partFiles[pi], wantA[pi], wantB[pi]);
+            part.walkFrames = wframes;
+            part.walkFps = wfps;
+            // Skin: surface name -> texture path (first existing *_default.skin)
+            std::map<std::string, std::string> skinMap;
+            {
+                std::vector<unsigned char> sk;
+                std::string skinPath = modelDir + "/" + partFiles[pi] + "_default.skin";
+                if (findEntry(pk3paths, skinPath, sk)) {
+                    std::string txt((const char*)sk.data(), sk.size());
+                    size_t p2 = 0;
+                    while (p2 < txt.size()) {
+                        size_t eol = txt.find('\n', p2);
+                        std::string line = txt.substr(p2, eol == std::string::npos ? std::string::npos : eol - p2);
+                        p2 = (eol == std::string::npos) ? txt.size() : eol + 1;
+                        size_t comma = line.find(',');
+                        if (comma == std::string::npos) continue;
+                        std::string k = line.substr(0, comma);
+                        std::string v = line.substr(comma + 1);
+                        auto trim = [](std::string s) {
+                            size_t a = s.find_first_not_of(" \t\r");
+                            size_t b = s.find_last_not_of(" \t\r");
+                            return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
+                        };
+                        skinMap[trim(k)] = trim(v);
+                    }
+                }
+            }
+            std::vector<float> vdata;
+            std::vector<uint32_t> idata;
+            size_t surfOfs = (size_t)ofsSurfaces;
+            for (int si = 0; si < numSurfaces; si++) {
+                if (surfOfs + 108 > bytes.size()) { okAll = false; break; }
+                std::string surfName((const char*)&bytes[surfOfs + 4],
+                                     strnlen((const char*)&bytes[surfOfs + 4], 64));
+                int sNumFrames = rdI(surfOfs + 72);
+                int numVerts = rdI(surfOfs + 80);
+                int numTris = rdI(surfOfs + 84);
+                int ofsTris = rdI(surfOfs + 88);
+                int ofsShaders = rdI(surfOfs + 92);
+                int ofsSt = rdI(surfOfs + 96);
+                int ofsXyz = rdI(surfOfs + 100);
+                int ofsEnd = rdI(surfOfs + 104);
+                Md3Surf ms;
+                ms.numVerts = numVerts;
+                ms.baseVert = (int)(vdata.size() / 10);
+                ms.indexOffset = (uint32_t)idata.size();
+                ms.indexCount = (uint32_t)numTris * 3;
+                // Texture: skin mapping by surface name, else shader name
+                std::string texPath;
+                auto skinIt = skinMap.find(surfName);
+                if (skinIt != skinMap.end()) texPath = skinIt->second;
+                if (texPath.empty() && surfOfs + ofsShaders + 64 <= bytes.size()) {
+                    std::string sh((const char*)&bytes[surfOfs + ofsShaders],
+                                   strnlen((const char*)&bytes[surfOfs + ofsShaders], 64));
+                    std::replace(sh.begin(), sh.end(), '\\', '/');
+                    texPath = sh;
+                }
+                ms.tex = whiteTex;
+                if (!texPath.empty()) {
+                    std::vector<unsigned char> img;
+                    std::vector<std::string> cands = {texPath, texPath + ".tga", texPath + ".jpg", texPath + ".png"};
+                    for (const auto& c : cands) if (findEntry(pk3paths, c, img)) break;
+                    if (!img.empty()) {
+                        int w = 0, h = 0, comp = 0;
+                        unsigned char* px = stbi_load_from_memory(img.data(), (int)img.size(), &w, &h, &comp, 4);
+                        if (px) {
+                            GLuint t;
+                            glGenTextures(1, &t);
+                            glBindTexture(GL_TEXTURE_2D, t);
+                            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+                            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+                            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+                            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+                            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                            glGenerateMipmap(GL_TEXTURE_2D);
+                            stbi_image_free(px);
+                            ms.tex = t;
+                        }
+                    }
+                }
+                part.surfs.push_back(ms);
+                // Vertices for all frames (surf-major layout)
+                for (int f = 0; f < sNumFrames; f++) {
+                    for (int v = 0; v < numVerts; v++) {
+                        size_t vo = surfOfs + ofsXyz + ((size_t)f * numVerts + v) * 8;
+                        size_t so2 = surfOfs + ofsSt + (size_t)v * 8;
+                        if (vo + 8 > bytes.size() || so2 + 8 > bytes.size()) { okAll = false; break; }
+                        float x = (float)(int16_t)rd16(&bytes[vo]) * (1.0f / 64.0f);
+                        float y = (float)(int16_t)rd16(&bytes[vo + 2]) * (1.0f / 64.0f);
+                        float z = (float)(int16_t)rd16(&bytes[vo + 4]) * (1.0f / 64.0f);
+                        uint16_t packed = rd16(&bytes[vo + 6]);
+                        float lat = (packed >> 8) * (2.0f * 3.14159265f) / 255.0f;
+                        float lng = (packed & 0xff) * (2.0f * 3.14159265f) / 255.0f;
+                        float nx = cosf(lat) * sinf(lng), ny = sinf(lat), nz = cosf(lat) * cosf(lng);
+                        vdata.push_back(x); vdata.push_back(z); vdata.push_back(-y);
+                        vdata.push_back(nx); vdata.push_back(nz); vdata.push_back(-ny);
+                        vdata.push_back(rdf32(&bytes[so2])); vdata.push_back(rdf32(&bytes[so2 + 4]));
+                        vdata.push_back(0); vdata.push_back(0);
+                    }
+                    if (!okAll) break;
+                }
+                for (int t = 0; t < numTris; t++) {
+                    size_t to = surfOfs + ofsTris + (size_t)t * 12;
+                    if (to + 12 > bytes.size()) { okAll = false; break; }
+                    idata.push_back(rd32(&bytes[to]));
+                    idata.push_back(rd32(&bytes[to + 4]));
+                    idata.push_back(rd32(&bytes[to + 8]));
+                }
+                surfOfs += (size_t)ofsEnd;
+            }
+            if (!okAll) break;
+            // Upload part geometry (all frames, surf-major)
+            glGenVertexArrays(1, &part.vao);
+            glGenBuffers(1, &part.vbo);
+            glGenBuffers(1, &part.ebo);
+            glBindVertexArray(part.vao);
+            glBindBuffer(GL_ARRAY_BUFFER, part.vbo);
+            glBufferData(GL_ARRAY_BUFFER, vdata.size() * sizeof(float), vdata.data(), GL_STATIC_DRAW);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, part.ebo);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, idata.size() * sizeof(uint32_t), idata.data(), GL_STATIC_DRAW);
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)0);
+            glEnableVertexAttribArray(1);
+            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(3 * sizeof(float)));
+            glEnableVertexAttribArray(2);
+            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(6 * sizeof(float)));
+            glEnableVertexAttribArray(3);
+            glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(8 * sizeof(float)));
+            glBindVertexArray(0);
+            if (part.walkFrames.empty()) part.walkFrames = {0};
+            md3Parts.push_back(part);
+            (void)numFrames;
+        }
+        md3Loaded = okAll && md3Parts.size() == 3;
+        if (md3Loaded)
+            printf("md3 model: %s (lower/upper/head, walk frames %zu/%zu/%zu)\n",
+                   modelDir.c_str(), md3Parts[0].walkFrames.size(), md3Parts[1].walkFrames.size(), md3Parts[2].walkFrames.size());
+        else
+            printf("md3 model: not found, using primitive bots\n");
+    }
+
     // Camera: Q3 yaw (0=+x, 90=+y) -> GL forward (cos, 0, -sin)
     float yaw = camYaw, pitch = 0.0f;
     if (getenv("BSPVIEW_OVERVIEW") && !bspModels.empty()) {
@@ -1749,46 +1976,77 @@ int main(int argc, char* argv[]) {
             glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, ident.m);
         }
         if (!bots.empty()) {
-            // Primitive humanoid bots: legs swing while moving, torso color
-            // by type (melee orange / shooter red / tank purple), flash on hit.
             float plyQ[3];
             if (flyMode) { plyQ[0] = camPos.x; plyQ[1] = -camPos.z; plyQ[2] = camPos.y; }
             else { plyQ[0] = feetQ[0]; plyQ[1] = feetQ[1]; plyQ[2] = feetQ[2] + 28.0f; }
             float tNowR = SDL_GetTicks() / 1000.0f;
-            glBindVertexArray(cubeVAO);
-            glUniform1f(uFlatMixLoc, 1.0f);
-            for (size_t bi = 0; bi < bots.size(); bi++) {
-                const auto& bot = bots[bi];
-                if (!bot.alive) continue;
-                float yawB = atan2f(plyQ[1] - bot.posQ[1], plyQ[0] - bot.posQ[0]);
-                float ca = cosf(yawB), sa = sinf(yawB);
-                float sm = bot.scaleMul;
-                float swing = sinf(tNowR * 10.0f + (float)bi * 1.7f) * 6.0f;
-                bool flash = bot.flash > 0.0f;
-                BVec3 torsoCol = bot.type == 0 ? BVec3{0.85f, 0.45f, 0.1f}
-                               : bot.type == 2 ? BVec3{0.45f, 0.2f, 0.55f}
-                                               : BVec3{0.7f, 0.15f, 0.1f};
-                if (flash) torsoCol = {1.0f, 0.35f, 0.25f};
-                struct Part { float ox, oy, oz, sx, sy, sz; BVec3 col; };
-                const Part parts[5] = {
-                    { swing, 13,  8, 10, 26, 12, {0.25f, 0.12f, 0.12f}},
-                    {-swing, 13, -8, 10, 26, 12, {0.25f, 0.12f, 0.12f}},
-                    {0, 39, 0, 22, 26, 18, torsoCol},
-                    {0, 56, 0, 16, 16, 16, {0.8f, 0.65f, 0.5f}},
-                    {18, 42, 12, 26, 9, 9, {0.15f, 0.15f, 0.15f}},
-                };
-                for (const auto& pt : parts) {
-                    float ox = pt.ox * sm, oy = pt.oy * sm, oz = pt.oz * sm;
+            if (md3Loaded) {
+                // MD3 player models: per-part walk-frame cycling, textured.
+                glUniform1f(uFlatMixLoc, 0.0f);
+                for (size_t bi = 0; bi < bots.size(); bi++) {
+                    const auto& bot = bots[bi];
+                    if (!bot.alive) continue;
+                    float yawB = atan2f(plyQ[1] - bot.posQ[1], plyQ[0] - bot.posQ[0]);
+                    float ca = cosf(yawB), sa = sinf(yawB);
+                    float sm = bot.scaleMul;
                     BMat4 mm = matIdentity();
-                    mm.m[0] = ca * pt.sx * sm; mm.m[2] = -sa * pt.sx * sm;
-                    mm.m[5] = pt.sy * sm;
-                    mm.m[8] = sa * pt.sz * sm; mm.m[10] = ca * pt.sz * sm;
-                    mm.m[12] = bot.posQ[0] + ca * ox + sa * oz;
-                    mm.m[13] = bot.posQ[2] + oy;
-                    mm.m[14] = -bot.posQ[1] - sa * ox + ca * oz;
+                    mm.m[0] = ca * sm; mm.m[2] = -sa * sm;
+                    mm.m[5] = sm;
+                    mm.m[8] = sa * sm; mm.m[10] = ca * sm;
+                    mm.m[12] = bot.posQ[0]; mm.m[13] = bot.posQ[2]; mm.m[14] = -bot.posQ[1];
                     glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, mm.m);
-                    glUniform3f(uFlatColorLoc, pt.col.x, pt.col.y, pt.col.z);
-                    glDrawArrays(GL_TRIANGLES, 0, 36);
+                    for (const auto& part : md3Parts) {
+                        glBindVertexArray(part.vao);
+                        int frame = part.walkFrames[(size_t)(tNowR * part.walkFps + bi * 2) % part.walkFrames.size()];
+                        glActiveTexture(GL_TEXTURE1);
+                        glBindTexture(GL_TEXTURE_2D, whiteTex);
+                        for (const auto& sf : part.surfs) {
+                            glActiveTexture(GL_TEXTURE0);
+                            glBindTexture(GL_TEXTURE_2D, sf.tex ? sf.tex : whiteTex);
+                            glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
+                                                     (void*)(sf.indexOffset * sizeof(uint32_t)),
+                                                     sf.baseVert + frame * sf.numVerts);
+                        }
+                    }
+                }
+            } else {
+                // Primitive humanoid bots (fallback when no MD3 found):
+                // legs swing while moving, torso color by type, flash on hit.
+                glBindVertexArray(cubeVAO);
+                glUniform1f(uFlatMixLoc, 1.0f);
+                for (size_t bi = 0; bi < bots.size(); bi++) {
+                    const auto& bot = bots[bi];
+                    if (!bot.alive) continue;
+                    float yawB = atan2f(plyQ[1] - bot.posQ[1], plyQ[0] - bot.posQ[0]);
+                    float ca = cosf(yawB), sa = sinf(yawB);
+                    float sm = bot.scaleMul;
+                    float swing = sinf(tNowR * 10.0f + (float)bi * 1.7f) * 6.0f;
+                    bool flash = bot.flash > 0.0f;
+                    BVec3 torsoCol = bot.type == 0 ? BVec3{0.85f, 0.45f, 0.1f}
+                                   : bot.type == 2 ? BVec3{0.45f, 0.2f, 0.55f}
+                                                   : BVec3{0.7f, 0.15f, 0.1f};
+                    if (flash) torsoCol = {1.0f, 0.35f, 0.25f};
+                    struct Part { float ox, oy, oz, sx, sy, sz; BVec3 col; };
+                    const Part parts[5] = {
+                        { swing, 13,  8, 10, 26, 12, {0.25f, 0.12f, 0.12f}},
+                        {-swing, 13, -8, 10, 26, 12, {0.25f, 0.12f, 0.12f}},
+                        {0, 39, 0, 22, 26, 18, torsoCol},
+                        {0, 56, 0, 16, 16, 16, {0.8f, 0.65f, 0.5f}},
+                        {18, 42, 12, 26, 9, 9, {0.15f, 0.15f, 0.15f}},
+                    };
+                    for (const auto& pt : parts) {
+                        float ox = pt.ox * sm, oy = pt.oy * sm, oz = pt.oz * sm;
+                        BMat4 mm = matIdentity();
+                        mm.m[0] = ca * pt.sx * sm; mm.m[2] = -sa * pt.sx * sm;
+                        mm.m[5] = pt.sy * sm;
+                        mm.m[8] = sa * pt.sz * sm; mm.m[10] = ca * pt.sz * sm;
+                        mm.m[12] = bot.posQ[0] + ca * ox + sa * oz;
+                        mm.m[13] = bot.posQ[2] + oy;
+                        mm.m[14] = -bot.posQ[1] - sa * ox + ca * oz;
+                        glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, mm.m);
+                        glUniform3f(uFlatColorLoc, pt.col.x, pt.col.y, pt.col.z);
+                        glDrawArrays(GL_TRIANGLES, 0, 36);
+                    }
                 }
             }
             glUniform1f(uFlatMixLoc, 0.0f);
