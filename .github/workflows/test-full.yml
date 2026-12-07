@@ -2,7 +2,9 @@ name: test-full
 
 on:
   schedule:
-    - cron: '0 3 * * *'
+    # Weekly full-suite run (Mon 03:00 UTC). build-mod.yml already runs all
+    # tests in chunks on every push/PR; this is the unchunked safety net.
+    - cron: '0 3 * * 1'
   workflow_dispatch:
 
 concurrency:
@@ -31,7 +33,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: oa-gamecode/build/release-linux-x86_64/neonarena/vm
-          key: qvm-v2-${{ runner.os }}-${{ hashFiles('oa-gamecode/code/**/*.c', 'oa-gamecode/code/**/*.h', 'oa-gamecode/Makefile', 'Makefile.local') }}
+          key: qvm-v3-${{ runner.os }}-${{ hashFiles('oa-gamecode/code/**/*.c', 'oa-gamecode/code/**/*.h', 'oa-gamecode/Makefile', 'Makefile.local') }}
 
       - name: Build mod
         run: |
