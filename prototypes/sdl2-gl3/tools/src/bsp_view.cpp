@@ -843,6 +843,100 @@ int main(int argc, char* argv[]) {
         return best == maxT ? -1.0f : best;
     };
 
+    // --- Leaf graph for bot pathfinding (stage 1b-iv-c-ii) ---
+    // Nodes are non-solid BSP leaves; edges connect leaves whose AABBs
+    // (expanded by 48u) overlap and whose center segment is not blocked
+    // by solid brushes. Bots follow leaf centers (feet at leaf mins.z).
+    struct LeafNode { int mins[3]; int maxs[3]; float centerQ[3]; };
+    std::vector<LeafNode> leafNodes;
+    std::vector<std::vector<int>> leafAdj;
+    {
+        uint32_t nLeaf = lumpLen[4] / 48;
+        for (uint32_t i = 0; i < nLeaf; i++) {
+            const unsigned char* lf = lumpPtr(4) + i * 48;
+            int cluster = rdi32(lf + 0);
+            if (cluster < 0) continue; // solid leaf
+            LeafNode ln;
+            for (int a = 0; a < 3; a++) {
+                ln.mins[a] = rdi32(lf + 8 + a * 4);
+                ln.maxs[a] = rdi32(lf + 20 + a * 4);
+                ln.centerQ[a] = (ln.mins[a] + ln.maxs[a]) * 0.5f;
+            }
+            leafNodes.push_back(ln);
+        }
+        leafAdj.assign(leafNodes.size(), {});
+        for (size_t i = 0; i < leafNodes.size(); i++) {
+            for (size_t j = i + 1; j < leafNodes.size(); j++) {
+                bool overlap = true;
+                for (int a = 0; a < 3; a++) {
+                    if (leafNodes[i].mins[a] - 48 > leafNodes[j].maxs[a] ||
+                        leafNodes[j].mins[a] - 48 > leafNodes[i].maxs[a]) { overlap = false; break; }
+                }
+                if (!overlap) continue;
+                float dx = leafNodes[j].centerQ[0] - leafNodes[i].centerQ[0];
+                float dy = leafNodes[j].centerQ[1] - leafNodes[i].centerQ[1];
+                float dz = leafNodes[j].centerQ[2] - leafNodes[i].centerQ[2];
+                float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+                if (dist < 0.001f || dist > 512.0f) continue;
+                float tHit = rayVsBrushes(leafNodes[i].centerQ[0], leafNodes[i].centerQ[1], leafNodes[i].centerQ[2] + 28.0f,
+                                          dx / dist, dy / dist, dz / dist, dist);
+                if (tHit >= 0.0f && tHit < dist - 48.0f) continue; // blocked midway
+                leafAdj[i].push_back((int)j);
+                leafAdj[j].push_back((int)i);
+            }
+        }
+        size_t edgeCount = 0;
+        for (auto& v : leafAdj) edgeCount += v.size();
+        printf("leaf graph: %zu nodes, %zu directed edges\n", leafNodes.size(), edgeCount);
+    }
+    auto findLeafAt = [&](float px, float py, float pz) -> int {
+        for (int i = 0; i < (int)leafNodes.size(); i++) {
+            const auto& ln = leafNodes[i];
+            if (px >= ln.mins[0] && px <= ln.maxs[0] && py >= ln.mins[1] && py <= ln.maxs[1] &&
+                pz >= ln.mins[2] && pz <= ln.maxs[2]) return i;
+        }
+        int best = -1;
+        float bd = 256.0f * 256.0f;
+        for (int i = 0; i < (int)leafNodes.size(); i++) {
+            float dx = leafNodes[i].centerQ[0] - px, dy = leafNodes[i].centerQ[1] - py;
+            float dd = dx * dx + dy * dy;
+            if (dd < bd) { bd = dd; best = i; }
+        }
+        return best;
+    };
+    auto findPath = [&](int from, int to, std::vector<std::array<float, 3>>& outPath) -> bool {
+        if (from < 0 || to < 0 || leafNodes.empty()) return false;
+        int n = (int)leafNodes.size();
+        std::vector<float> dist(n, 1e30f);
+        std::vector<int> prev(n, -1);
+        std::vector<char> done(n, 0);
+        dist[from] = 0.0f;
+        for (int iter = 0; iter < n; iter++) {
+            int u = -1;
+            float bu = 1e30f;
+            for (int i = 0; i < n; i++) if (!done[i] && dist[i] < bu) { bu = dist[i]; u = i; }
+            if (u < 0 || u == to) break;
+            done[u] = 1;
+            for (int v : leafAdj[u]) {
+                if (done[v]) continue;
+                float dx = leafNodes[v].centerQ[0] - leafNodes[u].centerQ[0];
+                float dy = leafNodes[v].centerQ[1] - leafNodes[u].centerQ[1];
+                float dz = leafNodes[v].centerQ[2] - leafNodes[u].centerQ[2];
+                float w = sqrtf(dx * dx + dy * dy + dz * dz);
+                if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; }
+            }
+        }
+        if (dist[to] >= 1e29f) return false;
+        outPath.clear();
+        for (int cur = to; cur >= 0; cur = prev[cur]) {
+            const auto& ln = leafNodes[cur];
+            outPath.push_back({ln.centerQ[0], ln.centerQ[1], (float)ln.mins[2]});
+            if (cur == from) break;
+        }
+        std::reverse(outPath.begin(), outPath.end());
+        return outPath.size() >= 2;
+    };
+
     // Model whose brush supports the box at feet height (sampled 2u below)
     auto findGroundModel = [&](float fx, float fy, float fz) -> int {
         const float xs[2] = {fx - 15.0f, fx + 15.0f};
@@ -1071,6 +1165,9 @@ int main(int argc, char* argv[]) {
         float detourTimer = 0.0f;
         float detourDir[2] = {0, 0};
         int detourCount = 0;
+        std::vector<std::array<float, 3>> pathQ; // leaf-center waypoints (feet targets)
+        size_t pathIdx = 0;
+        float replanTimer = 0.0f;
     };
     std::vector<BotSim> bots;
     int waveNum = 1;
@@ -1426,19 +1523,54 @@ int main(int argc, char* argv[]) {
                 float dist2d = sqrtf(dx * dx + dy * dy);
                 float wishX = dist2d > 0.001f ? dx / dist2d : 0.0f;
                 float wishY = dist2d > 0.001f ? dy / dist2d : 0.0f;
+                // Leaf pathfinding: replan periodically, follow centers.
+                bot.replanTimer -= dt;
+                if (bot.pathQ.empty() || bot.replanTimer <= 0.0f) {
+                    bool wasEmpty = bot.pathQ.empty();
+                    float bp[3] = {bot.posQ[0], bot.posQ[1], bot.posQ[2] + 28.0f};
+                    int bl = findLeafAt(bp[0], bp[1], bp[2]);
+                    int pl = findLeafAt(pq[0], pq[1], pq[2]);
+                    std::vector<std::array<float, 3>> np;
+                    if (bl >= 0 && pl >= 0 && findPath(bl, pl, np)) {
+                        bot.pathQ = np;
+                        bot.pathIdx = bot.pathQ.size() > 1 ? 1 : 0; // skip own leaf center
+                        if (wasEmpty) printf("bot %d path: %zu leaves\n", (int)(&bot - &bots[0]), bot.pathQ.size());
+                    } else {
+                        bot.pathQ.clear();
+                    }
+                    bot.replanTimer = 2.0f;
+                }
                 // Detour steering: when stuck, sidestep perpendicular for a
                 // moment (rotates around corners) before giving up/respawning.
                 if (bot.detourTimer > 0.0f) bot.detourTimer -= dt;
                 if (dist2d < 64.0f) bot.detourTimer = 0.0f;
-                float ux = bot.detourTimer > 0.0f ? bot.detourDir[0] : wishX;
-                float uy = bot.detourTimer > 0.0f ? bot.detourDir[1] : wishY;
-                if (dist2d > 0.001f || bot.detourTimer > 0.0f) {
+                float ux = wishX, uy = wishY, uz = 0.0f;
+                bool following = false;
+                if (bot.detourTimer > 0.0f) {
+                    ux = bot.detourDir[0]; uy = bot.detourDir[1];
+                } else if (!bot.pathQ.empty() && bot.pathIdx < bot.pathQ.size()) {
+                    float tx = bot.pathQ[bot.pathIdx][0] - bot.posQ[0];
+                    float ty = bot.pathQ[bot.pathIdx][1] - bot.posQ[1];
+                    float tz = bot.pathQ[bot.pathIdx][2] - bot.posQ[2];
+                    float tl = sqrtf(tx * tx + ty * ty + tz * tz);
+                    if (tl < 32.0f && bot.pathIdx + 1 < bot.pathQ.size()) {
+                        bot.pathIdx++;
+                        tx = bot.pathQ[bot.pathIdx][0] - bot.posQ[0];
+                        ty = bot.pathQ[bot.pathIdx][1] - bot.posQ[1];
+                        tz = bot.pathQ[bot.pathIdx][2] - bot.posQ[2];
+                        tl = sqrtf(tx * tx + ty * ty + tz * tz);
+                    }
+                    if (tl > 0.001f) { ux = tx / tl; uy = ty / tl; uz = tz / tl; following = true; }
+                }
+                if (dist2d > 0.001f || bot.detourTimer > 0.0f || following) {
                     float mx = ux * bot.speed * dt;
                     float my = uy * bot.speed * dt;
-                    int steps = (int)ceilf(fmaxf(fabsf(mx), fabsf(my)) / 4.0f);
+                    float mz = uz * bot.speed * dt;
+                    int steps = (int)ceilf(fmaxf(fabsf(mx), fmaxf(fabsf(my), fabsf(mz))) / 4.0f);
                     if (steps < 1) steps = 1;
-                    for (int a = 0; a < 2; a++) {
-                        float delta = (a == 0 ? mx : my) / steps;
+                    for (int a = 0; a < 3; a++) {
+                        if (a == 2 && !following) break;
+                        float delta = (a == 0 ? mx : (a == 1 ? my : mz)) / steps;
                         float& posRef = bot.posQ[a];
                         for (int st = 0; st < steps; st++) {
                             posRef += delta;

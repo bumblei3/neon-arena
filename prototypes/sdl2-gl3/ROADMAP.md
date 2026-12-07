@@ -117,8 +117,11 @@
 - [x] **OA-compat Stufe 1b-iv-c-i**: detour steering for stuck bots
   (perpendicular sidestep, alternating sides, up to 3 tries before the
   stuck-respawn fallback).
-- [ ] **OA-compat Stufe 1b-iv-c-ii**: AAS/pathfinding navigation,
-  proper bot models.
+- [x] **OA-compat Stufe 1b-iv-c-ii**: leaf-graph pathfinding for bots
+  (Dijkstra over non-solid BSP leaves, center-following with
+  detour/respawn fallback when a path segment wedges).
+- [ ] **OA-compat Stufe 1b-iv-c-iii**: proper bot models (MD3 or richer
+  primitives) and bot weapon variety.
   MD3 models (Stufe 2) and IOQ3 savegame/demo formats stay out of scope.
 
 ---
