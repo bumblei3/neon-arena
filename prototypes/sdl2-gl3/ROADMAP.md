@@ -43,7 +43,7 @@
 | Achievements | achievements.cpp/h | ✅ Active | 25 achievements, hook into kills/waves/combat |
 | MapValidator | map_validator.cpp/h | ⚠️ Standalone | CLI tool, not integrated |
 | PerfProfiler | perf_profiler.cpp/h | ✅ Active | Per-frame recording in the game loop, summary printed on exit |
-| ReplayRecorder | replay_recorder.cpp/h | ⚠️ Not linked | Input recording, not in game |
+| ReplayRecorder | replay_recorder.cpp/h | ✅ Active | F9 records per-frame position, F8 plays it back in the game loop |
 | Texture | texture.cpp/h | ✅ Active | stb_image loading |
 | Shader | shader.cpp/h | ✅ Active | GL shader compilation |
 | Text | text.cpp/h | ✅ Active | Bitmap font rendering |
@@ -83,7 +83,7 @@
 - [x] **Stealth Bots**: Invisible enemies (wave 6+), scanner-reveal mechanic
 - [x] **Ghost Kill Cloaking**: 2s cloak after Ghost Sniper kill
 - [x] PerfProfiler: integrate frame timing, in-game overlay toggle
-- [x] ReplayRecorder: in-game recording trigger, playback mode (F9)
+- [x] ReplayRecorder: in-game recording (F9) + playback (F8) in the game loop
 - [x] WaveEditor: console editor toggle (F10)
 - [x] MapValidator: validate default arena at startup
 - [x] Balancing: balance report at startup

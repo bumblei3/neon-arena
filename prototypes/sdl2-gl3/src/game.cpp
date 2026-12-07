@@ -147,6 +147,18 @@ void Game::run() {
             ReplayRecorder::recordEvent(ReplayRecorder::InputType::MOVE,
                                         player.pos.x, player.pos.z, 0);
         }
+        if (ReplayRecorder::isPlaying()) {
+            ReplayRecorder::InputEvent ev;
+            if (ReplayRecorder::getNextEvent(ev) &&
+                ev.type == ReplayRecorder::InputType::MOVE) {
+                player.pos.x = ev.x;
+                player.pos.z = ev.y;
+            }
+            if (!ReplayRecorder::isPlaying()) {
+                printf("Replay playback finished\n");
+                fflush(stdout);
+            }
+        }
         render();
 
         Uint32 frameTime = SDL_GetTicks() - now;

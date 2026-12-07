@@ -124,11 +124,20 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
         SavegameManager::save(game);
     }
     if (event.key.keysym.sym == SDLK_F9) {
-        if (ReplayRecorder::isRecording()) {
+        if (ReplayRecorder::isPlaying()) {
+            ReplayRecorder::stopPlayback();
+        } else if (ReplayRecorder::isRecording()) {
             ReplayRecorder::stop();
             ReplayRecorder::saveToFile("replay.nrp");
         } else {
             ReplayRecorder::start();
+        }
+    }
+    if (event.key.keysym.sym == SDLK_F8) {
+        if (ReplayRecorder::isPlaying()) {
+            ReplayRecorder::stopPlayback();
+        } else if (!ReplayRecorder::isRecording() && ReplayRecorder::getEventCount() > 0) {
+            ReplayRecorder::startPlayback();
         }
     }
     if (event.key.keysym.sym == SDLK_F10) {
