@@ -77,3 +77,13 @@ target_link_libraries(neon-arena PRIVATE
     GLEW::GLEW
     ${SDL2_MIXER_LIBRARY}
 )
+# Windows: SDL_main.h renames main -> SDL_main, so the real entry point
+# comes from SDL2main. Linux/module-mode SDL2 has no such target.
+if(TARGET SDL2::SDL2main)
+    target_link_libraries(neon-arena PRIVATE SDL2::SDL2main)
+elseif(WIN32)
+    find_library(SDL2_MAIN_LIBRARY NAMES SDL2main SDL2main-static)
+    if(SDL2_MAIN_LIBRARY)
+        target_link_libraries(neon-arena PRIVATE ${SDL2_MAIN_LIBRARY})
+    endif()
+endif()
