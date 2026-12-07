@@ -141,8 +141,11 @@ void Game::run() {
 
         if (dt > 0.1f) dt = 0.1f; // Cap at 100ms
 
+        PerfProfiler::beginFrame();
+        PerfProfiler::beginSection("game");
         handleInput(dt);
         update(dt);
+        PerfProfiler::endSection("game");
         if (ReplayRecorder::isRecording()) {
             ReplayRecorder::recordEvent(ReplayRecorder::InputType::MOVE,
                                         player.pos.x, player.pos.z, 0);
@@ -617,8 +620,7 @@ void Game::nextWave() {
 }
 
 void Game::render() {
-    PerfProfiler::beginFrame();
-    PerfProfiler::beginSection("game");
+    PerfProfiler::beginSection("render");
     if (state == GameState::MENU) {
         renderMenu();
         PerfProfiler::endFrame();
@@ -741,7 +743,7 @@ void Game::render() {
         achievementPopupTimer -= 0.016f;
     }
 
-    PerfProfiler::endSection("game");
+    PerfProfiler::endSection("render");
     PerfProfiler::endFrame();
     SDL_GL_SwapWindow(window_);
 }
