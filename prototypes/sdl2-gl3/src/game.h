@@ -3,7 +3,7 @@
 #include <SDL.h>
 #include <SDL_mixer.h>
 #include "renderer.h"
-#include "math.h"
+#include "game_math.h"
 #include "particle.h"
 #include "text.h"
 #include "audio_manager.h"

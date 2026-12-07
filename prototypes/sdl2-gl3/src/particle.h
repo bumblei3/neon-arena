@@ -1,6 +1,6 @@
 // particle.h - Particle system for neon arena prototype
 #pragma once
-#include "math.h"
+#include "game_math.h"
 
 struct Particle {
     Vec3 pos;

@@ -4,7 +4,7 @@
 #include <GL/glew.h>
 #include <vector>
 #include "shader.h"
-#include "math.h"
+#include "game_math.h"
 #include "particle.h"
 
 struct Vertex {

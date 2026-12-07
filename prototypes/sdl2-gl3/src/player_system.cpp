@@ -7,7 +7,7 @@
 #include "config.h"
 #include "weapons.h"
 #include "coop.h"
-#include "math.h"
+#include "game_math.h"
 #include <cmath>
 
 void PlayerSystem::update(Game& game, float dt) {

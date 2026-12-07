@@ -1,6 +1,6 @@
 // text.h - Bitmap font text renderer with texture atlas
 #pragma once
-#include "math.h"
+#include "game_math.h"
 #include "shader.h"
 #include <string>
 

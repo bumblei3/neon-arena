@@ -1,4 +1,7 @@
-// math.h - Minimal matrix/vector math for OpenGL (column-major)
+// game_math.h - Minimal matrix/vector math for OpenGL (column-major)
+// Named game_math.h (not math.h) so it can never shadow the CRT <math.h>
+// on MSVC, where <cmath> includes <math.h> by angle bracket and /I src
+// would otherwise resolve to this file.
 #pragma once
 #include <cmath>
 #include <cstring>

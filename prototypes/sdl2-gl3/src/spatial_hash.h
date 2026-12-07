@@ -3,7 +3,7 @@
 #include <vector>
 #include <unordered_map>
 #include <cmath>
-#include "math.h"
+#include "game_math.h"
 
 // Simple spatial hash grid for O(1) neighbor lookups
 class SpatialHash {

@@ -1,7 +1,7 @@
 // coop.h - Coop mode: shared screen, gamepad support, revive system
 #pragma once
 #include <SDL.h>
-#include "math.h"
+#include "game_math.h"
 
 class Game; // forward declaration
 

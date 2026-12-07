@@ -1,7 +1,7 @@
 #include <cassert>
 #include <cstdio>
 #include "../src/coop.h"
-#include "../src/math.h"
+#include "../src/game_math.h"
 
 int main() {
     CoopManager::init();

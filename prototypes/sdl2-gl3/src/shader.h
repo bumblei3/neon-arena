@@ -3,7 +3,7 @@
 #include <string>
 #include <unordered_map>
 #include <GL/glew.h>
-#include "math.h"
+#include "game_math.h"
 
 class Shader {
 public:
