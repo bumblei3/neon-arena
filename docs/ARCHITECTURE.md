@@ -158,7 +158,7 @@ cd neon-arena
 
 ### Test-Suite
 
-- 122 Tests (`ALL_TESTS` in `tests/run_suite.sh`: 1–124 inkl. 9b, ohne 85–87)
+- 123 Tests (`ALL_TESTS` in `tests/run_suite.sh`: 1–125 inkl. 9b, ohne 85–87)
 - Verteilung auf 8 parallele Chunks (0–7)
 - Headless via `ioq3ded` + `xvfb-run`
 - Assertions prüfen Log-Marker + Anti-Patterns

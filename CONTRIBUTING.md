@@ -181,7 +181,7 @@ ohne menschlichen Spieler. Hooks:
 ```sh
 cd tests
 chmod +x run_suite.sh
-./run_suite.sh                 # alle Tests in ALL_TESTS (122 inkl. 9b)
+./run_suite.sh                 # alle Tests in ALL_TESTS (123 inkl. 9b)
 ./run_suite.sh --quick         # Quick-Subset
 ./run_suite.sh --test 3        # einzelner Test
 python3 verify_catalog.py       # Katalog-Konsistenz prüfen

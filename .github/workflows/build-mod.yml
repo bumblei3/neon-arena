@@ -56,7 +56,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: oa-gamecode/build/release-linux-x86_64/neonarena/vm
-          key: qvm-v5-${{ runner.os }}-${{ hashFiles('oa-gamecode/code/**/*.c', 'oa-gamecode/code/**/*.h', 'oa-gamecode/Makefile', 'Makefile.local') }}
+          key: qvm-v6-${{ runner.os }}-${{ hashFiles('oa-gamecode/code/**/*.c', 'oa-gamecode/code/**/*.h', 'oa-gamecode/Makefile', 'Makefile.local') }}
           # no restore-keys: a prefix hit would restore stale QVMs whose
           # mtimes can skip Q3ASM even when g_ghost.c changed.
 
@@ -109,7 +109,7 @@ jobs:
           - chunk_id: 0
             chunk_tests: "1 19 28 40 45 62 74 91 106 121"
           - chunk_id: 1
-            chunk_tests: "2 26 38 58 60 79 101 102 123"
+            chunk_tests: "2 26 38 58 60 79 101 102 123 125"
           - chunk_id: 2
             chunk_tests: "3 20 29 41 63 66 75 92 107 110 119"
           - chunk_id: 3
