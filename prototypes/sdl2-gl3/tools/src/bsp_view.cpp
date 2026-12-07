@@ -785,11 +785,12 @@ int main(int argc, char* argv[]) {
         return true;
     };
     // Player box (half 15, height 56) at feet position, corner-sampled.
-    auto boxCollides = [&](float fx, float fy, float fz) -> bool {
+    auto boxCollides = [&](float fx, float fy, float fz, int skipModel = -1) -> bool {
         const float xs[2] = {fx - 15.0f, fx + 15.0f};
         const float ys[2] = {fy - 15.0f, fy + 15.0f};
         const float zs[2] = {fz + 1.0f, fz + 55.0f};
         for (const auto& b : solidBrushes) {
+            if (b.modelIdx == skipModel) continue; // mover carry: don't collide with own platform
             // Submodel brushes live in model space: shift sample by -offset
             float ox = 0.0f, oy = 0.0f, oz = 0.0f;
             if (b.modelIdx > 0 && (size_t)b.modelIdx < modelOffsetQ.size()) {
@@ -804,6 +805,26 @@ int main(int argc, char* argv[]) {
             if (pointInBrush(fx - ox, fy - oy, fz + 28.0f - oz, b)) return true;
         }
         return false;
+    };
+
+    // Model whose brush supports the box at feet height (sampled 2u below)
+    auto findGroundModel = [&](float fx, float fy, float fz) -> int {
+        const float xs[2] = {fx - 15.0f, fx + 15.0f};
+        const float ys[2] = {fy - 15.0f, fy + 15.0f};
+        float pz = fz - 2.0f;
+        for (const auto& b : solidBrushes) {
+            float ox = 0.0f, oy = 0.0f, oz = 0.0f;
+            if (b.modelIdx > 0 && (size_t)b.modelIdx < modelOffsetQ.size()) {
+                ox = modelOffsetQ[b.modelIdx].v[0];
+                oy = modelOffsetQ[b.modelIdx].v[1];
+                oz = modelOffsetQ[b.modelIdx].v[2];
+            }
+            for (float px : xs)
+                for (float py : ys)
+                    if (pointInBrush(px - ox, py - oy, pz - oz, b)) return b.modelIdx;
+            if (pointInBrush(fx - ox, fy - oy, pz - oz, b)) return b.modelIdx;
+        }
+        return -1;
     };
 
     // Texture pk3 search path: input pk3 first, then siblings in its dir.
@@ -991,6 +1012,8 @@ int main(int argc, char* argv[]) {
     float feetQ[3] = {spawnOrgQ[0], spawnOrgQ[1], spawnOrgQ[2]};
     float velY = 0.0f;
     bool grounded = boxCollides(feetQ[0], feetQ[1], feetQ[2] - 2.0f);
+    std::vector<OrgQ> prevModelOffsetQ = modelOffsetQ; // snapshot for mover carry delta
+    int groundModelIdx = -1;
     if (getenv("BSPVIEW_DOORTEST") && !doors.empty()) {
         int best = -1;
         float bd = 1e30f;
@@ -1012,6 +1035,31 @@ int main(int argc, char* argv[]) {
             feetQ[2] = doors[best].centerQ[2] + 40.0f;
             velY = 0.0f;
             printf("doortest: standing near door *%d\n", doors[best].modelIdx);
+        }
+    }
+    if (getenv("BSPVIEW_PLATTEST")) {
+        int best = -1;
+        float bd = 1e30f;
+        for (int i = 0; i < (int)doors.size(); i++) {
+            if (doors[i].kind != 1) continue;
+            float dx = doors[i].centerQ[0] - spawnOrgQ[0];
+            float dy = doors[i].centerQ[1] - spawnOrgQ[1];
+            float dz = doors[i].centerQ[2] - spawnOrgQ[2];
+            float d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 < bd) { bd = d2; best = i; }
+        }
+        if (best >= 0 && doors[best].modelIdx < (int)bspModels.size()) {
+            flyMode = false;
+            const BspModel& bm = bspModels[doors[best].modelIdx];
+            // Start the plat at the bottom (amount=0) with the player
+            // standing on it, so the auto-rise carries them up.
+            doors[best].state = 0;
+            doors[best].amount = 0.0f;
+            feetQ[0] = doors[best].centerQ[0] + (bm.maxs[0] - bm.mins[0]) * 0.3f; // offset: ring plats have open centers
+            feetQ[1] = doors[best].centerQ[1];
+            feetQ[2] = doors[best].centerQ[2] + (bm.maxs[2] - bm.mins[2]) * 0.5f + 1.0f;
+            velY = 0.0f;
+            printf("plattest: standing on plat *%d\n", doors[best].modelIdx);
         }
     }
     bool running = true;
@@ -1071,16 +1119,29 @@ int main(int argc, char* argv[]) {
             float ml = sqrtf(mvx * mvx + mvy * mvy);
             if (ml > 0.001f) { mvx /= ml; mvy /= ml; }
             float wSpeed = (keys[SDL_SCANCODE_LSHIFT] ? 600.0f : 320.0f) * dt;
-            auto moveAxis = [&](float& pos, float delta) -> bool {
+            auto moveAxis = [&](float& pos, float delta, int skipModel = -1) -> bool {
                 int steps = (int)ceilf(fabsf(delta) / 4.0f);
                 if (steps < 1) steps = 1;
                 float step = delta / steps;
                 for (int i = 0; i < steps; i++) {
                     pos += step;
-                    if (boxCollides(feetQ[0], feetQ[1], feetQ[2])) { pos -= step; return true; }
+                    if (boxCollides(feetQ[0], feetQ[1], feetQ[2], skipModel)) { pos -= step; return true; }
                 }
                 return false;
             };
+            if (grounded && groundModelIdx > 0 && (size_t)groundModelIdx < modelOffsetQ.size() &&
+                (size_t)groundModelIdx < prevModelOffsetQ.size()) {
+                float cdx = modelOffsetQ[groundModelIdx].v[0] - prevModelOffsetQ[groundModelIdx].v[0];
+                float cdy = modelOffsetQ[groundModelIdx].v[1] - prevModelOffsetQ[groundModelIdx].v[1];
+                float cdz = modelOffsetQ[groundModelIdx].v[2] - prevModelOffsetQ[groundModelIdx].v[2];
+                if (cdx != 0.0f || cdy != 0.0f || cdz != 0.0f) {
+                    moveAxis(feetQ[0], cdx, groundModelIdx);
+                    moveAxis(feetQ[1], cdy, groundModelIdx);
+                    moveAxis(feetQ[2], cdz, groundModelIdx);
+                    if (getenv("BSPVIEW_DEBUGMOVERS"))
+                        printf("carried by model*%d delta (%.1f %.1f %.1f)\n", groundModelIdx, cdx, cdy, cdz);
+                }
+            }
             moveAxis(feetQ[0], mvx * wSpeed);
             moveAxis(feetQ[1], mvy * wSpeed);
             if (grounded && keys[SDL_SCANCODE_SPACE]) { velY = 270.0f; grounded = false; }
@@ -1089,11 +1150,17 @@ int main(int argc, char* argv[]) {
             bool hitZ = moveAxis(feetQ[2], dz);
             grounded = hitZ && dz < 0;
             if (!grounded && boxCollides(feetQ[0], feetQ[1], feetQ[2] - 2.0f)) grounded = true;
+            if (grounded && velY < 0.0f) velY = 0.0f;
+            groundModelIdx = grounded ? findGroundModel(feetQ[0], feetQ[1], feetQ[2]) : -1;
+            if (getenv("BSPVIEW_DEBUGMOVERS") && moverDbgFrames % 60 == 0)
+                printf("walk state grounded=%d gm=%d feetQ=(%.0f %.0f %.0f) velY=%.0f\n",
+                       grounded, groundModelIdx, feetQ[0], feetQ[1], feetQ[2], velY);
             camPos = {feetQ[0], feetQ[2] + 44.0f, -feetQ[1]};
         }
 
         // Doors: proximity state machine; offsets feed render + collision.
         {
+            prevModelOffsetQ = modelOffsetQ; // snapshot for carry delta next frame
             float pq[3];
             if (flyMode) { pq[0] = camPos.x; pq[1] = -camPos.z; pq[2] = camPos.y; }
             else { pq[0] = feetQ[0]; pq[1] = feetQ[1]; pq[2] = feetQ[2] + 28.0f; }
