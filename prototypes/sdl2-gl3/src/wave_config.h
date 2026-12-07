@@ -103,6 +103,15 @@ inline WaveFusion detectFusion(EnemyModifier mods) {
     return WaveFusion::NONE;
 }
 
+// Consumed fusion multipliers (gameplay wiring). NONE maps to neutral
+// values in the effect table, so waves without a fusion are unchanged.
+inline float FusionPlayerSpeedScale(WaveFusion f) { return getFusionEffect(f)->playerSpeedMult; }
+inline float FusionPlayerDamageScale(WaveFusion f) { return getFusionEffect(f)->playerDamageMult; }
+inline float FusionBotSpeedScale(WaveFusion f) { return getFusionEffect(f)->botSpeedMult; }
+inline float FusionBotDamageScale(WaveFusion f) { return getFusionEffect(f)->botDamageMult; }
+inline float FusionArenaShrinkRate(WaveFusion f) { return getFusionEffect(f)->arenaShrinkRate; }
+inline int FusionBonusPoints(WaveFusion f) { return getFusionEffect(f)->bonusPoints; }
+
 // Wave configuration - defines what spawns in a wave
 struct WaveConfig {
     int baseBotCount = 0;

@@ -62,8 +62,8 @@
 - [x] **Phase 1a — Wire wave modifiers into gameplay**: speed/damage/points
   scales, lifesteal, swarm double-spawn, glass drones, overshield overheal,
   wave-start shield, regen (ModifierState default-init fix included).
-- [ ] **Phase 1a2 — Fusion effects applied**, not just announced
-  (WaveConfig fusions: player/bot speed & damage multipliers).
+- [x] **Phase 1a2 — Fusion effects applied** (player/bot speed & damage
+  multipliers, arena shrink per wave, clear bonus points).
 - [ ] **Phase 1b — Options that work**: adjustable BLOOM row with value bar;
   persist sensitivity/bloom across sessions.
 - [ ] **Phase 1c — Weapon viewmodel + hit feedback** in first person.
@@ -123,7 +123,7 @@
 - [ ] Perk/upgrade persistence across sessions
 - [ ] Multiple arena maps (procedural generation)
 - [ ] Boss variety (5th-8th boss types from oa-gamecode)
-- [ ] Wave modifier system (fusion effects)
+- [x] Wave modifier system (fusion effects)
 - [ ] Rival ghost integration (compete vs recorded runs)
 - [ ] Full coop features (revive, shared upgrades, spectator)
 

@@ -358,6 +358,11 @@ void Game::updateGameplay(float dt) {
     if (modifierState.regenActive && player.health < maxHealth) {
         player.health = fminf(maxHealth, player.health + 3.0f * dt);
     }
+    // Fusion arena shrink: walls close in over the wave (floor at 35% size)
+    float shrinkRate = FusionArenaShrinkRate(currentFusion);
+    if (shrinkRate > 0.0f) {
+        arenaSize = fmaxf(baseArenaSize * 0.35f, arenaSize - shrinkRate * dt);
+    }
     updateKillFeed(dt, *this);
     updateDamageNumbers(dt, *this);
 
@@ -490,6 +495,7 @@ void Game::checkWaveComplete() {
     killStreak = 0;
     if (echoSystem) echoSystem->stopRecording();
     score += wave * 100 * ModifierPointsScale(modifierState);
+    score += FusionBonusPoints(currentFusion); // fusion clear bonus
     upgradePoints += (1 + wave / 3) * ModifierPointsScale(modifierState);
     showUpgradeMenu = true;
     AchievementSystem::checkWaveAchievements(achievementProgress, wave, gameTime, tookDamageThisWave);
@@ -586,7 +592,7 @@ void Game::checkCollisions() {
             for (auto& bot : bots) {
                 if (!bot.alive) continue;
                 if (distance(it->pos, bot.pos) < 1.5f) {
-                    bot.health -= it->damage * ModifierDamageScale(modifierState);
+                    bot.health -= it->damage * ModifierDamageScale(modifierState) * FusionPlayerDamageScale(currentFusion);
                     if (bot.health <= 0) {
                         bool ambush = cloakTimer > 0.0f || ghostAmbushActive;
                         registerBotKill(*this, bot, it->weapon, ambush);
@@ -597,7 +603,7 @@ void Game::checkCollisions() {
             }
         } else {
             if (distance(it->pos, player.pos) < 1.0f) {
-                notifyPlayerHit(*this, it->damage);
+                notifyPlayerHit(*this, it->damage * FusionBotDamageScale(currentFusion));
                 hit = true;
             }
         }
@@ -621,6 +627,11 @@ void Game::nextWave() {
     if (currentFusion != WaveFusion::NONE) {
         printf("⚡ FUSION: %s — %s\n", fusion->name, fusion->description);
         fusionDisplayTimer = 3.0f;
+        // Apply bot speed multiplier to the just-spawned wave
+        float botSpeed = FusionBotSpeedScale(currentFusion);
+        if (botSpeed != 1.0f) {
+            for (auto& bot : bots) bot.moveSpeed *= botSpeed;
+        }
         if (fusion->arenaShrinkRate > 0) {
             printf("⚠️ ARENA SHRINKING!\n");
         }

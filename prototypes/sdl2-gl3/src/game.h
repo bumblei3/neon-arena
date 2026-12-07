@@ -392,6 +392,7 @@ private:
     std::vector<Projectile> projectiles;
     std::vector<Particle> particles;
     float arenaSize = 40.0f;
+    float baseArenaSize = 40.0f; // reset point for fusion arena shrink
     WaveFusion currentFusion = WaveFusion::NONE;
     float arenaShrinkTimer = 0.0f;
     float fusionDisplayTimer = 0.0f;

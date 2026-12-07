@@ -23,6 +23,7 @@ void WaveSystem::nextWave(Game& game) {
     game.waveBreak = 0;
     game.tookDamageThisWave = false;
 
+    game.arenaSize = game.baseArenaSize; // undo last wave's fusion shrink
     // Select and apply wave modifiers (from wave 5+)
     SelectModifiers(game.modifierState, game.wave + 1, game.dailyOffset,
                     game.modifierForce1, game.modifierForce2);

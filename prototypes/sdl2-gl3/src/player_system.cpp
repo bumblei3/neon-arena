@@ -85,7 +85,7 @@ void PlayerSystem::update(Game& game, float dt) {
         }
     }
 
-    float speedMult = ModifierSpeedScale(game.modifierState);
+    float speedMult = ModifierSpeedScale(game.modifierState) * FusionPlayerSpeedScale(game.currentFusion);
     if (game.cloakTimer > 0.0f) speedMult *= game.cloakSpeedBoost;
 
     if (moveX != 0 || moveZ != 0) {

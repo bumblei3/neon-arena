@@ -143,6 +143,26 @@ void testWaveFusions() {
         const FusionEffect* eff = getFusionEffect(WaveFusion::NONE);
         WAVE_TEST("fusion_none_effect", eff->bonusPoints == 0);
     }
+
+    // Consumed fusion multipliers (gameplay wiring helpers)
+    {
+        WAVE_TEST("fusion_none_scales_neutral",
+            FusionPlayerSpeedScale(WaveFusion::NONE) == 1.0f &&
+            FusionPlayerDamageScale(WaveFusion::NONE) == 1.0f &&
+            FusionBotSpeedScale(WaveFusion::NONE) == 1.0f &&
+            FusionBotDamageScale(WaveFusion::NONE) == 1.0f &&
+            FusionArenaShrinkRate(WaveFusion::NONE) == 0.0f &&
+            FusionBonusPoints(WaveFusion::NONE) == 0);
+        WAVE_TEST("fusion_bullethell_applied_values",
+            FusionPlayerDamageScale(WaveFusion::BULLET_HELL) == 1.5f &&
+            FusionArenaShrinkRate(WaveFusion::BULLET_HELL) == 0.5f &&
+            FusionBonusPoints(WaveFusion::BULLET_HELL) == 100);
+        WAVE_TEST("fusion_unstoppable_bot_speed",
+            FusionBotSpeedScale(WaveFusion::UNSTOPPABLE) == 1.5f);
+        WAVE_TEST("fusion_eternalwinter_player_slow_shrink",
+            FusionPlayerSpeedScale(WaveFusion::ETERNAL_WINTER) == 0.7f &&
+            FusionArenaShrinkRate(WaveFusion::ETERNAL_WINTER) == 0.3f);
+    }
     
     // Test all fusion effects are defined
     {
