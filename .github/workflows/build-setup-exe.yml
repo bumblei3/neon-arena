@@ -77,6 +77,34 @@ jobs:
           iscc /DMyAppVersion=%version% installer\neonarena.iss
           dir installer\*Setup*.exe
 
+      - name: Smoke test installer (silent install + dedicated run)
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "installer\NeonArena-*-Setup.exe" | Select-Object -First 1
+          if (-not $exe) { throw "Setup.exe not found" }
+          $dir = "C:\NeonArenaSmoke"
+          if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+          $p = Start-Process $exe.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
+          foreach ($f in @('quake3e.exe', 'neonarena.bat', 'README.txt', 'unins000.exe', 'baseoa\pak0.pk3', 'neonarena\neonarena.pk3', 'neonarena\neonarena-qvm.pk3', 'neonarena\neon-look.pk3')) {
+            if (-not (Test-Path "$dir\$f")) { throw "missing after install: $f" }
+          }
+          $log = "$dir\smoke.log"
+          $err = "$dir\smoke.err.log"
+          $game = Start-Process "$dir\quake3e.exe" -ArgumentList '+set com_basegame baseoa', '+set fs_game neonarena', '+set dedicated 2', '+quit' -WorkingDirectory $dir -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
+          $exited = $game.WaitForExit(45000)
+          if (-not $exited) { $game.Kill(); $game.WaitForExit() }
+          Get-Content $log -Tail 30 -ErrorAction SilentlyContinue
+          $content = Get-Content $log -Raw -ErrorAction SilentlyContinue
+          if ($exited -and $game.ExitCode -eq 0) {
+            Write-Host "quake3e exited cleanly"
+          } elseif ($content -match 'Opening IP socket') {
+            Write-Host "dedicated init reached (process killed after timeout)"
+          } else {
+            throw "quake3e smoke run failed: exited=$exited code=$($game.ExitCode)"
+          }
+          Write-Host "installer smoke test passed (silent install + dedicated run)"
+
       - name: Upload Setup.exe
         uses: actions/upload-artifact@v7
         with:

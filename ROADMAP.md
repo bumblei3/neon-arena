@@ -98,7 +98,7 @@ NeonArena als **moderner, spielbarer Wave-Survival-Shooter** mit Fokus auf:
 
 ### M15: v0.91 — Start-Menu & Arena-Identität Release 🎯
 > *Ziel: Unreleased-Block als Release schützen — Startmenü, Daily-Pool, Map-Look, Module-Split*
-> **Status:** Veröffentlicht am 2026-10-13. Release vollständig (PK3s + Portable-Zip + Setup.exe + Engine-Archive, nachgetragen 2026-12-07). Windows-Klicktest weiter offen.
+> **Status:** Veröffentlicht am 2026-10-13. Release vollständig (PK3s + Portable-Zip + Setup.exe + Engine-Archive, nachgetragen 2026-12-07). Install-Smoke-Test in CI automatisiert (Dez 2026); manueller GUI-Klicktest weiter offen.
 
 **Inhalt (aus CHANGELOG [0.91]):**
 - ✅ Startmenü (q3_ui): PLAY / DAILY / GHOST / ARENA; Launcher ohne Flags öffnet Menü
@@ -122,7 +122,7 @@ NeonArena als **moderner, spielbarer Wave-Survival-Shooter** mit Fokus auf:
 - [x] GAMEVERSION 0.91 in beiden Repos
 - [x] Installer-Version 0.91
 - [x] GitHub Release v0.91 (2026-10-13) mit `neonarena.pk3` und `neonarena-qvm.pk3`
-- [x] Portable-Zip, Engine-Archive und `NeonArena-0.91-Setup.exe` an v0.91 (2026-12-07 via `release-assets.yml` angehängt; künftige Tags automatisch nach erfolgreichem build-mod-Lauf). Windows-Klicktest weiter offen.
+- [x] Portable-Zip, Engine-Archive und `NeonArena-0.91-Setup.exe` an v0.91 (2026-12-07 via `release-assets.yml` angehängt; künftige Tags automatisch nach erfolgreichem build-mod-Lauf). Install-Smoke-Test in CI automatisiert (Dez 2026); manueller GUI-Klicktest weiter offen.
 
 ---
 
