@@ -1496,10 +1496,112 @@ int main(int argc, char* argv[]) {
             glEnableVertexAttribArray(3);
             glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(8 * sizeof(float)));
             glBindVertexArray(0);
+            {
+                int wNumTags = rdIW(80);
+                int wOfsTags = rdIW(96);
+                part.weaponTags.assign(1, Md3Part::TagX{});
+                bool wFound = false;
+                for (int t = 0; t < wNumTags; t++) {
+                    size_t to = (size_t)wOfsTags + (size_t)t * 112;
+                    if (to + 112 > bytes.size()) break;
+                    std::string tn((const char*)&bytes[to], strnlen((const char*)&bytes[to], 64));
+                    if (tn == "tag_flash") {
+                        auto& tg = part.weaponTags[0];
+                        for (int a = 0; a < 3; a++) tg.originQ[a] = rdf32(&bytes[to + 64 + a * 4]);
+                        for (int a = 0; a < 3; a++)
+                            for (int b = 0; b < 3; b++)
+                                tg.axisQ[a][b] = rdf32(&bytes[to + 76 + (a * 3 + b) * 4]);
+                        wFound = true;
+                        break;
+                    }
+                }
+                if (!wFound) part.weaponTags.clear();
+            }
             part.loaded = true;
             weaponParts[wi] = part;
             weaponLoaded[wi] = true;
             printf("weapon model %d: %s\n", wi, weaponPaths[wi]);
+        }
+    }
+
+    // Muzzle flash models per type (railgun/rocketl have flash md3s; gauntlet none)
+    std::vector<Md3Part> flashParts(3);
+    bool flashLoaded[3] = {false, false, false};
+    {
+        const char* flashPaths[3] = {nullptr, "models/weapons2/railgun/railgun_flash.md3",
+                                     "models/weapons2/rocketl/rocketl_flash.md3"};
+        for (int wi = 1; wi < 3; wi++) {
+            std::vector<unsigned char> bytes;
+            if (!findEntry(pk3paths, flashPaths[wi], bytes)) continue;
+            auto rdIF = [&](size_t o) -> int32_t { return rdi32(&bytes[o]); };
+            if (bytes.size() < 108 || memcmp(bytes.data(), "IDP3", 4) != 0 || rdIF(4) != 15) continue;
+            Md3Part part;
+            std::vector<float> vdata;
+            std::vector<uint32_t> idata;
+            size_t surfOfs = (size_t)rdIF(100);
+            int numSurfaces = rdIF(84);
+            bool okF = true;
+            for (int si = 0; si < numSurfaces && okF; si++) {
+                if (surfOfs + 108 > bytes.size()) { okF = false; break; }
+                int numVerts = rdIF(surfOfs + 80);
+                int numTris = rdIF(surfOfs + 84);
+                int ofsTris = rdIF(surfOfs + 88);
+                int ofsSt = rdIF(surfOfs + 96);
+                int ofsXyz = rdIF(surfOfs + 100);
+                int ofsEnd = rdIF(surfOfs + 104);
+                Md3Surf ms;
+                ms.numVerts = numVerts;
+                ms.baseVert = (int)(vdata.size() / 10);
+                ms.indexOffset = (uint32_t)idata.size();
+                ms.indexCount = (uint32_t)numTris * 3;
+                part.surfs.push_back(ms);
+                for (int v = 0; v < numVerts; v++) {
+                    size_t vo = surfOfs + ofsXyz + (size_t)v * 8;
+                    size_t so2 = surfOfs + ofsSt + (size_t)v * 8;
+                    if (vo + 8 > bytes.size() || so2 + 8 > bytes.size()) { okF = false; break; }
+                    float x = (float)(int16_t)rd16(&bytes[vo]) * (1.0f / 64.0f);
+                    float y = (float)(int16_t)rd16(&bytes[vo + 2]) * (1.0f / 64.0f);
+                    float z = (float)(int16_t)rd16(&bytes[vo + 4]) * (1.0f / 64.0f);
+                    uint16_t packed = rd16(&bytes[vo + 6]);
+                    float lat = (packed >> 8) * (2.0f * 3.14159265f) / 255.0f;
+                    float lng = (packed & 0xff) * (2.0f * 3.14159265f) / 255.0f;
+                    float nx = cosf(lat) * sinf(lng), ny = sinf(lat), nz = cosf(lat) * cosf(lng);
+                    vdata.push_back(x); vdata.push_back(z); vdata.push_back(-y);
+                    vdata.push_back(nx); vdata.push_back(nz); vdata.push_back(-ny);
+                    vdata.push_back(rdf32(&bytes[so2])); vdata.push_back(rdf32(&bytes[so2 + 4]));
+                    vdata.push_back(0); vdata.push_back(0);
+                }
+                for (int t = 0; t < numTris; t++) {
+                    size_t to = surfOfs + ofsTris + (size_t)t * 12;
+                    if (to + 12 > bytes.size()) { okF = false; break; }
+                    idata.push_back(rd32(&bytes[to]));
+                    idata.push_back(rd32(&bytes[to + 4]));
+                    idata.push_back(rd32(&bytes[to + 8]));
+                }
+                surfOfs += (size_t)ofsEnd;
+            }
+            if (!okF) continue;
+            glGenVertexArrays(1, &part.vao);
+            glGenBuffers(1, &part.vbo);
+            glGenBuffers(1, &part.ebo);
+            glBindVertexArray(part.vao);
+            glBindBuffer(GL_ARRAY_BUFFER, part.vbo);
+            glBufferData(GL_ARRAY_BUFFER, vdata.size() * sizeof(float), vdata.data(), GL_STATIC_DRAW);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, part.ebo);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, idata.size() * sizeof(uint32_t), idata.data(), GL_STATIC_DRAW);
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)0);
+            glEnableVertexAttribArray(1);
+            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(3 * sizeof(float)));
+            glEnableVertexAttribArray(2);
+            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(6 * sizeof(float)));
+            glEnableVertexAttribArray(3);
+            glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(8 * sizeof(float)));
+            glBindVertexArray(0);
+            part.loaded = true;
+            flashParts[wi] = part;
+            flashLoaded[wi] = true;
+            printf("flash model %d: %s\n", wi, flashPaths[wi]);
         }
     }
 
@@ -1533,6 +1635,9 @@ int main(int argc, char* argv[]) {
         float scaleMul = 1.0f;
         float stuckTimer = 0.0f;
         float stuckPos[3] = {0, 0, 0};
+        bool dead = false;
+        float deadTimer = 0.0f;
+        float muzzleTimer = 0.0f;
         float detourTimer = 0.0f;
         float detourDir[2] = {0, 0};
         int detourCount = 0;
@@ -1543,6 +1648,7 @@ int main(int argc, char* argv[]) {
     std::vector<BotSim> bots;
     int waveNum = 1;
     float fireCooldown = 0.0f;
+    float playerFlashTimer = 0.0f;
     float viewKick = 0.0f; // viewmodel recoil (decays in bot update)
     struct Tracer { float from[3]; float to[3]; float timer; };
     std::vector<Tracer> tracers;
@@ -1638,6 +1744,7 @@ int main(int argc, char* argv[]) {
         if (fireCooldown > 0.0f) return;
         fireCooldown = 0.8f;
         viewKick = 1.0f;
+        playerFlashTimer = 0.06f;
         BVec3 fwd{cosf(yaw) * cosf(pitch), sinf(pitch), -sinf(yaw) * cosf(pitch)};
         float eyeQ[3] = {camPos.x, -camPos.z, camPos.y};
         float dirQ[3] = {fwd.x, -fwd.z, fwd.y};
@@ -1665,7 +1772,7 @@ int main(int argc, char* argv[]) {
             bots[hitBot].hp -= 50.0f;
             bots[hitBot].flash = 0.15f;
             printf("hit bot %d type%d (hp %.0f)\n", hitBot, bots[hitBot].type, bots[hitBot].hp);
-            if (bots[hitBot].hp <= 0) { bots[hitBot].alive = false; printf("bot %d down\n", hitBot); }
+            if (bots[hitBot].hp <= 0) { bots[hitBot].dead = true; bots[hitBot].deadTimer = 1.0f; printf("bot %d down\n", hitBot); }
         }
     };
 
@@ -1886,6 +1993,7 @@ int main(int argc, char* argv[]) {
             }
             // Bots: chase with brush collision, melee/ranged damage.
             fireCooldown = fmaxf(0.0f, fireCooldown - dt);
+            playerFlashTimer = fmaxf(0.0f, playerFlashTimer - dt);
             viewKick = fmaxf(0.0f, viewKick - dt * 6.0f);
             for (size_t ti = tracers.size(); ti-- > 0;) {
                 tracers[ti].timer -= dt;
@@ -1893,7 +2001,16 @@ int main(int argc, char* argv[]) {
             }
             for (auto& bot : bots) {
                 if (!bot.alive) continue;
+                if (bot.dead) {
+                    bot.deadTimer -= dt;
+                    if (bot.deadTimer <= 0.0f) {
+                        bot.alive = false;
+                        printf("bot %d body gone\n", (int)(&bot - &bots[0]));
+                    }
+                    continue;
+                }
                 if (bot.flash > 0.0f) bot.flash -= dt;
+                if (bot.muzzleTimer > 0.0f) bot.muzzleTimer -= dt;
                 float dx = pq[0] - bot.posQ[0], dy = pq[1] - bot.posQ[1];
                 float dist2d = sqrtf(dx * dx + dy * dy);
                 float wishX = dist2d > 0.001f ? dx / dist2d : 0.0f;
@@ -2000,6 +2117,7 @@ int main(int argc, char* argv[]) {
                                               dirv[0], dirv[1], dirv[2], dist3);
                     if (tHit < 0) {
                         bot.attackCd = 1.5f;
+                        bot.muzzleTimer = 0.06f;
                         float rdmg = bot.type == 2 ? 14.0f : 8.0f;
                         playerHealth -= rdmg;
                         tracers.push_back({{bot.posQ[0], bot.posQ[2] + 40.0f, -bot.posQ[1]},
@@ -2022,7 +2140,7 @@ int main(int argc, char* argv[]) {
                 spawnWave();
             } else if (!bots.empty()) {
                 bool anyAlive = false;
-                for (auto& b : bots) if (b.alive) { anyAlive = true; break; }
+                for (auto& b : bots) if (b.alive && !b.dead) { anyAlive = true; break; }
                 if (!anyAlive) {
                     waveNum++;
                     playerHealth = fminf(100.0f, playerHealth + 25.0f);
@@ -2140,6 +2258,14 @@ int main(int argc, char* argv[]) {
                     mm.m[5] = sm;
                     mm.m[8] = sa * sm; mm.m[10] = ca * sm;
                     mm.m[12] = bot.posQ[0]; mm.m[13] = bot.posQ[2]; mm.m[14] = -bot.posQ[1];
+                    if (bot.dead) {
+                        float prog = fminf(1.0f, fmaxf(0.0f, 1.0f - bot.deadTimer));
+                        float th = -prog * 1.5707963f;
+                        BMat4 fallM = matIdentity();
+                        fallM.m[0] = cosf(th); fallM.m[1] = sinf(th);
+                        fallM.m[4] = -sinf(th); fallM.m[5] = cosf(th);
+                        mm = matMul(mm, fallM);
+                    }
                     glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, mm.m);
                     int upperFrame = 0;
                     for (size_t pi = 0; pi < md3Parts.size(); pi++) {
@@ -2181,6 +2307,29 @@ int main(int argc, char* argv[]) {
                             glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
                                                      (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
                         }
+
+                    if (bot.muzzleTimer > 0.0f && flashLoaded[bot.type] && !wp.weaponTags.empty()) {
+                        const auto& ftg = wp.weaponTags[0];
+                        auto convF = [](const float a[3], float o[3]) { o[0] = a[0]; o[1] = a[2]; o[2] = -a[1]; };
+                        float fc0[3], fc1[3], fc2[3];
+                        convF(ftg.axisQ[0], fc0); convF(ftg.axisQ[1], fc1); convF(ftg.axisQ[2], fc2);
+                        BMat4 ftm = matIdentity();
+                        ftm.m[0] = fc0[0]; ftm.m[1] = fc0[1]; ftm.m[2] = fc0[2];
+                        ftm.m[4] = fc1[0]; ftm.m[5] = fc1[1]; ftm.m[6] = fc1[2];
+                        ftm.m[8] = fc2[0]; ftm.m[9] = fc2[1]; ftm.m[10] = fc2[2];
+                        ftm.m[12] = ftg.originQ[0]; ftm.m[13] = ftg.originQ[2]; ftm.m[14] = -ftg.originQ[1];
+                        BMat4 fm = matMul(wm, ftm);
+                        const Md3Part& fp = flashParts[bot.type];
+                        glBindVertexArray(fp.vao);
+                        glUniform1f(uFlatMixLoc, 1.0f);
+                        glUniform3f(uFlatColorLoc, 1.0f, 0.85f, 0.4f);
+                        glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, fm.m);
+                        for (const auto& sf : fp.surfs) {
+                            glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
+                                                     (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
+                        }
+                        glUniform1f(uFlatMixLoc, 0.0f);
+                    }
                     }
                 }
             } else {
@@ -2278,6 +2427,28 @@ int main(int argc, char* argv[]) {
                     glBindTexture(GL_TEXTURE_2D, sf.tex ? sf.tex : whiteTex);
                     glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
                                              (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
+                }
+                if (playerFlashTimer > 0.0f && flashLoaded[widx] && !wp.weaponTags.empty()) {
+                    const auto& ftg = wp.weaponTags[0];
+                    auto convV = [](const float a[3], float o[3]) { o[0] = a[0]; o[1] = a[2]; o[2] = -a[1]; };
+                    float fc0[3], fc1[3], fc2[3];
+                    convV(ftg.axisQ[0], fc0); convV(ftg.axisQ[1], fc1); convV(ftg.axisQ[2], fc2);
+                    BMat4 ftm = matIdentity();
+                    ftm.m[0] = fc0[0]; ftm.m[1] = fc0[1]; ftm.m[2] = fc0[2];
+                    ftm.m[4] = fc1[0]; ftm.m[5] = fc1[1]; ftm.m[6] = fc1[2];
+                    ftm.m[8] = fc2[0]; ftm.m[9] = fc2[1]; ftm.m[10] = fc2[2];
+                    ftm.m[12] = ftg.originQ[0]; ftm.m[13] = ftg.originQ[2]; ftm.m[14] = -ftg.originQ[1];
+                    BMat4 fm = matMul(vm, ftm);
+                    const Md3Part& fp = flashParts[widx];
+                    glBindVertexArray(fp.vao);
+                    glUniform1f(uFlatMixLoc, 1.0f);
+                    glUniform3f(uFlatColorLoc, 1.0f, 0.85f, 0.4f);
+                    glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, fm.m);
+                    for (const auto& sf : fp.surfs) {
+                        glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
+                                                 (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
+                    }
+                    glUniform1f(uFlatMixLoc, 0.0f);
                 }
                 BMat4 ident = matIdentity();
                 glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, ident.m);
