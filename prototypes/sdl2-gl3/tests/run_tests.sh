@@ -9,7 +9,7 @@ echo "=== Building Tests ==="
 # --- 1. Wave Config Tests (standalone, no game.h) ---
 echo ""
 echo "=== Building Wave Config Tests ==="
-g++ -std=c++17 -O2 -o test_wave_config test_wave_config.cpp -I../src
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_wave_config test_wave_config.cpp -I../src
 
 echo ""
 echo "=== Running Wave Config Tests ==="
@@ -18,7 +18,7 @@ echo "=== Running Wave Config Tests ==="
 # --- 2. Modifier System Tests ---
 echo ""
 echo "=== Building Modifier Tests ==="
-g++ -std=c++17 -O2 -I../src -o test_modifier test_modifier.cpp ../src/modifier.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_modifier test_modifier.cpp ../src/modifier.cpp
 
 echo ""
 echo "=== Running Modifier Tests ==="
@@ -27,7 +27,7 @@ echo "=== Running Modifier Tests ==="
 # --- 3. Unit Tests (mock-based) ---
 echo ""
 echo "=== Building Unit Tests ==="
-g++ -std=c++17 -O2 -o test_game test_game.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_game test_game.cpp
 
 echo ""
 echo "=== Running Unit Tests ==="
@@ -36,7 +36,7 @@ echo "=== Running Unit Tests ==="
 # --- 3. Game State Feature Tests (splitter, shake, HUD) ---
 echo ""
 echo "=== Building Game State Tests ==="
-g++ -std=c++17 -O2 -o test_game_state test_game_state.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_game_state test_game_state.cpp
 
 echo ""
 echo "=== Running Game State Tests ==="
@@ -45,7 +45,7 @@ echo "=== Running Game State Tests ==="
 # --- 4. Spatial Hash Tests ---
 echo ""
 echo "=== Building Spatial Hash Tests ==="
-g++ -std=c++17 -O2 -o test_spatial_hash test_spatial_hash.cpp -I../src
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_spatial_hash test_spatial_hash.cpp -I../src
 
 echo ""
 echo "=== Running Spatial Hash Tests ==="
@@ -54,7 +54,7 @@ echo "=== Running Spatial Hash Tests ==="
 # --- 5. Audio Manager Logic Tests ---
 echo ""
 echo "=== Building Audio Tests ==="
-g++ -std=c++17 -O2 -o test_audio test_audio.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_audio test_audio.cpp
 
 echo ""
 echo "=== Running Audio Tests ==="
@@ -65,7 +65,7 @@ echo ""
 echo "=== Building Savegame Tests ==="
 SDL_CFLAGS=$(sdl2-config --cflags)
 SDL_LIBS=$(sdl2-config --libs)
-g++ -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_savegame test_savegame.cpp ../src/savegame.cpp ../src/achievements.cpp $SDL_LIBS
+g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_savegame test_savegame.cpp ../src/savegame.cpp ../src/achievements.cpp $SDL_LIBS
 
 echo ""
 echo "=== Running Savegame Tests ==="
@@ -76,7 +76,7 @@ echo ""
 echo "=== Building Music Tests ==="
 SDL_CFLAGS=$(sdl2-config --cflags)
 SDL_LIBS=$(sdl2-config --libs)
-g++ -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_music test_music.cpp ../src/music_generator.cpp $SDL_LIBS -lSDL2_mixer
+g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_music test_music.cpp ../src/music_generator.cpp $SDL_LIBS -lSDL2_mixer
 
 echo ""
 echo "=== Running Music Tests ==="
@@ -89,7 +89,7 @@ echo "=== ALL TESTS PASSED ==="
 # --- 7. Integration Tests (Module-Level) ---
 echo ""
 echo "=== Building Integration Tests ==="
-g++ -std=c++17 -O2 -o test_integration test_integration.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_integration test_integration.cpp
 
 echo ""
 echo "=== Running Integration Tests ==="
@@ -98,7 +98,7 @@ echo "=== Running Integration Tests ==="
 # --- 8. Particle ECS Tests ---
 echo ""
 echo "=== Building Particle ECS Tests ==="
-g++ -std=c++17 -O2 -I../src -o test_particle_ecs test_particle_ecs.cpp ../src/particle_ecs.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_particle_ecs test_particle_ecs.cpp ../src/particle_ecs.cpp
 
 echo ""
 echo "=== Running Particle ECS Tests ==="
@@ -107,7 +107,7 @@ echo "=== Running Particle ECS Tests ==="
 # --- 9. Overclock Upgrade Tests ---
 echo ""
 echo "=== Building Overclock Tests ==="
-g++ -std=c++17 -O2 -o test_overclock test_overclock.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_overclock test_overclock.cpp
 
 echo ""
 echo "=== Running Overclock Tests ==="
@@ -116,7 +116,7 @@ echo "=== Running Overclock Tests ==="
 # --- 10. Echo System Tests ---
 echo ""
 echo "=== Building Echo Tests ==="
-g++ -std=c++17 -O2 -I../src -o test_echo test_echo.cpp ../src/echo.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_echo test_echo.cpp ../src/echo.cpp
 
 echo ""
 echo "=== Running Echo Tests ==="
@@ -125,7 +125,7 @@ echo "=== Running Echo Tests ==="
 # --- 11. Bot AI Tests ---
 echo ""
 echo "=== Building Bot AI Tests ==="
-g++ -std=c++17 -O2 -I../src -o test_bot_ai test_bot_ai.cpp ../src/bot_ai.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_bot_ai test_bot_ai.cpp ../src/bot_ai.cpp
 
 echo ""
 echo "=== Running Bot AI Tests ==="
@@ -134,7 +134,7 @@ echo "=== Running Bot AI Tests ==="
 # --- Ghost rules ---
 echo ""
 echo "=== Building Ghost Tests ==="
-g++ -std=c++17 -O2 -I../src -o test_ghost test_ghost.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_ghost test_ghost.cpp
 
 echo ""
 echo "=== Running Ghost Tests ==="
@@ -143,7 +143,7 @@ echo "=== Running Ghost Tests ==="
 # --- 12. Wave Editor Tests ---
 echo ""
 echo "=== Building Wave Editor Tests ==="
-g++ -std=c++17 -O2 -I../src -o test_wave_editor test_wave_editor.cpp ../src/wave_editor.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_wave_editor test_wave_editor.cpp ../src/wave_editor.cpp
 
 echo ""
 echo "=== Running Wave Editor Tests ==="
@@ -152,7 +152,7 @@ echo "=== Running Wave Editor Tests ==="
 # --- 13. Map Validator Tests ---
 echo ""
 echo "=== Building Map Validator Tests ==="
-g++ -std=c++17 -O2 -I../src -o test_map_validator test_map_validator.cpp ../src/map_validator.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_map_validator test_map_validator.cpp ../src/map_validator.cpp
 
 echo ""
 echo "=== Running Map Validator Tests ==="
@@ -161,17 +161,17 @@ echo "=== Running Map Validator Tests ==="
 # --- 14. Replay Recorder Tests ---
 echo ""
 echo "=== Building Replay Recorder Tests ==="
-g++ -std=c++17 -O2 -I../src -o test_replay_recorder test_replay_recorder.cpp ../src/replay_recorder.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_replay_recorder test_replay_recorder.cpp ../src/replay_recorder.cpp
 
 # --- Balancing Tests ---
 echo ""
 echo "=== Building Balancing Tests ==="
-g++ -std=c++17 -O2 -I../src -o test_balancing test_balancing.cpp ../src/balancing.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_balancing test_balancing.cpp ../src/balancing.cpp
 
 # --- Coop Tests ---
 echo ""
 echo "=== Building Coop Tests ==="
-g++ -std=c++17 -O2 -I../src $(pkg-config --cflags sdl2) -o test_coop test_coop.cpp ../src/coop.cpp $(pkg-config --libs sdl2)
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $(pkg-config --cflags sdl2) -o test_coop test_coop.cpp ../src/coop.cpp $(pkg-config --libs sdl2)
 
 echo ""
 echo "=== Running Coop Tests ==="
@@ -188,7 +188,7 @@ echo "=== Running Replay Recorder Tests ==="
 # --- 15. Perf Profiler Tests ---
 echo ""
 echo "=== Building Perf Profiler Tests ==="
-g++ -std=c++17 -O2 -I../src -o test_perf_profiler test_perf_profiler.cpp ../src/perf_profiler.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_perf_profiler test_perf_profiler.cpp ../src/perf_profiler.cpp
 
 echo ""
 echo "=== Running Perf Profiler Tests ==="
@@ -197,7 +197,7 @@ echo "=== Running Perf Profiler Tests ==="
 # --- 16. Achievement System Tests ---
 echo ""
 echo "=== Building Achievement Tests ==="
-g++ -std=c++17 -O2 -I../src -o test_achievements test_achievements.cpp ../src/achievements.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_achievements test_achievements.cpp ../src/achievements.cpp
 
 echo ""
 echo "=== Running Achievement Tests ==="

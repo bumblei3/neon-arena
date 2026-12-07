@@ -72,8 +72,23 @@ jobs:
         grep -q "Map Validation Report" smoke.log
         grep -q "Status: VALID" smoke.log
         echo "headless smoke run passed (startup reached, still running at timeout)"
+        code=0
+        timeout 15 xvfb-run -a -s "-screen 0 1280x720x24" env SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 stdbuf -oL ./neon-arena --ghost > smoke-ghost.log 2>&1 || code=$?
+        tail -n 20 smoke-ghost.log
+        if [ "$code" -ne 124 ]; then echo "::error::ghost-mode run exited early (code $code)"; exit 1; fi
+        grep -q "GHOST PROTOCOL" smoke-ghost.log
+        grep -q "Wave 1:" smoke-ghost.log
+        echo "ghost-mode smoke run passed (run started, wave 1 spawned)"
 
     - name: Run tests
+      run: |
+        cd prototypes/sdl2-gl3
+        bash tests/run_tests.sh
+
+    - name: Run tests (ASan+UBSan)
+      env:
+        CXXFLAGS: "-O1 -g -fsanitize=address,undefined"
+        ASAN_OPTIONS: detect_leaks=0
       run: |
         cd prototypes/sdl2-gl3
         bash tests/run_tests.sh
