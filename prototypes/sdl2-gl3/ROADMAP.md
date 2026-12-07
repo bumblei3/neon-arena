@@ -110,8 +110,11 @@
 - [x] **OA-compat Stufe 1b-iv-a**: functional pickups in viewer walk/fly
   mode (health/armor caps with refusal at cap, weapon/ammo pickup logs,
   30 s marker respawn).
-- [ ] **OA-compat Stufe 1b-iv-b**: wave gameplay on OA geometry (bots
-  shooting/navigation on BSP collision, spawn logic from DM points).
+- [x] **OA-compat Stufe 1b-iv-b**: wave bots in the viewer (spawn at far
+  DM points, chase with brush collision + stuck-respawn, melee/ranged
+  damage; player hitscan weapon with tracer, wave progression).
+- [ ] **OA-compat Stufe 1b-iv-c**: bot navigation beyond stuck-respawn
+  (AAS/pathfinding), proper bot models.
   MD3 models (Stufe 2) and IOQ3 savegame/demo formats stay out of scope.
 
 ---

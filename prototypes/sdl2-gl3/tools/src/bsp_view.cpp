@@ -407,6 +407,7 @@ int main(int argc, char* argv[]) {
         float speed = 100.0f;
     };
     std::vector<EntRec> allEnts; // every classname'd entity (train path building)
+    std::vector<std::array<float, 3>> spawnPointsQ; // deathmatch/start spawns
     {
         std::string ents((const char*)lumpPtr(0), lumpLen[0]);
         // Pick a spawn entity by priority (DM maps have no info_player_start)
@@ -465,6 +466,8 @@ int main(int argc, char* argv[]) {
                             }
                         }
                         allEnts.push_back(rec);
+                        if (cn.rfind("info_player", 0) == 0)
+                            spawnPointsQ.push_back({{rec.org[0], rec.org[1], rec.org[2]}});
                     }
                     for (int r = 0; r < 4; r++) {
                         if (cn == spawnClasses[r] && r < chosenRank) {
@@ -807,6 +810,39 @@ int main(int argc, char* argv[]) {
         return false;
     };
 
+    // Ray vs solid brushes (slab clip per convex brush), Q3 coords.
+    // Returns nearest positive t or -1. Submodel brushes tested in local space.
+    auto rayVsBrushes = [&](float ox, float oy, float oz, float dx, float dy, float dz, float maxT) -> float {
+        float best = maxT;
+        for (const auto& b : solidBrushes) {
+            float ox2 = ox, oy2 = oy, oz2 = oz;
+            if (b.modelIdx > 0 && (size_t)b.modelIdx < modelOffsetQ.size()) {
+                ox2 -= modelOffsetQ[b.modelIdx].v[0];
+                oy2 -= modelOffsetQ[b.modelIdx].v[1];
+                oz2 -= modelOffsetQ[b.modelIdx].v[2];
+            }
+            float t0 = 0.0f, t1 = best;
+            bool ok = true;
+            for (int s = b.firstSide; s < b.firstSide + b.numSides && ok; s++) {
+                const unsigned char* side = lumpPtr(9) + s * 8;
+                int pn = rdi32(side + 0);
+                uint32_t pi = pn >= 0 ? (uint32_t)pn : (uint32_t)(-pn);
+                if (pi >= planeCount) continue;
+                const unsigned char* pl = lumpPtr(2) + pi * 16;
+                float nx = rdf32(pl + 0), ny = rdf32(pl + 4), nz = rdf32(pl + 8), d = rdf32(pl + 12);
+                if (pn < 0) { nx = -nx; ny = -ny; nz = -nz; d = -d; }
+                float denom = nx * dx + ny * dy + nz * dz;
+                float dist0 = nx * ox2 + ny * oy2 + nz * oz2 - d;
+                if (fabsf(denom) < 1e-8f) { if (dist0 > 0) ok = false; continue; }
+                float t = -dist0 / denom;
+                if (denom < 0) { if (t > t0) t0 = t; } else { if (t < t1) t1 = t; }
+                if (t0 > t1) ok = false;
+            }
+            if (ok && t0 >= 0.0f && t0 < best) best = t0;
+        }
+        return best == maxT ? -1.0f : best;
+    };
+
     // Model whose brush supports the box at feet height (sampled 2u below)
     auto findGroundModel = [&](float fx, float fy, float fz) -> int {
         const float xs[2] = {fx - 15.0f, fx + 15.0f};
@@ -886,6 +922,8 @@ int main(int argc, char* argv[]) {
 
     // Unit cube for entity markers (pos+normal, 36 non-indexed verts)
     GLuint cubeVAO = 0, cubeVBO = 0;
+    GLuint tracerVAO = 0, tracerVBO = 0;
+    float tracerVerts[12] = {};
     {
         struct CV { float p[3]; float n[3]; };
         const float kCorners[6][4][3] = {
@@ -917,6 +955,19 @@ int main(int argc, char* argv[]) {
         glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(CV), (void*)(3 * sizeof(float)));
         glBindVertexArray(0);
         printf("entity markers: %zu renderable entities\n", entMarkers.size());
+    }
+    // Tracer line VAO (pos+normal, updated per shot via BufferSubData)
+    {
+        glGenVertexArrays(1, &tracerVAO);
+        glGenBuffers(1, &tracerVBO);
+        glBindVertexArray(tracerVAO);
+        glBindBuffer(GL_ARRAY_BUFFER, tracerVBO);
+        glBufferData(GL_ARRAY_BUFFER, sizeof(tracerVerts), tracerVerts, GL_DYNAMIC_DRAW);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)(3 * sizeof(float)));
+        glBindVertexArray(0);
     }
 
     // Shaders
@@ -1011,6 +1062,18 @@ int main(int argc, char* argv[]) {
     float playerHealth = 100.0f, playerArmor = 0.0f;
     std::string currentWeapon = "none";
     std::map<std::string, int> ammoCounts;
+    struct BotSim {
+        float posQ[3] = {0, 0, 0};
+        float hp = 40.0f, speed = 170.0f, attackCd = 0.0f, flash = 0.0f;
+        bool alive = true;
+        float stuckTimer = 0.0f;
+        float stuckPos[3] = {0, 0, 0};
+    };
+    std::vector<BotSim> bots;
+    int waveNum = 1;
+    float fireCooldown = 0.0f;
+    BVec3 tracerFrom{0, 0, 0}, tracerTo{0, 0, 0};
+    float tracerTimer = 0.0f;
     int moverDbgFrames = 0;
     float feetQ[3] = {spawnOrgQ[0], spawnOrgQ[1], spawnOrgQ[2]};
     float velY = 0.0f;
@@ -1065,6 +1128,76 @@ int main(int argc, char* argv[]) {
             printf("plattest: standing on plat *%d\n", doors[best].modelIdx);
         }
     }
+    // Wave bots (stage 1b-iv-b): spawn at the farthest deathmatch points,
+    // chase with brush collision, hitscan/melee the player. Player weapon
+    // is a hitscan railgun (50 dmg, 0.8s) raycast against brushes + bots.
+    auto spawnWave = [&]() {
+        bots.clear();
+        if (spawnPointsQ.empty()) return;
+        std::vector<std::array<float, 3>> pts = spawnPointsQ;
+        std::sort(pts.begin(), pts.end(), [&](const std::array<float, 3>& a, const std::array<float, 3>& b) {
+            float da = (a[0] - feetQ[0]) * (a[0] - feetQ[0]) + (a[1] - feetQ[1]) * (a[1] - feetQ[1]);
+            float db = (b[0] - feetQ[0]) * (b[0] - feetQ[0]) + (b[1] - feetQ[1]) * (b[1] - feetQ[1]);
+            return da > db;
+        });
+        int count = 2 + waveNum;
+        float hp = 40.0f + (waveNum - 1) * 15.0f;
+        float spd = fminf(260.0f, 170.0f + waveNum * 5.0f);
+        for (int i = 0; i < count; i++) {
+            const auto& p = pts[i % (int)pts.size()];
+            float dx = p[0] - feetQ[0], dy = p[1] - feetQ[1];
+            if (dx * dx + dy * dy < 256.0f * 256.0f && pts.size() > 1) continue;
+            BotSim b;
+            b.posQ[0] = p[0]; b.posQ[1] = p[1]; b.posQ[2] = p[2];
+            for (int a = 0; a < 3; a++) b.stuckPos[a] = b.posQ[a];
+            b.hp = hp; b.speed = spd;
+            bots.push_back(b);
+        }
+        printf("wave %d: %zu bots spawned\n", waveNum, bots.size());
+    };
+    spawnWave();
+
+    // Player hitscan shot (railgun-like): nearest of brush raycast / bot spheres.
+    auto tryFire = [&]() {
+        if (fireCooldown > 0.0f) return;
+        fireCooldown = 0.8f;
+        BVec3 fwd{cosf(yaw) * cosf(pitch), sinf(pitch), -sinf(yaw) * cosf(pitch)};
+        float eyeQ[3] = {camPos.x, -camPos.z, camPos.y};
+        float dirQ[3] = {fwd.x, -fwd.z, fwd.y};
+        float len = sqrtf(dirQ[0] * dirQ[0] + dirQ[1] * dirQ[1] + dirQ[2] * dirQ[2]);
+        if (len < 0.001f) return;
+        dirQ[0] /= len; dirQ[1] /= len; dirQ[2] /= len;
+        float tBrush = rayVsBrushes(eyeQ[0], eyeQ[1], eyeQ[2], dirQ[0], dirQ[1], dirQ[2], 3000.0f);
+        float bestT = tBrush > 0 ? tBrush : 3000.0f;
+        int hitBot = -1;
+        for (int i = 0; i < (int)bots.size(); i++) {
+            if (!bots[i].alive) continue;
+            float cx = bots[i].posQ[0] - eyeQ[0], cy = bots[i].posQ[1] - eyeQ[1];
+            float cz = (bots[i].posQ[2] + 28.0f) - eyeQ[2];
+            float t = cx * dirQ[0] + cy * dirQ[1] + cz * dirQ[2];
+            if (t < 0 || t >= bestT) continue;
+            float px = eyeQ[0] + dirQ[0] * t - bots[i].posQ[0];
+            float py = eyeQ[1] + dirQ[1] * t - bots[i].posQ[1];
+            float pz = eyeQ[2] + dirQ[2] * t - (bots[i].posQ[2] + 28.0f);
+            if (px * px + py * py + pz * pz < 28.0f * 28.0f) { bestT = t; hitBot = i; }
+        }
+        tracerFrom = camPos;
+        tracerTo = {eyeQ[0] + dirQ[0] * bestT, eyeQ[2] + dirQ[2] * bestT, -(eyeQ[1] + dirQ[1] * bestT)};
+        tracerVerts[0] = tracerFrom.x; tracerVerts[1] = tracerFrom.y; tracerVerts[2] = tracerFrom.z;
+        tracerVerts[3] = 0; tracerVerts[4] = 1; tracerVerts[5] = 0;
+        tracerVerts[6] = tracerTo.x; tracerVerts[7] = tracerTo.y; tracerVerts[8] = tracerTo.z;
+        tracerVerts[9] = 0; tracerVerts[10] = 1; tracerVerts[11] = 0;
+        glBindBuffer(GL_ARRAY_BUFFER, tracerVBO);
+        glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(tracerVerts), tracerVerts);
+        tracerTimer = 0.08f;
+        if (hitBot >= 0) {
+            bots[hitBot].hp -= 50.0f;
+            bots[hitBot].flash = 0.15f;
+            printf("hit bot %d (hp %.0f)\n", hitBot, bots[hitBot].hp);
+            if (bots[hitBot].hp <= 0) { bots[hitBot].alive = false; printf("bot %d down\n", hitBot); }
+        }
+    };
+
     bool running = true;
     Uint32 last = SDL_GetTicks();
     printf("viewer running (%s): WASD + mouse (click to grab), F fly/walk, ESC quit\n",
@@ -1090,7 +1223,10 @@ int main(int argc, char* argv[]) {
                 showEntities = !showEntities;
                 printf("entities: %s\n", showEntities ? "on" : "off");
             }
-            if (ev.type == SDL_MOUSEBUTTONDOWN) SDL_SetRelativeMouseMode(SDL_TRUE);
+            if (ev.type == SDL_MOUSEBUTTONDOWN) {
+                SDL_SetRelativeMouseMode(SDL_TRUE);
+                if (ev.button.button == SDL_BUTTON_LEFT) tryFire();
+            }
             if (ev.type == SDL_MOUSEMOTION && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)) {
                 yaw -= ev.motion.xrel * 0.0025f;
                 pitch -= ev.motion.yrel * 0.0025f;
@@ -1277,6 +1413,90 @@ int main(int argc, char* argv[]) {
                     printf("pickup %s %s\n", cn.c_str(), msg);
                 }
             }
+            // Bots: chase with brush collision, melee/ranged damage.
+            fireCooldown = fmaxf(0.0f, fireCooldown - dt);
+            tracerTimer = fmaxf(0.0f, tracerTimer - dt);
+            for (auto& bot : bots) {
+                if (!bot.alive) continue;
+                if (bot.flash > 0.0f) bot.flash -= dt;
+                float dx = pq[0] - bot.posQ[0], dy = pq[1] - bot.posQ[1];
+                float dist2d = sqrtf(dx * dx + dy * dy);
+                if (dist2d > 0.001f) {
+                    float mx = dx / dist2d * bot.speed * dt;
+                    float my = dy / dist2d * bot.speed * dt;
+                    int steps = (int)ceilf(fmaxf(fabsf(mx), fabsf(my)) / 4.0f);
+                    if (steps < 1) steps = 1;
+                    for (int a = 0; a < 2; a++) {
+                        float delta = (a == 0 ? mx : my) / steps;
+                        float& posRef = bot.posQ[a];
+                        for (int st = 0; st < steps; st++) {
+                            posRef += delta;
+                            if (boxCollides(bot.posQ[0], bot.posQ[1], bot.posQ[2])) { posRef -= delta; break; }
+                        }
+                    }
+                }
+                // Stuck detection (no navmesh in the viewer): if a bot
+                // barely moved for a second, respawn it at the nearest
+                // spawn point to the player that is still >256u away.
+                bot.stuckTimer += dt;
+                if (bot.stuckTimer >= 1.0f) {
+                    float mdx = bot.posQ[0] - bot.stuckPos[0];
+                    float mdy = bot.posQ[1] - bot.stuckPos[1];
+                    if (mdx * mdx + mdy * mdy < 16.0f && dist2d > 64.0f && !spawnPointsQ.empty()) {
+                        const std::array<float, 3>* bestPt = nullptr;
+                        float bestD = 1e30f;
+                        for (const auto& sp : spawnPointsQ) {
+                            float ddx = sp[0] - pq[0], ddy = sp[1] - pq[1];
+                            float dd = ddx * ddx + ddy * ddy;
+                            if (dd > 256.0f * 256.0f && dd < bestD) { bestD = dd; bestPt = &sp; }
+                        }
+                        if (bestPt) {
+                            for (int a = 0; a < 3; a++) bot.posQ[a] = (*bestPt)[a];
+                            printf("bot stuck - respawning closer\n");
+                        }
+                    }
+                    for (int a = 0; a < 3; a++) bot.stuckPos[a] = bot.posQ[a];
+                    bot.stuckTimer = 0.0f;
+                }
+                bot.attackCd -= dt;
+                float dzBot = pq[2] - (bot.posQ[2] + 28.0f);
+                float dist3 = sqrtf(dx * dx + dy * dy + dzBot * dzBot);
+                if (dist2d < 48.0f && bot.attackCd <= 0.0f) {
+                    bot.attackCd = 1.0f;
+                    playerHealth -= 10.0f;
+                    printf("bot melee hit you -10hp (hp %.0f)\n", playerHealth);
+                } else if (dist3 < 700.0f && bot.attackCd <= 0.0f && dist3 > 0.001f) {
+                    float dirv[3] = {dx / dist3, dy / dist3, dzBot / dist3};
+                    float tHit = rayVsBrushes(bot.posQ[0], bot.posQ[1], bot.posQ[2] + 40.0f,
+                                              dirv[0], dirv[1], dirv[2], dist3);
+                    if (tHit < 0) {
+                        bot.attackCd = 1.5f;
+                        playerHealth -= 8.0f;
+                        printf("bot shot you -8hp (hp %.0f)\n", playerHealth);
+                    } else {
+                        bot.attackCd = 0.3f;
+                    }
+                }
+            }
+            if (playerHealth <= 0.0f) {
+                printf("you died on wave %d - back to wave 1\n", waveNum);
+                playerHealth = 100.0f;
+                playerArmor = 0.0f;
+                waveNum = 1;
+                feetQ[0] = spawnOrgQ[0]; feetQ[1] = spawnOrgQ[1]; feetQ[2] = spawnOrgQ[2];
+                velY = 0.0f;
+                camPos = {feetQ[0], feetQ[2] + 44.0f, -feetQ[1]};
+                spawnWave();
+            } else if (!bots.empty()) {
+                bool anyAlive = false;
+                for (auto& b : bots) if (b.alive) { anyAlive = true; break; }
+                if (!anyAlive) {
+                    waveNum++;
+                    playerHealth = fminf(100.0f, playerHealth + 25.0f);
+                    printf("wave cleared -> wave %d (+25hp -> %d)\n", waveNum, (int)playerHealth);
+                    spawnWave();
+                }
+            }
             moverDbgFrames++;
         }
 
@@ -1367,6 +1587,32 @@ int main(int argc, char* argv[]) {
             glUniform1f(uFlatMixLoc, 0.0f);
             BMat4 ident = matIdentity();
             glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, ident.m);
+        }
+        if (!bots.empty()) {
+            glBindVertexArray(cubeVAO);
+            glUniform1f(uFlatMixLoc, 1.0f);
+            for (const auto& bot : bots) {
+                if (!bot.alive) continue;
+                BVec3 col = bot.flash > 0.0f ? BVec3{1.0f, 0.35f, 0.25f} : BVec3{0.7f, 0.15f, 0.1f};
+                BMat4 mm = matIdentity();
+                mm.m[0] = 30.0f; mm.m[5] = 52.0f; mm.m[10] = 30.0f;
+                mm.m[12] = bot.posQ[0]; mm.m[13] = bot.posQ[2] + 26.0f; mm.m[14] = -bot.posQ[1];
+                glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, mm.m);
+                glUniform3f(uFlatColorLoc, col.x, col.y, col.z);
+                glDrawArrays(GL_TRIANGLES, 0, 36);
+            }
+            glUniform1f(uFlatMixLoc, 0.0f);
+            BMat4 ident = matIdentity();
+            glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, ident.m);
+        }
+        if (tracerTimer > 0.0f) {
+            glBindVertexArray(tracerVAO);
+            glUniform1f(uFlatMixLoc, 1.0f);
+            glUniform3f(uFlatColorLoc, 1.0f, 0.9f, 0.3f);
+            BMat4 ident = matIdentity();
+            glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, ident.m);
+            glDrawArrays(GL_LINES, 0, 2);
+            glUniform1f(uFlatMixLoc, 0.0f);
         }
         SDL_GL_SwapWindow(win);
     }
