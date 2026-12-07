@@ -144,8 +144,8 @@ jobs:
           # The engine is patched with BASEGAME=baseoa — ship the OA pak
           # files (GPL content) so the portable zip is playable.
           for i in 1 2 3; do
-            timeout 240 sudo apt-get -qq -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
-            timeout 300 sudo apt-get -qq -y -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install openarena && break
+            timeout 120 sudo apt-get -qq -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
+            timeout 240 sudo apt-get -qq -y -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install openarena && break
             echo "::warning::apt attempt $i failed, retrying"
             sleep $((i * 15))
           done

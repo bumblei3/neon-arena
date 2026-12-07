@@ -46,8 +46,8 @@ jobs:
       - name: Install build dependencies
         run: |
           for i in 1 2 3; do
-            timeout 240 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
-            timeout 300 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y build-essential bison flex zip xvfb openarena x11-utils && break
+            timeout 120 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
+            timeout 240 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y build-essential bison flex zip xvfb openarena x11-utils && break
             echo "::warning::apt attempt $i failed, retrying"
             sleep $((i * 15))
           done
@@ -142,11 +142,18 @@ jobs:
           name: oa-build
           path: oa-gamecode/build/release-linux-x86_64/neonarena/
 
+      - name: Cache apt packages
+        uses: actions/cache@v6
+        with:
+          path: /var/cache/apt/archives
+          key: apt-${{ runner.os }}-${{ hashFiles('.github/workflows/build-mod.yml') }}
+          restore-keys: apt-${{ runner.os }}-
+
       - name: Install test dependencies
         run: |
           for i in 1 2 3; do
-            timeout 240 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
-            timeout 300 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y xvfb openarena x11-utils && break
+            timeout 120 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
+            timeout 240 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y xvfb openarena x11-utils && break
             echo "::warning::apt attempt $i failed, retrying"
             sleep $((i * 15))
           done
