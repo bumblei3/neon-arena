@@ -1068,6 +1068,9 @@ int main(int argc, char* argv[]) {
         bool alive = true;
         float stuckTimer = 0.0f;
         float stuckPos[3] = {0, 0, 0};
+        float detourTimer = 0.0f;
+        float detourDir[2] = {0, 0};
+        int detourCount = 0;
     };
     std::vector<BotSim> bots;
     int waveNum = 1;
@@ -1421,9 +1424,17 @@ int main(int argc, char* argv[]) {
                 if (bot.flash > 0.0f) bot.flash -= dt;
                 float dx = pq[0] - bot.posQ[0], dy = pq[1] - bot.posQ[1];
                 float dist2d = sqrtf(dx * dx + dy * dy);
-                if (dist2d > 0.001f) {
-                    float mx = dx / dist2d * bot.speed * dt;
-                    float my = dy / dist2d * bot.speed * dt;
+                float wishX = dist2d > 0.001f ? dx / dist2d : 0.0f;
+                float wishY = dist2d > 0.001f ? dy / dist2d : 0.0f;
+                // Detour steering: when stuck, sidestep perpendicular for a
+                // moment (rotates around corners) before giving up/respawning.
+                if (bot.detourTimer > 0.0f) bot.detourTimer -= dt;
+                if (dist2d < 64.0f) bot.detourTimer = 0.0f;
+                float ux = bot.detourTimer > 0.0f ? bot.detourDir[0] : wishX;
+                float uy = bot.detourTimer > 0.0f ? bot.detourDir[1] : wishY;
+                if (dist2d > 0.001f || bot.detourTimer > 0.0f) {
+                    float mx = ux * bot.speed * dt;
+                    float my = uy * bot.speed * dt;
                     int steps = (int)ceilf(fmaxf(fabsf(mx), fabsf(my)) / 4.0f);
                     if (steps < 1) steps = 1;
                     for (int a = 0; a < 2; a++) {
@@ -1442,17 +1453,27 @@ int main(int argc, char* argv[]) {
                 if (bot.stuckTimer >= 1.0f) {
                     float mdx = bot.posQ[0] - bot.stuckPos[0];
                     float mdy = bot.posQ[1] - bot.stuckPos[1];
-                    if (mdx * mdx + mdy * mdy < 16.0f && dist2d > 64.0f && !spawnPointsQ.empty()) {
-                        const std::array<float, 3>* bestPt = nullptr;
-                        float bestD = 1e30f;
-                        for (const auto& sp : spawnPointsQ) {
-                            float ddx = sp[0] - pq[0], ddy = sp[1] - pq[1];
-                            float dd = ddx * ddx + ddy * ddy;
-                            if (dd > 256.0f * 256.0f && dd < bestD) { bestD = dd; bestPt = &sp; }
-                        }
-                        if (bestPt) {
-                            for (int a = 0; a < 3; a++) bot.posQ[a] = (*bestPt)[a];
-                            printf("bot stuck - respawning closer\n");
+                    if (mdx * mdx + mdy * mdy < 16.0f && dist2d > 64.0f) {
+                        if (bot.detourCount < 3) {
+                            float sgn = (bot.detourCount % 2 == 0) ? 1.0f : -1.0f;
+                            bot.detourDir[0] = -wishY * sgn;
+                            bot.detourDir[1] = wishX * sgn;
+                            bot.detourTimer = 0.7f;
+                            bot.detourCount++;
+                            printf("bot detour %d (%d)\n", (int)(&bot - &bots[0]), bot.detourCount);
+                        } else if (!spawnPointsQ.empty()) {
+                            const std::array<float, 3>* bestPt = nullptr;
+                            float bestD = 1e30f;
+                            for (const auto& sp : spawnPointsQ) {
+                                float ddx = sp[0] - pq[0], ddy = sp[1] - pq[1];
+                                float dd = ddx * ddx + ddy * ddy;
+                                if (dd > 256.0f * 256.0f && dd < bestD) { bestD = dd; bestPt = &sp; }
+                            }
+                            if (bestPt) {
+                                for (int a = 0; a < 3; a++) bot.posQ[a] = (*bestPt)[a];
+                                bot.detourCount = 0;
+                                printf("bot stuck - respawning closer\n");
+                            }
                         }
                     }
                     for (int a = 0; a < 3; a++) bot.stuckPos[a] = bot.posQ[a];

@@ -113,8 +113,11 @@
 - [x] **OA-compat Stufe 1b-iv-b**: wave bots in the viewer (spawn at far
   DM points, chase with brush collision + stuck-respawn, melee/ranged
   damage; player hitscan weapon with tracer, wave progression).
-- [ ] **OA-compat Stufe 1b-iv-c**: bot navigation beyond stuck-respawn
-  (AAS/pathfinding), proper bot models.
+- [x] **OA-compat Stufe 1b-iv-c-i**: detour steering for stuck bots
+  (perpendicular sidestep, alternating sides, up to 3 tries before the
+  stuck-respawn fallback).
+- [ ] **OA-compat Stufe 1b-iv-c-ii**: AAS/pathfinding navigation,
+  proper bot models.
   MD3 models (Stufe 2) and IOQ3 savegame/demo formats stay out of scope.
 
 ---
