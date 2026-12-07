@@ -155,6 +155,24 @@ seta g_neonwave_drone_speed_scale 1.0
 seta g_neonwave_gravity_scale 1.0
 seta g_neonwave_forcebot 0
 seta g_neonwave_seasonal 0
+seta g_neonwave_updateavail 0
+seta g_neonwave_motd ""
+seta g_ghost_energy_start 60
+seta g_ghost_energy_max 100
+seta g_ghost_regen_amt 4
+seta g_ghost_loadout 0
+seta g_neonwave_autopick 0
+seta g_neonwave_botasplayer 0
+seta g_neonwave_codex 0
+seta g_neonwave_dashforce 0
+seta g_neonwave_fakecombo 0
+seta g_neonwave_fakekills 0
+seta g_neonwave_hardcore 0
+seta g_neonwave_maxwave 0
+seta g_neonwave_perkforce ""
+seta g_neonwave_perkr 0
+seta g_neonwave_rageforce 0
+seta g_neonwave_wardenforce 0
 EOF
 }
 

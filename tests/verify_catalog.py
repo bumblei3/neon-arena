@@ -164,6 +164,70 @@ def main() -> None:
             f"{', '.join(sorted(undocumented_in_md, key=lambda x: (x.isdigit(), x)))}"
         )
 
+    # Direction 6: CI matrix (build-mod.yml chunk_tests) must cover ALL_TESTS exactly
+    wf_path = REPO_DIR / ".github" / "workflows" / "build-mod.yml"
+    ci_covered = []
+    if wf_path.is_file():
+        chunk_lines = re.findall(r'chunk_tests:\s*"([^"]+)"', wf_path.read_text(encoding="utf-8"))
+        ci_covered = [t for line in chunk_lines for t in line.split()]
+        dupes = sorted({t for t in ci_covered if ci_covered.count(t) > 1})
+        if dupes:
+            errors.append(
+                f"FAIL: CI chunk_tests in build-mod.yml lists test(s) more than once: {', '.join(dupes)}"
+            )
+        missing_ci = all_tests - set(ci_covered)
+        if missing_ci:
+            errors.append(
+                f"FAIL: {len(missing_ci)} test(s) in ALL_TESTS have no CI chunk in build-mod.yml "
+                f"(they would never run in CI): {', '.join(sorted(missing_ci, key=lambda x: (x.isdigit(), x)))}"
+            )
+        extra_ci = set(ci_covered) - all_tests
+        if extra_ci:
+            errors.append(
+                f"FAIL: build-mod.yml chunk_tests lists test(s) not in ALL_TESTS: "
+                f"{', '.join(sorted(extra_ci, key=lambda x: (x.isdigit(), x)))}"
+            )
+    else:
+        errors.append(f"FAIL: CI workflow not found: {wf_path}")
+
+    # Direction 7: every g_* CVar set via +set in run_suite.sh must be registered
+    # (gameCvarTable in g_main.c or cgame table in cg_main.c). Unregistered hook
+    # CVars read as "" at runtime and the test hook silently never fires.
+    registered = set()
+    archive_hooks = {}
+    gmain_path = REPO_DIR / "oa-gamecode" / "code" / "game" / "g_main.c"
+    if gmain_path.is_file():
+        gm = gmain_path.read_text(encoding="utf-8")
+        registered |= set(re.findall(r'\{\s*(?:NULL|&\w+)\s*,\s*"([^"]+)"\s*,\s*"', gm))
+        for name, _default, flags in re.findall(
+            r'\{\s*(?:NULL|&\w+)\s*,\s*"(g_(?:neonwave|ghost)_[^"]+)"\s*,\s*"([^"]*)"\s*,\s*([^,\n}]+),', gm
+        ):
+            if "CVAR_ARCHIVE" in flags:
+                archive_hooks[name] = _default
+    cgmain_path = REPO_DIR / "oa-gamecode" / "code" / "cgame" / "cg_main.c"
+    if cgmain_path.is_file():
+        registered |= set(
+            re.findall(r'\{\s*(?:NULL|&\w+)\s*,\s*"([^"]+)"\s*,\s*"', cgmain_path.read_text(encoding="utf-8"))
+        )
+    hook_cvars = set(re.findall(r"\+set\s+(g[\w]+)", suite_text))
+    unregistered = hook_cvars - registered
+    if unregistered:
+        errors.append(
+            f"FAIL: {len(unregistered)} test-hook CVar(s) set via +set in run_suite.sh are "
+            f"registered in neither g_main.c nor cg_main.c: {', '.join(sorted(unregistered))}"
+        )
+
+    # Direction 8: archived g_neonwave_*/g_ghost_* CVars must be reset by
+    # write_nw_reset_cfg(), otherwise a value archived by one test in
+    # q3config_server.cfg leaks into every following test.
+    reset_names = set(re.findall(r"^\s*seta\s+(\S+)", suite_text, re.M))
+    missing_reset = sorted(n for n in archive_hooks if n not in reset_names)
+    if missing_reset:
+        errors.append(
+            f"FAIL: {len(missing_reset)} archived CVar(s) missing from write_nw_reset_cfg() "
+            f"in run_suite.sh (config leak between tests): {', '.join(missing_reset)}"
+        )
+
     if errors:
         print()
         for e in errors:
