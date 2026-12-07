@@ -15,10 +15,18 @@
 
 namespace {
 
-const char* kLumpNames[17] = {
+// Quake3 (v38) lump names
+const char* kLumpNames38[17] = {
     "entities", "shaders", "planes", "nodes", "leafs", "leaffaces",
     "leafbrushes", "models", "brushes", "brushsides", "vertices",
     "indices", "faces", "lightmaps", "lightgrid", "visibility", "faces2"
+};
+// OpenArena/ioquake3 (v46) lump names — see oa-gamecode qcommon/qfiles.h:
+// lump 12 = fogs, 13 = surfaces (drawsurfs), 14 = lightmaps, 16 = visibility.
+const char* kLumpNames46[17] = {
+    "entities", "shaders", "planes", "nodes", "leafs", "leaffaces",
+    "leafbrushes", "models", "brushes", "brushsides", "vertices",
+    "indices", "fogs", "surfaces", "lightmaps", "lightgrid", "visibility"
 };
 
 uint32_t rd32(const unsigned char* p) {
@@ -122,10 +130,11 @@ bool parseBsp(const unsigned char* data, size_t size, const char* label) {
         return false;
     }
     int32_t version = (int32_t)rd32(data + 4);
-    // OA/ioquake3 maps use BSP v46 (vertex color packed to one uint:
-    // 44-byte vertices; faces live in lump 16). Q3 retail is v38
-    // (56-byte vertices, faces in lump 12).
+    // OA/ioquake3 maps use BSP v46 (44-byte drawverts with packed color;
+    // surfaces in lump 13, lightmaps in lump 14 — see oa-gamecode
+    // qcommon/qfiles.h). Q3 retail is v38 (56-byte verts, faces lump 12).
     bool isV38 = version == 38, isV46 = version == 46;
+    const char* const* lumpNames = isV46 ? kLumpNames46 : kLumpNames38;
     printf("  BSP version %d%s\n", version,
            (isV38 || isV46) ? "" : " (expected 38 Q3 / 46 OA)");
     struct Lump { uint32_t ofs, len; };
@@ -138,27 +147,23 @@ bool parseBsp(const unsigned char* data, size_t size, const char* label) {
                      (size_t)lumps[i].ofs + lumps[i].len <= size;
         if (!valid) {
             printf("  ERROR: lump %s out of bounds (ofs %u len %u)\n",
-                   kLumpNames[i], lumps[i].ofs, lumps[i].len);
+                   lumpNames[i], lumps[i].ofs, lumps[i].len);
             ok = false;
         }
     }
     struct Sized { const char* name; uint32_t per; };
-    // Well-known Q3 BSP strides (bspfile.h): dshader 72, dplane 16,
-    // dvertex 56 (v38) / 44 (v46, packed color), dindex 2 (ushort),
-    // dface 96 (v38 lump 12; v46 faces are in lump 16, stride differs),
-    // dmodel 40.
+    // Well-known strides: dshader 72, dplane 16, dvertex 56 (v38) / 44
+    // (v46, packed color), dindex 2 (ushort), dface 96 (v38 lump 12),
+    // dsurface 104 (v46 lump 13), lightmap page 128*128*3, dmodel 40.
     const Sized sized[] = {
         {"shaders", 72}, {"planes", 16}, {"vertices", (uint32_t)(isV46 ? 44 : 56)},
-        {"indices", 2}, {"faces", 96}, {"models", 40},
+        {"indices", (uint32_t)(isV46 ? 4 : 2)}, {"faces", 96}, {"surfaces", 104},
+        {"lightmaps", 128 * 128 * 3}, {"models", 40},
     };
     for (int i = 0; i < 17; i++) {
-        printf("  %-12s %8u bytes", kLumpNames[i], lumps[i].len);
-        if (i == 16 && isV46 && lumps[i].len > 0) {
-            printf("  (= faces, v46)");
-        }
+        printf("  %-12s %8u bytes", lumpNames[i], lumps[i].len);
         for (const auto& s : sized) {
-            if (strcmp(kLumpNames[i], s.name) == 0) {
-                if (isV46 && strcmp(s.name, "faces") == 0) continue; // v46: lump 16
+            if (strcmp(lumpNames[i], s.name) == 0) {
                 printf("  (= %u entries", lumps[i].len / s.per);
                 if (lumps[i].len % s.per) printf(", NOT multiple of %u!", s.per);
                 printf(")");

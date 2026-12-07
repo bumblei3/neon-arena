@@ -1,0 +1,683 @@
+// neon-bsp-view - render an OpenArena BSP46 map (OA-compat stage 0b)
+//
+// Loads a map from a pk3 (or loose .bsp), builds the world-model surface
+// geometry (drawverts/drawindexes/surfaces per oa-gamecode qcommon/
+// qfiles.h), fetches diffuse textures from sibling pk3 archives, applies
+// the baked lightmaps, and flies around from info_player_start.
+// No collision, no entities beyond the start spawn — viewer only for now.
+//
+// Usage: neon-bsp-view <map.pk3> [map-name-substring]
+//        neon-bsp-view <map.bsp>   (texture pk3s taken from same dir)
+// Controls: WASD + mouse look (click to grab), ESC quit.
+#include <SDL.h>
+#include <GL/glew.h>
+#include <zlib.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cmath>
+#include <string>
+#include <vector>
+#include <map>
+#include <algorithm>
+#include <dirent.h>
+
+#define STB_IMAGE_IMPLEMENTATION
+#include "vendor/stb_image.h"
+
+namespace {
+
+uint32_t rd32(const unsigned char* p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+uint16_t rd16(const unsigned char* p) {
+    return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
+int32_t rdi32(const unsigned char* p) { return (int32_t)rd32(p); }
+float rdf32(const unsigned char* p) { float f; memcpy(&f, p, 4); return f; }
+
+std::vector<unsigned char> readFile(const std::string& path) {
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) return {};
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    std::vector<unsigned char> buf((size_t)n);
+    if (n > 0 && fread(buf.data(), 1, (size_t)n, f) != (size_t)n) { fclose(f); return {}; }
+    fclose(f);
+    return buf;
+}
+
+struct ZipEntry {
+    std::string name;
+    uint16_t method = 0;
+    uint32_t compSize = 0, uncompSize = 0, localOffset = 0;
+};
+
+// Minimal PK3 (zip) reader — same approach as bsp_info.cpp.
+bool listZip(const std::vector<unsigned char>& buf, std::vector<ZipEntry>& out) {
+    if (buf.size() < 22) return false;
+    size_t eocd = SIZE_MAX;
+    size_t scan = buf.size() > 65557 ? buf.size() - 65557 : 0;
+    for (size_t i = buf.size() - 22 + 1; i-- > scan;) {
+        if (rd32(&buf[i]) == 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd == SIZE_MAX) return false;
+    uint32_t cdOffset = rd32(&buf[eocd + 16]);
+    uint16_t count = rd16(&buf[eocd + 10]);
+    size_t p = cdOffset;
+    for (uint16_t i = 0; i < count; i++) {
+        if (p + 46 > buf.size() || rd32(&buf[p]) != 0x02014b50) return false;
+        ZipEntry e;
+        e.method = rd16(&buf[p + 10]);
+        e.compSize = rd32(&buf[p + 20]);
+        e.uncompSize = rd32(&buf[p + 24]);
+        uint16_t nameLen = rd16(&buf[p + 28]);
+        uint16_t extraLen = rd16(&buf[p + 30]);
+        uint16_t commentLen = rd16(&buf[p + 32]);
+        e.localOffset = rd32(&buf[p + 42]);
+        if (p + 46 + nameLen > buf.size()) return false;
+        if (e.compSize == 0xFFFFFFFFu) return false; // zip64 not supported
+        e.name.assign((const char*)&buf[p + 46], nameLen);
+        out.push_back(e);
+        p += 46 + nameLen + extraLen + commentLen;
+    }
+    return true;
+}
+
+bool extractZip(const std::vector<unsigned char>& buf, const ZipEntry& e,
+                std::vector<unsigned char>& out) {
+    size_t p = e.localOffset;
+    if (p + 30 > buf.size() || rd32(&buf[p]) != 0x04034b50) return false;
+    uint16_t nameLen = rd16(&buf[p + 26]);
+    uint16_t extraLen = rd16(&buf[p + 28]);
+    size_t dataOff = p + 30 + nameLen + extraLen;
+    if (dataOff + e.compSize > buf.size()) return false;
+    out.resize(e.uncompSize);
+    if (e.method == 0) {
+        memcpy(out.data(), &buf[dataOff], e.uncompSize);
+        return true;
+    }
+    if (e.method == 8) {
+        z_stream zs = {};
+        zs.next_in = const_cast<Bytef*>(&buf[dataOff]);
+        zs.avail_in = (uInt)e.compSize;
+        zs.next_out = out.data();
+        zs.avail_out = (uInt)e.uncompSize;
+        if (inflateInit2(&zs, -MAX_WBITS) != Z_OK) return false;
+        int rc = inflate(&zs, Z_FINISH);
+        inflateEnd(&zs);
+        return rc == Z_STREAM_END || rc == Z_OK;
+    }
+    return false;
+}
+
+struct Pk3 {
+    std::string path;
+    std::vector<unsigned char> bytes;
+    std::vector<ZipEntry> entries;
+    bool loaded = false;
+};
+
+std::map<std::string, Pk3> g_pk3cache;
+
+Pk3* loadPk3(const std::string& path) {
+    auto it = g_pk3cache.find(path);
+    if (it != g_pk3cache.end()) return &it->second;
+    Pk3 pk;
+    pk.path = path;
+    pk.bytes = readFile(path);
+    pk.loaded = !pk.bytes.empty() && listZip(pk.bytes, pk.entries);
+    auto res = g_pk3cache.emplace(path, std::move(pk));
+    return &res.first->second;
+}
+
+std::string lower(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return (char)tolower(c); });
+    return s;
+}
+
+// Find an entry (case-insensitive) across the given pk3s, in order.
+bool findEntry(const std::vector<std::string>& pk3paths, const std::string& want,
+               std::vector<unsigned char>& out) {
+    std::string wantL = lower(want);
+    for (const auto& path : pk3paths) {
+        Pk3* pk = loadPk3(path);
+        if (!pk->loaded) continue;
+        for (const auto& e : pk->entries) {
+            if (lower(e.name) == wantL && extractZip(pk->bytes, e, out)) return true;
+        }
+    }
+    return false;
+}
+
+std::vector<std::string> siblingPk3s(const std::string& inputPath) {
+    std::string dir = ".";
+    size_t slash = inputPath.find_last_of('/');
+    if (slash != std::string::npos) dir = inputPath.substr(0, slash);
+    std::vector<std::string> out;
+    out.push_back(inputPath);
+    DIR* d = opendir(dir.c_str());
+    if (!d) return out;
+    std::vector<std::string> names;
+    while (dirent* de = readdir(d)) {
+        std::string n = de->d_name;
+        if (n.size() > 4 && lower(n.substr(n.size() - 4)) == ".pk3") names.push_back(n);
+    }
+    closedir(d);
+    std::sort(names.begin(), names.end());
+    for (const auto& n : names) {
+        std::string full = (dir == ".") ? n : dir + "/" + n;
+        if (full != inputPath) out.push_back(full);
+    }
+    return out;
+}
+
+// --- minimal math ---
+struct BVec3 { float x, y, z; };
+BVec3 vsub(BVec3 a, BVec3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+BVec3 vcross(BVec3 a, BVec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+float vdot(BVec3 a, BVec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+BVec3 vnorm(BVec3 a) { float l = sqrtf(vdot(a, a)); return l > 0 ? BVec3{a.x / l, a.y / l, a.z / l} : BVec3{0, 1, 0}; }
+
+struct BMat4 { float m[16]; };
+BMat4 matIdentity() { BMat4 r = {}; r.m[0] = r.m[5] = r.m[10] = r.m[15] = 1.0f; return r; }
+BMat4 matMul(const BMat4& a, const BMat4& b) {
+    BMat4 r = {};
+    for (int c = 0; c < 4; c++)
+        for (int row = 0; row < 4; row++) {
+            float s = 0;
+            for (int k = 0; k < 4; k++) s += a.m[k * 4 + row] * b.m[c * 4 + k];
+            r.m[c * 4 + row] = s;
+        }
+    return r;
+}
+BMat4 matPerspective(float fovYRad, float aspect, float nearZ, float farZ) {
+    BMat4 r = {};
+    float t = 1.0f / tanf(fovYRad * 0.5f);
+    r.m[0] = t / aspect;
+    r.m[5] = t;
+    r.m[10] = (farZ + nearZ) / (nearZ - farZ);
+    r.m[11] = -1.0f;
+    r.m[14] = 2.0f * farZ * nearZ / (nearZ - farZ);
+    return r;
+}
+BMat4 matLookAt(BVec3 eye, BVec3 center, BVec3 up) {
+    BVec3 f = vnorm(vsub(center, eye));
+    BVec3 s = vnorm(vcross(f, up));
+    BVec3 u = vcross(s, f);
+    BMat4 r = matIdentity();
+    r.m[0] = s.x;  r.m[4] = s.y;  r.m[8] = s.z;
+    r.m[1] = u.x;  r.m[5] = u.y;  r.m[9] = u.z;
+    r.m[2] = -f.x; r.m[6] = -f.y; r.m[10] = -f.z;
+    r.m[12] = -vdot(s, eye);
+    r.m[13] = -vdot(u, eye);
+    r.m[14] = vdot(f, eye);
+    return r;
+}
+
+const char* kVertSrc = R"(
+    #version 330 core
+    layout(location = 0) in vec3 aPos;
+    layout(location = 1) in vec3 aNormal;
+    layout(location = 2) in vec2 aST;
+    layout(location = 3) in vec2 aLM;
+    uniform mat4 uVP;
+    uniform vec3 uCamPos;
+    out vec2 vST;
+    out vec2 vLM;
+    out vec3 vNormal;
+    out float vDist;
+    void main() {
+        vST = aST;
+        vLM = aLM; // v46 drawverts already store normalized lm uv
+        vNormal = aNormal;
+        vDist = length(aPos - uCamPos);
+        gl_Position = uVP * vec4(aPos, 1.0);
+    }
+)";
+const char* kFragSrc = R"(
+    #version 330 core
+    in vec2 vST;
+    in vec2 vLM;
+    in vec3 vNormal;
+    in float vDist;
+    uniform sampler2D uDiffuse;
+    uniform sampler2D uLightmap;
+    out vec4 frag;
+    void main() {
+        vec3 diff = texture(uDiffuse, vST).rgb;
+        vec3 lm = texture(uLightmap, vLM).rgb;
+        vec3 n = normalize(vNormal);
+        vec3 lightDir = normalize(vec3(0.45, 0.8, 0.35));
+        float ndl = max(dot(n, lightDir), 0.0);
+        vec3 col = diff * lm * (0.40 + 0.60 * ndl);
+        // Q3 lightmaps/textures are gamma-encoded; lift like the engine does
+        col = pow(col, vec3(1.0 / 2.2));
+        vec3 fogColor = vec3(0.05, 0.02, 0.08);
+        col = mix(col, fogColor, smoothstep(900.0, 3200.0, vDist));
+        frag = vec4(col, 1.0);
+    }
+)";
+
+GLuint compileShader(GLenum type, const char* src) {
+    GLuint s = glCreateShader(type);
+    glShaderSource(s, 1, &src, nullptr);
+    glCompileShader(s);
+    GLint ok = 0;
+    glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char log[1024];
+        glGetShaderInfoLog(s, sizeof(log), nullptr, log);
+        fprintf(stderr, "shader compile failed: %s\n", log);
+    }
+    return s;
+}
+
+GLuint makeWhiteTexture() {
+    unsigned char px[16] = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
+    GLuint t;
+    glGenTextures(1, &t);
+    glBindTexture(GL_TEXTURE_2D, t);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    return t;
+}
+
+struct SurfaceDraw {
+    int shaderNum = 0;
+    int lightmapNum = -1;
+    uint32_t indexOffset = 0; // in indices
+    uint32_t indexCount = 0;
+};
+
+bool endsWith(const std::string& s, const char* suf) {
+    size_t n = strlen(suf);
+    return s.size() >= n && s.compare(s.size() - n, n, suf) == 0;
+}
+
+} // namespace
+
+int main(int argc, char* argv[]) {
+    if (argc < 2) {
+        printf("Usage: %s <map.pk3|map.bsp> [map-name-substring]\n", argv[0]);
+        return 1;
+    }
+    std::string input = argv[1];
+    const char* filter = argc > 2 ? argv[2] : "";
+
+    std::vector<unsigned char> bsp;
+    std::string mapLabel = input;
+    if (endsWith(input, ".pk3")) {
+        std::vector<unsigned char> pk = readFile(input);
+        std::vector<ZipEntry> entries;
+        if (pk.empty() || !listZip(pk, entries)) {
+            fprintf(stderr, "cannot read pk3: %s\n", input.c_str());
+            return 1;
+        }
+        std::string chosen;
+        for (const auto& e : entries) {
+            if (!endsWith(e.name, ".bsp")) continue;
+            if (filter[0] && e.name.find(filter) == std::string::npos) continue;
+            chosen = e.name;
+            if (extractZip(pk, e, bsp)) break;
+        }
+        if (bsp.empty()) {
+            fprintf(stderr, "no matching .bsp in %s\n", input.c_str());
+            return 1;
+        }
+        mapLabel = chosen;
+    } else {
+        bsp = readFile(input);
+        if (bsp.empty()) { fprintf(stderr, "cannot read %s\n", input.c_str()); return 1; }
+    }
+
+    if (bsp.size() < 8 + 17 * 8 || memcmp(bsp.data(), "IBSP", 4) != 0) {
+        fprintf(stderr, "not a BSP file\n");
+        return 1;
+    }
+    int32_t version = rdi32(&bsp[4]);
+    if (version != 46) {
+        fprintf(stderr, "only BSP v46 (OpenArena) supported, got v%d\n", version);
+        return 1;
+    }
+    uint32_t lumpOfs[17], lumpLen[17];
+    for (int i = 0; i < 17; i++) {
+        lumpOfs[i] = rd32(&bsp[8 + i * 8]);
+        lumpLen[i] = rd32(&bsp[8 + i * 8 + 4]);
+        if (lumpLen[i] > 0 && (size_t)lumpOfs[i] + lumpLen[i] > bsp.size()) {
+            fprintf(stderr, "lump %d out of bounds\n", i);
+            return 1;
+        }
+    }
+    auto lumpPtr = [&](int i) -> const unsigned char* { return &bsp[lumpOfs[i]]; };
+
+    // Shaders (72-byte records, 64-byte name)
+    std::vector<std::string> shaderNames;
+    for (uint32_t o = 0; o + 72 <= lumpLen[1]; o += 72) {
+        const char* nm = (const char*)lumpPtr(1) + o;
+        shaderNames.emplace_back(nm, strnlen(nm, 64));
+    }
+
+    // Entities: player start (origin + angle)
+    BVec3 camPos{0, 0, 0};
+    float camYaw = 0.0f; // radians, Q3 angle convention mapped below
+    {
+        std::string ents((const char*)lumpPtr(0), lumpLen[0]);
+        // Pick a spawn entity by priority (DM maps have no info_player_start)
+        const char* spawnClasses[] = {"info_player_start", "info_player_deathmatch",
+                                      "team_player_start", "team_player_deathmatch"};
+        std::string chosenBlock;
+        int chosenRank = 99;
+        size_t pos = 0;
+        while (true) {
+            size_t bs = ents.find('{', pos);
+            if (bs == std::string::npos) break;
+            size_t be = ents.find('}', bs);
+            if (be == std::string::npos) break;
+            std::string block = ents.substr(bs, be - bs);
+            size_t ck = block.find("\"classname\"");
+            if (ck != std::string::npos) {
+                size_t q1 = block.find('"', ck + 11);
+                size_t q2 = q1 == std::string::npos ? q1 : block.find('"', q1 + 1);
+                if (q1 != std::string::npos && q2 != std::string::npos) {
+                    std::string cn = block.substr(q1 + 1, q2 - q1 - 1);
+                    for (int r = 0; r < 4; r++) {
+                        if (cn == spawnClasses[r] && r < chosenRank) {
+                            chosenRank = r;
+                            chosenBlock = block;
+                        }
+                    }
+                }
+            }
+            pos = be + 1;
+        }
+        if (!chosenBlock.empty()) {
+            const std::string& block = chosenBlock;
+            auto getVec = [&](const char* key, float* out3) -> bool {
+                size_t k = block.find(key);
+                if (k == std::string::npos) return false;
+                size_t q1 = block.find('"', k + strlen(key));
+                if (q1 == std::string::npos) return false;
+                size_t q2 = block.find('"', q1 + 1);
+                if (q2 == std::string::npos) return false;
+                return sscanf(block.c_str() + q1 + 1, "%f %f %f", &out3[0], &out3[1], &out3[2]) == 3 ||
+                       sscanf(block.c_str() + q1 + 1, "%f", &out3[0]) == 1;
+            };
+            float org[3] = {0, 0, 0};
+            float ang[3] = {0, 0, 0};
+            getVec("\"origin\"", org);
+            if (getVec("\"angle\"", ang)) camYaw = ang[0] * 3.14159265f / 180.0f;
+            // Q3 (x east, y north, z up) -> GL (x, z, -y); eye at origin+24 z
+            camPos = {org[0], org[2] + 24.0f, -org[1]};
+            printf("spawn (%s): origin (%.0f %.0f %.0f) angle %.0f\n",
+                   spawnClasses[chosenRank], org[0], org[1], org[2], ang[0]);
+        }
+    }
+
+    const uint32_t vertCount = lumpLen[10] / 44;
+    const uint32_t* indices = (const uint32_t*)lumpPtr(11); // v46: 32-bit draw indexes
+    const uint32_t indexCount = lumpLen[11] / 4;
+    const uint32_t surfaceCount = lumpLen[13] / 104;
+    const uint32_t lightmapCount = lumpLen[14] / (128 * 128 * 3);
+    printf("%s: %u verts, %u indices, %u surfaces, %u lightmaps, %zu shaders\n",
+           mapLabel.c_str(), vertCount, indexCount, surfaceCount, lightmapCount, shaderNames.size());
+
+    // Build expanded index buffer (regular surfaces + tessellated patches)
+    std::vector<uint32_t> allIndices(indices, indices + indexCount);
+    std::vector<SurfaceDraw> draws;
+    int skipped = 0, patches = 0;
+    auto shaderSkipped = [&](const std::string& nm) {
+        std::string l = lower(nm);
+        return l.find("caulk") != std::string::npos || l.find("hint") != std::string::npos ||
+               l.find("trigger") != std::string::npos || l.find("noshader") != std::string::npos ||
+               l.find("/sky") != std::string::npos || l.find("fog") != std::string::npos;
+    };
+    for (uint32_t si = 0; si < surfaceCount; si++) {
+        const unsigned char* s = lumpPtr(13) + si * 104;
+        int shaderNum = rdi32(s + 0);
+        int surfType = rdi32(s + 8);
+        int firstIndex = rdi32(s + 20);
+        int numIndexes = rdi32(s + 24);
+        int lightmapNum = rdi32(s + 28);
+        int patchW = rdi32(s + 96), patchH = rdi32(s + 100);
+        if (shaderNum < 0 || shaderNum >= (int)shaderNames.size() || shaderSkipped(shaderNames[shaderNum])) {
+            skipped++;
+            continue;
+        }
+        SurfaceDraw d;
+        d.shaderNum = shaderNum;
+        d.lightmapNum = lightmapNum;
+        if (surfType == 3 && patchW > 0 && patchH > 0) { // MST_PATCH: grid tessellation
+            patches++;
+            int firstVert = rdi32(s + 12);
+            d.indexOffset = (uint32_t)allIndices.size();
+            for (int y = 0; y + 1 < patchH; y++) {
+                for (int x = 0; x + 1 < patchW; x++) {
+                    uint32_t a = (uint32_t)(firstVert + y * patchW + x);
+                    uint32_t b = (uint32_t)(firstVert + y * patchW + x + 1);
+                    uint32_t c = (uint32_t)(firstVert + (y + 1) * patchW + x);
+                    uint32_t e = (uint32_t)(firstVert + (y + 1) * patchW + x + 1);
+                    allIndices.push_back(a); allIndices.push_back(b); allIndices.push_back(c);
+                    allIndices.push_back(b); allIndices.push_back(e); allIndices.push_back(c);
+                }
+            }
+            d.indexCount = (uint32_t)allIndices.size() - d.indexOffset;
+        } else if (surfType == 1 || surfType == 2) { // PLANAR / TRIANGLE_SOUP
+            if (firstIndex < 0 || numIndexes <= 0 || (uint32_t)(firstIndex + numIndexes) > indexCount) {
+                skipped++;
+                continue;
+            }
+            // v46 drawindexes are surface-local: add firstVert (like the engine)
+            int firstVert = rdi32(s + 12);
+            d.indexOffset = (uint32_t)allIndices.size();
+            for (int k = 0; k < numIndexes; k++) {
+                allIndices.push_back(indices[firstIndex + k] + (uint32_t)firstVert);
+            }
+            d.indexCount = (uint32_t)numIndexes;
+        } else {
+            skipped++;
+            continue;
+        }
+        draws.push_back(d);
+    }
+    printf("draw surfaces: %zu (patches %d), skipped: %d\n", draws.size(), patches, skipped);
+
+    // Texture pk3 search path: input pk3 first, then siblings in its dir.
+    std::vector<std::string> pk3paths;
+    if (endsWith(input, ".pk3")) pk3paths = siblingPk3s(input);
+    else {
+        std::string dir = ".";
+        size_t slash = input.find_last_of('/');
+        if (slash != std::string::npos) dir = input.substr(0, slash);
+        pk3paths = siblingPk3s(dir + "/x.pk3"); // hack: reuse sibling scan, drop placeholder below
+        pk3paths.erase(std::remove(pk3paths.begin(), pk3paths.end(), dir + "/x.pk3"), pk3paths.end());
+    }
+
+    // --- SDL/GL setup ---
+    if (SDL_Init(SDL_INIT_VIDEO) < 0) { fprintf(stderr, "SDL init: %s\n", SDL_GetError()); return 1; }
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    SDL_Window* win = SDL_CreateWindow("neon-bsp-view", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                                       1280, 720, SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN);
+    if (!win) { fprintf(stderr, "window: %s\n", SDL_GetError()); return 1; }
+    SDL_GLContext ctx = SDL_GL_CreateContext(win);
+    if (!ctx) { fprintf(stderr, "gl context: %s\n", SDL_GetError()); return 1; }
+    SDL_GL_MakeCurrent(win, ctx);
+    glewExperimental = GL_TRUE;
+    if (glewInit() != GLEW_OK) { fprintf(stderr, "glew init failed\n"); return 1; }
+    glEnable(GL_DEPTH_TEST);
+
+    // Geometry VBO (converted coords: Q3 (x,y,z) -> GL (x, z, -y))
+    std::vector<float> vdata;
+    vdata.reserve((size_t)vertCount * 10);
+    const unsigned char* verts = lumpPtr(10);
+    for (uint32_t i = 0; i < vertCount; i++) {
+        const unsigned char* v = verts + i * 44;
+        float x = rdf32(v + 0), y = rdf32(v + 4), z = rdf32(v + 8);
+        float nx = rdf32(v + 28), ny = rdf32(v + 32), nz = rdf32(v + 36);
+        vdata.push_back(x); vdata.push_back(z); vdata.push_back(-y);
+        vdata.push_back(nx); vdata.push_back(nz); vdata.push_back(-ny);
+        vdata.push_back(rdf32(v + 12)); vdata.push_back(rdf32(v + 16)); // st
+        vdata.push_back(rdf32(v + 20)); vdata.push_back(rdf32(v + 24)); // lm
+    }
+    GLuint vao, vbo, ebo;
+    glGenVertexArrays(1, &vao);
+    glGenBuffers(1, &vbo);
+    glGenBuffers(1, &ebo);
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, vdata.size() * sizeof(float), vdata.data(), GL_STATIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, allIndices.size() * sizeof(uint32_t), allIndices.data(), GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(3 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(6 * sizeof(float)));
+    glEnableVertexAttribArray(3);
+    glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(8 * sizeof(float)));
+
+    // Shaders
+    GLuint vs = compileShader(GL_VERTEX_SHADER, kVertSrc);
+    GLuint fs = compileShader(GL_FRAGMENT_SHADER, kFragSrc);
+    GLuint prog = glCreateProgram();
+    glAttachShader(prog, vs);
+    glAttachShader(prog, fs);
+    glLinkProgram(prog);
+    GLint linked = 0;
+    glGetProgramiv(prog, GL_LINK_STATUS, &linked);
+    if (!linked) { char log[1024]; glGetProgramInfoLog(prog, sizeof(log), nullptr, log); fprintf(stderr, "link: %s\n", log); return 1; }
+    glUseProgram(prog);
+    glUniform1i(glGetUniformLocation(prog, "uDiffuse"), 0);
+    glUniform1i(glGetUniformLocation(prog, "uLightmap"), 1);
+
+    // Lightmap textures
+    GLuint whiteTex = makeWhiteTexture();
+    std::vector<GLuint> lightmapTex;
+    for (uint32_t i = 0; i < lightmapCount; i++) {
+        GLuint t;
+        glGenTextures(1, &t);
+        glBindTexture(GL_TEXTURE_2D, t);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 128, 128, 0, GL_RGB, GL_UNSIGNED_BYTE,
+                     lumpPtr(14) + i * 128 * 128 * 3);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        lightmapTex.push_back(t);
+    }
+
+    // Diffuse textures per shader (lazy, cached)
+    stbi_set_flip_vertically_on_load(1);
+    std::map<int, GLuint> diffuseCache;
+    auto diffuseFor = [&](int shaderNum) -> GLuint {
+        auto it = diffuseCache.find(shaderNum);
+        if (it != diffuseCache.end()) return it->second;
+        GLuint tex = whiteTex;
+        const std::string& nm = shaderNames[shaderNum];
+        const char* exts[] = {".jpg", ".png", ".tga"};
+        std::vector<unsigned char> img;
+        for (const char* ext : exts) {
+            if (findEntry(pk3paths, nm + ext, img)) break;
+        }
+        if (!img.empty()) {
+            int w = 0, h = 0, comp = 0;
+            unsigned char* px = stbi_load_from_memory(img.data(), (int)img.size(), &w, &h, &comp, 4);
+            if (px) {
+                glGenTextures(1, &tex);
+                glBindTexture(GL_TEXTURE_2D, tex);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                glGenerateMipmap(GL_TEXTURE_2D);
+                stbi_image_free(px);
+            }
+        }
+        diffuseCache[shaderNum] = tex;
+        return tex;
+    };
+
+    // Camera: Q3 yaw (0=+x, 90=+y) -> GL forward (cos, 0, -sin)
+    float yaw = camYaw, pitch = 0.0f;
+    if (getenv("BSPVIEW_OVERVIEW")) {
+        // Debug: hover over the world-model bounds looking down-ish
+        camPos = {(672.0f - 768.0f) / 2.0f - 48.0f, 1800.0f, -((-432.0f + 1088.0f) / 2.0f)};
+        pitch = -1.1f;
+        printf("overview camera at (%.0f %.0f %.0f)\n", camPos.x, camPos.y, camPos.z);
+    }
+    {
+        BVec3 fwdD{cosf(yaw) * cosf(pitch), sinf(pitch), -sinf(yaw) * cosf(pitch)};
+        printf("camera pos (%.0f %.0f %.0f) yaw %.1fdeg pitch %.1fdeg fwd (%.2f %.2f %.2f)\n",
+               camPos.x, camPos.y, camPos.z, yaw * 180.0f / 3.14159265f, pitch * 180.0f / 3.14159265f,
+               fwdD.x, fwdD.y, fwdD.z);
+    }
+    bool running = true;
+    Uint32 last = SDL_GetTicks();
+    printf("viewer running: WASD + mouse (click to grab), ESC quit\n");
+    while (running) {
+        Uint32 now = SDL_GetTicks();
+        float dt = (now - last) / 1000.0f;
+        last = now;
+        if (dt > 0.1f) dt = 0.1f;
+        SDL_Event ev;
+        while (SDL_PollEvent(&ev)) {
+            if (ev.type == SDL_QUIT) running = false;
+            if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_ESCAPE) running = false;
+            if (ev.type == SDL_MOUSEBUTTONDOWN) SDL_SetRelativeMouseMode(SDL_TRUE);
+            if (ev.type == SDL_MOUSEMOTION && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)) {
+                yaw -= ev.motion.xrel * 0.0025f;
+                pitch -= ev.motion.yrel * 0.0025f;
+                if (pitch > 1.4f) pitch = 1.4f;
+                if (pitch < -1.4f) pitch = -1.4f;
+            }
+        }
+        BVec3 fwd{cosf(yaw) * cosf(pitch), sinf(pitch), -sinf(yaw) * cosf(pitch)};
+        BVec3 right = vnorm(vcross(fwd, BVec3{0, 1, 0}));
+        const Uint8* keys = SDL_GetKeyboardState(nullptr);
+        float speed = (keys[SDL_SCANCODE_LSHIFT] ? 600.0f : 200.0f) * dt;
+        if (keys[SDL_SCANCODE_W]) { camPos.x += fwd.x * speed; camPos.y += fwd.y * speed; camPos.z += fwd.z * speed; }
+        if (keys[SDL_SCANCODE_S]) { camPos.x -= fwd.x * speed; camPos.y -= fwd.y * speed; camPos.z -= fwd.z * speed; }
+        if (keys[SDL_SCANCODE_A]) { camPos.x -= right.x * speed; camPos.z -= right.z * speed; }
+        if (keys[SDL_SCANCODE_D]) { camPos.x += right.x * speed; camPos.z += right.z * speed; }
+        if (keys[SDL_SCANCODE_SPACE]) camPos.y += speed;
+        if (keys[SDL_SCANCODE_C]) camPos.y -= speed;
+
+        BMat4 proj = matPerspective(1.2f, 1280.0f / 720.0f, 1.0f, 3000.0f);
+        BVec3 center{camPos.x + fwd.x, camPos.y + fwd.y, camPos.z + fwd.z};
+        BMat4 vp = matMul(proj, matLookAt(camPos, center, BVec3{0, 1, 0}));
+        glUniformMatrix4fv(glGetUniformLocation(prog, "uVP"), 1, GL_FALSE, vp.m);
+        glUniform3f(glGetUniformLocation(prog, "uCamPos"), camPos.x, camPos.y, camPos.z);
+
+        glViewport(0, 0, 1280, 720);
+        if (getenv("BSPVIEW_WIREFRAME")) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+        glClearColor(0.05f, 0.02f, 0.08f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glBindVertexArray(vao);
+        for (const auto& d : draws) {
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, diffuseFor(d.shaderNum));
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D,
+                          (d.lightmapNum >= 0 && (uint32_t)d.lightmapNum < lightmapTex.size())
+                              ? lightmapTex[d.lightmapNum] : whiteTex);
+            glDrawElements(GL_TRIANGLES, (GLsizei)d.indexCount, GL_UNSIGNED_INT,
+                           (void*)(d.indexOffset * sizeof(uint32_t)));
+        }
+        SDL_GL_SwapWindow(win);
+    }
+    SDL_GL_DeleteContext(ctx);
+    SDL_DestroyWindow(win);
+    SDL_Quit();
+    int foundTex = 0;
+    for (auto& kv : diffuseCache) if (kv.second != whiteTex) foundTex++;
+    printf("textures resolved: %d/%zu shaders used\n", foundTex, diffuseCache.size());
+    return 0;
+}

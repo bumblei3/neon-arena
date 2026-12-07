@@ -81,8 +81,10 @@
 - [ ] **Phase 5b — AppImage / Windows installer**.
 - [x] **OA-compat Stufe 0a**: neon-bsp-info tool reads OA pk3 archives and
   BSP38/BSP46 maps (lumps, entity classnames, shader names, world bounds).
-- [ ] **OA-compat Stufe 0b/1**: render the BSP scene in the prototype
-  (textures/lightmaps), then playable collision + entities on OA maps.
+- [x] **OA-compat Stufe 0b**: neon-bsp-view renders BSP46 maps (surfaces,
+  diffuse textures from sibling pk3s, baked lightmaps; fly camera from
+  the deathmatch spawn). No collision yet.
+- [ ] **OA-compat Stufe 1**: playable collision + entities on OA maps.
   MD3 models (Stufe 2) and IOQ3 savegame/demo formats stay out of scope.
 
 ---
