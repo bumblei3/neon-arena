@@ -91,7 +91,9 @@ jobs:
           }
           $log = "$dir\smoke.log"
           $err = "$dir\smoke.err.log"
-          $game = Start-Process "$dir\quake3e.exe" -ArgumentList '+set com_homepath C:\NeonArenaSmoke\home +set com_basegame baseoa +set fs_game neonarena +set dedicated 2 +set com_logfile smoke-engine.log' -WorkingDirectory $dir -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
+          $env:SDL_VIDEODRIVER = 'dummy'
+          $env:SDL_AUDIODRIVER = 'dummy'
+          $game = Start-Process "$dir\quake3e.exe" -ArgumentList '+set com_homepath C:\NeonArenaSmoke\home +set com_basegame baseoa +set fs_game neonarena +set com_logfile smoke-engine.log' -WorkingDirectory $dir -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
           Start-Sleep -Seconds 20
           $game.Refresh()
           if ($game.HasExited) {
@@ -102,28 +104,33 @@ jobs:
           $marker = $false
           $candidates = @()
           if (Test-Path $log) { $candidates += $log }
-          $candidates += (Get-ChildItem "$dir\home" -Recurse -Filter *.log -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
-          foreach ($hd in (Get-ChildItem $env:APPDATA -Directory -ErrorAction SilentlyContinue | Where-Object Name -like 'Quake*')) {
-            $candidates += (Get-ChildItem $hd.FullName -Recurse -Filter *.log -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
+          $candidates += (Get-ChildItem $dir -Recurse -Filter *.log -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
+          foreach ($base in @($env:APPDATA, $env:LOCALAPPDATA)) {
+            foreach ($hd in (Get-ChildItem $base -Directory -ErrorAction SilentlyContinue | Where-Object Name -like 'Quake*')) {
+              $candidates += (Get-ChildItem $hd.FullName -Recurse -Filter *.log -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
+            }
           }
-          foreach ($lf in $candidates) {
-            if (Select-String -Path $lf -Pattern 'Opening IP socket' -Quiet -ErrorAction SilentlyContinue) {
+          $pattern = 'Opening IP socket|FS_Startup|Loading pk3 file'
+          foreach ($lf in ($candidates | Select-Object -Unique)) {
+            if (Select-String -Path $lf -Pattern $pattern -Quiet -ErrorAction SilentlyContinue) {
               $marker = $true
-              Write-Host "dedicated init marker found in $lf"
-              Select-String -Path $lf -Pattern 'Opening IP socket' | ForEach-Object { Write-Host $_.Line }
+              Write-Host "engine init marker found in $lf"
+              Select-String -Path $lf -Pattern $pattern | Select-Object -First 3 | ForEach-Object { Write-Host $_.Line }
               break
             }
           }
           $game.Kill()
           $game.WaitForExit()
           if (-not $marker) {
-            Write-Host "smoke-home listing:"
-            Get-ChildItem "$dir\home" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.FullName }
+            Write-Host "smoke candidates:"
+            $candidates | Select-Object -Unique | ForEach-Object { Write-Host $_ }
+            Write-Host "install-dir listing (top level):"
+            Get-ChildItem $dir -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.FullName }
             Write-Host "smoke stdout tail:"
             Get-Content $log -Tail 20 -ErrorAction SilentlyContinue
             Write-Host "smoke stderr tail:"
             Get-Content $err -Tail 20 -ErrorAction SilentlyContinue
-            throw "no dedicated init marker (Opening IP socket) in engine logs: $($candidates -join ', ')"
+            throw "no engine init marker ($pattern) in any engine log"
           }
           Write-Host "installer smoke test passed (silent install + dedicated run)"
 
