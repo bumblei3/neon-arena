@@ -10,8 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - CI: apt-Steps in allen Workflows (build-mod, engine-quake3e, prototype-gl3, build-installer) mit Retry-Loop (3 Versuche, Backoff 15/30/45 s) und `Acquire::Retries=5` gehärtet — ein hängender Runner-apt-Step killte sonst den ganzen Build.
 - CI: Test-Matrix-Chunk 6 (32 Tests) in zwei Chunks 6/7 zu je 16 geteilt — halbiert die Laufzeit des critical-path-Chunks der Matrix.
+- CI: `test-full` läuft wöchentlich (Mo 03:00 UTC) statt täglich — `build-mod.yml` testet bereits bei jedem Push/PR in Chunks.
+- CI: `verify_catalog.py` prüft zusätzlich CI-Matrix-Abdeckung (build-mod-Chunks vs. ALL_TESTS), Registrierung aller per `+set` gesetzten Test-Hook-CVars und Reset-Coverage archivierter CVars.
 
 ### Added
+- CI: `release-assets.yml` hängt Portable-Zip, Setup.exe und die drei Engine-Archive automatisch an Tag-Releases (aus den Release-PK3s + Engine-Artefakten desselben Commits); `engine-quake3e` baut jetzt auch auf `v*`-Tags. Damit ist das v0.91-Release komplett.
+- 12 Test-Hook-CVars (autopick, botasplayer, codex, dashforce, fakecombo, fakekills, hardcore, maxwave, perkforce, perkr, rageforce, wardenforce) in `gameCvarTable` registriert.
 - Test-Grundlage für Ghost-EMP-Kosten: `g_ghost_emptest` Cvar + EMP-Kosten-Log beim Cast; EMP-Kosten/CD je Loadout in `GH_EmpCostAndCd()` extrahiert.
 
 ### Fixed
