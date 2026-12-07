@@ -91,8 +91,6 @@ jobs:
           }
           $log = "$dir\smoke.log"
           $err = "$dir\smoke.err.log"
-          $env:SDL_VIDEODRIVER = 'dummy'
-          $env:SDL_AUDIODRIVER = 'dummy'
           $game = Start-Process "$dir\quake3e.exe" -ArgumentList '+set com_homepath C:\NeonArenaSmoke\home +set com_basegame baseoa +set fs_game neonarena +set com_logfile smoke-engine.log' -WorkingDirectory $dir -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
           Start-Sleep -Seconds 20
           $game.Refresh()
@@ -105,7 +103,8 @@ jobs:
           $candidates = @()
           if (Test-Path $log) { $candidates += $log }
           $candidates += (Get-ChildItem $dir -Recurse -Filter *.log -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
-          foreach ($base in @($env:APPDATA, $env:LOCALAPPDATA)) {
+          $bases = @($env:APPDATA, $env:LOCALAPPDATA, (Join-Path $env:USERPROFILE 'Documents'), $env:USERPROFILE)
+          foreach ($base in $bases) {
             foreach ($hd in (Get-ChildItem $base -Directory -ErrorAction SilentlyContinue | Where-Object Name -like 'Quake*')) {
               $candidates += (Get-ChildItem $hd.FullName -Recurse -Filter *.log -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
             }
