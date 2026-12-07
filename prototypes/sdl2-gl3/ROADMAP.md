@@ -1,6 +1,6 @@
 # NeonArena SDL2-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-09-05
+> **Last updated:** 2026-12-07 (CI now also smoke-runs the binary headless via Xvfb/llvmpipe)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.

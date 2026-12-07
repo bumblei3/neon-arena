@@ -37,6 +37,7 @@ jobs:
             cmake \
             g++ \
             libgl1-mesa-dev \
+            xvfb \
             libglew-dev \
             libsdl2-dev \
             libsdl2-mixer-dev && break
@@ -54,6 +55,20 @@ jobs:
         cd prototypes/sdl2-gl3
         make -j$(nproc)
     
+    - name: Headless smoke run (Xvfb + llvmpipe)
+      run: |
+        cd prototypes/sdl2-gl3
+        code=0
+        timeout 20 xvfb-run -a -s "-screen 0 1280x720x24" env SDL_AUDIODRIVER=dummy ./neon-arena > smoke.log 2>&1 || code=$?
+        tail -n 30 smoke.log
+        # 124 = still in the main loop when timeout killed it (healthy);
+        # anything else means the game exited/crashed during startup.
+        if [ "$code" -ne 124 ]; then echo "::error::neon-arena exited early (code $code)"; exit 1; fi
+        grep -q "NEON ARENA - OpenGL Prototype" smoke.log
+        grep -q "Map Validation Report" smoke.log
+        grep -q "Status: VALID" smoke.log
+        echo "headless smoke run passed (startup reached, still running at timeout)"
+
     - name: Run tests
       run: |
         cd prototypes/sdl2-gl3
