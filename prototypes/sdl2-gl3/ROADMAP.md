@@ -86,7 +86,11 @@
 - [x] **OA-compat Stufe 0b**: neon-bsp-view renders BSP46 maps (surfaces,
   diffuse textures from sibling pk3s, baked lightmaps; fly camera from
   the deathmatch spawn). No collision yet.
-- [ ] **OA-compat Stufe 1**: playable collision + entities on OA maps.
+- [x] **OA-compat Stufe 1a**: walk mode in the viewer — brush collision
+  (point-in-convex-brush, CONTENTS_SOLID), gravity + jump, axis-separated
+  movement at the deathmatch spawn; F toggles fly/walk.
+- [ ] **OA-compat Stufe 1b**: entities on OA maps (pickups/weapons spawn
+  placement), doors/movers, then wave gameplay on OA geometry.
   MD3 models (Stufe 2) and IOQ3 savegame/demo formats stay out of scope.
 
 ---

@@ -8,7 +8,8 @@
 //
 // Usage: neon-bsp-view <map.pk3> [map-name-substring]
 //        neon-bsp-view <map.bsp>   (texture pk3s taken from same dir)
-// Controls: WASD + mouse look (click to grab), ESC quit.
+// Controls: WASD + mouse look (click to grab), F toggles walk/fly, ESC quit.
+// Walk mode uses brush collision + gravity/jump (stage 1a); fly is free.
 #include <SDL.h>
 #include <GL/glew.h>
 #include <zlib.h>
@@ -365,6 +366,7 @@ int main(int argc, char* argv[]) {
     // Entities: player start (origin + angle)
     BVec3 camPos{0, 0, 0};
     float camYaw = 0.0f; // radians, Q3 angle convention mapped below
+    float spawnOrgQ[3] = {0, 0, 0}; // Q3 coords of chosen spawn (feet)
     {
         std::string ents((const char*)lumpPtr(0), lumpLen[0]);
         // Pick a spawn entity by priority (DM maps have no info_player_start)
@@ -410,6 +412,7 @@ int main(int argc, char* argv[]) {
             float org[3] = {0, 0, 0};
             float ang[3] = {0, 0, 0};
             getVec("\"origin\"", org);
+            for (int i = 0; i < 3; i++) spawnOrgQ[i] = org[i];
             if (getVec("\"angle\"", ang)) camYaw = ang[0] * 3.14159265f / 180.0f;
             // Q3 (x east, y north, z up) -> GL (x, z, -y); eye at origin+24 z
             camPos = {org[0], org[2] + 24.0f, -org[1]};
@@ -485,6 +488,53 @@ int main(int argc, char* argv[]) {
         draws.push_back(d);
     }
     printf("draw surfaces: %zu (patches %d), skipped: %d\n", draws.size(), patches, skipped);
+
+    // --- Collision brushes (lumps 8/9/2, shader flags from lump 1) ---
+    // Walk-mode collision only (stage 1a): point-in-convex-brush tests with
+    // box-corner sampling. Plane convention per qfiles.h: brushside
+    // planeNum sign flips the plane; point is inside when it lies on the
+    // negative side of every side plane.
+    struct BrushSolid { int firstSide, numSides; };
+    std::vector<BrushSolid> solidBrushes;
+    {
+        uint32_t nBrush = lumpLen[8] / 12;
+        for (uint32_t i = 0; i < nBrush; i++) {
+            const unsigned char* b = lumpPtr(8) + i * 12;
+            int firstSide = rdi32(b + 0), numSides = rdi32(b + 4), shaderNum = rdi32(b + 8);
+            if (shaderNum < 0 || shaderNum >= (int)shaderNames.size()) continue;
+            int cflags = rdi32(lumpPtr(1) + shaderNum * 72 + 68);
+            if (cflags & 1) solidBrushes.push_back({firstSide, numSides}); // CONTENTS_SOLID
+        }
+        printf("collision brushes: %zu solid of %u\n", solidBrushes.size(), nBrush);
+    }
+    const uint32_t planeCount = lumpLen[2] / 16;
+    auto pointInBrush = [&](float qx, float qy, float qz, const BrushSolid& br) -> bool {
+        for (int s = br.firstSide; s < br.firstSide + br.numSides; s++) {
+            const unsigned char* side = lumpPtr(9) + s * 8;
+            int pn = rdi32(side + 0);
+            uint32_t pi = pn >= 0 ? (uint32_t)pn : (uint32_t)(-pn);
+            if (pi >= planeCount) continue;
+            const unsigned char* pl = lumpPtr(2) + pi * 16;
+            float nx = rdf32(pl + 0), ny = rdf32(pl + 4), nz = rdf32(pl + 8), d = rdf32(pl + 12);
+            if (pn < 0) { nx = -nx; ny = -ny; nz = -nz; d = -d; }
+            if (nx * qx + ny * qy + nz * qz - d > 0.01f) return false;
+        }
+        return true;
+    };
+    // Player box (half 15, height 56) at feet position, corner-sampled.
+    auto boxCollides = [&](float fx, float fy, float fz) -> bool {
+        const float xs[2] = {fx - 15.0f, fx + 15.0f};
+        const float ys[2] = {fy - 15.0f, fy + 15.0f};
+        const float zs[2] = {fz + 1.0f, fz + 55.0f};
+        for (const auto& b : solidBrushes) {
+            for (float px : xs)
+                for (float py : ys)
+                    for (float pz : zs)
+                        if (pointInBrush(px, py, pz, b)) return true;
+            if (pointInBrush(fx, fy, fz + 28.0f, b)) return true;
+        }
+        return false;
+    };
 
     // Texture pk3 search path: input pk3 first, then siblings in its dir.
     std::vector<std::string> pk3paths;
@@ -619,9 +669,14 @@ int main(int argc, char* argv[]) {
                camPos.x, camPos.y, camPos.z, yaw * 180.0f / 3.14159265f, pitch * 180.0f / 3.14159265f,
                fwdD.x, fwdD.y, fwdD.z);
     }
+    bool flyMode = getenv("BSPVIEW_OVERVIEW") || getenv("BSPVIEW_FLY");
+    float feetQ[3] = {spawnOrgQ[0], spawnOrgQ[1], spawnOrgQ[2]};
+    float velY = 0.0f;
+    bool grounded = boxCollides(feetQ[0], feetQ[1], feetQ[2] - 2.0f);
     bool running = true;
     Uint32 last = SDL_GetTicks();
-    printf("viewer running: WASD + mouse (click to grab), ESC quit\n");
+    printf("viewer running (%s): WASD + mouse (click to grab), F fly/walk, ESC quit\n",
+           flyMode ? "fly" : "walk");
     while (running) {
         Uint32 now = SDL_GetTicks();
         float dt = (now - last) / 1000.0f;
@@ -631,6 +686,14 @@ int main(int argc, char* argv[]) {
         while (SDL_PollEvent(&ev)) {
             if (ev.type == SDL_QUIT) running = false;
             if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_ESCAPE) running = false;
+            if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_f) {
+                flyMode = !flyMode;
+                if (!flyMode) {
+                    feetQ[0] = camPos.x; feetQ[1] = -camPos.z; feetQ[2] = camPos.y - 44.0f;
+                    velY = 0.0f;
+                }
+                printf("mode: %s\n", flyMode ? "fly" : "walk");
+            }
             if (ev.type == SDL_MOUSEBUTTONDOWN) SDL_SetRelativeMouseMode(SDL_TRUE);
             if (ev.type == SDL_MOUSEMOTION && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)) {
                 yaw -= ev.motion.xrel * 0.0025f;
@@ -640,15 +703,49 @@ int main(int argc, char* argv[]) {
             }
         }
         BVec3 fwd{cosf(yaw) * cosf(pitch), sinf(pitch), -sinf(yaw) * cosf(pitch)};
-        BVec3 right = vnorm(vcross(fwd, BVec3{0, 1, 0}));
         const Uint8* keys = SDL_GetKeyboardState(nullptr);
-        float speed = (keys[SDL_SCANCODE_LSHIFT] ? 600.0f : 200.0f) * dt;
-        if (keys[SDL_SCANCODE_W]) { camPos.x += fwd.x * speed; camPos.y += fwd.y * speed; camPos.z += fwd.z * speed; }
-        if (keys[SDL_SCANCODE_S]) { camPos.x -= fwd.x * speed; camPos.y -= fwd.y * speed; camPos.z -= fwd.z * speed; }
-        if (keys[SDL_SCANCODE_A]) { camPos.x -= right.x * speed; camPos.z -= right.z * speed; }
-        if (keys[SDL_SCANCODE_D]) { camPos.x += right.x * speed; camPos.z += right.z * speed; }
-        if (keys[SDL_SCANCODE_SPACE]) camPos.y += speed;
-        if (keys[SDL_SCANCODE_C]) camPos.y -= speed;
+        if (flyMode) {
+            BVec3 right = vnorm(vcross(fwd, BVec3{0, 1, 0}));
+            float speed = (keys[SDL_SCANCODE_LSHIFT] ? 600.0f : 200.0f) * dt;
+            if (keys[SDL_SCANCODE_W]) { camPos.x += fwd.x * speed; camPos.y += fwd.y * speed; camPos.z += fwd.z * speed; }
+            if (keys[SDL_SCANCODE_S]) { camPos.x -= fwd.x * speed; camPos.y -= fwd.y * speed; camPos.z -= fwd.z * speed; }
+            if (keys[SDL_SCANCODE_A]) { camPos.x -= right.x * speed; camPos.z -= right.z * speed; }
+            if (keys[SDL_SCANCODE_D]) { camPos.x += right.x * speed; camPos.z += right.z * speed; }
+            if (keys[SDL_SCANCODE_SPACE]) camPos.y += speed;
+            if (keys[SDL_SCANCODE_C]) camPos.y -= speed;
+        } else {
+            // Walk mode: Q3-space feet physics, axis-separated vs brushes.
+            // Q3 forward/right for yaw (0=+x, CCW toward +y; right = fwd x up):
+            float fwdH[2] = {cosf(yaw), sinf(yaw)};
+            float rightH[2] = {sinf(yaw), -cosf(yaw)};
+            float mvx = 0.0f, mvy = 0.0f;
+            if (keys[SDL_SCANCODE_W]) { mvx += fwdH[0]; mvy += fwdH[1]; }
+            if (keys[SDL_SCANCODE_S]) { mvx -= fwdH[0]; mvy -= fwdH[1]; }
+            if (keys[SDL_SCANCODE_D]) { mvx += rightH[0]; mvy += rightH[1]; }
+            if (keys[SDL_SCANCODE_A]) { mvx -= rightH[0]; mvy -= rightH[1]; }
+            float ml = sqrtf(mvx * mvx + mvy * mvy);
+            if (ml > 0.001f) { mvx /= ml; mvy /= ml; }
+            float wSpeed = (keys[SDL_SCANCODE_LSHIFT] ? 600.0f : 320.0f) * dt;
+            auto moveAxis = [&](float& pos, float delta) -> bool {
+                int steps = (int)ceilf(fabsf(delta) / 4.0f);
+                if (steps < 1) steps = 1;
+                float step = delta / steps;
+                for (int i = 0; i < steps; i++) {
+                    pos += step;
+                    if (boxCollides(feetQ[0], feetQ[1], feetQ[2])) { pos -= step; return true; }
+                }
+                return false;
+            };
+            moveAxis(feetQ[0], mvx * wSpeed);
+            moveAxis(feetQ[1], mvy * wSpeed);
+            if (grounded && keys[SDL_SCANCODE_SPACE]) { velY = 270.0f; grounded = false; }
+            velY -= 800.0f * dt;
+            float dz = velY * dt;
+            bool hitZ = moveAxis(feetQ[2], dz);
+            grounded = hitZ && dz < 0;
+            if (!grounded && boxCollides(feetQ[0], feetQ[1], feetQ[2] - 2.0f)) grounded = true;
+            camPos = {feetQ[0], feetQ[2] + 44.0f, -feetQ[1]};
+        }
 
         BMat4 proj = matPerspective(1.2f, 1280.0f / 720.0f, 1.0f, 3000.0f);
         BVec3 center{camPos.x + fwd.x, camPos.y + fwd.y, camPos.z + fwd.z};
