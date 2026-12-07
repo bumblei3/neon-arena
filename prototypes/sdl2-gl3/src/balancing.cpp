@@ -79,8 +79,6 @@ BalancingDB::BalanceReport BalancingDB::analyze() const {
     
     // Bot health
     auto* meleeBot = getBot("Melee");
-    auto* shooterBot = getBot("Shooter");
-    auto* tankBot = getBot("Tank");
     auto* bossBot = getBot("Boss");
     
     if (meleeBot) {
@@ -123,7 +121,7 @@ float BalancingDB::getDifficulty(int wave) const {
     return difficulty;
 }
 
-float BalancingDB::getPlayerPower(int wave, int railgunLvl, int lightningLvl, int plasmaLvl) const {
+float BalancingDB::getPlayerPower(int, int railgunLvl, int lightningLvl, int plasmaLvl) const {
     float power = 0;
     auto* rg = getWeapon("Railgun");
     auto* lg = getWeapon("Lightning Gun");

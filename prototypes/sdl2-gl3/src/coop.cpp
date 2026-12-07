@@ -100,7 +100,7 @@ void CoopManager::update(float dt) {
 
 void CoopManager::calculateSharedCamera(Vec3& outEye, Vec3& outTarget, float& outFov,
                                        const Vec3& p1Pos, const Vec3& p2Pos,
-                                       float arenaSize, float aspect) {
+                                       float arenaSize, float) {
     // Center between both players
     float centerX = (p1Pos.x + p2Pos.x) * 0.5f;
     float centerZ = (p1Pos.z + p2Pos.z) * 0.5f;

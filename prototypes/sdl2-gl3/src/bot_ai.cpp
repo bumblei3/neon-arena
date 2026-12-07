@@ -10,7 +10,7 @@ void BotAI::setState(BotState& bot, State newState) {
     }
 }
 
-void BotAI::applyFusion(BotState& bot, WaveFusion fusion, float dt) {
+void BotAI::applyFusion(BotState& bot, WaveFusion fusion, float) {
     const FusionEffect* eff = getFusionEffect(fusion);
     if (!eff || fusion == WaveFusion::NONE) return;
     
@@ -36,7 +36,7 @@ void BotAI::applyFusion(BotState& bot, WaveFusion fusion, float dt) {
 
 void BotAI::update(BotState& bot, float dt, float playerX, float playerZ,
                    float botX, float botZ, float botHealth, float maxHealth,
-                   float arenaSize, int wave, bool playerIsMoving) {
+                   float arenaSize, int wave, bool) {
     bot.stateTimer += dt;
     bot.decisionTimer += dt;
     bot.pathUpdateTimer += dt;
@@ -89,7 +89,7 @@ void BotAI::update(BotState& bot, float dt, float playerX, float playerZ,
 }
 
 void BotAI::decideState(BotState& bot, float distToPlayer, float botHealth,
-                       float maxHealth, int wave) {
+                       float maxHealth, int) {
     float healthPct = (maxHealth > 0.0f) ? botHealth / maxHealth : 1.0f;
 
     // Boss behavior with multi-phase
@@ -234,7 +234,7 @@ void BotAI::executeState(BotState& bot, float playerX, float playerZ,
     }
 }
 
-void BotAI::swarmUpdate(std::vector<BotState>& bots, float playerX, float playerZ) {
+void BotAI::swarmUpdate(std::vector<BotState>& bots, float, float) {
     int swarmCount = 0;
     float centerX = 0, centerZ = 0;
 
@@ -291,7 +291,7 @@ bool BotAI::shouldAttack(const BotState& bot, float distToPlayer, int botType) {
     }
 }
 
-int BotAI::getBossPhase(const BotState& bot, float healthPct, float bossPhase) {
+int BotAI::getBossPhase(const BotState& bot, float healthPct, float) {
     if (bot.personality != Personality::BOSS) return 0;
     
     if (healthPct > 0.7f) return 1;      // Phase 1: Spread shots

@@ -26,7 +26,6 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     // Weapon stats from DB
     auto* railgun = db.getWeapon("Railgun");
     auto* lightning = db.getWeapon("Lightning Gun");
-    auto* plasma = db.getWeapon("Plasma Rifle");
     
     // Bot stats
     auto* meleeBot = db.getBot("Melee");
@@ -35,14 +34,12 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     auto* flankerBot = db.getBot("Flanker");
     auto* bossBot = db.getBot("Boss");
     
-    int totalBotSpawnTime = 0;
     int totalBotDeathTime = 0;
     int totalBotCount = 0;
     
     while (wave <= numWaves && result.deaths < 3) {
         auto waveCfg = db.getWave(wave);
         int botsToSpawn = waveCfg.botCount;
-        int botsSpawned = 0;
         float waveStartTime = gameTime;
         
         // Spawn initial bots

@@ -71,7 +71,7 @@ int WaveEditor::findEntry(int wave) {
     return -1;
 }
 
-void WaveEditor::applyEntry(int wave, int entryIdx) {
+void WaveEditor::applyEntry(int, int entryIdx) {
     if (entryIdx < 0 || entryIdx >= (int)entries.size()) return;
     // Currently no-op — placeholder for future integration with game state
 }

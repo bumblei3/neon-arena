@@ -116,7 +116,6 @@ float AudioPolish::calculateReverb(float soundX, float soundZ) {
 
 void AudioPolish::playSFX3D(const std::string& name, float x, float z) {
     float occlusion = calculateOcclusion(x, z);
-    float reverb = calculateReverb(x, z);
     
     // Adjust volume based on occlusion
     int vol = (int)(occlusion * MIX_MAX_VOLUME);
@@ -127,7 +126,6 @@ void AudioPolish::playSFX3D(const std::string& name, float x, float z) {
     // Note: This is a simplified version - in production you'd use Mix_Volume()
     // For now, just play the sound normally
     if (g_audio) {
-        Mix_Chunk* chunk = nullptr;
         auto handle = g_audio->playSFX(name);
         if (handle != INVALID_SOUND) {
             Mix_Volume(handle, vol);

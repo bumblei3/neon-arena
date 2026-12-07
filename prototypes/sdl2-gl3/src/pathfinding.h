@@ -183,7 +183,7 @@ private:
     }
     
     static std::vector<std::pair<float, float>> directPath(
-        float startX, float startZ,
+        float, float,
         float targetX, float targetZ) 
     {
         return {{targetX, targetZ}};

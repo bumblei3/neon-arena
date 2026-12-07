@@ -33,7 +33,6 @@ void PlayerSystem::update(Game& game, float dt) {
             if (!b.alive) continue;
             float dx = b.pos.x - game.player.pos.x;
             float dz = b.pos.z - game.player.pos.z;
-            float dy = b.pos.y - game.player.pos.y;
             float dist = sqrtf(dx*dx + dz*dz);
             if (dist < 0.1f) continue;
             float targetYaw = atan2f(dx, -dz);

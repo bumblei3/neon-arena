@@ -161,7 +161,7 @@ bool EchoSystem::checkPlayerBoost(float playerX, float playerY, float playerZ, f
     return false;
 }
 
-void EchoSystem::checkBotCollision(float botX, float botY, float botZ, int botIndex) {
+void EchoSystem::checkBotCollision(float botX, float botY, float botZ, int) {
     if (!active || !ghost.active) return;
 
     float dx = botX - ghost.posX;

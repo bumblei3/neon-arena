@@ -93,7 +93,7 @@ void MusicGenerator::crossfadeTo(MusicScene scene) {
     beatIncrement = bpm / 60.0f / sampleRate;
 }
 
-void MusicGenerator::mixCallback(void* udata, Uint8* stream, int len) {
+void MusicGenerator::mixCallback(void*, Uint8* stream, int len) {
     MusicGenerator* gen = instance_;
     if (!gen || !gen->playing) {
         std::memset(stream, 0, len);
