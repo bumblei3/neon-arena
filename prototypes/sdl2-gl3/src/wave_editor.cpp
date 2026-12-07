@@ -1,4 +1,5 @@
 #include "wave_editor.h"
+#include "wave_config.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -71,9 +72,26 @@ int WaveEditor::findEntry(int wave) {
     return -1;
 }
 
-void WaveEditor::applyEntry(int, int entryIdx) {
-    if (entryIdx < 0 || entryIdx >= (int)entries.size()) return;
-    // Currently no-op — placeholder for future integration with game state
+void WaveEditor::applyEntry(WaveConfig& config, const WaveConfigEntry& e) {
+    config.baseBotCount = e.botCount;
+    config.isBossWave = e.isBoss;
+    config.bossCount = e.bossCount;
+    config.minionCount = e.minionCount;
+    config.modifiers = static_cast<EnemyModifier>(e.modifiers);
+    // Entry multipliers are factors on top of the balanced per-bot stats
+    // (wave_system.cpp multiplies them in); the formula healthMultiplier
+    // field stays untouched so unedited waves play exactly as before.
+    config.healthFactor = e.healthMultiplier;
+    config.speedFactor = e.speedMultiplier;
+}
+
+WaveConfig WaveEditor::configWithOverrides(int wave) {
+    WaveConfig config = ::generateWaveConfig(wave);
+    int idx = findEntry(wave);
+    if (idx >= 0 && entries[idx].overridden) {
+        applyEntry(config, entries[idx]);
+    }
+    return config;
 }
 
 void WaveEditor::clampEntry(WaveConfigEntry& e) {
@@ -173,6 +191,7 @@ void WaveEditor::cmdSet(int wave, const char* field, const char* value) {
     }
     
     clampEntry(e);
+    e.overridden = true;
     printf("Wave %d: %s = %s\n", wave, field, value);
 }
 
@@ -194,6 +213,7 @@ void WaveEditor::cmdAdd(int wave) {
     e.spawnRadius = 35;
     e.pointsReward = wave * 100;
     e.upgradeReward = 1 + wave / 3;
+    e.overridden = true;
     
     entries.push_back(e);
     
@@ -498,6 +518,10 @@ bool WaveEditor::parseJSON(const char* filename) {
                         p = parseString(p, modStr);
                         e.modifiers = stringToModifierFlags(modStr.c_str());
                     }
+                    else if (wkey == "overridden") {
+                        if (*p == 't') { e.overridden = true; p += 4; }
+                        else { e.overridden = false; p += 5; }
+                    }
                     else {
                         // Skip unknown value
                         while (*p && *p != ',' && *p != '}') p++;
@@ -570,7 +594,8 @@ bool WaveEditor::writeJSON(const char* filename) {
         fprintf(f, "      \"spawnFromCenter\": %s,\n", e.spawnFromCenter ? "true" : "false");
         fprintf(f, "      \"pointsReward\": %d,\n", e.pointsReward);
         fprintf(f, "      \"upgradeReward\": %d,\n", e.upgradeReward);
-        fprintf(f, "      \"modifiers\": \"%s\"\n", modifierFlagsToString(e.modifiers).c_str());
+        fprintf(f, "      \"modifiers\": \"%s\",\n", modifierFlagsToString(e.modifiers).c_str());
+        fprintf(f, "      \"overridden\": %s\n", e.overridden ? "true" : "false");
         fprintf(f, "    }%s\n", (i < (int)entries.size() - 1) ? "," : "");
     }
     

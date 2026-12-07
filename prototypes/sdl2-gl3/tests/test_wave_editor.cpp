@@ -4,6 +4,7 @@
 #include <cstring>
 #include <cstdlib>
 #include "wave_editor.h"
+#include "wave_config.h"
 
 static int testsPassed = 0;
 static int testsFailed = 0;
@@ -130,10 +131,50 @@ void testJSONRoundtrip() {
             TEST("roundtrip_botCount", e.botCount == 10);
             TEST("roundtrip_healthMult", e.healthMultiplier == 2.5f);
             TEST("roundtrip_modifiers", e.modifiers == 3);
+            TEST("roundtrip_overridden", e.overridden);
             found = true;
         }
     }
     TEST("roundtrip_found_wave1", found);
+}
+
+// === Test Override Config (editor entries drive the spawned wave) ===
+
+void testOverrideConfig() {
+    printf("\n[Override Config Tests]\n");
+
+    WaveEditor::getEntries().clear();
+    WaveEditor::cmdGenerate(10);
+
+    // Generated defaults are not overrides: formula config passes through.
+    WaveConfig formula3 = generateWaveConfig(3);
+    WaveConfig cfg = WaveEditor::configWithOverrides(3);
+    TEST("default_wave3_botCount_formula", cfg.baseBotCount == formula3.baseBotCount);
+    TEST("default_wave3_factors_neutral", cfg.healthFactor == 1.0f && cfg.speedFactor == 1.0f);
+    TEST("default_wave3_modifiers_formula", cfg.modifiers == formula3.modifiers);
+
+    // Explicit edits mark the wave overridden and overlay the full entry.
+    WaveEditor::cmdSet(3, "botCount", "7");
+    WaveEditor::cmdSet(3, "healthMult", "2.0");
+    WaveEditor::cmdSet(3, "speedMult", "1.5");
+    WaveEditor::cmdSet(3, "modifiers", "FROST");
+    cfg = WaveEditor::configWithOverrides(3);
+    TEST("override_botCount", cfg.baseBotCount == 7);
+    TEST("override_healthFactor", cfg.healthFactor == 2.0f);
+    TEST("override_speedFactor", cfg.speedFactor == 1.5f);
+    TEST("override_modifiers", cfg.modifiers == EnemyModifier::FROST);
+
+    // Wave 5 is a boss wave by formula; the editor can turn it normal.
+    WaveEditor::cmdSet(5, "isBoss", "false");
+    WaveEditor::cmdSet(5, "botCount", "9");
+    WaveConfig cfg5 = WaveEditor::configWithOverrides(5);
+    TEST("override_boss_to_normal", !cfg5.isBossWave && cfg5.baseBotCount == 9);
+
+    // Untouched waves keep the formula config.
+    WaveConfig cfg4 = WaveEditor::configWithOverrides(4);
+    TEST("untouched_wave4_formula", cfg4.baseBotCount == generateWaveConfig(4).baseBotCount);
+
+    WaveEditor::getEntries().clear();
 }
 
 // === Test Commands ===
@@ -256,6 +297,7 @@ int main() {
     testJSONSave();
     testJSONLoad();
     testJSONRoundtrip();
+    testOverrideConfig();
     testCommands();
     testClamping();
     testGlobalConfig();

@@ -7,6 +7,8 @@
 #include <cstdlib>
 #include <cstring>
 
+struct WaveConfig;
+
 // WaveEditor: Per-wave configuration editor for NeonArena
 // Allows tuning: bot count, modifiers, boss waves, spawn patterns
 // Loads/Saves JSON (minimal parser, no external deps)
@@ -29,6 +31,12 @@ public:
         
         // Modifier flags (bitmask, see EnemyModifier)
         uint32_t modifiers = 0;
+
+        // True when explicitly edited (cmdSet/cmdAdd) or loaded from JSON
+        // as overridden: configWithOverrides() then lets this entry drive
+        // what spawnWave() actually spawns. Generated defaults stay false
+        // so merely opening the editor never changes wave balance.
+        bool overridden = false;
     };
     
     struct GlobalConfig {
@@ -49,6 +57,11 @@ public:
     
     // Generate wave config from editor settings
     static int generateWaveConfig(int currentWave);
+
+    // Formula wave config (wave_config.h) overlaid with this wave's editor
+    // entry when that entry is marked overridden. This is what the game
+    // actually spawns from; waves without an override are unchanged.
+    static WaveConfig configWithOverrides(int wave);
     
     // Editor UI helpers
     static void updateEditor();
@@ -80,7 +93,7 @@ private:
     
     static void loadDefaults();
     static int findEntry(int wave);
-    static void applyEntry(int wave, int entryIdx);
+    static void applyEntry(WaveConfig& config, const WaveConfigEntry& entry);
     static void clampEntry(WaveConfigEntry& e);
     
     // JSON parsing helpers

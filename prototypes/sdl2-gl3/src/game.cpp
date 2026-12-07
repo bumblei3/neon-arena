@@ -9,6 +9,7 @@
 #include "hud.h"
 #include "perf_profiler.h"
 #include "map_validator.h"
+#include "wave_editor.h"
 #include "balancing.h"
 #include "replay_recorder.h"
 #include <cmath>
@@ -72,6 +73,12 @@ bool Game::init(SDL_Window* window) {
     CoopManager::init();
     loadHighScore(*this);
     setupArena();
+    // Optional WaveEditor overrides: a waves.json next to the binary
+    // (written by the neon-tools editor) drives overridden waves.
+    if (FILE* wf = fopen("waves.json", "r")) {
+        fclose(wf);
+        WaveEditor::load("waves.json");
+    }
     {
         MapValidator::MapData m = MapValidator::generateDefaultMap("neon_arena", 50.0f);
         MapValidator::ValidationResult vr = MapValidator::validate(m);
@@ -604,8 +611,8 @@ void Game::checkCollisions() {
 void Game::nextWave() {
     waveSystem.nextWave(*this);
 
-    // Detect wave fusion
-    WaveConfig config = generateWaveConfig(wave);
+    // Detect wave fusion (same config the spawner used, editor overrides included)
+    WaveConfig config = WaveEditor::configWithOverrides(wave);
     currentFusion = detectFusion(config.modifiers);
     const FusionEffect* fusion = getFusionEffect(currentFusion);
     if (currentFusion != WaveFusion::NONE) {

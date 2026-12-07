@@ -26,7 +26,7 @@
 | BotAI | bot_ai.cpp/h | ✅ Active | State machine, personalities |
 | Coop | coop.cpp/h | ✅ Active | Shared screen, player2, revive |
 | WaveConfig | wave_config.h | ✅ Active | Data definitions |
-| WaveEditor | wave_editor.cpp/h | ✅ Active | F10 console inspector in-game (read-only; applyEntry is a no-op placeholder) |
+| WaveEditor | wave_editor.cpp/h | ✅ Active | F10 console inspector; cmdSet/cmdAdd/JSON-marked entries override the spawned wave via configWithOverrides() (counts, boss, modifiers, health/speed factors on top of balanced stats); waves.json auto-loaded at startup |
 | **Ghost Sniper** | **weapons.cpp/h** | ✅ **Active** | Hitscan 200 dmg, ADS, miss 4s / hit 1.5s / kill 0.8s, marked aim-assist |
 | **Ghost Specials** | **specials.cpp/h** | ✅ **Active** | Scanner, EMP stun, **Tac Nuke**, Cloak; energy-guarded |
 | **Detector Bots** | **bots.cpp/h** | ✅ **Active** | Type 6 from wave 8 — red cone reveals cloak, swarm call |

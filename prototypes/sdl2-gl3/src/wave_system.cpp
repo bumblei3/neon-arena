@@ -5,6 +5,7 @@
 #include "wave_system.h"
 #include "game.h"
 #include "wave_config.h"
+#include "wave_editor.h"
 #include "modifier.h"
 #include "balancing.h"
 #include "bot_ai.h"
@@ -47,7 +48,7 @@ void WaveSystem::spawnWave(Game& game) {
     game.wave++;
     game.bots.clear();
 
-    WaveConfig config = generateWaveConfig(game.wave);
+    WaveConfig config = WaveEditor::configWithOverrides(game.wave);
 
     if (config.isBossWave) {
         spawnBossWave(game, game.wave, config.bossCount, config.minionCount);
@@ -58,7 +59,7 @@ void WaveSystem::spawnWave(Game& game) {
 }
 
 void WaveSystem::spawnBossWave(Game& game, int wave_num, int boss_count, int minion_count) {
-    WaveConfig config = generateWaveConfig(wave_num);
+    WaveConfig config = WaveEditor::configWithOverrides(wave_num);
     int totalCount = boss_count + minion_count;
 
     for (int i = 0; i < totalCount; i++) {
@@ -101,6 +102,9 @@ void WaveSystem::spawnBossWave(Game& game, int wave_num, int boss_count, int min
             applyBotModifiers(bot, config.modifiers);
             initBotAI(bot);
         }
+        // WaveEditor override factors (1.0 unless the wave is overridden)
+        bot.health *= config.healthFactor;
+        bot.moveSpeed *= config.speedFactor;
         game.bots.push_back(bot);
     }
     printf("BOSS WAVE %d: Boss + %d minions! (modifiers: 0x%x)\n",
@@ -108,7 +112,7 @@ void WaveSystem::spawnBossWave(Game& game, int wave_num, int boss_count, int min
 }
 
 void WaveSystem::spawnNormalWave(Game& game, int wave_num, int bot_count) {
-    WaveConfig config = generateWaveConfig(wave_num);
+    WaveConfig config = WaveEditor::configWithOverrides(wave_num);
     for (int i = 0; i < bot_count; i++) {
         Entity bot;
         float angle = spawnAngleFor(i, bot_count, game.player.yaw);
@@ -161,6 +165,9 @@ void WaveSystem::spawnNormalWave(Game& game, int wave_num, int bot_count) {
             bot.health = health;
             bot.moveSpeed = speed;
         }
+        // WaveEditor override factors (1.0 unless the wave is overridden)
+        bot.health *= config.healthFactor;
+        bot.moveSpeed *= config.speedFactor;
         applyBotModifiers(bot, config.modifiers);
         initBotAI(bot);
         game.bots.push_back(bot);

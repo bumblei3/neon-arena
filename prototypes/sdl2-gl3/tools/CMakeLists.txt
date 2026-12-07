@@ -11,7 +11,6 @@ add_executable(neon-tools
     src/main.cpp
     src/wave_editor.cpp
     src/map_validator.cpp
-    src/json_helpers.cpp
 )
 
 target_include_directories(neon-tools PRIVATE src)

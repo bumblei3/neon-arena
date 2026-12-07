@@ -111,6 +111,11 @@ struct WaveConfig {
     bool isBossWave = false;
     int bossCount = 0;
     int minionCount = 0;
+    // WaveEditor overrides only: extra factors applied on top of the
+    // balanced per-bot stats in wave_system.cpp. 1.0 = no-op, so the
+    // formula/default path is unchanged unless a wave is overridden.
+    float healthFactor = 1.0f;
+    float speedFactor = 1.0f;
 };
 
 // Generate wave config for a given wave number
