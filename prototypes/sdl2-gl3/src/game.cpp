@@ -387,6 +387,8 @@ void Game::updateGameplay(float dt) {
     if (shrinkRate > 0.0f) {
         arenaSize = fmaxf(baseArenaSize * 0.35f, arenaSize - shrinkRate * dt);
     }
+    if (hitmarkerTimer > 0.0f) hitmarkerTimer = fmaxf(0.0f, hitmarkerTimer - dt);
+    viewmodelKick = fmaxf(0.0f, viewmodelKick - dt * 6.0f);
     updateKillFeed(dt, *this);
     updateDamageNumbers(dt, *this);
 
@@ -617,6 +619,7 @@ void Game::checkCollisions() {
                 if (!bot.alive) continue;
                 if (distance(it->pos, bot.pos) < 1.5f) {
                     bot.health -= it->damage * ModifierDamageScale(modifierState) * FusionPlayerDamageScale(currentFusion);
+                    hitmarkerTimer = 0.25f;
                     if (bot.health <= 0) {
                         bool ambush = cloakTimer > 0.0f || ghostAmbushActive;
                         registerBotKill(*this, bot, it->weapon, ambush);
@@ -775,6 +778,7 @@ void Game::render() {
     renderer_->beginOverlay();
 
     renderHUD(*this);
+    renderViewModel();
 
     // Achievement popup
     if (achievementPopupTimer > 0.0f) {

@@ -256,6 +256,7 @@ private:
 
     void updateMenu(float dt);
     void renderMenu();
+    void renderViewModel();
     void renderOptions();
     void renderPauseMenu();
     void renderGameOver();
@@ -420,6 +421,8 @@ private:
     int speedLevel = 1;
     bool showUpgradeMenu = false;
     bool showPerfOverlay = false; // F1 toggle (perf_profiler HUD)
+    float hitmarkerTimer = 0.0f;  // crosshair hit feedback (hud.cpp)
+    float viewmodelKick = 0.0f;   // weapon recoil animation (weapons.cpp)
     int upgradeSelection = 0;
     const int maxUpgradeLevel = 5;
 

@@ -95,6 +95,7 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
     game.kills++;
     game.killStreak++;
     addScore(game, 10);
+    game.hitmarkerTimer = 0.35f; // kill: slightly longer hitmarker
     // MOD_VAMPIRE (+ BLOOD WELL synergy): lifesteal on kill
     int vamp = game.modifierState.vampiricHeal + game.modifierState.synergyVampiricHeal;
     if (vamp > 0 && game.player.health < game.maxHealth)

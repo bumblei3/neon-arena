@@ -10,9 +10,66 @@ void switchWeapon(Game& game, WeaponType w) {
     game.currentWeapon = w;
 }
 
+void Game::renderViewModel() {
+    // First-person weapon silhouette, bottom-right, drawn in overlay
+    // space after the HUD. Kicks back/down when fired (viewmodelKick),
+    // sways gently with game time, hidden while ghost-ADS aiming.
+    if (loadout == Loadout::GHOST && adsHeld) return;
+
+    float kick = viewmodelKick;
+    float bob = sinf(gameTime * 7.0f) * 0.004f;
+    float x0 = 0.52f + kick * 0.025f;
+    float y0 = -0.84f - kick * 0.03f + bob; // above the weapon-label HUD row
+
+    Vec3 body(0.15f, 0.20f, 0.25f), accent(0.0f, 0.9f, 1.0f);
+    float muzzleX = x0 - 0.20f; // left edge of barrel
+    float topY = 0.20f;         // receiver top offset from y0
+    switch (currentWeapon) {
+        case WeaponType::RAILGUN:
+            body = Vec3(0.15f, 0.20f, 0.25f); accent = Vec3(0.0f, 0.9f, 1.0f);
+            muzzleX = x0 - 0.26f;
+            break;
+        case WeaponType::LIGHTNING_GUN:
+            body = Vec3(0.20f, 0.20f, 0.30f); accent = Vec3(0.5f, 0.7f, 1.0f);
+            muzzleX = x0 - 0.14f;
+            break;
+        case WeaponType::PLASMA_RIFLE:
+            body = Vec3(0.25f, 0.15f, 0.10f); accent = Vec3(1.0f, 0.5f, 0.0f);
+            muzzleX = x0 - 0.10f; topY = 0.24f;
+            break;
+        case WeaponType::GHOST_SNIPER:
+            body = Vec3(0.05f, 0.15f, 0.18f); accent = Vec3(0.0f, 1.0f, 0.8f);
+            muzzleX = x0 - 0.30f;
+            break;
+        default: break;
+    }
+
+    auto quad = [&](float ax, float ay, float bx, float by, Vec3 c) {
+        Vertex q[] = {
+            Vertex(Vec3(ax, ay, 0), c), Vertex(Vec3(bx, ay, 0), c),
+            Vertex(Vec3(bx, by, 0), c), Vertex(Vec3(ax, by, 0), c),
+        };
+        renderer_->drawQuad(q);
+    };
+
+    quad(x0 + 0.22f, y0, x0 + 0.27f, y0 + 0.12f, body * 0.7f);                        // grip
+    quad(x0 + 0.05f, y0 + 0.10f, x0 + 0.30f, y0 + topY, body);                       // receiver
+    quad(muzzleX, y0 + topY - 0.04f, x0 + 0.06f, y0 + topY, body * 0.8f);            // barrel
+    quad(muzzleX - 0.02f, y0 + topY - 0.035f, muzzleX, y0 + topY - 0.005f, accent);  // muzzle glow
+    quad(x0 + 0.12f, y0 + 0.115f, x0 + 0.20f, y0 + 0.15f, accent);                  // energy cell
+    quad(x0 + 0.16f, y0 + topY, x0 + 0.19f, y0 + topY + 0.04f, accent);             // sight
+    if (currentWeapon == WeaponType::GHOST_SNIPER) {
+        quad(x0 + 0.10f, y0 + topY, x0 + 0.22f, y0 + topY + 0.025f, body * 1.4f);    // scope tube
+    }
+    if (currentWeapon == WeaponType::LIGHTNING_GUN) {
+        quad(muzzleX - 0.03f, y0 + topY + 0.01f, muzzleX, y0 + topY + 0.03f, accent); // fork tip
+    }
+}
+
 void fireRailgun(Game& game) {
     if (game.railgunCooldown > 0.0f) return;
     game.railgunCooldown = game.railgunFireRate;
+    game.viewmodelKick = 1.0f;
 
     float damage = 50.0f + (game.railgunLevel - 1) * 15.0f;
 
@@ -30,6 +87,7 @@ void fireRailgun(Game& game) {
 void firePlasma(Game& game) {
     if (game.plasmaCooldown > 0.0f) return;
     game.plasmaCooldown = game.plasmaFireRate;
+    game.viewmodelKick = 1.0f;
 
     Vec3 forward(
         sinf(game.player.yaw) * cosf(game.player.pitch),
@@ -43,6 +101,7 @@ void firePlasma(Game& game) {
 
 void fireGhost(Game& game) {
     if (game.ghostCooldown > 0.0f) return;
+    game.viewmodelKick = 1.0f;
 
     bool ambush = game.cloakTimer > 0.0f || game.ghostAmbushActive;
     float damage = GhostRules::sniperDamage(ambush);
@@ -86,6 +145,7 @@ void fireGhost(Game& game) {
     }
 
     hit->health -= damage * ModifierDamageScale(game.modifierState) * FusionPlayerDamageScale(game.currentFusion);
+    game.hitmarkerTimer = 0.25f;
     bool killed = hit->health <= 0.0f;
     game.ghostCooldown = GhostRules::sniperLockout(true, killed);
     if (killed) {
@@ -111,6 +171,7 @@ void findLightningTargets(Vec3 pos, Game& game, std::vector<Entity*>& targets) {
 void fireLightning(Game& game) {
     if (game.lightningCooldown > 0.0f) return;
     game.lightningCooldown = game.lightningFireRate;
+    game.viewmodelKick = 1.0f;
     if (g_audio) g_audio->playExplosion();
     if (g_audio) g_audio->playLightning();
 
@@ -130,6 +191,7 @@ void fireLightning(Game& game) {
             Vec3 end = targets[i]->pos;
             game.lightningArcs.push_back(LightningArc(start, end, lightningColor, 0.15f, 10));
             targets[i]->health -= (game.lightningDamage + (game.lightningLevel - 1) * 5.0f) * ModifierDamageScale(game.modifierState) * FusionPlayerDamageScale(game.currentFusion);
+            game.hitmarkerTimer = 0.25f;
             if (targets[i]->health <= 0 && targets[i]->alive) {
                 targets[i]->alive = false;
                 game.kills++;

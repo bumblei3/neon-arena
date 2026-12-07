@@ -134,6 +134,24 @@ void renderHUD(Game& game) {
     };
     game.renderer_->drawLineLoop(chV, 2, chColor);
 
+    // Hitmarker: brief diagonal ticks at the crosshair on a damaging hit
+    if (game.hitmarkerTimer > 0.0f) {
+        float hmSize = 0.045f;
+        float hmGap = 0.018f;
+        Vec3 hmColor = Vec3(1.0f, 0.85f, 0.3f) * fminf(1.0f, game.hitmarkerTimer / 0.15f);
+        Vertex diag[4][2] = {
+            { Vertex(Vec3(cx - hmGap - hmSize, cy + hmGap + hmSize, 0), hmColor),
+              Vertex(Vec3(cx - hmGap, cy + hmGap, 0), hmColor) },
+            { Vertex(Vec3(cx + hmGap, cy + hmGap, 0), hmColor),
+              Vertex(Vec3(cx + hmGap + hmSize, cy + hmGap + hmSize, 0), hmColor) },
+            { Vertex(Vec3(cx - hmGap - hmSize, cy - hmGap - hmSize, 0), hmColor),
+              Vertex(Vec3(cx - hmGap, cy - hmGap, 0), hmColor) },
+            { Vertex(Vec3(cx + hmGap, cy - hmGap, 0), hmColor),
+              Vertex(Vec3(cx + hmGap + hmSize, cy - hmGap - hmSize, 0), hmColor) },
+        };
+        for (auto& d : diag) game.renderer_->drawLineLoop(d, 2, hmColor);
+    }
+
     // Health bar (bottom left)
     float hbWidth = 0.4f;
     float hbHeight = 0.03f;

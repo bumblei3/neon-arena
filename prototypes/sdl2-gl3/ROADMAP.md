@@ -66,7 +66,9 @@
   multipliers, arena shrink per wave, clear bonus points).
 - [x] **Phase 1b — Options that work**: BLOOM adjustable (LEFT/RIGHT) with
   value bar; sensitivity + bloom persisted in neon-prototype-options.cfg.
-- [ ] **Phase 1c — Weapon viewmodel + hit feedback** in first person.
+- [x] **Phase 1c — Weapon viewmodel + hit feedback**: per-weapon silhouette
+  bottom-right with recoil kick (hidden in ghost ADS), crosshair hitmarker
+  on damaging hits / kills.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
 - [ ] **Phase 3 — UX consistency**: pause/options/game-over panels, help/credits.
 - [ ] **Phase 4 — Stability/perf**: persistent quad VAO, soak + ASan runs.
