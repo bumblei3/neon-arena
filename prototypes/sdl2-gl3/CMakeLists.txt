@@ -15,11 +15,16 @@ find_package(OpenGL REQUIRED)
 find_package(SDL2 REQUIRED)
 find_package(GLEW REQUIRED)
 
-# Find SDL2_Mixer
-find_path(SDL2_MIXER_INCLUDE_DIR SDL_mixer.h
-    PATHS /usr/include/SDL2
-)
-find_library(SDL2_MIXER_LIBRARY SDL2_mixer)
+# Find SDL2_Mixer (config package if available, else path/library search)
+find_package(SDL2_mixer QUIET)
+if(TARGET SDL2_mixer::SDL2_mixer)
+    set(SDL2_MIXER_LIBRARY SDL2_mixer::SDL2_mixer)
+else()
+    find_path(SDL2_MIXER_INCLUDE_DIR SDL_mixer.h
+        PATHS /usr/include/SDL2
+    )
+    find_library(SDL2_MIXER_LIBRARY SDL2_mixer)
+endif()
 
 add_executable(neon-arena
     src/main.cpp
@@ -61,7 +66,11 @@ add_executable(neon-arena
 )
 
 target_include_directories(neon-arena PRIVATE src)
-target_link_options(neon-arena PRIVATE "LINKER:-no-pie")
+if(MSVC)
+    target_compile_definitions(neon-arena PRIVATE _USE_MATH_DEFINES)
+else()
+    target_link_options(neon-arena PRIVATE "LINKER:-no-pie")
+endif()
 target_link_libraries(neon-arena PRIVATE
     OpenGL::GL
     SDL2::SDL2
