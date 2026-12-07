@@ -9,6 +9,7 @@ on:
     paths:
       - 'prototypes/sdl2-gl3/**'
       - '.github/workflows/prototype-gl3.yml'
+  workflow_dispatch:
 
 permissions: read-all
 
