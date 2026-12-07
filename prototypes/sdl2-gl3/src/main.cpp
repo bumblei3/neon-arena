@@ -37,6 +37,23 @@ int main(int argc, char* argv[]) {
     );
 
     if (!window) {
+        // Software-GL stacks (llvmpipe under Xvfb, VMs) often expose no
+        // multisampled GLX visuals — retry once without MSAA instead of
+        // failing startup entirely.
+        fprintf(stderr, "SDL_CreateWindow with MSAA failed (%s), retrying without multisampling\n", SDL_GetError());
+        SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 0);
+        SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0);
+        window = SDL_CreateWindow(
+            "NEON ARENA - OpenGL 3.3 Core Profile",
+            SDL_WINDOWPOS_CENTERED,
+            SDL_WINDOWPOS_CENTERED,
+            1280,
+            720,
+            SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE
+        );
+    }
+
+    if (!window) {
         fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
         SDL_Quit();
         return 1;

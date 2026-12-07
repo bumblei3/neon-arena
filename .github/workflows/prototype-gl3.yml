@@ -60,7 +60,7 @@ jobs:
     - name: Headless smoke run (Xvfb + llvmpipe)
       run: |
         cd prototypes/sdl2-gl3
-        glxinfo -B 2>&1 | head -n 20 || true
+        xvfb-run -a glxinfo -B 2>&1 | head -n 20 || true
         code=0
         timeout 20 xvfb-run -a -s "-screen 0 1280x720x24" env SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 ./neon-arena > smoke.log 2>&1 || code=$?
         tail -n 30 smoke.log
