@@ -1142,6 +1142,9 @@ int main(int argc, char* argv[]) {
         std::vector<Md3Surf> surfs;
         std::vector<int> walkFrames;
         float walkFps = 15.0f;
+        bool loaded = false;
+        struct TagX { float originQ[3] = {0, 0, 0}; float axisQ[3][3] = {}; };
+        std::vector<TagX> weaponTags; // per-frame tag_weapon (upper part only)
     };
     std::vector<Md3Part> md3Parts;
     bool md3Loaded = false;
@@ -1221,6 +1224,32 @@ int main(int argc, char* argv[]) {
             auto [wframes, wfps] = animFramesFor(partFiles[pi], wantA[pi], wantB[pi]);
             part.walkFrames = wframes;
             part.walkFps = wfps;
+            if (pi == 1) { // upper: parse tag_weapon per frame for weapon attachment
+                int numTags = rdI(80);
+                int ofsTags = rdI(96);
+                part.weaponTags.assign(numFrames, Md3Part::TagX{});
+                bool anyFound = false;
+                for (int f = 0; f < numFrames; f++) {
+                    bool found = false;
+                    for (int t = 0; t < numTags; t++) {
+                        size_t to = (size_t)ofsTags + ((size_t)f * numTags + t) * 112;
+                        if (to + 112 > bytes.size()) break;
+                        std::string tn((const char*)&bytes[to], strnlen((const char*)&bytes[to], 64));
+                        if (tn == "tag_weapon") {
+                            auto& tg = part.weaponTags[f];
+                            for (int a = 0; a < 3; a++) tg.originQ[a] = rdf32(&bytes[to + 64 + a * 4]);
+                            for (int a = 0; a < 3; a++)
+                                for (int b = 0; b < 3; b++)
+                                    tg.axisQ[a][b] = rdf32(&bytes[to + 76 + (a * 3 + b) * 4]);
+                            found = true;
+                            anyFound = true;
+                            break;
+                        }
+                    }
+                    if (!found && f > 0) part.weaponTags[f] = part.weaponTags[f - 1];
+                }
+                if (!anyFound) part.weaponTags.clear();
+            }
             // Skin: surface name -> texture path (first existing *_default.skin)
             std::map<std::string, std::string> skinMap;
             {
@@ -1349,6 +1378,7 @@ int main(int argc, char* argv[]) {
             glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(8 * sizeof(float)));
             glBindVertexArray(0);
             if (part.walkFrames.empty()) part.walkFrames = {0};
+            part.loaded = true;
             md3Parts.push_back(part);
             (void)numFrames;
         }
@@ -1358,6 +1388,119 @@ int main(int argc, char* argv[]) {
                    modelDir.c_str(), md3Parts[0].walkFrames.size(), md3Parts[1].walkFrames.size(), md3Parts[2].walkFrames.size());
         else
             printf("md3 model: not found, using primitive bots\n");
+    }
+
+    // Weapon models per bot type (gauntlet/railgun/rocketl), frame 0 only,
+    // attached via the upper part's tag_weapon transform at render time.
+    std::vector<Md3Part> weaponParts(3);
+    bool weaponLoaded[3] = {false, false, false};
+    {
+        const char* weaponPaths[3] = {
+            "models/weapons2/gauntlet/gauntlet.md3",
+            "models/weapons2/railgun/railgun.md3",
+            "models/weapons2/rocketl/rocketl.md3",
+        };
+        for (int wi = 0; wi < 3; wi++) {
+            std::vector<unsigned char> bytes;
+            if (!findEntry(pk3paths, weaponPaths[wi], bytes)) continue;
+            auto rdIW = [&](size_t o) -> int32_t { return rdi32(&bytes[o]); };
+            if (bytes.size() < 108 || memcmp(bytes.data(), "IDP3", 4) != 0 || rdIW(4) != 15) continue;
+            int numSurfaces = rdIW(84);
+            int ofsSurfaces = rdIW(100);
+            Md3Part part;
+            std::vector<float> vdata;
+            std::vector<uint32_t> idata;
+            size_t surfOfs = (size_t)ofsSurfaces;
+            bool okW = true;
+            for (int si = 0; si < numSurfaces && okW; si++) {
+                if (surfOfs + 108 > bytes.size()) { okW = false; break; }
+                int numVerts = rdIW(surfOfs + 80);
+                int numTris = rdIW(surfOfs + 84);
+                int ofsTris = rdIW(surfOfs + 88);
+                int ofsShaders = rdIW(surfOfs + 92);
+                int ofsSt = rdIW(surfOfs + 96);
+                int ofsXyz = rdIW(surfOfs + 100);
+                int ofsEnd = rdIW(surfOfs + 104);
+                Md3Surf ms;
+                ms.numVerts = numVerts;
+                ms.baseVert = (int)(vdata.size() / 10);
+                ms.indexOffset = (uint32_t)idata.size();
+                ms.indexCount = (uint32_t)numTris * 3;
+                ms.tex = whiteTex;
+                if (surfOfs + ofsShaders + 64 <= bytes.size()) {
+                    std::string sh((const char*)&bytes[surfOfs + ofsShaders],
+                                   strnlen((const char*)&bytes[surfOfs + ofsShaders], 64));
+                    std::replace(sh.begin(), sh.end(), '\\', '/');
+                    std::vector<unsigned char> img;
+                    std::vector<std::string> cands = {sh, sh + ".tga", sh + ".jpg", sh + ".png"};
+                    for (const auto& c : cands) if (findEntry(pk3paths, c, img)) break;
+                    if (!img.empty()) {
+                        int w = 0, h = 0, comp = 0;
+                        unsigned char* px = stbi_load_from_memory(img.data(), (int)img.size(), &w, &h, &comp, 4);
+                        if (px) {
+                            GLuint t;
+                            glGenTextures(1, &t);
+                            glBindTexture(GL_TEXTURE_2D, t);
+                            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+                            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+                            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+                            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+                            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                            glGenerateMipmap(GL_TEXTURE_2D);
+                            stbi_image_free(px);
+                            ms.tex = t;
+                        }
+                    }
+                }
+                part.surfs.push_back(ms);
+                for (int v = 0; v < numVerts; v++) {
+                    size_t vo = surfOfs + ofsXyz + (size_t)v * 8;
+                    size_t so2 = surfOfs + ofsSt + (size_t)v * 8;
+                    if (vo + 8 > bytes.size() || so2 + 8 > bytes.size()) { okW = false; break; }
+                    float x = (float)(int16_t)rd16(&bytes[vo]) * (1.0f / 64.0f);
+                    float y = (float)(int16_t)rd16(&bytes[vo + 2]) * (1.0f / 64.0f);
+                    float z = (float)(int16_t)rd16(&bytes[vo + 4]) * (1.0f / 64.0f);
+                    uint16_t packed = rd16(&bytes[vo + 6]);
+                    float lat = (packed >> 8) * (2.0f * 3.14159265f) / 255.0f;
+                    float lng = (packed & 0xff) * (2.0f * 3.14159265f) / 255.0f;
+                    float nx = cosf(lat) * sinf(lng), ny = sinf(lat), nz = cosf(lat) * cosf(lng);
+                    vdata.push_back(x); vdata.push_back(z); vdata.push_back(-y);
+                    vdata.push_back(nx); vdata.push_back(nz); vdata.push_back(-ny);
+                    vdata.push_back(rdf32(&bytes[so2])); vdata.push_back(rdf32(&bytes[so2 + 4]));
+                    vdata.push_back(0); vdata.push_back(0);
+                }
+                for (int t = 0; t < numTris; t++) {
+                    size_t to = surfOfs + ofsTris + (size_t)t * 12;
+                    if (to + 12 > bytes.size()) { okW = false; break; }
+                    idata.push_back(rd32(&bytes[to]));
+                    idata.push_back(rd32(&bytes[to + 4]));
+                    idata.push_back(rd32(&bytes[to + 8]));
+                }
+                surfOfs += (size_t)ofsEnd;
+            }
+            if (!okW) continue;
+            glGenVertexArrays(1, &part.vao);
+            glGenBuffers(1, &part.vbo);
+            glGenBuffers(1, &part.ebo);
+            glBindVertexArray(part.vao);
+            glBindBuffer(GL_ARRAY_BUFFER, part.vbo);
+            glBufferData(GL_ARRAY_BUFFER, vdata.size() * sizeof(float), vdata.data(), GL_STATIC_DRAW);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, part.ebo);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, idata.size() * sizeof(uint32_t), idata.data(), GL_STATIC_DRAW);
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)0);
+            glEnableVertexAttribArray(1);
+            glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(3 * sizeof(float)));
+            glEnableVertexAttribArray(2);
+            glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(6 * sizeof(float)));
+            glEnableVertexAttribArray(3);
+            glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, 10 * sizeof(float), (void*)(8 * sizeof(float)));
+            glBindVertexArray(0);
+            part.loaded = true;
+            weaponParts[wi] = part;
+            weaponLoaded[wi] = true;
+            printf("weapon model %d: %s\n", wi, weaponPaths[wi]);
+        }
     }
 
     // Camera: Q3 yaw (0=+x, 90=+y) -> GL forward (cos, 0, -sin)
@@ -1995,9 +2138,12 @@ int main(int argc, char* argv[]) {
                     mm.m[8] = sa * sm; mm.m[10] = ca * sm;
                     mm.m[12] = bot.posQ[0]; mm.m[13] = bot.posQ[2]; mm.m[14] = -bot.posQ[1];
                     glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, mm.m);
-                    for (const auto& part : md3Parts) {
+                    int upperFrame = 0;
+                    for (size_t pi = 0; pi < md3Parts.size(); pi++) {
+                        const auto& part = md3Parts[pi];
                         glBindVertexArray(part.vao);
                         int frame = part.walkFrames[(size_t)(tNowR * part.walkFps + bi * 2) % part.walkFrames.size()];
+                        if (pi == 1) upperFrame = frame;
                         glActiveTexture(GL_TEXTURE1);
                         glBindTexture(GL_TEXTURE_2D, whiteTex);
                         for (const auto& sf : part.surfs) {
@@ -2006,6 +2152,31 @@ int main(int argc, char* argv[]) {
                             glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
                                                      (void*)(sf.indexOffset * sizeof(uint32_t)),
                                                      sf.baseVert + frame * sf.numVerts);
+                        }
+                    }
+                    // Weapon attached via upper part's tag_weapon (frame-matched)
+                    if (weaponLoaded[bot.type] && upperFrame >= 0 &&
+                        upperFrame < (int)md3Parts[1].weaponTags.size()) {
+                        const auto& tg = md3Parts[1].weaponTags[upperFrame];
+                        auto conv = [](const float a[3], float o[3]) { o[0] = a[0]; o[1] = a[2]; o[2] = -a[1]; };
+                        float c0[3], c1[3], c2[3];
+                        conv(tg.axisQ[0], c0); conv(tg.axisQ[1], c1); conv(tg.axisQ[2], c2);
+                        BMat4 tm = matIdentity();
+                        tm.m[0] = c0[0]; tm.m[1] = c0[1]; tm.m[2] = c0[2];
+                        tm.m[4] = c1[0]; tm.m[5] = c1[1]; tm.m[6] = c1[2];
+                        tm.m[8] = c2[0]; tm.m[9] = c2[1]; tm.m[10] = c2[2];
+                        tm.m[12] = tg.originQ[0]; tm.m[13] = tg.originQ[2]; tm.m[14] = -tg.originQ[1];
+                        BMat4 wm = matMul(mm, tm);
+                        const Md3Part& wp = weaponParts[bot.type];
+                        glBindVertexArray(wp.vao);
+                        glActiveTexture(GL_TEXTURE1);
+                        glBindTexture(GL_TEXTURE_2D, whiteTex);
+                        for (const auto& sf : wp.surfs) {
+                            glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, wm.m);
+                            glActiveTexture(GL_TEXTURE0);
+                            glBindTexture(GL_TEXTURE_2D, sf.tex ? sf.tex : whiteTex);
+                            glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
+                                                     (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
                         }
                     }
                 }

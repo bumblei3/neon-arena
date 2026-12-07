@@ -124,7 +124,8 @@
   from the pk3s when found (skin textures, walk-cycle frames from
   animation.cfg, static fallback frame), primitive humanoids otherwise;
   plus bot types (melee rusher / shooter / tank) with distinct stats
-  and tracers.
+  and tracers; weapons attached per type via tag_weapon (gauntlet/
+  railgun/rocketl MD3s, frame-matched to the upper body part).
   MD3 models (Stufe 2) and IOQ3 savegame/demo formats stay out of scope.
 
 ---
