@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI: apt-Steps in allen Workflows (build-mod, engine-quake3e, prototype-gl3, build-installer) mit Retry-Loop (3 Versuche, Backoff 15/30/45 s) und `Acquire::Retries=5` gehärtet — ein hängender Runner-apt-Step killte sonst den ganzen Build.
 - CI: Test-Matrix-Chunk 6 (32 Tests) in zwei Chunks 6/7 zu je 16 geteilt — halbiert die Laufzeit des critical-path-Chunks der Matrix.
 - CI: `test-full` läuft wöchentlich (Mo 03:00 UTC) statt täglich — `build-mod.yml` testet bereits bei jedem Push/PR in Chunks.
+- CI-Review: Installer läuft nur nach main-build-mod-Läufen (PR-Läufe haben kein Engine-Artefakt), doppelter Engine-Release-Schritt entfernt (`release-assets.yml` ist alleiniger Owner der Release-Assets), Token-Rechte auf `read-all` eingegrenzt (`contents: write` nur noch im Release-Job).
 - CI: build-mod läuft mit 12 timeout-balancierten Chunks statt 8 (max. Chunk-Timeoutsumme 1170s → 780s; gemessen 11m49s sequenziell → 8m10s bei 8 Chunks).
 - CI: build-mod-Chunks timeout-balanciert (max. Chunk-Timeoutsumme 1500s → 1140s) und reine Doku-Pushes/PRs überspringen build-mod (`paths-ignore: **/*.md`).
 - CI: Setup.exe-Smoke-Test in `build-setup-exe` und `release-assets` — Silent-Install nach `C:\\NeonArenaSmoke`, Layout-Check der installierten Dateien und Start-Smoke der Engine (muss ohne Frühabsturz laufen); ersetzt den manuellen Windows-Klicktest für den Install-Pfad.

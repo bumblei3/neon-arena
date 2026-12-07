@@ -13,8 +13,7 @@ on:
       - '**/*.md'
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: read-all
 
 # one run per ref: supersede in-progress runs on rapid pushes
 concurrency:
@@ -257,6 +256,8 @@ jobs:
   release:
     needs: package
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     if: startsWith(github.ref, 'refs/tags/')
     steps:
       - uses: actions/checkout@v7

@@ -35,8 +35,7 @@ jobs:
             platform: macos
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    permissions:
-      contents: write
+    permissions: read-all
     steps:
       - uses: actions/checkout@v7
 
@@ -185,11 +184,5 @@ jobs:
             dist/neonarena-engine-macos-universal.tar.gz
           retention-days: 30
 
-      - name: Release engine (tags only)
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            dist/neonarena-engine-linux64.tar.gz
-            dist/neonarena-engine-win64.zip
-            dist/neonarena-engine-macos-universal.tar.gz
+      # No release step here: release-assets.yml is the single owner of
+      # release assets on tags (pk3s + portable zip + Setup.exe + engines).

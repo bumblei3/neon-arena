@@ -7,8 +7,7 @@ on:
       - completed
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: read-all
 
 concurrency:
   group: build-setup-exe-${{ github.ref }}
