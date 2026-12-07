@@ -2,6 +2,12 @@
 #include <cstdio>
 #include <cstring>
 #include <cmath>
+#include <chrono>
+
+static uint32_t ReplayNowMs() {
+    return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 bool ReplayRecorder::recording = false;
 bool ReplayRecorder::playing = false;
@@ -18,7 +24,7 @@ void ReplayRecorder::start() {
     eventCount = 0;
     writeIndex = 0;
     readIndex = 0;
-    recordStartMs = 0;
+    recordStartMs = ReplayNowMs();
 }
 
 void ReplayRecorder::stop() {
@@ -41,7 +47,7 @@ bool ReplayRecorder::recordEvent(InputType type, float x, float y, uint8_t butto
     }
     
     int idx = (writeIndex + eventCount - 1) % MAX_EVENTS;
-    events[idx] = InputEvent(recordStartMs, type, x, y, buttons);
+    events[idx] = InputEvent(ReplayNowMs() - recordStartMs, type, x, y, buttons);
     
     return true;
 }

@@ -10,6 +10,7 @@
 #include "perf_profiler.h"
 #include "map_validator.h"
 #include "balancing.h"
+#include "replay_recorder.h"
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -142,6 +143,10 @@ void Game::run() {
 
         handleInput(dt);
         update(dt);
+        if (ReplayRecorder::isRecording()) {
+            ReplayRecorder::recordEvent(ReplayRecorder::InputType::MOVE,
+                                        player.pos.x, player.pos.z, 0);
+        }
         render();
 
         Uint32 frameTime = SDL_GetTicks() - now;
