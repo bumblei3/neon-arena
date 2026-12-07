@@ -9,6 +9,8 @@
 PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int startWave) {
     SimulationResult result = {};
     result.maxWaveReached = startWave - 1;
+    result.healthLevel = 1;
+    int purchases = 0;
     
     const BalancingDB& db = BalancingDB::get();
     
@@ -151,6 +153,17 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     }
                 }
                 
+                // Kite: back away from the nearest bot when it gets close
+                // (sim player is stationary otherwise; real players kite)
+                if (target && nearestDist < 25.0f && nearestDist > 0.001f) {
+                    float awayX = (player.posX - target->posX) / nearestDist;
+                    float awayZ = (player.posZ - target->posZ) / nearestDist;
+                    player.posX += awayX * 6.0f * dt;
+                    player.posZ += awayZ * 6.0f * dt;
+                    float pr = sqrtf(player.posX * player.posX + player.posZ * player.posZ);
+                    if (pr > 45.0f) { player.posX *= 45.0f / pr; player.posZ *= 45.0f / pr; }
+                }
+
                 // Fire railgun
                 player.railgunCooldown -= dt;
                 if (player.railgunCooldown <= 0.0f && target && nearestDist < 50.0f) {
@@ -213,7 +226,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 deathTimer += dt;
                 if (deathTimer >= 3.0f) {
                     player.alive = true;
-                    player.health = 50.0f;
+                    player.health = player.maxHealth * 0.5f;
                     deathTimer = 0;
                     result.revives++;
                 }
@@ -229,10 +242,16 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         upgradePoints += waveCfg.upgradeReward;
         result.upgradePointsEarned += waveCfg.upgradeReward;
         
-        // Spend upgrade points (auto-balance)
+        // Spend upgrade points (auto-balance): every third purchase is a
+        // health upgrade (+25 max, heal 25) like the real upgrade menu;
+        // otherwise upgrade the weakest weapon.
         if (upgradePoints >= 5) {
-            // Upgrade strongest weapon
-            if (result.railgunLevel <= result.lightningLevel && result.railgunLevel <= result.plasmaLevel) {
+            purchases++;
+            if (purchases % 3 == 0) {
+                player.maxHealth += 25.0f;
+                player.health = fminf(player.maxHealth, player.health + 25.0f);
+                result.healthLevel++;
+            } else if (result.railgunLevel <= result.lightningLevel && result.railgunLevel <= result.plasmaLevel) {
                 result.railgunLevel++;
             } else if (result.lightningLevel <= result.plasmaLevel) {
                 result.lightningLevel++;
@@ -253,6 +272,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     result.railgunLevel = result.railgunLevel;
     result.lightningLevel = result.lightningLevel;
     result.plasmaLevel = result.plasmaLevel;
+    result.healthLevel = result.healthLevel;
     result.upgradePointsEarned = result.upgradePointsEarned;
     result.upgradePointsSpent = result.upgradePointsSpent;
     if (totalBotCount > 0) {
@@ -280,6 +300,7 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
     printf("\n");
     printf("Final Levels:        Railgun=%d, Lightning=%d, Plasma=%d\n",
            r.railgunLevel, r.lightningLevel, r.plasmaLevel);
+    printf("Health Level:        %d\n", r.healthLevel);
     printf("Upgrade Points:      Earned=%d, Spent=%d\n", r.upgradePointsEarned, r.upgradePointsSpent);
     printf("=========================================\n\n");
 }

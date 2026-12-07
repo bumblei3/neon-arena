@@ -70,8 +70,9 @@
   bottom-right with recoil kick (hidden in ghost ADS), crosshair hitmarker
   on damaging hits / kills.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
-  (Sim revive bug fixed 2026-12-07: stationary sim player now dies out at
-  ~wave 12 — real tuning needs human playtest data, sim stays a smoke gate.)
+  (Sim fixed 2026-12-07: revive works, player kites and buys health
+  upgrades like the real menu; sim death wall at wave ~17 — still
+  sim-only evidence, real tuning needs human playtest data.)
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
 - [x] **Phase 3b — Help/credits screen** in the menu (controls for both
   loadouts in the framed panel; ESC/Return/Space back).

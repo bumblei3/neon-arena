@@ -13,6 +13,7 @@ public:
         int railgunLevel;
         int lightningLevel;
         int plasmaLevel;
+        int healthLevel;
         int upgradePointsEarned;
         int upgradePointsSpent;
         int deaths;
@@ -42,6 +43,7 @@ private:
     
     struct SimPlayer {
         float health = 100;
+        float maxHealth = 100;
         float posX = 0, posZ = 0;
         float railgunCooldown = 0;
         float lightningCooldown = 0;
