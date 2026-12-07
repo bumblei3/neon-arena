@@ -5,72 +5,88 @@
 #include <algorithm>
 
 void renderMinimap(Game& game) {
-    // Minimap oben rechts (150x150 Pixel Bereich)
-    float mapSize = 0.25f;
-    float mapX = 0.95f - mapSize;
-    float mapY = 0.95f - mapSize;
-    float scale = mapSize / (game.arenaSize * 2.0f);
+    // Square minimap, top-right. NDC x and y map to different pixel
+    // counts, so width/height are derived separately from a pixel size
+    // (a single NDC size stretched the map 16:9 and smeared the icons).
+    float sizePx = 160.0f;
+    float mapW = sizePx / (float)game.renderer_->getWidth() * 2.0f;
+    float mapH = sizePx / (float)game.renderer_->getHeight() * 2.0f;
+    float mapX = 0.97f - mapW;
+    float mapY = 0.97f - mapH;
+    float scaleX = mapW / (game.arenaSize * 2.0f);
+    float scaleY = mapH / (game.arenaSize * 2.0f);
+    float W = (float)game.renderer_->getWidth();
+    float H = (float)game.renderer_->getHeight();
+
+    // Border
+    Vertex border[] = {
+        Vertex(Vec3(mapX - 0.008f, mapY - 0.012f, -0.11f), Vec3(0.15f, 0.45f, 0.5f)),
+        Vertex(Vec3(mapX + mapW + 0.008f, mapY - 0.012f, -0.11f), Vec3(0.15f, 0.45f, 0.5f)),
+        Vertex(Vec3(mapX + mapW + 0.008f, mapY + mapH + 0.012f, -0.11f), Vec3(0.15f, 0.45f, 0.5f)),
+        Vertex(Vec3(mapX - 0.008f, mapY + mapH + 0.012f, -0.11f), Vec3(0.15f, 0.45f, 0.5f)),
+    };
+    game.renderer_->drawQuad(border);
 
     // Hintergrund
     Vertex bg[] = {
-        Vertex(Vec3(mapX, mapY, -0.1f), Vec3(0.05f, 0.05f, 0.1f)),
-        Vertex(Vec3(mapX + mapSize, mapY, -0.1f), Vec3(0.05f, 0.05f, 0.1f)),
-        Vertex(Vec3(mapX + mapSize, mapY + mapSize, -0.1f), Vec3(0.05f, 0.05f, 0.1f)),
-        Vertex(Vec3(mapX, mapY + mapSize, -0.1f), Vec3(0.05f, 0.05f, 0.1f)),
+        Vertex(Vec3(mapX, mapY, -0.1f), Vec3(0.06f, 0.08f, 0.16f)),
+        Vertex(Vec3(mapX + mapW, mapY, -0.1f), Vec3(0.06f, 0.08f, 0.16f)),
+        Vertex(Vec3(mapX + mapW, mapY + mapH, -0.1f), Vec3(0.06f, 0.08f, 0.16f)),
+        Vertex(Vec3(mapX, mapY + mapH, -0.1f), Vec3(0.06f, 0.08f, 0.16f)),
     };
     game.renderer_->drawQuad(bg);
 
     // Spieler (weiß)
-    float px = mapX + (game.player.pos.x + game.arenaSize) * scale;
-    float py = mapY + (game.player.pos.z + game.arenaSize) * scale;
-    float ps = 0.015f;
+    float px = mapX + (game.player.pos.x + game.arenaSize) * scaleX;
+    float py = mapY + (game.player.pos.z + game.arenaSize) * scaleY;
+    float psx = 20.0f / W, psy = 20.0f / H;
     Vertex playerIcon[] = {
-        Vertex(Vec3(px - ps, py - ps, -0.05f), Vec3(1.0f, 1.0f, 1.0f)),
-        Vertex(Vec3(px + ps, py - ps, -0.05f), Vec3(1.0f, 1.0f, 1.0f)),
-        Vertex(Vec3(px + ps, py + ps, -0.05f), Vec3(1.0f, 1.0f, 1.0f)),
-        Vertex(Vec3(px - ps, py + ps, -0.05f), Vec3(1.0f, 1.0f, 1.0f)),
+        Vertex(Vec3(px - psx, py - psy, -0.05f), Vec3(1.0f, 1.0f, 1.0f)),
+        Vertex(Vec3(px + psx, py - psy, -0.05f), Vec3(1.0f, 1.0f, 1.0f)),
+        Vertex(Vec3(px + psx, py + psy, -0.05f), Vec3(1.0f, 1.0f, 1.0f)),
+        Vertex(Vec3(px - psx, py + psy, -0.05f), Vec3(1.0f, 1.0f, 1.0f)),
     };
     game.renderer_->drawQuad(playerIcon);
 
     // Gegner (rot/orange)
     for (auto& bot : game.bots) {
         if (!bot.alive) continue;
-        float bx = mapX + (bot.pos.x + game.arenaSize) * scale;
-        float by = mapY + (bot.pos.z + game.arenaSize) * scale;
-        float bs = 0.01f;
+        float bx = mapX + (bot.pos.x + game.arenaSize) * scaleX;
+        float by = mapY + (bot.pos.z + game.arenaSize) * scaleY;
+        float bsx = 12.0f / W, bsy = 12.0f / H;
         if (game.loadout == Loadout::GHOST && bot.botType == 5 && !bot.ghostMarked) continue;
         Vec3 botColor = (bot.botType == 4) ? Vec3(1.0f, 0.8f, 0.0f)
             : (bot.botType == 6) ? Vec3(1.0f, 0.15f, 0.1f)
             : (bot.ghostMarked ? Vec3(1.0f, 0.3f, 0.8f) : Vec3(1.0f, 0.3f, 0.0f));
         Vertex botIcon[] = {
-            Vertex(Vec3(bx - bs, by - bs, -0.05f), botColor),
-            Vertex(Vec3(bx + bs, by - bs, -0.05f), botColor),
-            Vertex(Vec3(bx + bs, by + bs, -0.05f), botColor),
-            Vertex(Vec3(bx - bs, by + bs, -0.05f), botColor),
+            Vertex(Vec3(bx - bsx, by - bsy, -0.05f), botColor),
+            Vertex(Vec3(bx + bsx, by - bsy, -0.05f), botColor),
+            Vertex(Vec3(bx + bsx, by + bsy, -0.05f), botColor),
+            Vertex(Vec3(bx - bsx, by + bsy, -0.05f), botColor),
         };
         game.renderer_->drawQuad(botIcon);
     }
 
     if (game.loadout == Loadout::GHOST &&
         (game.nukePaintTimer > 0.0f || game.nukeInboundTimer > 0.0f)) {
-        float nx = mapX + (game.nukeX + game.arenaSize) * scale;
-        float ny = mapY + (game.nukeZ + game.arenaSize) * scale;
-        float ns = 0.012f;
+        float nx = mapX + (game.nukeX + game.arenaSize) * scaleX;
+        float ny = mapY + (game.nukeZ + game.arenaSize) * scaleY;
+        float nsx = 14.0f / W, nsy = 14.0f / H;
         Vec3 nukeCol(1.0f, 0.15f, 0.05f);
         Vertex nukeIcon[] = {
-            Vertex(Vec3(nx - ns, ny - ns, -0.04f), nukeCol),
-            Vertex(Vec3(nx + ns, ny - ns, -0.04f), nukeCol),
-            Vertex(Vec3(nx + ns, ny + ns, -0.04f), nukeCol),
-            Vertex(Vec3(nx - ns, ny + ns, -0.04f), nukeCol),
+            Vertex(Vec3(nx - nsx, ny - nsy, -0.04f), nukeCol),
+            Vertex(Vec3(nx + nsx, ny - nsy, -0.04f), nukeCol),
+            Vertex(Vec3(nx + nsx, ny + nsy, -0.04f), nukeCol),
+            Vertex(Vec3(nx - nsx, ny + nsy, -0.04f), nukeCol),
         };
         game.renderer_->drawQuad(nukeIcon);
     }
 
     // Power-Ups (grün/gelb)
     for (auto& pu : game.powerUps) {
-        float pux = mapX + (pu.pos.x + game.arenaSize) * scale;
-        float puy = mapY + (pu.pos.z + game.arenaSize) * scale;
-        float pus = 0.008f;
+        float pux = mapX + (pu.pos.x + game.arenaSize) * scaleX;
+        float puy = mapY + (pu.pos.z + game.arenaSize) * scaleY;
+        float pusx = 10.0f / W, pusy = 10.0f / H;
         Vec3 puColor;
         switch (pu.type) {
             case 0: puColor = Vec3(0.0f, 1.0f, 0.3f); break;
@@ -79,10 +95,10 @@ void renderMinimap(Game& game) {
             default: puColor = Vec3(1.0f, 1.0f, 1.0f); break;
         }
         Vertex puIcon[] = {
-            Vertex(Vec3(pux - pus, puy - pus, -0.05f), puColor),
-            Vertex(Vec3(pux + pus, puy - pus, -0.05f), puColor),
-            Vertex(Vec3(pux + pus, puy + pus, -0.05f), puColor),
-            Vertex(Vec3(pux - pus, puy + pus, -0.05f), puColor),
+            Vertex(Vec3(pux - pusx, puy - pusy, -0.05f), puColor),
+            Vertex(Vec3(pux + pusx, puy - pusy, -0.05f), puColor),
+            Vertex(Vec3(pux + pusx, puy + pusy, -0.05f), puColor),
+            Vertex(Vec3(pux - pusx, puy + pusy, -0.05f), puColor),
         };
         game.renderer_->drawQuad(puIcon);
     }
@@ -193,16 +209,17 @@ void renderHUD(Game& game) {
         }
     }
 
-    // Damage boost indicator
+    // Damage boost indicator (right-aligned)
     if (game.damageBoostTimer > 0.0f) {
-        game.text_.drawText("DMG BOOST: " + std::to_string((int)game.damageBoostTimer) + "s", 0.5f, 0.9f, 0.8f, Vec3(1.0f, 0.3f, 0.0f));
+        std::string boostStr = "DMG BOOST: " + std::to_string((int)game.damageBoostTimer) + "s";
+        game.text_.drawText(boostStr, 0.97f - game.text_.getTextWidth(boostStr, 0.8f), 0.9f, 0.8f, Vec3(1.0f, 0.3f, 0.0f));
     }
     
     // Kill streak display
     if (game.killStreak >= 3) {
         Vec3 streakColor(1.0f, 0.8f, 0.0f);
         std::string streakStr = std::to_string(game.killStreak) + " STREAK!";
-        game.text_.drawText(streakStr, 0.6f, 0.83f, 0.9f, streakColor);
+        game.text_.drawText(streakStr, 0.97f - game.text_.getTextWidth(streakStr, 0.9f), 0.83f, 0.9f, streakColor);
     }
 
     // Weapon indicator
@@ -230,12 +247,15 @@ void renderHUD(Game& game) {
             weaponName = "UNKNOWN";
             break;
     }
-    game.text_.drawText(weaponName, 0.55f, -0.9f, 1.0f, weaponColor);
+    // Right-aligned: these strings are long and used to run off-screen.
+    game.text_.drawText(weaponName, 0.97f - game.text_.getTextWidth(weaponName, 1.0f), -0.9f, 1.0f, weaponColor);
 
     if (game.loadout == Loadout::GHOST) {
-        game.text_.drawText("GHOST  G:SCAN  H:EMP  N:NUKE  J:CLOAK  RMB:ADS", 0.22f, -0.95f, 0.65f, Vec3(0.35f, 0.55f, 0.7f));
+        const std::string ctrl = "GHOST  G:SCAN  H:EMP  N:NUKE  J:CLOAK  RMB:ADS";
+        game.text_.drawText(ctrl, 0.97f - game.text_.getTextWidth(ctrl, 0.65f), -0.95f, 0.65f, Vec3(0.35f, 0.55f, 0.7f));
     } else {
-        game.text_.drawText("1: RAIL  2: LIGHT  3: PLASMA  E/R/F: SPECIALS", 0.35f, -0.95f, 0.7f, Vec3(0.4f, 0.4f, 0.5f));
+        const std::string ctrl = "1: RAIL  2: LIGHT  3: PLASMA  E/R/F: SPECIALS";
+        game.text_.drawText(ctrl, 0.97f - game.text_.getTextWidth(ctrl, 0.7f), -0.95f, 0.7f, Vec3(0.4f, 0.4f, 0.5f));
     }
 
     // Minimap (oben rechts)

@@ -12,7 +12,10 @@ struct Vertex {
     Vec3 normal;
     Vec3 color;
     float u, v;
-    Vertex(Vec3 p = {}, Vec3 n = {}, Vec3 c = {}, float u = 0, float v = 0)
+    // NOTE: (pos, color, normal) order — most callers pass (pos, color);
+    // the previous (pos, normal, color) order silently zeroed every
+    // caller-supplied color (all drawQuad geometry rendered black).
+    Vertex(Vec3 p = {}, Vec3 c = {}, Vec3 n = {}, float u = 0, float v = 0)
         : pos(p), normal(n), color(c), u(u), v(v) {}
 };
 
@@ -30,6 +33,7 @@ public:
     void drawLineLoop(const Vertex* verts, int count, const Vec3& color);
     void drawTriangles(const Vertex* verts, int count, const Vec3& color);
     void drawQuad(const Vertex* verts);
+    void drawSceneQuad(const Vertex* verts);
     void drawParticles(const Particle* particles, int count);
     void drawParticlesInstanced(const Particle* particles, int count);
     void drawParticlesECS(const float* data, int count);

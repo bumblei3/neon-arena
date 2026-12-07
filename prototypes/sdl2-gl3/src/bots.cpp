@@ -270,21 +270,18 @@ void renderSolidBots(Game& game) {
         }
 
         // Scanner mark: pink glow outline for marked bots
+        // (drawLineLoop: the old glBegin block was dead in GL3 core)
         if (bot.ghostMarked) {
             Vec3 markColor(1.0f, 0.2f, 0.8f);
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
             float pulse = 0.5f + 0.5f * sinf(game.gameTime * 6.0f + bot.pos.x);
-            glColor4f(markColor.x, markColor.y, markColor.z, 0.6f * pulse);
-            glBegin(GL_LINE_LOOP);
+            Vertex ring[36];
             for (int i = 0; i < 36; i++) {
                 float a = (float)i / 36.0f * 6.28318f;
                 float rx = bot.pos.x + cosf(a) * s * 1.2f;
                 float rz = bot.pos.z + sinf(a) * s * 1.2f;
-                glVertex3f(rx, bot.pos.y + 0.1f, rz);
+                ring[i] = Vertex(Vec3(rx, bot.pos.y + 0.1f, rz), markColor);
             }
-            glEnd();
-            glDisable(GL_BLEND);
+            game.renderer_->drawLineLoop(ring, 36, markColor * (0.35f + 0.65f * pulse));
         }
 
         if (bot.botType == 6) {
@@ -295,15 +292,13 @@ void renderSolidBots(Game& game) {
             float r = GhostRules::DETECTOR_RANGE;
             float lx = fx * ca - fz * sa, lz = fx * sa + fz * ca;
             float rx = fx * ca + fz * sa, rz = -fx * sa + fz * ca;
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            glColor4f(1.0f, 0.15f, 0.08f, 0.28f);
-            glBegin(GL_LINE_LOOP);
-            glVertex3f(bot.pos.x, bot.pos.y + 0.2f, bot.pos.z);
-            glVertex3f(bot.pos.x + lx * r, bot.pos.y + 0.2f, bot.pos.z + lz * r);
-            glVertex3f(bot.pos.x + rx * r, bot.pos.y + 0.2f, bot.pos.z + rz * r);
-            glEnd();
-            glDisable(GL_BLEND);
+            Vec3 coneColor(1.0f, 0.15f, 0.08f);
+            Vertex cone[] = {
+                Vertex(Vec3(bot.pos.x, bot.pos.y + 0.2f, bot.pos.z), coneColor),
+                Vertex(Vec3(bot.pos.x + lx * r, bot.pos.y + 0.2f, bot.pos.z + lz * r), coneColor),
+                Vertex(Vec3(bot.pos.x + rx * r, bot.pos.y + 0.2f, bot.pos.z + rz * r), coneColor),
+            };
+            game.renderer_->drawLineLoop(cone, 3, coneColor * 0.55f);
         }
 
         if (bot.vy > 0.5f) botColor = botColor * 0.7f + Vec3(0.0f, 0.3f, 0.0f);
@@ -322,22 +317,22 @@ void renderSolidBots(Game& game) {
         Vec3 mid4(bot.pos.x - s * sinR, bot.pos.y, bot.pos.z + s * cosR);
         Vec3 bottom(bot.pos.x, bot.pos.y - h * 0.6f, bot.pos.z);
 
-        Vertex tri1[] = { Vertex(top, Vec3(0,1,0), botColor), Vertex(mid1, Vec3(-1,0.5f,-1), botColor), Vertex(mid2, Vec3(1,0.5f,-1), botColor) };
+        Vertex tri1[] = { Vertex(top, botColor, Vec3(0,1,0)), Vertex(mid1, botColor, Vec3(-1,0.5f,-1)), Vertex(mid2, botColor, Vec3(1,0.5f,-1)) };
         game.renderer_->drawTriangles(tri1, 3, botColor);
-        Vertex tri2[] = { Vertex(top, Vec3(0,1,0), botColor), Vertex(mid2, Vec3(1,0.5f,-1), botColor), Vertex(mid3, Vec3(1,0.5f,1), botColor) };
+        Vertex tri2[] = { Vertex(top, botColor, Vec3(0,1,0)), Vertex(mid2, botColor, Vec3(1,0.5f,-1)), Vertex(mid3, botColor, Vec3(1,0.5f,1)) };
         game.renderer_->drawTriangles(tri2, 3, botColor);
-        Vertex tri3[] = { Vertex(top, Vec3(0,1,0), botColor), Vertex(mid3, Vec3(1,0.5f,1), botColor), Vertex(mid4, Vec3(-1,0.5f,1), botColor) };
+        Vertex tri3[] = { Vertex(top, botColor, Vec3(0,1,0)), Vertex(mid3, botColor, Vec3(1,0.5f,1)), Vertex(mid4, botColor, Vec3(-1,0.5f,1)) };
         game.renderer_->drawTriangles(tri3, 3, botColor);
-        Vertex tri4[] = { Vertex(top, Vec3(0,1,0), botColor), Vertex(mid4, Vec3(-1,0.5f,1), botColor), Vertex(mid1, Vec3(-1,0.5f,-1), botColor) };
+        Vertex tri4[] = { Vertex(top, botColor, Vec3(0,1,0)), Vertex(mid4, botColor, Vec3(-1,0.5f,1)), Vertex(mid1, botColor, Vec3(-1,0.5f,-1)) };
         game.renderer_->drawTriangles(tri4, 3, botColor);
 
-        Vertex tri5[] = { Vertex(bottom, Vec3(0,-1,0), botColor), Vertex(mid1, Vec3(-1,-0.5f,-1), botColor), Vertex(mid2, Vec3(1,-0.5f,-1), botColor) };
+        Vertex tri5[] = { Vertex(bottom, botColor, Vec3(0,-1,0)), Vertex(mid1, botColor, Vec3(-1,-0.5f,-1)), Vertex(mid2, botColor, Vec3(1,-0.5f,-1)) };
         game.renderer_->drawTriangles(tri5, 3, botColor);
-        Vertex tri6[] = { Vertex(bottom, Vec3(0,-1,0), botColor), Vertex(mid2, Vec3(1,-0.5f,-1), botColor), Vertex(mid3, Vec3(1,-0.5f,1), botColor) };
+        Vertex tri6[] = { Vertex(bottom, botColor, Vec3(0,-1,0)), Vertex(mid2, botColor, Vec3(1,-0.5f,-1)), Vertex(mid3, botColor, Vec3(1,-0.5f,1)) };
         game.renderer_->drawTriangles(tri6, 3, botColor);
-        Vertex tri7[] = { Vertex(bottom, Vec3(0,-1,0), botColor), Vertex(mid3, Vec3(1,-0.5f,1), botColor), Vertex(mid4, Vec3(-1,-0.5f,1), botColor) };
+        Vertex tri7[] = { Vertex(bottom, botColor, Vec3(0,-1,0)), Vertex(mid3, botColor, Vec3(1,-0.5f,1)), Vertex(mid4, botColor, Vec3(-1,-0.5f,1)) };
         game.renderer_->drawTriangles(tri7, 3, botColor);
-        Vertex tri8[] = { Vertex(bottom, Vec3(0,-1,0), botColor), Vertex(mid4, Vec3(-1,-0.5f,1), botColor), Vertex(mid1, Vec3(-1,-0.5f,-1), botColor) };
+        Vertex tri8[] = { Vertex(bottom, botColor, Vec3(0,-1,0)), Vertex(mid4, botColor, Vec3(-1,-0.5f,1)), Vertex(mid1, botColor, Vec3(-1,-0.5f,-1)) };
         game.renderer_->drawTriangles(tri8, 3, botColor);
     }
 }

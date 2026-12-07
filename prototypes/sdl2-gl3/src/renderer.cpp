@@ -177,33 +177,35 @@ static const char* groundFragSrc = R"(
     void main() {
         vec2 uv = vUV * 20.0;
         
-        // Plasma effect
+        // Plasma effect (slow drift, subtle tint only)
         float plasma = 0.0;
-        plasma += sin(uv.x * 0.5 + time * 0.5);
-        plasma += sin(uv.y * 0.3 + time * 0.7);
-        plasma += sin((uv.x + uv.y) * 0.4 + time * 0.6);
-        plasma += sin(length(uv - vec2(10.0, 10.0)) * 0.5 - time * 0.8);
+        plasma += sin(uv.x * 0.5 + time * 0.05);
+        plasma += sin(uv.y * 0.3 + time * 0.07);
+        plasma += sin((uv.x + uv.y) * 0.4 + time * 0.06);
+        plasma += sin(length(uv - vec2(10.0, 10.0)) * 0.5 - time * 0.08);
         plasma = plasma * 0.25;
         
-        // Neon color palette (cyan, magenta, purple)
-        vec3 col1 = vec3(0.0, 0.8, 1.0);  // Cyan
-        vec3 col2 = vec3(1.0, 0.0, 0.8);  // Magenta
-        vec3 col3 = vec3(0.4, 0.0, 1.0);  // Purple
+        // Muted palette: dark blue-purple floor. Full-saturation
+        // magenta/cyan everywhere read as a broken screen.
+        vec3 colDark = vec3(0.03, 0.04, 0.12);
+        vec3 colMid  = vec3(0.10, 0.05, 0.28);
+        vec3 colLite = vec3(0.05, 0.12, 0.30);
         
         float t = plasma * 0.5 + 0.5;
-        vec3 color = mix(col1, col2, smoothstep(0.0, 0.5, t));
-        color = mix(color, col3, smoothstep(0.5, 1.0, t));
+        vec3 color = mix(colDark, colMid, smoothstep(0.0, 0.5, t));
+        color = mix(color, colLite, smoothstep(0.5, 1.0, t) * 0.7);
         
         // Grid overlay
         vec2 grid = abs(fract(uv) - 0.5);
         float gridLine = min(grid.x, grid.y);
-        float gridGlow = 1.0 - smoothstep(0.0, 0.05, gridLine);
-        color += vec3(0.0, 0.6, 0.8) * gridGlow * 0.3;
+        float gridGlow = 1.0 - smoothstep(0.0, 0.04, gridLine);
+        color += vec3(0.0, 0.45, 0.6) * gridGlow * 0.35;
         
-        // Distance fade
+        // Distance fade into the sky clear color (no hard horizon line)
         float dist = length(vWorldPos.xz);
-        float fade = 1.0 / (1.0 + dist * 0.02);
+        float fade = 1.0 / (1.0 + dist * 0.015);
         color *= fade;
+        color = mix(color, vec3(0.02, 0.02, 0.05), smoothstep(35.0, 78.0, dist));
         
         FragColor = vec4(color, 1.0);
     }
@@ -264,13 +266,9 @@ static const char* compositeFragSrc = R"(
         vignette *= (1.0 - gameOverVignette * dist * 2.0);
         color *= vignette;
 
-        // Scanlines (subtle)
-        float scanline = sin(uv.y * resolution.y * 1.5) * 0.04;
-        color -= scanline;
-
-        // Film grain (subtle noise)
-        float grain = fract(sin(dot(uv + time, vec2(12.9898, 78.233))) * 43758.5453);
-        color += (grain - 0.5) * 0.025;
+        // NOTE: no scanlines/grain here — the old sin() scanline term,
+        // amplified by the gamma curve below, striped the whole frame
+        // (especially dark areas) like a broken CRT.
 
         // ACES Filmic Tone Mapping
         color = ACESFilm(color);
@@ -682,6 +680,34 @@ void Renderer::drawQuad(const Vertex* verts) {
     glDeleteBuffers(1, &qVBO);
 }
 
+void Renderer::drawSceneQuad(const Vertex* verts) {
+    // Like drawQuad, but in scene space (member proj/view, not ortho) —
+    // for arena walls and other 3D panels. Vertex order: TRIANGLE_FAN.
+    unsigned int qVAO, qVBO;
+    glGenVertexArrays(1, &qVAO);
+    glGenBuffers(1, &qVBO);
+    glBindVertexArray(qVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, qVBO);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(Vertex) * 4, verts, GL_DYNAMIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)0);
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, color));
+
+    lineShader->use();
+    Mat4 model(true);
+    lineShader->setMat4("proj", projection.ptr());
+    lineShader->setMat4("view", view.ptr());
+    lineShader->setMat4("model", model.ptr());
+
+    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    PerfProfiler::addDrawCalls(1, 2);
+
+    glBindVertexArray(0);
+    glDeleteVertexArrays(1, &qVAO);
+    glDeleteBuffers(1, &qVBO);
+}
+
 void Renderer::drawParticles(const Particle* particles, int count) {
     if (count == 0) return;
 
@@ -814,10 +840,10 @@ void Renderer::drawGround(float time) {
     float s = 80.0f;
     Vec3 up(0, 1, 0);
     Vertex verts[] = {
-        Vertex(Vec3(-s, 0, -s), up, Vec3(0, 0, 0), 0, 0),
-        Vertex(Vec3( s, 0, -s), up, Vec3(0, 0, 0), 1, 0),
-        Vertex(Vec3( s, 0,  s), up, Vec3(0, 0, 0), 1, 1),
-        Vertex(Vec3(-s, 0,  s), up, Vec3(0, 0, 0), 0, 1),
+        Vertex(Vec3(-s, 0, -s), Vec3(0, 0, 0), up, 0, 0),
+        Vertex(Vec3( s, 0, -s), Vec3(0, 0, 0), up, 1, 0),
+        Vertex(Vec3( s, 0,  s), Vec3(0, 0, 0), up, 1, 1),
+        Vertex(Vec3(-s, 0,  s), Vec3(0, 0, 0), up, 0, 1),
     };
 
     Mat4 model(true);

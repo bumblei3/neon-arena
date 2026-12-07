@@ -767,6 +767,24 @@ void Game::renderParticles() {
 void Game::renderArena() {
     renderer_->drawGround(gameTime);
 
+    // Solid wall panels (dark gradient) so the arena reads as an enclosed
+    // space; the cyan outline loops below mark the top/bottom edges.
+    {
+        float A = arenaSize, h = 3.0f;
+        Vec3 botC(0.02f, 0.05f, 0.10f), topC(0.05f, 0.10f, 0.18f);
+        Vertex walls[4][4] = {
+            { Vertex(Vec3(-A, 0, -A), botC), Vertex(Vec3(A, 0, -A), botC),
+              Vertex(Vec3(A, h, -A), topC), Vertex(Vec3(-A, h, -A), topC) },
+            { Vertex(Vec3(A, 0, -A), botC), Vertex(Vec3(A, 0, A), botC),
+              Vertex(Vec3(A, h, A), topC), Vertex(Vec3(A, h, -A), topC) },
+            { Vertex(Vec3(A, 0, A), botC), Vertex(Vec3(-A, 0, A), botC),
+              Vertex(Vec3(-A, h, A), topC), Vertex(Vec3(A, h, A), topC) },
+            { Vertex(Vec3(-A, 0, A), botC), Vertex(Vec3(-A, 0, -A), botC),
+              Vertex(Vec3(-A, h, -A), topC), Vertex(Vec3(-A, h, A), topC) },
+        };
+        for (auto& w : walls) renderer_->drawSceneQuad(w);
+    }
+
     Vec3 wallColor(0.0f, 0.8f, 1.0f);
     float h = 3.0f;
     Vertex w1[] = {

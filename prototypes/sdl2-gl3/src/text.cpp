@@ -205,7 +205,7 @@ void TextRenderer::drawText(const std::string& text, float x, float y, float sca
 
     float charW = scale * 0.04f;
     float charH = scale * 0.06f;
-    float spacing = charW * 1.5f;
+    float spacing = charW * 1.3f;
 
     int len = (int)text.size();
     if (len > 256) len = 256;
@@ -278,5 +278,5 @@ void TextRenderer::drawTextCentered(const std::string& text, float y, float scal
 }
 
 float TextRenderer::getTextWidth(const std::string& text, float scale) {
-    return text.size() * scale * 0.04f * 1.5f;
+    return text.size() * scale * 0.04f * 1.3f;
 }

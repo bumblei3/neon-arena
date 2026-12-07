@@ -398,136 +398,114 @@ void updateSpecials(float dt, Game& game) {
 void renderGhostEnergyBar(Game& game) {
     if (game.loadout != Loadout::GHOST) return;
 
-    float barW = 180.0f;
-    float barH = 14.0f;
-    float x = 12.0f;
-    float y = 72.0f;
+    // NDC layout via drawQuad. (The old version used glBegin with pixel
+    // coordinates — dead code in a GL3 core-profile context, so the
+    // energy bar simply never rendered.)
+    float x = -0.95f, y = 0.50f, barW = 0.5f, barH = 0.028f;
 
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    auto quad = [&](float x0, float y0, float x1, float y1, Vec3 c) {
+        Vertex q[] = {
+            Vertex(Vec3(x0, y0, 0), c), Vertex(Vec3(x1, y0, 0), c),
+            Vertex(Vec3(x1, y1, 0), c), Vertex(Vec3(x0, y1, 0), c),
+        };
+        game.renderer_->drawQuad(q);
+    };
 
-    glColor4f(0.0f, 0.0f, 0.0f, 0.5f);
-    glBegin(GL_QUADS);
-    glVertex2f(x, y);
-    glVertex2f(x + barW, y);
-    glVertex2f(x + barW, y - barH);
-    glVertex2f(x, y - barH);
-    glEnd();
+    quad(x, y, x + barW, y + barH, Vec3(0.05f, 0.07f, 0.12f));
 
     float ratio = game.ghostEnergy / GhostRules::ENERGY_MAX;
-    float fillW = barW * ratio;
-    if (fillW > 0) {
-        float r = 0.1f + (1.0f - ratio) * 0.5f;
-        float g = 0.4f + ratio * 0.6f;
-        float b = 0.9f;
-        glColor4f(r, g, b, 0.9f);
-        glBegin(GL_QUADS);
-        glVertex2f(x + 1, y - 1);
-        glVertex2f(x + 1 + fillW - 2, y - 1);
-        glVertex2f(x + 1 + fillW - 2, y - barH + 1);
-        glVertex2f(x + 1, y - barH + 1);
-        glEnd();
+    if (ratio > 0.0f) {
+        Vec3 fillC(0.1f + (1.0f - ratio) * 0.5f, 0.4f + ratio * 0.6f, 0.9f);
+        quad(x + 0.002f, y + 0.002f, x + barW * ratio - 0.002f, y + barH - 0.002f, fillC);
     }
 
-    // Cost ticks at Scanner/EMP/Cloak/Storm
+    // Cost ticks at Scanner/EMP/Cloak/Nuke
     const float costs[] = {
         GhostRules::SCANNER_COST, GhostRules::EMP_COST,
         GhostRules::CLOAK_COST, GhostRules::NUKE_COST
     };
-    glColor4f(1.0f, 1.0f, 1.0f, 0.45f);
-    glBegin(GL_LINES);
     for (float cost : costs) {
         float tx = x + barW * (cost / GhostRules::ENERGY_MAX);
-        glVertex2f(tx, y);
-        glVertex2f(tx, y - barH);
+        quad(tx - 0.0015f, y, tx + 0.0015f, y + barH, Vec3(1.0f, 1.0f, 1.0f));
     }
-    glEnd();
 
     char buf[40];
     snprintf(buf, sizeof(buf), "ENERGY %.0f/%.0f", game.ghostEnergy, GhostRules::ENERGY_MAX);
-    game.text_.drawText(buf, x + barW + 8, y - 8, 0.10f, Vec3(0.0f, 1.0f, 0.8f));
+    game.text_.drawText(buf, x + barW + 0.03f, y + 0.004f, 0.55f, Vec3(0.0f, 1.0f, 0.8f));
 
     if (game.nukePaintTimer > 0.0f) {
         char nbuf[40];
         snprintf(nbuf, sizeof(nbuf), "DESIGNATING %.1f", game.nukePaintTimer);
-        game.text_.drawText(nbuf, x, y + 16, 0.12f, Vec3(1.0f, 0.3f, 0.1f));
+        game.text_.drawText(nbuf, x, y + 0.045f, 0.6f, Vec3(1.0f, 0.3f, 0.1f));
     } else if (game.nukeInboundTimer > 0.0f) {
         char nbuf[40];
         snprintf(nbuf, sizeof(nbuf), "NUKE INBOUND %d", (int)ceilf(game.nukeInboundTimer));
-        game.text_.drawText(nbuf, x, y + 16, 0.14f, Vec3(1.0f, 0.15f, 0.05f));
+        game.text_.drawText(nbuf, x, y + 0.045f, 0.6f, Vec3(1.0f, 0.15f, 0.05f));
     } else if (game.cloakTimer > 0.0f) {
         char cloakBuf[32];
         snprintf(cloakBuf, sizeof(cloakBuf), "CLOAKED %.1fs", game.cloakTimer);
-        game.text_.drawText(cloakBuf, x, y + 16, 0.12f, Vec3(0.4f, 0.9f, 1.0f));
+        game.text_.drawText(cloakBuf, x, y + 0.045f, 0.6f, Vec3(0.4f, 0.9f, 1.0f));
     } else if (game.ghostAmbushActive) {
-        game.text_.drawText("AMBUSH", x, y + 16, 0.12f, Vec3(1.0f, 0.5f, 0.2f));
+        game.text_.drawText("AMBUSH", x, y + 0.045f, 0.6f, Vec3(1.0f, 0.5f, 0.2f));
     } else if (game.detectorSwarmTimer > 0.0f) {
-        game.text_.drawText("DETECTED", x, y + 16, 0.12f, Vec3(1.0f, 0.2f, 0.2f));
+        game.text_.drawText("DETECTED", x, y + 0.045f, 0.6f, Vec3(1.0f, 0.2f, 0.2f));
     }
-
-    glDisable(GL_BLEND);
 }
 
 void renderSpecialEffects(Game& game) {
     if (game.hasShield) {
-        glColor4f(0.2f, 0.6f, 1.0f, 0.4f);
-        glBegin(GL_LINE_LOOP);
-        for (int i = 0; i < 360; i += 10) {
-            float angle = (float)i * 3.14159f / 180.0f;
-            float px = game.player.pos.x + cosf(angle) * 30.0f;
-            float py = game.player.pos.y + sinf(angle) * 30.0f;
-            glVertex2f(px, py);
+        // Horizontal ring around the player (old code drew a glVertex2f
+        // circle in world XZ-as-XY — dead in core profile anyway)
+        Vec3 shieldCol(0.2f, 0.6f, 1.0f);
+        Vertex ring[36];
+        for (int i = 0; i < 36; i++) {
+            float a = (float)i / 36.0f * 6.28318f;
+            ring[i] = Vertex(Vec3(game.player.pos.x + cosf(a) * 2.2f,
+                                  game.player.pos.y + 0.2f,
+                                  game.player.pos.z + sinf(a) * 2.2f), shieldCol);
         }
-        glEnd();
+        game.renderer_->drawLineLoop(ring, 36, shieldCol * 0.5f);
     }
 
     if (game.cloakTimer > 0.0f) {
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE);
         float pulse = 0.15f + 0.1f * sinf(game.gameTime * 8.0f);
-        glColor4f(0.3f, 0.8f, 1.0f, pulse);
-        glBegin(GL_LINE_LOOP);
+        Vec3 cloakCol(0.3f, 0.8f, 1.0f);
+        Vertex ring[36];
         for (int i = 0; i < 36; i++) {
             float a = (float)i / 36.0f * 6.28318f;
             float px = game.player.pos.x + cosf(a) * 1.4f;
             float pz = game.player.pos.z + sinf(a) * 1.4f;
-            glVertex3f(px, game.player.pos.y, pz);
+            ring[i] = Vertex(Vec3(px, game.player.pos.y, pz), cloakCol);
         }
-        glEnd();
-        glDisable(GL_BLEND);
+        game.renderer_->drawLineLoop(ring, 36, cloakCol * (0.5f + pulse * 2.0f));
     }
 
     if (game.scannerTimer > 0.0f) {
         float alpha = game.scannerTimer / GhostRules::SCANNER_VISUAL;
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glColor4f(1.0f, 0.3f, 0.8f, 0.35f * alpha);
+        Vec3 scanCol(1.0f, 0.3f, 0.8f);
         float radius = GhostRules::SCANNER_RADIUS * (1.0f - alpha);
-        glBegin(GL_LINE_LOOP);
-        for (int i = 0; i < 360; i += 5) {
-            float a = (float)i * 3.14159f / 180.0f;
+        Vertex ring[72];
+        for (int i = 0; i < 72; i++) {
+            float a = (float)i / 72.0f * 6.28318f;
             float px = game.player.pos.x + cosf(a) * radius;
             float pz = game.player.pos.z + sinf(a) * radius;
-            glVertex3f(px, game.player.pos.y + 1.0f, pz);
+            ring[i] = Vertex(Vec3(px, game.player.pos.y + 1.0f, pz), scanCol);
         }
-        glEnd();
-        glDisable(GL_BLEND);
+        game.renderer_->drawLineLoop(ring, 72, scanCol * (0.25f + 0.75f * alpha));
     }
 
     if (game.empTimer > 0.0f) {
         float alpha = game.empTimer / GhostRules::EMP_VISUAL;
-        glEnable(GL_BLEND);
-        glColor4f(0.3f, 0.5f, 1.0f, 0.4f * alpha);
+        Vec3 empCol(0.3f, 0.5f, 1.0f);
         float radius = GhostRules::EMP_RADIUS * (1.0f - alpha * 0.3f);
-        glBegin(GL_LINE_LOOP);
-        for (int i = 0; i < 360; i += 5) {
-            float a = (float)i * 3.14159f / 180.0f;
+        Vertex ring[72];
+        for (int i = 0; i < 72; i++) {
+            float a = (float)i / 72.0f * 6.28318f;
             float px = game.player.pos.x + cosf(a) * radius;
             float pz = game.player.pos.z + sinf(a) * radius;
-            glVertex3f(px, 0.5f, pz);
+            ring[i] = Vertex(Vec3(px, 0.5f, pz), empCol);
         }
-        glEnd();
-        glDisable(GL_BLEND);
+        game.renderer_->drawLineLoop(ring, 72, empCol * (0.25f + 0.75f * alpha));
     }
 
     if (game.nukePaintTimer > 0.0f || game.nukeInboundTimer > 0.0f) {
@@ -535,23 +513,20 @@ void renderSpecialEffects(Game& game) {
         float pulse = inbound
             ? (0.5f + 0.5f * sinf(game.gameTime * 12.0f))
             : (0.35f + 0.25f * sinf(game.gameTime * 6.0f));
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-        glColor4f(1.0f, 0.15f, 0.05f, 0.55f * pulse);
-        glBegin(GL_LINES);
-        glVertex3f(game.nukeX, 40.0f, game.nukeZ);
-        glVertex3f(game.nukeX, 0.0f, game.nukeZ);
-        glEnd();
+        Vec3 nukeCol(1.0f, 0.15f, 0.05f);
+        Vertex beam[] = {
+            Vertex(Vec3(game.nukeX, 40.0f, game.nukeZ), nukeCol),
+            Vertex(Vec3(game.nukeX, 0.0f, game.nukeZ), nukeCol),
+        };
+        game.renderer_->drawLineLoop(beam, 2, nukeCol * (0.3f + 0.7f * pulse));
 
         float radius = inbound ? GhostRules::NUKE_RADIUS : 4.0f + (1.0f - game.nukePaintTimer / GhostRules::NUKE_PAINT) * 6.0f;
-        glColor4f(1.0f, 0.2f, 0.05f, 0.4f * pulse);
-        glBegin(GL_LINE_LOOP);
+        Vertex ring[48];
         for (int i = 0; i < 48; i++) {
             float a = (float)i / 48.0f * 6.28318f;
-            glVertex3f(game.nukeX + cosf(a) * radius, 0.2f, game.nukeZ + sinf(a) * radius);
+            ring[i] = Vertex(Vec3(game.nukeX + cosf(a) * radius, 0.2f, game.nukeZ + sinf(a) * radius), nukeCol);
         }
-        glEnd();
-        glDisable(GL_BLEND);
+        game.renderer_->drawLineLoop(ring, 48, nukeCol * (0.3f + 0.7f * pulse));
     }
 }
 
@@ -573,36 +548,34 @@ void renderSpecialsHUD(Game& game) {
         boxes[numBoxes++] = {"F", game.shieldCooldown, game.shieldMaxCooldown};
     }
 
-    float startX = 12.0f;
-    float y = 98.0f;
-    float boxSize = 28.0f;
-    float gap = 6.0f;
-    float fontSize = 0.10f;
+    // NDC layout along the bottom edge, clear of the health bar (left,
+    // x -0.8..-0.4 at y -0.85) and the right-aligned weapon text.
+    // (Old code: glBegin with pixel coordinates — dead in GL3 core.)
+    float boxSize = 0.09f;
+    float pitch = boxSize + 0.02f;
+    float startX = -0.30f;
+    float y = -0.80f; // bottom edge
+
+    auto quad = [&](float x0, float y0, float x1, float y1, Vec3 c) {
+        Vertex q[] = {
+            Vertex(Vec3(x0, y0, 0), c), Vertex(Vec3(x1, y0, 0), c),
+            Vertex(Vec3(x1, y1, 0), c), Vertex(Vec3(x0, y1, 0), c),
+        };
+        game.renderer_->drawQuad(q);
+    };
 
     for (int i = 0; i < numBoxes; i++) {
-        float x = startX + i * (boxSize + gap);
+        float x = startX + i * pitch;
 
-        glColor4f(0.1f, 0.1f, 0.1f, 0.7f);
-        glBegin(GL_QUADS);
-        glVertex2f(x, y);
-        glVertex2f(x + boxSize, y);
-        glVertex2f(x + boxSize, y - boxSize);
-        glVertex2f(x, y - boxSize);
-        glEnd();
+        quad(x, y, x + boxSize, y + boxSize, Vec3(0.08f, 0.09f, 0.14f));
 
         if (boxes[i].cooldown > 0.0f) {
             float ratio = boxes[i].cooldown / boxes[i].maxCooldown;
-            glColor4f(0.3f, 0.3f, 0.3f, 0.5f);
-            glBegin(GL_QUADS);
-            glVertex2f(x, y - boxSize * ratio);
-            glVertex2f(x + boxSize, y - boxSize * ratio);
-            glVertex2f(x + boxSize, y);
-            glVertex2f(x, y);
-            glEnd();
+            quad(x, y, x + boxSize, y + boxSize * ratio, Vec3(0.25f, 0.27f, 0.34f));
         }
 
-        game.text_.drawText(boxes[i].key,
-            x + boxSize * 0.5f - fontSize * strlen(boxes[i].key) * 0.5f,
-            y - 8, fontSize, Vec3(1.0f, 1.0f, 0.8f));
+        float tw = game.text_.getTextWidth(boxes[i].key, 0.9f);
+        game.text_.drawText(boxes[i].key, x + boxSize * 0.5f - tw * 0.5f,
+                            y + 0.018f, 0.9f, Vec3(1.0f, 1.0f, 0.8f));
     }
 }
