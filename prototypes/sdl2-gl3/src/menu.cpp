@@ -10,9 +10,10 @@ void Game::renderMenu() {
     renderer_->beginFrame();
     renderer_->clear(0.02f, 0.02f, 0.05f, 1.0f);
 
-    // Set up camera for menu background
-    Vec3 eye(0, 5, 20);
-    Vec3 center(0, 0, 0);
+    // Animated menu background: slow orbit around the arena
+    float ang = gameTime * 0.12f;
+    Vec3 eye(cosf(ang) * 20.0f, 5.0f, sinf(ang) * 20.0f);
+    Vec3 center(0, 1.0f, 0);
     Vec3 up(0, 1, 0);
     Mat4 view = Mat4::lookAt(eye, center, up);
     float aspect = (float)renderer_->getWidth() / renderer_->getHeight();
@@ -122,9 +123,10 @@ void Game::renderOptions() {
     renderer_->beginFrame();
     renderer_->clear(0.02f, 0.02f, 0.05f, 1.0f);
 
-    // Set up camera for options background
-    Vec3 eye(0, 5, 20);
-    Vec3 center(0, 0, 0);
+    // Animated background: same orbit as the main menu
+    float ang = gameTime * 0.12f;
+    Vec3 eye(cosf(ang) * 20.0f, 5.0f, sinf(ang) * 20.0f);
+    Vec3 center(0, 1.0f, 0);
     Vec3 up(0, 1, 0);
     Mat4 view = Mat4::lookAt(eye, center, up);
     float aspect = (float)renderer_->getWidth() / renderer_->getHeight();

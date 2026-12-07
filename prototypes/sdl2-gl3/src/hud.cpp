@@ -1,5 +1,6 @@
 // hud.cpp - HUD rendering functions implementation
 #include "hud.h"
+#include "perf_profiler.h"
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -334,6 +335,27 @@ void renderHUD(Game& game) {
         Vec3 goColor(1.0f, 0.2f, 0.2f);
         game.text_.drawTextCentered("GAME OVER", 0.05f, 1.8f, goColor);
         game.text_.drawTextCentered("SPACE: RETRY", -0.05f, 0.8f, Vec3(0.5f, 0.5f, 0.5f));
+    }
+
+    // Perf overlay (F1 toggle): live metrics from PerfProfiler,
+    // which records every frame in the game loop.
+    if (game.showPerfOverlay && PerfProfiler::getFrameCount() > 0) {
+        const auto& fm = PerfProfiler::getLastFrame();
+        char l1[64], l2[64], l3[64];
+        snprintf(l1, sizeof(l1), "FPS %.0f  FRAME %.2f MS", fm.fps, fm.totalMs);
+        snprintf(l2, sizeof(l2), "GAME %.2f  RENDER %.2f MS", fm.gameLogicMs, fm.renderMs);
+        snprintf(l3, sizeof(l3), "DRAWS %u  TRIS %u", fm.drawCalls, fm.triangleCount);
+        Vertex panel[] = {
+            Vertex(Vec3(-0.42f, 0.79f, 0), Vec3(0.02f, 0.03f, 0.07f)),
+            Vertex(Vec3(0.42f, 0.79f, 0), Vec3(0.02f, 0.03f, 0.07f)),
+            Vertex(Vec3(0.42f, 0.97f, 0), Vec3(0.02f, 0.03f, 0.07f)),
+            Vertex(Vec3(-0.42f, 0.97f, 0), Vec3(0.02f, 0.03f, 0.07f)),
+        };
+        game.renderer_->drawQuad(panel);
+        Vec3 pc(0.4f, 0.9f, 1.0f);
+        game.text_.drawTextCentered(l1, 0.905f, 0.6f, pc);
+        game.text_.drawTextCentered(l2, 0.855f, 0.6f, pc);
+        game.text_.drawTextCentered(l3, 0.805f, 0.6f, pc);
     }
 }
 

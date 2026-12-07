@@ -415,6 +415,7 @@ private:
     int healthLevel = 1;
     int speedLevel = 1;
     bool showUpgradeMenu = false;
+    bool showPerfOverlay = false; // F1 toggle (perf_profiler HUD)
     int upgradeSelection = 0;
     const int maxUpgradeLevel = 5;
 

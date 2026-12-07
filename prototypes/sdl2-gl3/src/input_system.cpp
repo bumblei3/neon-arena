@@ -144,6 +144,9 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
         WaveEditor::isVisible() = !WaveEditor::isVisible();
         WaveEditor::renderEditor();
     }
+    if (event.key.keysym.sym == SDLK_F1) {
+        game.showPerfOverlay = !game.showPerfOverlay;
+    }
     if (game.showUpgradeMenu) {
         handleUpgradeInput(game, event);
     } else if (event.key.keysym.sym == SDLK_SPACE && game.waveComplete) {

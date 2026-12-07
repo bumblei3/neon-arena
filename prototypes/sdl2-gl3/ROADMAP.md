@@ -41,7 +41,7 @@
 | Menu | menu.cpp/h | ✅ Active | Framed panel menu (title/items/controls inside the panel, highlight-bar selection) + Q: Quit to menu from pause |
 | Balancing | balancing.cpp/h | ✅ Active | Balance DB; startup report + --playtest simulation |
 | Achievements | achievements.cpp/h | ✅ Active | 25 achievements, hook into kills/waves/combat |
-| MapValidator | map_validator.cpp/h | ⚠️ Standalone | CLI tool, not integrated |
+| MapValidator | map_validator.cpp/h | ✅ Active | Validates default arena at startup (report in log); also standalone CLI tool |
 | PerfProfiler | perf_profiler.cpp/h | ✅ Active | Per-frame recording in the game loop, summary printed on exit |
 | ReplayRecorder | replay_recorder.cpp/h | ✅ Active | F9 records per-frame position, F8 plays it back in the game loop |
 | Texture | texture.cpp/h | ✅ Active | stb_image loading |
@@ -108,7 +108,7 @@
 - [ ] Proper menu system (settings, credits, level select)
 - [ ] Options: graphics, audio, controls, accessibility
 - [ ] Localization (DE, EN)
-- [ ] Main menu background (animated arena preview)
+- [x] Main menu background (animated arena preview)
 - [ ] Splash screen + intro
 - [ ] Icon + desktop integration
 - [ ] Packaging: AppImage, Windows installer
