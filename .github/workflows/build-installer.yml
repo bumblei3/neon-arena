@@ -79,19 +79,36 @@ jobs:
           test -f installer/engine/quake3e.exe || { echo "quake3e.exe missing after extract"; exit 1; }
           ls -la installer/engine/
 
+      - name: Cache openarena tree
+        uses: actions/cache@v6
+        with:
+          path: .cache/openarena-tree
+          key: neon-openarena-tree-${{ runner.os }}-v3
+          restore-keys: neon-openarena-tree-${{ runner.os }}-
+
       - name: Fetch OpenArena base content
         run: |
           # The engine is patched with BASEGAME=baseoa — it loads maps and
           # textures from a baseoa\ folder next to the exe. Ship the OA
           # pak files (GPL content) so the portable zip is playable.
-          for i in 1 2 3; do
-            timeout 120 sudo apt-get -qq -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
-            timeout 240 sudo apt-get -qq -y -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install openarena && break
-            echo "::warning::apt attempt $i failed, retrying"
-            sleep $((i * 15))
-          done
-          BASE=$(dpkg -L openarena 2>/dev/null | grep -m1 '/baseoa/pak0.pk3' | xargs dirname)
-          [ -n "$BASE" ] || { echo "openarena baseoa not found"; exit 1; }
+          TREE="$GITHUB_WORKSPACE/.cache/openarena-tree"
+          if [ -f "$TREE/usr/share/games/openarena/baseoa/pak0.pk3" ]; then
+            echo "using cached openarena tree, skipping apt openarena install"
+            BASE="$TREE/usr/share/games/openarena/baseoa"
+          else
+            for i in 1 2 3; do
+              timeout 120 sudo apt-get -qq -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
+              timeout 240 sudo apt-get -qq -y -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install openarena && break
+              echo "::warning::apt attempt $i failed, retrying"
+              sleep $((i * 15))
+            done
+            BASE=$(dpkg -L openarena 2>/dev/null | grep -m1 '/baseoa/pak0.pk3' | xargs dirname)
+            [ -n "$BASE" ] || { echo "openarena baseoa not found"; exit 1; }
+            mkdir -p "$TREE/usr/lib/ioquake3" "$TREE/usr/lib/openarena" "$TREE/usr/share/games/openarena"
+            sudo cp -a /usr/lib/ioquake3/. "$TREE/usr/lib/ioquake3/"
+            sudo cp -a /usr/lib/openarena/. "$TREE/usr/lib/openarena/"
+            sudo cp -a /usr/share/games/openarena/. "$TREE/usr/share/games/openarena/"
+          fi
           echo "baseoa source: $BASE"
           mkdir -p installer/engine/baseoa
           cp "$BASE"/*.pk3 installer/engine/baseoa/
