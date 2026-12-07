@@ -129,6 +129,9 @@
 - [x] **OA-compat Stufe 1b-iv-c-iv**: bot death fall animation (1 s
   face-first fall, then despawn) and muzzle flashes at tag_flash for
   bots and the player viewmodel (railgun/rocketl flash MD3s).
+- [x] **OA-compat Stufe 1b-iv-c-iv**: MD3 death animations for bots
+  (BOTH_DEATH1/2/3 frame ranges from animation.cfg with Q3-standard
+  fallback) and muzzle flashes at tag_flash for bots and viewmodel.
 - [x] **OA-compat Stufe 1b-iv-d**: player weapon viewmodel in the
   viewer's walk/fly view (camera-attached MD3 by picked-up weapon,
   recoil kick on fire; hidden in overview debug mode).

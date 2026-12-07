@@ -1146,6 +1146,8 @@ int main(int argc, char* argv[]) {
         struct TagX { float originQ[3] = {0, 0, 0}; float axisQ[3][3] = {}; };
         std::vector<TagX> weaponTags; // per-frame tag_weapon (upper part only)
     };
+    struct DeathRange { int first = 0, num = 1; float fps = 20.0f; };
+    DeathRange deathRanges[3] = {{0, 27, 27.0f}, {28, 22, 22.0f}, {51, 30, 30.0f}}; // BOTH_DEATH1/2/3 defaults
     std::vector<Md3Part> md3Parts;
     bool md3Loaded = false;
     {
@@ -1187,6 +1189,11 @@ int main(int argc, char* argv[]) {
                     }
                 }
             }
+        }
+        for (const auto& a : anims) {
+            if (a.name == "BOTH_DEATH1") deathRanges[0] = {a.first, a.num, a.fps};
+            else if (a.name == "BOTH_DEATH2") deathRanges[1] = {a.first, a.num, a.fps};
+            else if (a.name == "BOTH_DEATH3") deathRanges[2] = {a.first, a.num, a.fps};
         }
         auto animFramesFor = [&](const char* partName, const char* want1, const char* want2) {
             for (const auto& a : anims) {
@@ -1637,6 +1644,7 @@ int main(int argc, char* argv[]) {
         float stuckPos[3] = {0, 0, 0};
         bool dead = false;
         float deadTimer = 0.0f;
+        int deathKind = 0;
         float muzzleTimer = 0.0f;
         float detourTimer = 0.0f;
         float detourDir[2] = {0, 0};
@@ -1772,7 +1780,13 @@ int main(int argc, char* argv[]) {
             bots[hitBot].hp -= 50.0f;
             bots[hitBot].flash = 0.15f;
             printf("hit bot %d type%d (hp %.0f)\n", hitBot, bots[hitBot].type, bots[hitBot].hp);
-            if (bots[hitBot].hp <= 0) { bots[hitBot].dead = true; bots[hitBot].deadTimer = 1.0f; printf("bot %d down\n", hitBot); }
+            if (bots[hitBot].hp <= 0) {
+                bots[hitBot].dead = true;
+                bots[hitBot].deathKind = hitBot % 3;
+                const DeathRange& dr = deathRanges[bots[hitBot].deathKind];
+                bots[hitBot].deadTimer = dr.fps > 0 ? dr.num / dr.fps : 1.0f;
+                printf("bot %d down\n", hitBot);
+            }
         }
     };
 
@@ -2258,20 +2272,22 @@ int main(int argc, char* argv[]) {
                     mm.m[5] = sm;
                     mm.m[8] = sa * sm; mm.m[10] = ca * sm;
                     mm.m[12] = bot.posQ[0]; mm.m[13] = bot.posQ[2]; mm.m[14] = -bot.posQ[1];
-                    if (bot.dead) {
-                        float prog = fminf(1.0f, fmaxf(0.0f, 1.0f - bot.deadTimer));
-                        float th = -prog * 1.5707963f;
-                        BMat4 fallM = matIdentity();
-                        fallM.m[0] = cosf(th); fallM.m[1] = sinf(th);
-                        fallM.m[4] = -sinf(th); fallM.m[5] = cosf(th);
-                        mm = matMul(mm, fallM);
-                    }
                     glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, mm.m);
                     int upperFrame = 0;
                     for (size_t pi = 0; pi < md3Parts.size(); pi++) {
                         const auto& part = md3Parts[pi];
                         glBindVertexArray(part.vao);
-                        int frame = part.walkFrames[(size_t)(tNowR * part.walkFps + bi * 2) % part.walkFrames.size()];
+                        int frame;
+                        if (bot.dead) {
+                            const DeathRange& dr = deathRanges[bot.deathKind];
+                            float dur = dr.fps > 0 ? dr.num / dr.fps : 1.0f;
+                            int di = (int)((dur - bot.deadTimer) * dr.fps);
+                            if (di < 0) di = 0;
+                            if (di >= dr.num) di = dr.num - 1;
+                            frame = dr.first + di;
+                        } else {
+                            frame = part.walkFrames[(size_t)(tNowR * part.walkFps + bi * 2) % part.walkFrames.size()];
+                        }
                         if (pi == 1) upperFrame = frame;
                         glActiveTexture(GL_TEXTURE1);
                         glBindTexture(GL_TEXTURE_2D, whiteTex);
@@ -2284,7 +2300,7 @@ int main(int argc, char* argv[]) {
                         }
                     }
                     // Weapon attached via upper part's tag_weapon (frame-matched)
-                    if (weaponLoaded[bot.type] && upperFrame >= 0 &&
+                    if (!bot.dead && weaponLoaded[bot.type] && upperFrame >= 0 &&
                         upperFrame < (int)md3Parts[1].weaponTags.size()) {
                         const auto& tg = md3Parts[1].weaponTags[upperFrame];
                         auto conv = [](const float a[3], float o[3]) { o[0] = a[0]; o[1] = a[2]; o[2] = -a[1]; };
