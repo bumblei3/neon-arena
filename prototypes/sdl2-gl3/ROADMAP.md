@@ -82,7 +82,10 @@
   suite clean locally (648 PASS, 0 findings) beyond the CI sanitizer pass.
 - [x] **Phase 5a — Linux tarball**: scripts/package-linux.sh (clean
   out-of-source build + smoke gate) and CI artifact upload.
-- [ ] **Phase 5b — AppImage / Windows installer**.
+- [x] **Phase 5b-i — AppImage**: scripts/package-appimage.sh (linuxdeploy
+  core bundling SDL2/GLEW/zlib via ldd; upstream SDL plugin repo is gone)
+  plus CI artifact upload. Verified extract-and-run playtest + Xvfb smoke.
+- [ ] **Phase 5b-ii — Windows installer**.
 - [x] **OA-compat Stufe 0a**: neon-bsp-info tool reads OA pk3 archives and
   BSP38/BSP46 maps (lumps, entity classnames, shader names, world bounds).
 - [x] **OA-compat Stufe 0b**: neon-bsp-view renders BSP46 maps (surfaces,

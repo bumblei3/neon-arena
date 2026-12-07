@@ -72,11 +72,21 @@ jobs:
     - name: Package Linux tarball
       run: bash prototypes/sdl2-gl3/scripts/package-linux.sh
 
+    - name: Package AppImage
+      run: bash prototypes/sdl2-gl3/scripts/package-appimage.sh
+
     - name: Upload prototype package
       uses: actions/upload-artifact@v4
       with:
         name: neonarena-prototype-linux
         path: prototypes/sdl2-gl3/dist/*.tar.gz
+        if-no-files-found: error
+
+    - name: Upload AppImage
+      uses: actions/upload-artifact@v4
+      with:
+        name: neonarena-prototype-appimage
+        path: prototypes/sdl2-gl3/dist/*.AppImage
         if-no-files-found: error
 
     - name: Headless smoke run (Xvfb + llvmpipe)
