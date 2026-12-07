@@ -216,6 +216,7 @@ void TextRenderer::drawText(const std::string& text, float x, float y, float sca
 
     for (int i = 0; i < len; i++) {
         char c = text[i];
+        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
         if (c < 32 || c > 90) continue;
 
         float cx = x + i * spacing;

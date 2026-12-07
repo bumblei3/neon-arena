@@ -38,28 +38,28 @@ void Game::renderMenu() {
     renderer_->drawQuad(box);
 
     // Title
-    text_.drawTextCentered("NEON ARENA", 0.25f, 2.0f, Vec3(0.0f, 0.8f, 1.0f));
-    text_.drawTextCentered("WAVE SURVIVAL", 0.18f, 1.0f, Vec3(0.5f, 0.5f, 0.6f));
+    text_.drawTextCentered("NEON ARENA", 0.42f, 2.0f, Vec3(0.0f, 0.8f, 1.0f));
+    text_.drawTextCentered("WAVE SURVIVAL", 0.335f, 1.0f, Vec3(0.5f, 0.5f, 0.6f));
 
     // Menu items with selection highlight
     for (int i = 0; i < (int)menuItems.size(); i++) {
         Vec3 itemColor = (i == menuSelection) ?
             Vec3(0.0f, 1.0f, 0.8f) : Vec3(0.5f, 0.5f, 0.5f);
 
-        float yPos = 0.08f - i * 0.10f;
+        float yPos = 0.14f - i * 0.09f;
 
         // Selection arrow
         if (i == menuSelection) {
             Vertex arrow[] = {
-                Vertex(Vec3(-0.18f, yPos - 0.015f, 0), itemColor),
-                Vertex(Vec3(-0.15f, yPos, 0), itemColor),
-                Vertex(Vec3(-0.18f, yPos + 0.015f, 0), itemColor),
+                Vertex(Vec3(-0.33f, yPos - 0.015f, 0), itemColor),
+                Vertex(Vec3(-0.30f, yPos, 0), itemColor),
+                Vertex(Vec3(-0.33f, yPos + 0.015f, 0), itemColor),
             };
             renderer_->drawLineLoop(arrow, 3, itemColor);
         }
 
         // Draw text
-        text_.drawText(menuItems[i], -0.13f, yPos - 0.025f, 1.2f, itemColor);
+        text_.drawText(menuItems[i], -0.28f, yPos - 0.025f, 1.0f, itemColor);
     }
 
     // Controls
