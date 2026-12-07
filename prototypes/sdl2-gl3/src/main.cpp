@@ -6,12 +6,29 @@
 #include "game.h"
 #include "audio_manager.h"
 #include "music_generator.h"
+#include "playtest.h"
+#include <cstdlib>
 #include "perf_profiler.h"
 
 // Global music generator
 MusicGenerator* g_music = nullptr;
 
 int main(int argc, char* argv[]) {
+    // Headless balance simulation (no SDL/GL needed): --playtest [waves]
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--playtest") == 0) {
+            int waves = 50;
+            if (i + 1 < argc) {
+                int v = atoi(argv[i + 1]);
+                if (v > 0) waves = v;
+            }
+            PlaytestSimulator::SimulationResult result = PlaytestSimulator::run(waves);
+            PlaytestSimulator::printReport(result);
+            fflush(stdout);
+            return 0;
+        }
+    }
+
     // Initialize SDL
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) < 0) {
         fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());

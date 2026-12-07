@@ -82,6 +82,14 @@ jobs:
         grep -q "Wave 1:" smoke-ghost.log
         echo "ghost-mode smoke run passed (run started, wave 1 spawned)"
 
+    - name: Headless playtest simulation
+      run: |
+        cd prototypes/sdl2-gl3
+        ./neon-arena --playtest 20 > playtest.log 2>&1
+        tail -n 20 playtest.log
+        grep -q "PLAYTEST SIMULATION REPORT" playtest.log
+        grep -q "Max Wave Reached:" playtest.log
+
     - name: Run tests
       run: |
         cd prototypes/sdl2-gl3

@@ -39,7 +39,7 @@
 | Specials | specials.cpp/h | ✅ Active | Nuclear, time slow, shield, **Scanner/EMP/Nuke/Cloak** |
 | HUD | hud.cpp/h | ✅ Active | Crosshair, minimap, wave announce |
 | Menu | menu.cpp/h | ✅ Active | Basic menu system + Q: Quit to menu from pause |
-| Balancing | balancing.cpp/h | ⚠️ Standalone | Playtest sim, not live-tuned |
+| Balancing | balancing.cpp/h | ✅ Active | Balance DB; startup report + --playtest simulation |
 | Achievements | achievements.cpp/h | ✅ Active | 25 achievements, hook into kills/waves/combat |
 | MapValidator | map_validator.cpp/h | ⚠️ Standalone | CLI tool, not integrated |
 | PerfProfiler | perf_profiler.cpp/h | ✅ Active | Per-frame recording in the game loop, summary printed on exit |
@@ -47,7 +47,7 @@
 | Texture | texture.cpp/h | ✅ Active | stb_image loading |
 | Shader | shader.cpp/h | ✅ Active | GL shader compilation |
 | Text | text.cpp/h | ✅ Active | Bitmap font rendering |
-| Playtest | playtest.cpp/h | ✅ Active | Balance DB + simulation tests |
+| Playtest | playtest.cpp/h | ✅ Active | Headless balance sim via --playtest [waves] + unit tests |
 
 ---
 
