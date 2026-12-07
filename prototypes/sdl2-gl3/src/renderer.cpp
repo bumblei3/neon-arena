@@ -1,5 +1,6 @@
 // renderer.cpp - OpenGL 3.3+ Core Profile renderer with bloom
 #include "renderer.h"
+#include "perf_profiler.h"
 #include <cstdio>
 #include <cstring>
 
@@ -401,6 +402,7 @@ void Renderer::setupFullscreenQuad() {
 void Renderer::drawFullscreenQuad() {
     glBindVertexArray(fsQuadVAO);
     glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    PerfProfiler::addDrawCalls(1, 2);
     glBindVertexArray(0);
 }
 
@@ -623,6 +625,7 @@ void Renderer::drawLineLoop(const Vertex* verts, int count, const Vec3& color) {
     glBindBuffer(GL_ARRAY_BUFFER, VBOVertex);
     glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(Vertex) * count, coloredVerts.data());
     glDrawArrays(GL_LINE_LOOP, 0, count);
+    PerfProfiler::addDrawCalls(1, count >= 3 ? (uint32_t)(count - 2) : 0);
     glBindVertexArray(0);
 }
 
@@ -644,6 +647,7 @@ void Renderer::drawTriangles(const Vertex* verts, int count, const Vec3& color) 
     glBindBuffer(GL_ARRAY_BUFFER, VBOVertex);
     glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(Vertex) * count, coloredVerts.data());
     glDrawArrays(GL_TRIANGLES, 0, count);
+    PerfProfiler::addDrawCalls(1, count > 0 ? (uint32_t)(count / 3) : 0);
     glBindVertexArray(0);
 }
 
@@ -671,6 +675,7 @@ void Renderer::drawQuad(const Vertex* verts) {
     lineShader->setMat4("model", model.ptr());
 
     glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    PerfProfiler::addDrawCalls(1, 2);
 
     glBindVertexArray(0);
     glDeleteVertexArrays(1, &qVAO);
@@ -702,6 +707,7 @@ void Renderer::drawParticles(const Particle* particles, int count) {
     glBindBuffer(GL_ARRAY_BUFFER, VBOVertex);
     glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(Vertex) * maxCount, verts.data());
     glDrawArrays(GL_POINTS, 0, maxCount);
+    PerfProfiler::addDrawCalls(1, 0);
 
     glDisable(GL_PROGRAM_POINT_SIZE);
     glDisable(GL_POINT_SPRITE);
@@ -742,6 +748,7 @@ void Renderer::drawParticlesECS(const float* data, int count) {
 
     glEnable(GL_PROGRAM_POINT_SIZE);
     glDrawArraysInstanced(GL_POINTS, 0, 1, count);
+    PerfProfiler::addDrawCalls(1, 0);
 
     glBindVertexArray(0);
 }
@@ -797,6 +804,7 @@ void Renderer::drawParticlesInstanced(const Particle* particles, int count) {
 
     glEnable(GL_PROGRAM_POINT_SIZE);
     glDrawArraysInstanced(GL_POINTS, 0, 1, maxCount);
+    PerfProfiler::addDrawCalls(1, 0);
 
     glBindVertexArray(0);
 }
@@ -835,6 +843,7 @@ void Renderer::drawGround(float time) {
     glEnableVertexAttribArray(3);
     glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, u));
     glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    PerfProfiler::addDrawCalls(1, 2);
     glBindVertexArray(0);
 }
 

@@ -1,5 +1,6 @@
 // text.cpp - Bitmap font text renderer with texture atlas
 #include "text.h"
+#include "perf_profiler.h"
 #include <cmath>
 #include <cstring>
 
@@ -266,6 +267,7 @@ void TextRenderer::drawText(const std::string& text, float x, float y, float sca
     glDisable(GL_DEPTH_TEST);
 
     glDrawArrays(GL_TRIANGLES, 0, vertCount);
+    PerfProfiler::addDrawCalls(1, vertCount > 0 ? (uint32_t)(vertCount / 3) : 0);
     glBindVertexArray(0);
 }
 
