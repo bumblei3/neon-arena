@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI: Test-Matrix-Chunk 6 (32 Tests) in zwei Chunks 6/7 zu je 16 geteilt — halbiert die Laufzeit des critical-path-Chunks der Matrix.
 - CI: `test-full` läuft wöchentlich (Mo 03:00 UTC) statt täglich — `build-mod.yml` testet bereits bei jedem Push/PR in Chunks.
 - CI: build-mod-Chunks timeout-balanciert (max. Chunk-Timeoutsumme 1500s → 1140s) und reine Doku-Pushes/PRs überspringen build-mod (`paths-ignore: **/*.md`).
-- CI: Setup.exe-Smoke-Test in `build-setup-exe` und `release-assets` — Silent-Install nach `C:\\NeonArenaSmoke`, Dateicheck und Dedicated-Init der installierten Engine; ersetzt den manuellen Windows-Klicktest für den Install-Pfad.
+- CI: Setup.exe-Smoke-Test in `build-setup-exe` und `release-assets` — Silent-Install nach `C:\\NeonArenaSmoke`, Layout-Check der installierten Dateien und Start-Smoke der Engine (muss ohne Frühabsturz laufen); ersetzt den manuellen Windows-Klicktest für den Install-Pfad.
 - CI: `build-installer` packt die frischen PK3s aus dem `neonarena-mod`-Artefakt des auslösenden build-mod-Laufs (package-Job läuft jetzt bei jedem Push) statt der committeten `dist/`-PK3s vom v0.82-Stand; `dist/*.pk3` aus dem Repo entfernt und gitignored.
 - CI: `verify_catalog.py` prüft zusätzlich CI-Matrix-Abdeckung (build-mod-Chunks vs. ALL_TESTS), Registrierung aller per `+set` gesetzten Test-Hook-CVars und Reset-Coverage archivierter CVars.
 
