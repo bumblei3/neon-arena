@@ -146,18 +146,19 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .cache/openarena-tree
-          key: neon-openarena-tree-${{ runner.os }}-v2
+          key: neon-openarena-tree-${{ runner.os }}-v3
           restore-keys: neon-openarena-tree-${{ runner.os }}-
 
       - name: Install test dependencies
         run: |
           TREE="$GITHUB_WORKSPACE/.cache/openarena-tree"
-          ls -R "$TREE/usr/lib" 2>/dev/null | head -n 20 || true
+          ls "$TREE/usr/lib/ioquake3" "$TREE/usr/lib/openarena/baseoa" "$TREE/usr/share/games/openarena/baseoa" 2>/dev/null | head -n 25 || true
           if [ -x "$TREE/usr/lib/ioquake3/ioq3ded" ] && [ -f "$TREE/usr/lib/openarena/baseoa/pak0.pk3" ]; then
             echo "using cached openarena tree, skipping apt"
-            sudo mkdir -p /usr/lib/ioquake3 /usr/lib/openarena
+            sudo mkdir -p /usr/lib/ioquake3 /usr/lib/openarena /usr/share/games/openarena
             sudo cp -a "$TREE/usr/lib/ioquake3/." /usr/lib/ioquake3/
             sudo cp -a "$TREE/usr/lib/openarena/." /usr/lib/openarena/
+            sudo cp -a "$TREE/usr/share/games/openarena/." /usr/share/games/openarena/
           else
             for i in 1 2 3; do
               timeout 120 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
@@ -166,9 +167,10 @@ jobs:
               sleep $((i * 15))
             done
             command -v Xvfb >/dev/null && dpkg -s openarena >/dev/null || { echo "::error::apt install failed after retries"; exit 1; }
-            mkdir -p "$TREE/usr/lib/ioquake3" "$TREE/usr/lib/openarena"
+            mkdir -p "$TREE/usr/lib/ioquake3" "$TREE/usr/lib/openarena" "$TREE/usr/share/games/openarena"
             sudo cp -a /usr/lib/ioquake3/. "$TREE/usr/lib/ioquake3/"
             sudo cp -a /usr/lib/openarena/. "$TREE/usr/lib/openarena/"
+            sudo cp -a /usr/share/games/openarena/. "$TREE/usr/share/games/openarena/"
           fi
 
       - name: verify_catalog (pre-flight)
