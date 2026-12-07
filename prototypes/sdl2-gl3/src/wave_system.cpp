@@ -124,6 +124,7 @@ void WaveSystem::spawnBossWave(Game& game, int wave_num, int boss_count, int min
     }
     printf("BOSS WAVE %d: Boss + %d minions! (modifiers: 0x%x)\n",
            wave_num, minion_count, static_cast<int>(config.modifiers));
+    if (g_audio) g_audio->playBossWarning();
 }
 
 void WaveSystem::spawnNormalWave(Game& game, int wave_num, int bot_count) {

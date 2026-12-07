@@ -51,10 +51,12 @@ echo ""
 echo "=== Running Spatial Hash Tests ==="
 ./test_spatial_hash
 
-# --- 5. Audio Manager Logic Tests ---
+# --- 5. Audio Manager Logic Tests (real AudioManager, pure math paths) ---
 echo ""
 echo "=== Building Audio Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_audio test_audio.cpp
+SDL_CFLAGS=$(sdl2-config --cflags)
+SDL_LIBS=$(sdl2-config --libs)
+g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio test_audio.cpp ../src/audio_manager.cpp $SDL_LIBS -lSDL2_mixer
 
 echo ""
 echo "=== Running Audio Tests ==="

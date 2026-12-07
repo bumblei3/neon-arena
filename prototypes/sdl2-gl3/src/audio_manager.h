@@ -43,6 +43,13 @@ public:
     // Spatial audio - pan based on relative position (-1 to 1)
     SoundHandle playSFXAt(SoundHandle sound, float x, float y, int loops = 0);
 
+    // World-space spatial audio: pan/volScale from the sound position
+    // relative to the listener. Pure math, unit-testable without SDL.
+    // dx/dz are world units (sound minus listener); pan < 0 = left.
+    static void computeSpatial(float dx, float dz, float& pan, float& volScale);
+    SoundHandle playSFXAtWorld(SoundHandle sound, float x, float z,
+                               float listenerX, float listenerZ, int loops = 0);
+
     bool isPlaying(SoundHandle channel) const;
     const char* getLastError() const { return lastError.c_str(); }
 
@@ -63,6 +70,10 @@ public:
     void playMenuClick();
     void playUpgrade();
     void playAchievement();
+    // Positional variants (world position + listener position)
+    void playKillAt(float x, float z, float listenerX, float listenerZ);
+    void playExplosionAt(float x, float z, float listenerX, float listenerZ);
+    void playHitAt(float x, float z, float listenerX, float listenerZ);
 
 private:
     std::unordered_map<std::string, SoundHandle> sfxMap;

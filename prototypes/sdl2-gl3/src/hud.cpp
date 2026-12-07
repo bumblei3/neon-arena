@@ -390,11 +390,13 @@ void resetUpgrades(Game& game) {
 void applyUpgrade(Game& game, int selection) {
     if (game.upgradePoints <= 0) return;
 
+    bool bought = false;
     switch (selection) {
         case 0: // Railgun damage
             if (game.railgunLevel < game.maxUpgradeLevel) {
                 game.railgunLevel++;
                 game.upgradePoints--;
+                bought = true;
             }
             break;
         case 1: // Lightning range
@@ -402,6 +404,7 @@ void applyUpgrade(Game& game, int selection) {
                 game.lightningLevel++;
                 game.lightningRange += 2.0f;
                 game.upgradePoints--;
+                bought = true;
             }
             break;
         case 2: // Max health
@@ -410,6 +413,7 @@ void applyUpgrade(Game& game, int selection) {
                 game.maxHealth += 25.0f;
                 game.player.health = game.maxHealth;
                 game.upgradePoints--;
+                bought = true;
             }
             break;
         case 3: // Move speed
@@ -417,9 +421,11 @@ void applyUpgrade(Game& game, int selection) {
                 game.speedLevel++;
                 game.playerSpeed += 1.5f;
                 game.upgradePoints--;
+                bought = true;
             }
             break;
     }
+    if (bought && g_audio) g_audio->playUpgrade();
 }
 
 void handleUpgradeInput(Game& game, SDL_Event& event) {

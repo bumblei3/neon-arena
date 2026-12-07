@@ -1,39 +1,9 @@
-// Tests for AudioManager logic (volume math, no SDL dependency)
+// Tests for the REAL AudioManager (volume math + spatial pan/attenuation).
+// Linked against ../src/audio_manager.cpp — no SDL audio init needed
+// (all paths exercised here are pure field/math operations).
 #include <cstdio>
-#include <cassert>
 #include <cmath>
-
-// Mock volume logic matching AudioManager's category system
-enum class AudioCategory { Master, SFX, Music, UI };
-
-struct AudioState {
-    float volumes[4] = {1.0f, 1.0f, 1.0f, 0.7f}; // Master, SFX, Music, UI defaults
-
-    void setVolume(AudioCategory cat, float v) {
-        int idx = static_cast<int>(cat);
-        volumes[idx] = (v < 0.0f) ? 0.0f : ((v > 1.0f) ? 1.0f : v);
-    }
-
-    float getVolume(AudioCategory cat) const {
-        return volumes[static_cast<int>(cat)];
-    }
-
-    // Effective volume = Master * Category
-    float getEffectiveVolume(AudioCategory cat) const {
-        return volumes[0] * volumes[static_cast<int>(cat)];
-    }
-
-    // Spatial panning: returns left/right volume for position (-1 to 1)
-    void getPan(float x, float posX, float& left, float& right) {
-        float relX = x - posX; // negative = left, positive = right
-        float pan = (relX < -20.0f) ? -1.0f : ((relX > 20.0f) ? 1.0f : relX / 20.0f);
-        float dist = std::abs(relX);
-        float attenuation = (dist > 30.0f) ? 0.0f : (1.0f - dist / 30.0f);
-        float vol = getEffectiveVolume(AudioCategory::SFX) * attenuation;
-        left = vol * ((pan < 0) ? 1.0f : 1.0f - pan);
-        right = vol * ((pan > 0) ? 1.0f : 1.0f + pan);
-    }
-};
+#include "audio_manager.h"
 
 static int audioPassed = 0, audioFailed = 0;
 
@@ -44,97 +14,80 @@ static int audioPassed = 0, audioFailed = 0;
     else { printf("FAILED\n"); audioFailed++; } \
 } while(0)
 
+static bool near(float a, float b) { return std::abs(a - b) < 0.01f; }
+
 void testAudioLogic() {
     printf("\n[Audio Manager Logic Tests]\n");
 
-    // Volume defaults
+    // Volume defaults (real AudioManager field defaults)
     {
-        AudioState a;
-        AUDIO_TEST("default_master_full", a.getVolume(AudioCategory::Master) == 1.0f);
-        AUDIO_TEST("default_sfx_full", a.getVolume(AudioCategory::SFX) == 1.0f);
-        AUDIO_TEST("default_music_full", a.getVolume(AudioCategory::Music) == 1.0f);
-        AUDIO_TEST("default_ui_70pct", a.getVolume(AudioCategory::UI) == 0.7f);
+        AudioManager a;
+        AUDIO_TEST("default_master_full", near(a.getMasterVolume(), 1.0f));
+        AUDIO_TEST("default_sfx_full", near(a.getCategoryVolume(AudioCategory::SFX), 1.0f));
+        AUDIO_TEST("default_music_70pct", near(a.getCategoryVolume(AudioCategory::MUSIC), 0.7f));
+        AUDIO_TEST("default_ui_full", near(a.getCategoryVolume(AudioCategory::UI), 1.0f));
     }
 
     // Volume clamping
     {
-        AudioState a;
-        a.setVolume(AudioCategory::SFX, 1.5f);
-        AUDIO_TEST("clamp_high", a.getVolume(AudioCategory::SFX) == 1.0f);
-        a.setVolume(AudioCategory::SFX, -0.5f);
-        AUDIO_TEST("clamp_low", a.getVolume(AudioCategory::SFX) == 0.0f);
+        AudioManager a;
+        a.setMasterVolume(1.5f);
+        AUDIO_TEST("clamp_master_high", near(a.getMasterVolume(), 1.0f));
+        a.setMasterVolume(-0.5f);
+        AUDIO_TEST("clamp_master_low", near(a.getMasterVolume(), 0.0f));
+        a.setCategoryVolume(AudioCategory::SFX, 1.5f);
+        AUDIO_TEST("clamp_sfx_high", near(a.getCategoryVolume(AudioCategory::SFX), 1.0f));
+        a.setCategoryVolume(AudioCategory::SFX, -0.5f);
+        AUDIO_TEST("clamp_sfx_low", near(a.getCategoryVolume(AudioCategory::SFX), 0.0f));
     }
 
-    // Volume setting
+    // Category setting
     {
-        AudioState a;
-        a.setVolume(AudioCategory::Music, 0.5f);
-        AUDIO_TEST("set_music_half", a.getVolume(AudioCategory::Music) == 0.5f);
+        AudioManager a;
+        a.setCategoryVolume(AudioCategory::MUSIC, 0.5f);
+        AUDIO_TEST("set_music_half", near(a.getCategoryVolume(AudioCategory::MUSIC), 0.5f));
     }
 
-    // Effective volume chain
+    // computeSpatial: zero distance = center, full volume
     {
-        AudioState a;
-        a.setVolume(AudioCategory::Master, 0.5f);
-        a.setVolume(AudioCategory::SFX, 0.8f);
-        float eff = a.getEffectiveVolume(AudioCategory::SFX);
-        AUDIO_TEST("effective_is_product", std::abs(eff - 0.4f) < 0.001f);
+        float pan, vol;
+        AudioManager::computeSpatial(0.0f, 0.0f, pan, vol);
+        AUDIO_TEST("zero_dist_center_full_vol", near(pan, 0.0f) && near(vol, 1.0f));
     }
 
-    // Master zero = silence
+    // computeSpatial: straight ahead pans center, attenuated by distance
     {
-        AudioState a;
-        a.setVolume(AudioCategory::Master, 0.0f);
-        AUDIO_TEST("master_zero_silences_sfx", a.getEffectiveVolume(AudioCategory::SFX) == 0.0f);
+        float pan, vol;
+        AudioManager::computeSpatial(0.0f, 10.0f, pan, vol);
+        AUDIO_TEST("ahead_center_pan", near(pan, 0.0f));
+        AUDIO_TEST("ahead_attenuated", vol < 1.0f && vol > 0.5f);
     }
 
-    // Spatial panning - center
+    // computeSpatial: hard left / right
     {
-        AudioState a;
-        float left, right;
-        a.getPan(0, 0, left, right);
-        AUDIO_TEST("center_pan_equal", std::abs(left - right) < 0.001f);
+        float panL, volL, panR, volR;
+        AudioManager::computeSpatial(-10.0f, 0.0f, panL, volL);
+        AudioManager::computeSpatial(10.0f, 0.0f, panR, volR);
+        AUDIO_TEST("left_pan_negative", near(panL, -1.0f));
+        AUDIO_TEST("right_pan_positive", near(panR, 1.0f));
     }
 
-    // Spatial panning - far left
+    // computeSpatial: diagonal pans by direction x-component
     {
-        AudioState a;
-        float left, right;
-        a.getPan(-25, 0, left, right);
-        AUDIO_TEST("left_pan_left_louder", left > right);
+        float pan, vol;
+        AudioManager::computeSpatial(10.0f, 10.0f, pan, vol);
+        AUDIO_TEST("diagonal_pan_about_0707", std::abs(pan - 0.7071f) < 0.01f);
     }
 
-    // Spatial panning - far right
+    // computeSpatial: distance attenuation is monotonic and bounded
     {
-        AudioState a;
-        float left, right;
-        a.getPan(25, 0, left, right);
-        AUDIO_TEST("right_pan_right_louder", right > left);
-    }
-
-    // Distance attenuation
-    {
-        AudioState a;
-        float left1, right1, left2, right2;
-        a.getPan(5, 0, left1, right1);
-        a.getPan(50, 0, left2, right2);
-        AUDIO_TEST("closer_is_louder", left1 > left2);
-    }
-
-    // Max distance = silence
-    {
-        AudioState a;
-        float left, right;
-        a.getPan(100, 0, left, right);
-        AUDIO_TEST("far_silent", left == 0.0f && right == 0.0f);
-    }
-
-    // Closeness = full volume
-    {
-        AudioState a;
-        float left, right;
-        a.getPan(0, 0, left, right);
-        AUDIO_TEST("zero_dist_full_vol", std::abs(left - 1.0f) < 0.01f && std::abs(right - 1.0f) < 0.01f);
+        float p1, vNear, p2, vFar, p3, vHuge;
+        AudioManager::computeSpatial(5.0f, 0.0f, p1, vNear);
+        AudioManager::computeSpatial(50.0f, 0.0f, p2, vFar);
+        AudioManager::computeSpatial(1000.0f, 0.0f, p3, vHuge);
+        AUDIO_TEST("closer_is_louder", vNear > vFar);
+        AUDIO_TEST("far_still_audible_but_quiet", vFar > 0.0f && vFar < 0.4f);
+        AUDIO_TEST("huge_dist_bounded", vHuge > 0.0f && vHuge < 0.05f);
     }
 
     printf("\n[Audio Logic Results] Passed: %d, Failed: %d\n", audioPassed, audioFailed);

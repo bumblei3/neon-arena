@@ -535,6 +535,7 @@ void Game::checkWaveComplete() {
 
 void Game::checkPlayerDeath() {
     if (player.health > 0) return;
+    bool wasGameOver = gameOver;
 
     if (coopActive) {
         if (player2.health <= 0) {
@@ -561,6 +562,8 @@ void Game::checkPlayerDeath() {
             printf("Player 2 DOWN! Player 1 has 5 seconds to revive!\n");
         }
     }
+
+    if (gameOver && !wasGameOver && g_audio) g_audio->playGameOver();
 }
 
 void Game::checkRevive() {
@@ -623,6 +626,8 @@ void Game::checkCollisions() {
                     if (bot.health <= 0) {
                         bool ambush = cloakTimer > 0.0f || ghostAmbushActive;
                         registerBotKill(*this, bot, it->weapon, ambush);
+                    } else if (g_audio) {
+                        g_audio->playHitAt(bot.pos.x, bot.pos.z, player.pos.x, player.pos.z);
                     }
                     hit = true;
                     break;

@@ -81,7 +81,6 @@ void fireRailgun(Game& game) {
     Vec3 muzzlePos = game.player.pos + forward * 0.5f;
     game.projectiles.push_back(Projectile(muzzlePos, forward, true, WeaponType::RAILGUN, damage));
     if (g_audio) g_audio->playShoot();
-    if (g_audio) g_audio->playShoot();
 }
 
 void firePlasma(Game& game) {

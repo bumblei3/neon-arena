@@ -100,7 +100,7 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
     int vamp = game.modifierState.vampiricHeal + game.modifierState.synergyVampiricHeal;
     if (vamp > 0 && game.player.health < game.maxHealth)
         game.player.health = fminf(game.maxHealth, game.player.health + vamp);
-    if (g_audio) g_audio->playKill();
+    if (g_audio) g_audio->playKillAt(bot.pos.x, bot.pos.z, game.player.pos.x, game.player.pos.z);
 
     if (feedOverride) {
         addKillFeed(game, feedOverride, Vec3(1.0f, 0.35f, 0.1f));
@@ -249,7 +249,7 @@ void detonateTacNuke(Game& game) {
         game.renderer_->setHitFlash(1.0f);
         game.renderer_->setChromaticAberration(4.0f);
     }
-    if (g_audio) g_audio->playExplosion();
+    if (g_audio) g_audio->playExplosionAt(game.nukeX, game.nukeZ, game.player.pos.x, game.player.pos.z);
 
     if (GhostRules::inNukeRadius(game.player.pos.x, game.player.pos.z, game.nukeX, game.nukeZ)) {
         notifyPlayerHit(game, GhostRules::NUKE_SELF_DAMAGE);

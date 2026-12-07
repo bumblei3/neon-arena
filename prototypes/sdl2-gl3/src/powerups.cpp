@@ -70,5 +70,6 @@ void collectPowerUp(Game& game, int index) {
             game.damageBoostTimer = 10.0f;
             break;
     }
+    if (g_audio) g_audio->playPowerUp();
     game.powerUps.erase(game.powerUps.begin() + index);
 }

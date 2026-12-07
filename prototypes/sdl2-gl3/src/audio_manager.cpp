@@ -258,6 +258,46 @@ SoundHandle AudioManager::playSFXAt(SoundHandle sound, float x, float y, int loo
     return channel;
 }
 
+void AudioManager::computeSpatial(float dx, float dz, float& pan, float& volScale) {
+    float dist = std::sqrt(dx * dx + dz * dz);
+    if (dist < 1e-4f) {
+        pan = 0.0f;
+        volScale = 1.0f;
+        return;
+    }
+    // Pan from the x component of the direction (sound straight ahead
+    // pans center; to the side pans fully), volume falls off smoothly
+    // so distant bots stay audible but clearly quieter.
+    pan = std::clamp(dx / dist, -1.0f, 1.0f);
+    volScale = 1.0f / (1.0f + dist * 0.035f);
+}
+
+SoundHandle AudioManager::playSFXAtWorld(SoundHandle sound, float x, float z,
+                                         float listenerX, float listenerZ, int loops) {
+    if (!initialized || sound < 0 || sound >= (int)sfxChunks.size()) {
+        return INVALID_SOUND;
+    }
+
+    cleanupFinishedChannels();
+
+    int channel = getFreeChannel();
+    if (channel == -1) return INVALID_SOUND;
+
+    float pan, volScale;
+    computeSpatial(x - listenerX, z - listenerZ, pan, volScale);
+
+    int vol = static_cast<int>(MIX_MAX_VOLUME * masterVolume * sfxVolume * volScale);
+    Uint8 left = static_cast<Uint8>(255.0f * (0.5f - pan * 0.5f));
+    Uint8 right = static_cast<Uint8>(255.0f * (0.5f + pan * 0.5f));
+    Mix_SetPanning(channel, left, right);
+    Mix_Volume(channel, vol);
+
+    Mix_PlayChannel(channel, sfxChunks[sound], loops);
+    activeChannels.push_back(channel);
+
+    return channel;
+}
+
 bool AudioManager::isPlaying(SoundHandle channel) const {
     if (channel < 0) return false;
     return Mix_Playing(channel) != 0;
@@ -310,6 +350,15 @@ void AudioManager::playGameOver() { if (sndGameOver >= 0) playSFX(sndGameOver); 
 void AudioManager::playMenuClick() { if (sndMenuClick >= 0) playSFX(sndMenuClick); }
 void AudioManager::playUpgrade() { if (sndUpgrade >= 0) playSFX(sndUpgrade); }
 void AudioManager::playAchievement() { if (sndAchievement >= 0) playSFX(sndAchievement); }
+void AudioManager::playKillAt(float x, float z, float listenerX, float listenerZ) {
+    if (sndKill >= 0) playSFXAtWorld(sndKill, x, z, listenerX, listenerZ);
+}
+void AudioManager::playExplosionAt(float x, float z, float listenerX, float listenerZ) {
+    if (sndExplosion >= 0) playSFXAtWorld(sndExplosion, x, z, listenerX, listenerZ);
+}
+void AudioManager::playHitAt(float x, float z, float listenerX, float listenerZ) {
+    if (sndHit >= 0) playSFXAtWorld(sndHit, x, z, listenerX, listenerZ);
+}
 
 int AudioManager::getFreeChannel() {
     for (int i = 0; i < 32; i++) {

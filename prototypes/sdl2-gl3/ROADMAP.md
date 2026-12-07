@@ -69,6 +69,12 @@
 - [x] **Phase 1c — Weapon viewmodel + hit feedback**: per-weapon silhouette
   bottom-right with recoil kick (hidden in ghost ADS), crosshair hitmarker
   on damaging hits / kills.
+- [x] **Phase 1d — Audio feedback wiring**: the five generated one-shots
+  that had no caller (powerup pickup, boss-wave warning, game over,
+  upgrade purchase, menu click) are now played at their events; kill,
+  hit and nuke sounds play positionally via AudioManager::playSFXAtWorld
+  (computeSpatial pan/attenuation, unit-tested against the real manager);
+  duplicate railgun shoot sound removed.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fixed 2026-12-07: revive works, player kites and buys health
   upgrades like the real menu; sim death wall at wave ~17 — still
