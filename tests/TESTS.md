@@ -134,6 +134,8 @@ Test-Hooks via `g_neonwave_*` Cvars.
 | 120 | drone-cap | startwave 6, modifier 2 (SWARM), ghost 0, failrun | `drone cap 8: 14 -> 8`, `starting wave 6 (8 bots, skill 3)`, `[SWARM]` | keine Fatal-Warnung |
 | 121 | ghost-no-chain | ghost, loadout 0, startwave 1, autokill, fastbreak | `PERK OFFER F1=SECOND WIND F2=PIERCE F3=SKIP` | kein `PERK OFFER` mit CHAIN, keine Fatal-Warnung |
 | 122 | ghost-drain-cvar | ghost 1, g_ghost_drain_amt 10, autostart, failrun | `Ghost: kit drain=10/s regen=4/s max=100` | keine Fatal-Warnung |
+| 123 | ghost-lock-cost-saboteur | ghost 1, loadout 1, g_ghost_locktest 1, autostart, failrun | `Ghost: LOCK cost=35 cd=20000 (loadout 1)` | keine Fatal-Warnung |
+| 124 | ghost-lock-cost-infiltrator | ghost 1, loadout 0, g_ghost_locktest 1, autostart, failrun | `Ghost: LOCK cost=50 cd=20000 (loadout 0)` | keine Fatal-Warnung |
 | 82 | boss-shielder | bosstype 9 | `boss spawned: SHIELDER`, `SHIELDER deploys energy shield` | keine Fatal-Warnung |
 | 83 | boss-snipelite | bosstype 10 | `boss spawned: SNIPER ELITE`, `SNIPER ELITE rapid rail` | keine Fatal-Warnung |
 | 84 | boss-demolisher | bosstype 11 | `boss spawned: DEMOLISHER`, `DEMOLISHER fires rocket barrage` | keine Fatal-Warnung |

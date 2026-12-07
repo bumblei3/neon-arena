@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Test-Grundlage für Ghost-EMP-Kosten: `g_ghost_emptest` Cvar + EMP-Kosten-Log beim Cast; EMP-Kosten/CD je Loadout in `GH_EmpCostAndCd()` extrahiert.
 
 ### Fixed
+- Ghost: Saboteur-Lockdown-Miss-Refund erstattete volle 50 Energy statt der gezahlten 35 (Energie-Exploit per Dauercast ohne Cooldown). Refund nutzt jetzt den beim Cast gespeicherten Betrag (`gh_lockPaid` + `GH_LockCost()`-Helper); Tests 123/124.
 - Tests 109 und 114 waren No-Op-Duplikate (106 bzw. 112). 109 prüft jetzt die EMP-Baseline (Infiltrator cost=35 cd=25000), 114 den echten Saboteur-Discount (cost=25 cd=22000) — der Discount war zuvor nirgends getestet.
 
 ## [0.91] - 2026-10-13

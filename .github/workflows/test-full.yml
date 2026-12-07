@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: oa-gamecode/build/release-linux-x86_64/neonarena/vm
-          key: qvm-v4-${{ runner.os }}-${{ hashFiles('oa-gamecode/code/**/*.c', 'oa-gamecode/code/**/*.h', 'oa-gamecode/Makefile', 'Makefile.local') }}
+          key: qvm-v5-${{ runner.os }}-${{ hashFiles('oa-gamecode/code/**/*.c', 'oa-gamecode/code/**/*.h', 'oa-gamecode/Makefile', 'Makefile.local') }}
 
       - name: Build mod
         run: |
