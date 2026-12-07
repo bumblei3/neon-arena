@@ -388,6 +388,8 @@ int main(int argc, char* argv[]) {
         float travel = 0.0f, speed = 100.0f, wait = 3.0f;
         float amount = 0.0f, waitTimer = 0.0f;
         int state = 0; // 0 closed, 1 opening, 2 open, 3 closing
+        int kind = 0;  // 0 door, 1 plat, 2 bobbing
+        float lip = 0.0f, phase = 0.0f;
     };
     std::vector<Door> doors;
     struct ModelOrg { int modelIdx; float org[3]; };
@@ -449,7 +451,7 @@ int main(int argc, char* argv[]) {
                                             sscanf(block.c_str() + a1 + 1, "%f %f %f", &o3[0], &o3[1], &o3[2]);
                                     }
                                     modelOrgs.push_back({mi, {o3[0], o3[1], o3[2]}});
-                                    if (cn == "func_door") {
+                                    if (cn == "func_door" || cn == "func_plat" || cn == "func_bobbing") {
                                         auto keyF = [&](const char* key, float dflt) -> float {
                                             std::string pat = "\"" + std::string(key) + "\"";
                                             size_t k = block.find(pat);
@@ -461,9 +463,28 @@ int main(int argc, char* argv[]) {
                                         Door door;
                                         door.modelIdx = mi;
                                         for (int a = 0; a < 3; a++) door.originQ[a] = o3[a];
-                                        door.speed = keyF("speed", 100.0f);
-                                        door.wait = keyF("wait", 2.0f);
-                                        door.travel = keyF("lip", 0.0f); // finalize adds model extent after models parse
+                                        door.lip = keyF("lip", 0.0f);
+                                        if (cn == "func_plat") {
+                                            door.kind = 1;
+                                            door.speed = keyF("speed", 200.0f);
+                                            door.wait = 1.0f; // g_mover.c PlatSpawn hardcodes wait=1000ms
+                                            door.dirQ[0] = 0; door.dirQ[1] = 0; door.dirQ[2] = 1;
+                                            door.travel = keyF("height", -1.0f); // finalize: extent-lip if absent
+                                        } else if (cn == "func_bobbing") {
+                                            door.kind = 2;
+                                            door.speed = keyF("speed", 4.0f); // sine period seconds (trDuration)
+                                            door.phase = keyF("phase", 0.0f);
+                                            door.travel = keyF("height", 32.0f);
+                                            int flags = (int)keyF("spawnflags", 0.0f);
+                                            if (flags & 1) { door.dirQ[0] = 1; door.dirQ[1] = 0; door.dirQ[2] = 0; }
+                                            else if (flags & 2) { door.dirQ[0] = 0; door.dirQ[1] = 1; door.dirQ[2] = 0; }
+                                            else { door.dirQ[0] = 0; door.dirQ[1] = 0; door.dirQ[2] = 1; }
+                                        } else {
+                                            door.speed = keyF("speed", 100.0f);
+                                            door.wait = keyF("wait", 2.0f);
+                                            door.travel = door.lip; // finalize adds model extent
+                                        }
+                                        if (door.kind == 0) {
                                         float md[3] = {0, 0, 0};
                                         bool hasMd = false;
                                         {
@@ -486,6 +507,7 @@ int main(int argc, char* argv[]) {
                                                 float yr = ang * 3.14159265f / 180.0f;
                                                 door.dirQ[0] = cosf(yr); door.dirQ[1] = sinf(yr); door.dirQ[2] = 0;
                                             }
+                                        }
                                         }
                                         doors.push_back(door);
                                     }
@@ -570,10 +592,16 @@ int main(int argc, char* argv[]) {
         for (auto& door : doors) {
             if (door.modelIdx < 0 || (uint32_t)door.modelIdx >= bspModels.size()) continue;
             const BspModel& bm = bspModels[door.modelIdx];
-            float extent = fabsf(door.dirQ[0]) * (bm.maxs[0] - bm.mins[0]) +
-                             fabsf(door.dirQ[1]) * (bm.maxs[1] - bm.mins[1]) +
-                             fabsf(door.dirQ[2]) * (bm.maxs[2] - bm.mins[2]);
-            door.travel = fmaxf(0.0f, extent + door.travel); // travel currently holds lip
+            if (door.kind == 1) { // plat: travel preset from height key, else extent-lip
+                if (door.travel < 0.0f)
+                    door.travel = fmaxf(0.0f, (bm.maxs[2] - bm.mins[2]) - door.lip);
+            } else if (door.kind == 0) {
+                float extent = fabsf(door.dirQ[0]) * (bm.maxs[0] - bm.mins[0]) +
+                                 fabsf(door.dirQ[1]) * (bm.maxs[1] - bm.mins[1]) +
+                                 fabsf(door.dirQ[2]) * (bm.maxs[2] - bm.mins[2]);
+                door.travel = fmaxf(0.0f, extent + door.travel); // travel currently holds lip
+            }
+            // kind 2 (bobbing): travel already = height key
             for (int a = 0; a < 3; a++)
                 door.centerQ[a] = door.originQ[a] + (bm.mins[a] + bm.maxs[a]) * 0.5f;
         }
@@ -849,9 +877,12 @@ int main(int argc, char* argv[]) {
 
     // Camera: Q3 yaw (0=+x, 90=+y) -> GL forward (cos, 0, -sin)
     float yaw = camYaw, pitch = 0.0f;
-    if (getenv("BSPVIEW_OVERVIEW")) {
+    if (getenv("BSPVIEW_OVERVIEW") && !bspModels.empty()) {
         // Debug: hover over the world-model bounds looking down-ish
-        camPos = {(672.0f - 768.0f) / 2.0f - 48.0f, 1800.0f, -((-432.0f + 1088.0f) / 2.0f)};
+        const BspModel& bm0 = bspModels[0];
+        float cx = (bm0.mins[0] + bm0.maxs[0]) * 0.5f;
+        float cy = (bm0.mins[1] + bm0.maxs[1]) * 0.5f;
+        camPos = {cx, bm0.maxs[2] + 1400.0f, -cy};
         pitch = -1.1f;
         printf("overview camera at (%.0f %.0f %.0f)\n", camPos.x, camPos.y, camPos.z);
     }
@@ -863,6 +894,7 @@ int main(int argc, char* argv[]) {
     }
     bool flyMode = getenv("BSPVIEW_OVERVIEW") || getenv("BSPVIEW_FLY");
     bool showEntities = !getenv("BSPVIEW_NOENT");
+    int moverDbgFrames = 0;
     float feetQ[3] = {spawnOrgQ[0], spawnOrgQ[1], spawnOrgQ[2]};
     float velY = 0.0f;
     bool grounded = boxCollides(feetQ[0], feetQ[1], feetQ[2] - 2.0f);
@@ -870,6 +902,7 @@ int main(int argc, char* argv[]) {
         int best = -1;
         float bd = 1e30f;
         for (int i = 0; i < (int)doors.size(); i++) {
+            if (doors[i].kind != 0) continue;
             float dx = doors[i].centerQ[0] - spawnOrgQ[0];
             float dy = doors[i].centerQ[1] - spawnOrgQ[1];
             float dz = doors[i].centerQ[2] - spawnOrgQ[2];
@@ -975,10 +1008,15 @@ int main(int argc, char* argv[]) {
                 if (door.modelIdx < 0 || (size_t)door.modelIdx >= modelOffsetQ.size()) continue;
                 float dx = pq[0] - door.centerQ[0], dy = pq[1] - door.centerQ[1], dz = pq[2] - door.centerQ[2];
                 bool triggered = (dx * dx + dy * dy + dz * dz) < 384.0f * 384.0f;
+                if (door.kind == 2) {
+                    float tt = SDL_GetTicks() / 1000.0f;
+                    float ph = door.speed > 0.001f ? (tt / door.speed + door.phase) : 0.0f;
+                    door.amount = 0.5f - 0.5f * cosf(6.2831853f * ph);
+                } else {
                 int prev = door.state;
                 float rate = door.travel > 1.0f ? door.speed / door.travel : 1.0f;
                 switch (door.state) {
-                    case 0: if (triggered) door.state = 1; break;
+                    case 0: if (triggered || door.kind == 1) door.state = 1; break;
                     case 1:
                         door.amount += rate * dt;
                         if (door.amount >= 1.0f) { door.amount = 1.0f; door.state = 2; door.waitTimer = door.wait; }
@@ -994,13 +1032,18 @@ int main(int argc, char* argv[]) {
                 }
                 if (door.state != prev) {
                     const char* names[4] = {"closed", "opening", "open", "closing"};
-                    printf("door *%d %s (amount %.2f)\n", door.modelIdx, names[door.state], door.amount);
+                    printf("%s *%d %s (amount %.2f)\n", door.kind == 1 ? "plat" : "door",
+                           door.modelIdx, names[door.state], door.amount);
                 }
+                } // kind != bobbing
                 float off = door.amount * door.travel;
+                if (door.kind == 2 && moverDbgFrames % 60 == 0 && getenv("BSPVIEW_DEBUGMOVERS"))
+                    printf("bob *%d amount %.3f (travel %.0f)\n", door.modelIdx, door.amount, door.travel);
                 modelOffsetQ[door.modelIdx].v[0] = door.originQ[0] + door.dirQ[0] * off;
                 modelOffsetQ[door.modelIdx].v[1] = door.originQ[1] + door.dirQ[1] * off;
                 modelOffsetQ[door.modelIdx].v[2] = door.originQ[2] + door.dirQ[2] * off;
             }
+            moverDbgFrames++;
         }
 
         BMat4 proj = matPerspective(1.2f, 1280.0f / 720.0f, 1.0f, 3000.0f);
