@@ -20,3 +20,4 @@ prototypes/vulkan-archived/test_game
 /dist/*.pk3
 /dist/neonarena/
 /dist/neonarena-zip-tmp/
+prototypes/sdl2-gl3/tools/neon-tools
