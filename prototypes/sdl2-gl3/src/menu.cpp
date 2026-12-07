@@ -168,9 +168,15 @@ void Game::renderOptions() {
     };
     renderer_->drawLineLoop(sensBar, 2, sensColor);
 
-    // Bloom intensity
+    // Bloom intensity (value bar like sensitivity; LEFT/RIGHT adjusts)
     Vec3 bloomColor = (menuSelection == 1) ? selColor : normColor;
     text_.drawText("BLOOM: ", -0.2f, -0.02f, 1.0f, bloomColor);
+    float bloomPct = bloomIntensity / 2.0f;
+    Vertex bloomBar[] = {
+        Vertex(Vec3(0.1f, -0.03f, 0), bloomColor),
+        Vertex(Vec3(0.1f + bloomPct * 0.3f, -0.03f, 0), bloomColor),
+    };
+    renderer_->drawLineLoop(bloomBar, 2, bloomColor);
 
     // Back
     Vec3 backColor = (menuSelection == 2) ? selColor : normColor;

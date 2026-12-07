@@ -180,10 +180,22 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
     if (event.key.keysym.sym == SDLK_LEFT && game.menuSelection == 0) {
         game.mouseSensitivity -= MOUSE_SENSITIVITY_STEP;
         if (game.mouseSensitivity < MIN_MOUSE_SENSITIVITY) game.mouseSensitivity = MIN_MOUSE_SENSITIVITY;
+        game.saveOptions();
     }
     if (event.key.keysym.sym == SDLK_RIGHT && game.menuSelection == 0) {
         game.mouseSensitivity += MOUSE_SENSITIVITY_STEP;
         if (game.mouseSensitivity > MAX_MOUSE_SENSITIVITY) game.mouseSensitivity = MAX_MOUSE_SENSITIVITY;
+        game.saveOptions();
+    }
+    if (event.key.keysym.sym == SDLK_LEFT && game.menuSelection == 1) {
+        game.bloomIntensity -= 0.2f;
+        if (game.bloomIntensity < 0.0f) game.bloomIntensity = 0.0f;
+        game.saveOptions();
+    }
+    if (event.key.keysym.sym == SDLK_RIGHT && game.menuSelection == 1) {
+        game.bloomIntensity += 0.2f;
+        if (game.bloomIntensity > 2.0f) game.bloomIntensity = 2.0f;
+        game.saveOptions();
     }
     if (event.key.keysym.sym == SDLK_UP) {
         game.menuSelection--;

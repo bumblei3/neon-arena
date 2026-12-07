@@ -64,8 +64,8 @@
   wave-start shield, regen (ModifierState default-init fix included).
 - [x] **Phase 1a2 — Fusion effects applied** (player/bot speed & damage
   multipliers, arena shrink per wave, clear bonus points).
-- [ ] **Phase 1b — Options that work**: adjustable BLOOM row with value bar;
-  persist sensitivity/bloom across sessions.
+- [x] **Phase 1b — Options that work**: BLOOM adjustable (LEFT/RIGHT) with
+  value bar; sensitivity + bloom persisted in neon-prototype-options.cfg.
 - [ ] **Phase 1c — Weapon viewmodel + hit feedback** in first person.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
 - [ ] **Phase 3 — UX consistency**: pause/options/game-over panels, help/credits.

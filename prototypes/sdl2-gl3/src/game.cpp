@@ -26,8 +26,32 @@ Game::~Game() {
     shutdown();
 }
 
+void Game::loadOptions() {
+    FILE* f = fopen("neon-prototype-options.cfg", "r");
+    if (!f) return;
+    char key[32];
+    float value;
+    while (fscanf(f, "%31s %f", key, &value) == 2) {
+        if (strcmp(key, "sensitivity") == 0) {
+            mouseSensitivity = fmaxf(MIN_MOUSE_SENSITIVITY, fminf(MAX_MOUSE_SENSITIVITY, value));
+        } else if (strcmp(key, "bloom") == 0) {
+            bloomIntensity = fmaxf(0.0f, fminf(2.0f, value));
+        }
+    }
+    fclose(f);
+}
+
+void Game::saveOptions() {
+    FILE* f = fopen("neon-prototype-options.cfg", "w");
+    if (!f) return;
+    fprintf(f, "sensitivity %.5f\n", mouseSensitivity);
+    fprintf(f, "bloom %.2f\n", bloomIntensity);
+    fclose(f);
+}
+
 bool Game::init(SDL_Window* window) {
     window_ = window;
+    loadOptions();
 
     // Gamepad detection (Milestone 4)
     if (SDL_NumJoysticks() > 0) {
@@ -734,7 +758,7 @@ void Game::render() {
     renderer_->setProjection(proj);
     renderer_->setViewPos(eye);
     
-    renderer_->setBloomIntensity(coopActive ? 1.2f : 0.8f);
+    renderer_->setBloomIntensity(bloomIntensity * (coopActive ? 1.5f : 1.0f));
 
     renderer_->beginFrame();
     renderer_->clear(0.02f, 0.02f, 0.05f, 1.0f);

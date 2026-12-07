@@ -151,6 +151,8 @@ public:
     ~Game();
 
     bool init(SDL_Window* window);
+    void loadOptions();
+    void saveOptions();
     void shutdown();
     void run();
     void startNewRun(Loadout kit);
@@ -301,6 +303,7 @@ private:
     float playerSpeed = 10.0f;
     float playerHeight = 1.7f;
     float mouseSensitivity = 0.002f;
+    float bloomIntensity = 0.8f; // options menu; coop multiplies by 1.5
     float maxHealth = 100.0f;
     Loadout loadout = Loadout::ARENA;
     WeaponType currentWeapon = WeaponType::RAILGUN;
