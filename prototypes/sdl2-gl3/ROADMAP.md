@@ -126,6 +126,9 @@
   plus bot types (melee rusher / shooter / tank) with distinct stats
   and tracers; weapons attached per type via tag_weapon (gauntlet/
   railgun/rocketl MD3s, frame-matched to the upper body part).
+- [x] **OA-compat Stufe 1b-iv-d**: player weapon viewmodel in the
+  viewer's walk/fly view (camera-attached MD3 by picked-up weapon,
+  recoil kick on fire; hidden in overview debug mode).
   MD3 models (Stufe 2) and IOQ3 savegame/demo formats stay out of scope.
 
 ---

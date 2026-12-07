@@ -1543,6 +1543,7 @@ int main(int argc, char* argv[]) {
     std::vector<BotSim> bots;
     int waveNum = 1;
     float fireCooldown = 0.0f;
+    float viewKick = 0.0f; // viewmodel recoil (decays in bot update)
     struct Tracer { float from[3]; float to[3]; float timer; };
     std::vector<Tracer> tracers;
     int moverDbgFrames = 0;
@@ -1636,6 +1637,7 @@ int main(int argc, char* argv[]) {
     auto tryFire = [&]() {
         if (fireCooldown > 0.0f) return;
         fireCooldown = 0.8f;
+        viewKick = 1.0f;
         BVec3 fwd{cosf(yaw) * cosf(pitch), sinf(pitch), -sinf(yaw) * cosf(pitch)};
         float eyeQ[3] = {camPos.x, -camPos.z, camPos.y};
         float dirQ[3] = {fwd.x, -fwd.z, fwd.y};
@@ -1884,6 +1886,7 @@ int main(int argc, char* argv[]) {
             }
             // Bots: chase with brush collision, melee/ranged damage.
             fireCooldown = fmaxf(0.0f, fireCooldown - dt);
+            viewKick = fmaxf(0.0f, viewKick - dt * 6.0f);
             for (size_t ti = tracers.size(); ti-- > 0;) {
                 tracers[ti].timer -= dt;
                 if (tracers[ti].timer <= 0.0f) tracers.erase(tracers.begin() + (long)ti);
@@ -2242,6 +2245,43 @@ int main(int argc, char* argv[]) {
             glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, ident.m);
             glDrawArrays(GL_LINES, 0, (GLsizei)(tv.size() / 6));
             glUniform1f(uFlatMixLoc, 0.0f);
+        }
+        if (!getenv("BSPVIEW_OVERVIEW")) {
+            // Player weapon viewmodel: camera-attached MD3 (by pickup weapon)
+            int widx = 1; // railgun default
+            if (currentWeapon.find("rocket") != std::string::npos) widx = 2;
+            else if (currentWeapon.find("gauntlet") != std::string::npos) widx = 0;
+            if (weaponLoaded[widx]) {
+                BVec3 rightV = vnorm(vcross(fwd, BVec3{0, 1, 0}));
+                BVec3 upV = vcross(rightV, fwd);
+                float tNowV = SDL_GetTicks() / 1000.0f;
+                float bobUp = sinf(tNowV * 7.0f) * 0.15f;
+                float fwdDist = 38.0f - viewKick * 5.0f;
+                float rightDist = 20.0f;
+                float upDist = -15.0f + bobUp + viewKick * 1.5f;
+                BVec3 vpos{camPos.x + fwd.x * fwdDist + rightV.x * rightDist + upV.x * upDist,
+                           camPos.y + fwd.y * fwdDist + rightV.y * rightDist + upV.y * upDist,
+                           camPos.z + fwd.z * fwdDist + rightV.z * rightDist + upV.z * upDist};
+                BMat4 vm = matIdentity();
+                vm.m[0] = rightV.x; vm.m[1] = rightV.y; vm.m[2] = rightV.z;
+                vm.m[4] = upV.x; vm.m[5] = upV.y; vm.m[6] = upV.z;
+                vm.m[8] = -fwd.x; vm.m[9] = -fwd.y; vm.m[10] = -fwd.z;
+                vm.m[12] = vpos.x; vm.m[13] = vpos.y; vm.m[14] = vpos.z;
+                const Md3Part& wp = weaponParts[widx];
+                glBindVertexArray(wp.vao);
+                glUniform1f(uFlatMixLoc, 0.0f);
+                glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, vm.m);
+                glActiveTexture(GL_TEXTURE1);
+                glBindTexture(GL_TEXTURE_2D, whiteTex);
+                for (const auto& sf : wp.surfs) {
+                    glActiveTexture(GL_TEXTURE0);
+                    glBindTexture(GL_TEXTURE_2D, sf.tex ? sf.tex : whiteTex);
+                    glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
+                                             (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
+                }
+                BMat4 ident = matIdentity();
+                glUniformMatrix4fv(uModelLoc, 1, GL_FALSE, ident.m);
+            }
         }
         SDL_GL_SwapWindow(win);
     }
