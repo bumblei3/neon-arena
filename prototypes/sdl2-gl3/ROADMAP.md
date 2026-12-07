@@ -73,7 +73,9 @@
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
 - [x] **Phase 3b — Help/credits screen** in the menu (controls for both
   loadouts in the framed panel; ESC/Return/Space back).
-- [ ] **Phase 4 — Stability/perf**: persistent quad VAO, soak + ASan runs.
+- [x] **Phase 4a — Persistent quad VAO**: drawQuad/drawSceneQuad reuse
+  VAOQuad/VBOQuad (streaming upload, no per-call gen/delete).
+- [ ] **Phase 4b — Soak + ASan runs** beyond the existing CI sanitizer pass.
 - [ ] **Phase 5 — Packaging**: clean out-of-source build, Linux tarball/AppImage.
 - [x] **OA-compat Stufe 0a**: neon-bsp-info tool reads OA pk3 archives and
   BSP38/BSP46 maps (lumps, entity classnames, shader names, world bounds).

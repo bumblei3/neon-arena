@@ -650,18 +650,11 @@ void Renderer::drawTriangles(const Vertex* verts, int count, const Vec3& color) 
 }
 
 void Renderer::drawQuad(const Vertex* verts) {
-    // Use a simple overlay rendering
-    // Create temporary VAO with pos + color for HUD overlay
-    unsigned int qVAO, qVBO;
-    glGenVertexArrays(1, &qVAO);
-    glGenBuffers(1, &qVBO);
-    glBindVertexArray(qVAO);
-    glBindBuffer(GL_ARRAY_BUFFER, qVBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(Vertex) * 4, verts, GL_DYNAMIC_DRAW);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)0);
-    glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, color));
+    // Persistent quad VAO from setupVBOs (pos/normal/color/uv attribs);
+    // streaming upload only — no per-call VAO/VBO creation.
+    glBindVertexArray(VAOQuad);
+    glBindBuffer(GL_ARRAY_BUFFER, VBOQuad);
+    glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(Vertex) * 4, verts);
 
     // Use line shader with triangle fan
     lineShader->use();
@@ -676,23 +669,15 @@ void Renderer::drawQuad(const Vertex* verts) {
     PerfProfiler::addDrawCalls(1, 2);
 
     glBindVertexArray(0);
-    glDeleteVertexArrays(1, &qVAO);
-    glDeleteBuffers(1, &qVBO);
 }
 
 void Renderer::drawSceneQuad(const Vertex* verts) {
     // Like drawQuad, but in scene space (member proj/view, not ortho) —
     // for arena walls and other 3D panels. Vertex order: TRIANGLE_FAN.
-    unsigned int qVAO, qVBO;
-    glGenVertexArrays(1, &qVAO);
-    glGenBuffers(1, &qVBO);
-    glBindVertexArray(qVAO);
-    glBindBuffer(GL_ARRAY_BUFFER, qVBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(Vertex) * 4, verts, GL_DYNAMIC_DRAW);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)0);
-    glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, color));
+    // Persistent quad VAO from setupVBOs; streaming upload only.
+    glBindVertexArray(VAOQuad);
+    glBindBuffer(GL_ARRAY_BUFFER, VBOQuad);
+    glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(Vertex) * 4, verts);
 
     lineShader->use();
     Mat4 model(true);
@@ -704,8 +689,6 @@ void Renderer::drawSceneQuad(const Vertex* verts) {
     PerfProfiler::addDrawCalls(1, 2);
 
     glBindVertexArray(0);
-    glDeleteVertexArrays(1, &qVAO);
-    glDeleteBuffers(1, &qVBO);
 }
 
 void Renderer::drawParticles(const Particle* particles, int count) {
