@@ -29,7 +29,7 @@ mit Bloom, HDR und Vulkan-Unterstützung. Dieses Dokument beschreibt die Integra
 
 Jedes `v*` Tag triggert:
 - QVM-Build + PK3-Packaging
-- Test-Suite (119 Tests)
+- Test-Suite (122 Tests)
 - GitHub Release mit `neonarena.pk3` und `neonarena-qvm.pk3`
 
 ### Engine und Installer (CI-Artefakte)
@@ -166,7 +166,7 @@ Bei Unterbelichtung: `r_bloom_intensity` erhöhen oder `r_bloom_threshold` senke
 
 - Trigger: Push, Tag, PR, manuell
 - Build: QVMs + PK3s
-- Tests: 119 Tests
+- Tests: 122 Tests
 - Release: `neonarena.pk3` + `neonarena-qvm.pk3`
 
 ## Troubleshooting
