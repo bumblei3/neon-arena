@@ -71,7 +71,8 @@
   on damaging hits / kills.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
-- [ ] **Phase 3b — Help/credits screen** in the menu.
+- [x] **Phase 3b — Help/credits screen** in the menu (controls for both
+  loadouts in the framed panel; ESC/Return/Space back).
 - [ ] **Phase 4 — Stability/perf**: persistent quad VAO, soak + ASan runs.
 - [ ] **Phase 5 — Packaging**: clean out-of-source build, Linux tarball/AppImage.
 - [x] **OA-compat Stufe 0a**: neon-bsp-info tool reads OA pk3 archives and

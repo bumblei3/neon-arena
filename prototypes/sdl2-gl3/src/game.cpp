@@ -681,6 +681,12 @@ void Game::render() {
         return;
     }
 
+    if (state == GameState::HELP) {
+        renderHelp();
+        PerfProfiler::endFrame();
+        return;
+    }
+
     if (showUpgradeMenu && waveComplete) {
         renderer_->beginFrame();
         renderer_->clear(0.02f, 0.02f, 0.05f, 1.0f);

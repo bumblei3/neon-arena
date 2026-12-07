@@ -35,6 +35,7 @@
 enum class GameState {
     MENU,
     OPTIONS,
+    HELP,
     PLAYING,
     PAUSED,
     GAME_OVER,
@@ -258,6 +259,7 @@ private:
     void renderMenu();
     void renderViewModel();
     void renderOptions();
+    void renderHelp();
     void renderPauseMenu();
     void renderGameOver();
     void handleMenuInput(SDL_Event& event);

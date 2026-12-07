@@ -53,21 +53,21 @@ void Game::renderMenu() {
 
     // Menu items with a highlight bar behind the selection
     for (int i = 0; i < (int)menuItems.size(); i++) {
-        float yPos = 0.105f - i * 0.105f; // text baseline
+        float yPos = 0.115f - i * 0.088f; // text baseline (fits 6 items)
         Vec3 itemColor = (i == menuSelection) ?
             Vec3(0.0f, 1.0f, 0.8f) : Vec3(0.55f, 0.58f, 0.62f);
 
         if (i == menuSelection) {
-            quad(-0.405f, yPos - 0.012f, 0.405f, yPos + 0.072f, Vec3(0.0f, 0.22f, 0.20f));
+            quad(-0.405f, yPos - 0.012f, 0.405f, yPos + 0.068f, Vec3(0.0f, 0.22f, 0.20f));
         }
         text_.drawText(menuItems[i], -0.34f, yPos, 1.0f, itemColor);
     }
 
     // Controls: short lines that fit the panel (max ~28 chars at scale 0.5)
     const Vec3 ctrlColor(0.55f, 0.6f, 0.72f);
-    text_.drawTextCentered("ARENA: RAIL / LG / PLASMA", -0.355f, 0.5f, ctrlColor);
-    text_.drawTextCentered("GHOST: SNIPER + CLOAK", -0.415f, 0.5f, ctrlColor);
-    text_.drawTextCentered("WASD+MOUSE AIM / LMB FIRE", -0.475f, 0.5f, ctrlColor);
+    text_.drawTextCentered("ARENA: RAIL / LG / PLASMA", -0.385f, 0.5f, ctrlColor);
+    text_.drawTextCentered("GHOST: SNIPER + CLOAK", -0.445f, 0.5f, ctrlColor);
+    text_.drawTextCentered("WASD+MOUSE AIM / LMB FIRE", -0.505f, 0.5f, ctrlColor);
 
     SDL_GL_SwapWindow(window_);
 }
@@ -254,6 +254,62 @@ void Game::renderGameOver() {
     text_.drawTextCentered("WAVES: " + std::to_string(wave - 1), -0.10f, 0.9f, Vec3(0.5f, 0.5f, 0.5f));
     text_.drawTextCentered("KILLS: " + std::to_string(kills), -0.19f, 0.9f, Vec3(0.5f, 0.5f, 0.5f));
     text_.drawTextCentered("SPACE: RETRY   ESC: MENU", -0.30f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
+
+    SDL_GL_SwapWindow(window_);
+}
+
+void Game::renderHelp() {
+    renderer_->beginFrame();
+    renderer_->clear(0.02f, 0.02f, 0.05f, 1.0f);
+
+    // Animated background: same orbit as the main menu
+    float ang = gameTime * 0.12f;
+    Vec3 eye(cosf(ang) * 20.0f, 5.0f, sinf(ang) * 20.0f);
+    Vec3 center(0, 1.0f, 0);
+    Vec3 up(0, 1, 0);
+    Mat4 view = Mat4::lookAt(eye, center, up);
+    float aspect = (float)renderer_->getWidth() / renderer_->getHeight();
+    Mat4 proj = Mat4::perspective(1.1f, aspect, 0.1f, 200.0f);
+    renderer_->setView(view);
+    renderer_->setProjection(proj);
+    renderer_->setViewPos(eye);
+
+    renderArena();
+
+    renderer_->endFrame();
+    renderer_->beginOverlay();
+
+    // Framed panel (same geometry/style as the main menu)
+    auto quad = [&](float x0, float y0, float x1, float y1, Vec3 c) {
+        Vertex box[] = {
+            Vertex(Vec3(x0, y0, 0), c), Vertex(Vec3(x1, y0, 0), c),
+            Vertex(Vec3(x1, y1, 0), c), Vertex(Vec3(x0, y1, 0), c),
+        };
+        renderer_->drawQuad(box);
+    };
+    quad(-0.455f, -0.535f, 0.455f, 0.535f, Vec3(0.0f, 0.45f, 0.5f));
+    quad(-0.44f, -0.52f, 0.44f, 0.52f, Vec3(0.01f, 0.02f, 0.06f));
+
+    text_.drawTextCentered("HELP", 0.33f, 1.35f, Vec3(0.0f, 0.8f, 1.0f));
+    Vertex divider[] = {
+        Vertex(Vec3(-0.36f, 0.26f, 0), Vec3(0.0f, 0.5f, 0.55f)),
+        Vertex(Vec3(0.36f, 0.26f, 0), Vec3(0.0f, 0.5f, 0.55f)),
+    };
+    renderer_->drawLineLoop(divider, 2, Vec3(0.0f, 0.5f, 0.55f));
+
+    Vec3 headA(0.0f, 0.9f, 1.0f), headG(0.0f, 1.0f, 0.8f), bodyC(0.65f, 0.7f, 0.8f);
+    text_.drawTextCentered("ARENA", 0.175f, 0.7f, headA);
+    text_.drawTextCentered("WASD MOVE - MOUSE AIM", 0.105f, 0.55f, bodyC);
+    text_.drawTextCentered("LMB FIRE - 1/2/3 WEAPONS", 0.04f, 0.55f, bodyC);
+    text_.drawTextCentered("SPACE NEXT WAVE - F10 EDITOR", -0.025f, 0.55f, bodyC);
+
+    text_.drawTextCentered("GHOST", -0.115f, 0.7f, headG);
+    text_.drawTextCentered("G SCAN - H EMP - N NUKE", -0.18f, 0.55f, bodyC);
+    text_.drawTextCentered("J CLOAK - RMB ADS SCOPE", -0.245f, 0.55f, bodyC);
+    text_.drawTextCentered("F9 RECORD - F8 REPLAY", -0.31f, 0.55f, bodyC);
+
+    text_.drawTextCentered("NEONARENA PROTOTYPE - SDL2/GL3", -0.40f, 0.55f, Vec3(0.45f, 0.5f, 0.6f));
+    text_.drawTextCentered("ESC: BACK", -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     SDL_GL_SwapWindow(window_);
 }

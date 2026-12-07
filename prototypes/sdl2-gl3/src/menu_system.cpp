@@ -12,11 +12,13 @@ void MenuSystem::updateItems(Game& game) {
         game.menuItems.push_back("New Arena");
         game.menuItems.push_back("New Ghost");
         game.menuItems.push_back("Sensitivity");
+        game.menuItems.push_back("Help");
         game.menuItems.push_back("Quit");
     } else {
         game.menuItems.push_back("Start Arena");
         game.menuItems.push_back("Start Ghost");
         game.menuItems.push_back("Sensitivity");
+        game.menuItems.push_back("Help");
         game.menuItems.push_back("Quit");
     }
 }
@@ -34,7 +36,8 @@ void MenuSystem::handleInput(Game& game, SDL_Event& event) {
         int arenaIdx = hasSave ? 1 : 0;
         int ghostIdx = hasSave ? 2 : 1;
         int optionsIdx = hasSave ? 3 : 2;
-        int quitIdx = hasSave ? 4 : 3;
+        int helpIdx = hasSave ? 4 : 3;
+        int quitIdx = hasSave ? 5 : 4;
 
         if (game.menuSelection == continueIdx && continueIdx >= 0) {
             if (SavegameManager::load(game)) {
@@ -52,6 +55,8 @@ void MenuSystem::handleInput(Game& game, SDL_Event& event) {
             game.startNewRun(Loadout::GHOST);
         } else if (game.menuSelection == optionsIdx) {
             game.state = GameState::OPTIONS;
+        } else if (game.menuSelection == helpIdx) {
+            game.state = GameState::HELP;
         } else if (game.menuSelection == quitIdx) {
             game.running = false;
         }

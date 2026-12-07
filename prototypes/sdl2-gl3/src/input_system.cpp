@@ -79,6 +79,12 @@ void InputSystem::handleKeyDown(Game& game, SDL_Event& event) {
         handlePlayingKeyDown(game, event);
     } else if (game.state == GameState::OPTIONS) {
         handleOptionsKeyDown(game, event);
+    } else if (game.state == GameState::HELP) {
+        if (event.key.keysym.sym == SDLK_ESCAPE || event.key.keysym.sym == SDLK_RETURN ||
+            event.key.keysym.sym == SDLK_SPACE) {
+            game.state = GameState::MENU;
+            game.updateMenuItems();
+        }
     } else if (game.state == GameState::GAME_OVER) {
         if (event.key.keysym.sym == SDLK_SPACE) {
             game.startNewRun(game.loadout);
