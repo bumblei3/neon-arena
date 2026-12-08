@@ -12,7 +12,13 @@ APPDIR="$DIST_DIR/appdir"
 TOOLS_DIR="${LINUXDEPLOY_CACHE:-$HOME/.cache/neon-linuxdeploy}"
 
 echo "Building NeonArena prototype v${VERSION} (AppImage)"
-cmake -S "$SRC_DIR" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release > /dev/null
+CMAKE_ARGS=(-DCMAKE_BUILD_TYPE=Release)
+if [ -n "${NEON_VCPKG_ROOT:-}" ]; then
+  CMAKE_ARGS+=(-DCMAKE_TOOLCHAIN_FILE="$NEON_VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+               -DVCPKG_MANIFEST_DIR="$SRC_DIR"
+               -DVCPKG_INSTALLED_DIR="$SRC_DIR/build/vcpkg_installed")
+fi
+cmake -S "$SRC_DIR" -B "$BUILD_DIR" "${CMAKE_ARGS[@]}" > /dev/null
 cmake --build "$BUILD_DIR" -j"$(nproc)" > /dev/null
 "$BUILD_DIR/neon-arena" --playtest 5 > /dev/null || { echo "playtest smoke failed"; exit 1; }
 

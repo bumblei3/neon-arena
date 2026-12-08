@@ -43,11 +43,24 @@ bool MusicGenerator::init(int sr) {
     drums.triggers = {true, false, true, false, true, false, true, false};
 
     playing = true;
+
+    // Open the output stream (skipped when SDL audio was never
+    // initialized, e.g. in unit tests — renderSamples still works).
+    if (SDL_WasInit(SDL_INIT_AUDIO)) {
+        SDL_AudioSpec spec{SDL_AUDIO_S16, 2, sampleRate};
+        stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec,
+                                            &MusicGenerator::streamCallback, this);
+        if (stream_) SDL_ResumeAudioStreamDevice(stream_);
+    }
     return true;
 }
 
 void MusicGenerator::shutdown() {
     playing = false;
+    if (stream_) {
+        SDL_DestroyAudioStream(stream_);
+        stream_ = nullptr;
+    }
 }
 
 void MusicGenerator::playScene(MusicScene scene) {
@@ -98,17 +111,28 @@ void MusicGenerator::crossfadeTo(MusicScene scene) {
     beatIncrement = bpm / 60.0f / sampleRate;
 }
 
-void MusicGenerator::mixCallback(void*, Uint8* stream, int len) {
-    MusicGenerator* gen = instance_;
-    if (!gen || !gen->playing) {
-        std::memset(stream, 0, len);
-        return;
+void MusicGenerator::renderSamples(int16_t* buffer, int stereoFrames) {
+    if (!buffer || stereoFrames <= 0) return;
+    if (playing) {
+        synthesize(buffer, stereoFrames * 2); // stereo interleaved
+    } else {
+        std::memset(buffer, 0, stereoFrames * 2 * sizeof(int16_t));
     }
-    // Stereo, 16-bit signed
-    int numSamples = len / 4; // 4 bytes per stereo sample (2 channels * 2 bytes)
-    int16_t* buf = reinterpret_cast<int16_t*>(stream);
-    gen->synthesize(buf, numSamples * 2); // stereo interleaved
-    AudioPolish::processReverb(buf, numSamples);
+    AudioPolish::processReverb(buffer, stereoFrames);
+}
+
+void MusicGenerator::streamCallback(void* userdata, SDL_AudioStream* stream,
+                                    int additional_amount, int total_amount) {
+    (void)total_amount;
+    auto* gen = static_cast<MusicGenerator*>(userdata);
+    if (!gen || additional_amount <= 0) return;
+
+    const int frames = additional_amount / (int)sizeof(int16_t) / 2;
+    if (frames <= 0) return;
+    thread_local std::vector<int16_t> buf;
+    buf.assign(frames * 2, 0);
+    gen->renderSamples(buf.data(), frames);
+    SDL_PutAudioStreamData(stream, buf.data(), additional_amount);
 }
 
 void MusicGenerator::synthesize(int16_t* buffer, int length) {

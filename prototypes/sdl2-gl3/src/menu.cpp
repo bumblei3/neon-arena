@@ -360,7 +360,7 @@ void Game::renderHelp() {
     menuText_.drawTextCentered("J CLOAK - RMB ADS SCOPE", -0.245f, 0.55f, bodyC);
     menuText_.drawTextCentered("F9 RECORD - F8 REPLAY", -0.31f, 0.55f, bodyC);
 
-    menuText_.drawTextCentered("NEONARENA PROTOTYPE - SDL2/GL3", -0.40f, 0.55f, Vec3(0.45f, 0.5f, 0.6f));
+    menuText_.drawTextCentered("NEONARENA PROTOTYPE - SDL3/GL3", -0.40f, 0.55f, Vec3(0.45f, 0.5f, 0.6f));
     menuText_.drawTextCentered("ESC: BACK", -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     SDL_GL_SwapWindow(window_);

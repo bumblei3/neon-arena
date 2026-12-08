@@ -429,16 +429,16 @@ void applyUpgrade(Game& game, int selection) {
 }
 
 void handleUpgradeInput(Game& game, SDL_Event& event) {
-    if (event.key.keysym.sym == SDLK_UP) {
+    if (event.key.key == SDLK_UP) {
         game.upgradeSelection--;
         if (game.upgradeSelection < 0) game.upgradeSelection = 3;
     }
-    if (event.key.keysym.sym == SDLK_DOWN) {
+    if (event.key.key == SDLK_DOWN) {
         game.upgradeSelection++;
         if (game.upgradeSelection > 3) game.upgradeSelection = 0;
     }
-    if (event.key.keysym.sym == SDLK_RETURN || event.key.keysym.sym == SDLK_SPACE) {
-        if (event.key.keysym.sym == SDLK_RETURN) {
+    if (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE) {
+        if (event.key.key == SDLK_RETURN) {
             applyUpgrade(game, game.upgradeSelection);
         } else {
             game.showUpgradeMenu = false;

@@ -1,6 +1,6 @@
 // input_system.h - Input handling (extracted from game.cpp)
 #pragma once
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 class Game;
 

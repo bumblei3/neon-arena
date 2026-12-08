@@ -7,7 +7,7 @@
 #include "menu_font_metrics.h"
 #include "perf_profiler.h"
 #include "shader.h"
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include <GL/glew.h>
 #include <cstdio>
 #include <cstring>

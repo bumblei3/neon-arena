@@ -1,6 +1,6 @@
 // coop.h - Coop mode: shared screen, gamepad support, revive system
 #pragma once
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include "game_math.h"
 
 class Game; // forward declaration
@@ -51,5 +51,5 @@ private:
     static GamepadState gamepad;
     static ReviveState revive;
     static bool coopActive;
-    static SDL_GameController* controller;
+    static SDL_Gamepad* controller;
 };

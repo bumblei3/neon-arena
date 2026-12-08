@@ -1,5 +1,5 @@
-// main.cpp - SDL2 + OpenGL 3.3+ Core Profile Prototype
-#include <SDL.h>
+// main.cpp - SDL3 + OpenGL 3.3+ Core Profile Prototype
+#include <SDL3/SDL.h>
 #include <GL/glew.h>
 #include <cstdio>
 #include <cstring>
@@ -31,7 +31,7 @@ int main(int argc, char* argv[]) {
     }
 
     // Initialize SDL
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) < 0) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
         fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
@@ -48,11 +48,9 @@ int main(int argc, char* argv[]) {
     // Create window
     SDL_Window* window = SDL_CreateWindow(
         "NEON ARENA - OpenGL 3.3 Core Profile",
-        SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED,
         1280,
         720,
-        SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE
+        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
     );
 
     if (!window) {
@@ -64,11 +62,9 @@ int main(int argc, char* argv[]) {
         SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0);
         window = SDL_CreateWindow(
             "NEON ARENA - OpenGL 3.3 Core Profile",
-            SDL_WINDOWPOS_CENTERED,
-            SDL_WINDOWPOS_CENTERED,
             1280,
             720,
-            SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE
+            SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
         );
     }
 
@@ -77,6 +73,9 @@ int main(int argc, char* argv[]) {
         SDL_Quit();
         return 1;
     }
+
+    // SDL3 CreateWindow has no position args; center explicitly.
+    SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 
     // Create OpenGL context
     SDL_GLContext ctx = SDL_GL_CreateContext(window);
@@ -94,7 +93,7 @@ int main(int argc, char* argv[]) {
     glewExperimental = GL_TRUE;
     if (glewInit() != GLEW_OK) {
         fprintf(stderr, "glewInit failed\n");
-        SDL_GL_DeleteContext(ctx);
+        SDL_GL_DestroyContext(ctx);
         SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
@@ -115,7 +114,7 @@ int main(int argc, char* argv[]) {
     AudioManager audio;
     if (!audio.init()) {
         fprintf(stderr, "Audio system init failed\n");
-        SDL_GL_DeleteContext(ctx);
+        SDL_GL_DestroyContext(ctx);
         SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
@@ -125,16 +124,16 @@ int main(int argc, char* argv[]) {
     MusicGenerator music;
     if (!music.init()) {
         fprintf(stderr, "Music generator init failed\n");
-        SDL_GL_DeleteContext(ctx);
+        SDL_GL_DestroyContext(ctx);
         SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
     }
     g_music = &music;
 
-    // Hook music generator into SDL2's audio system
+    // MusicGenerator opens its own SDL audio stream in init(); no
+    // mixer hook needed any more.
     AudioPolish::init();
-    Mix_HookMusic(MusicGenerator::mixCallback, nullptr);
     // Music/SFX volumes come from the persisted options, applied by
     // Game::init -> loadOptions -> applyAudioOptions (defaults: music
     // 0.5, sfx 1.0, matching the former hardcoded music level).
@@ -146,7 +145,7 @@ int main(int argc, char* argv[]) {
     Game game;
     if (!game.init(window)) {
         fprintf(stderr, "Failed to initialize game\n");
-        SDL_GL_DeleteContext(ctx);
+        SDL_GL_DestroyContext(ctx);
         SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
@@ -183,11 +182,10 @@ int main(int argc, char* argv[]) {
     fflush(stdout);
 
     // Cleanup
-    music.stop();
-    Mix_HookMusic(nullptr, nullptr);
+    music.shutdown();
     AudioPolish::shutdown();
     game.shutdown();
-    SDL_GL_DeleteContext(ctx);
+    SDL_GL_DestroyContext(ctx);
     SDL_DestroyWindow(window);
     SDL_Quit();
 

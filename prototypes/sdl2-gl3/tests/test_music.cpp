@@ -25,8 +25,7 @@ static double renderEnergy(float intensity) {
 
     std::vector<int16_t> buffer(44100 * 2, 0);
     std::srand(12345);
-    MusicGenerator::mixCallback(nullptr, reinterpret_cast<Uint8*>(buffer.data()),
-                                static_cast<int>(buffer.size() * sizeof(int16_t)));
+    gen.renderSamples(buffer.data(), 44100);
 
     double energy = 0.0;
     for (int16_t sample : buffer) {

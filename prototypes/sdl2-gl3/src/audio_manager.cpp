@@ -1,10 +1,11 @@
 // audio_manager.cpp - Audio manager with procedural sound generation
+// Backend: SDL3_mixer 2.x (MIX_Mixer/MIX_Track API).
 #include "audio_manager.h"
 #include <cmath>
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include <unordered_set>
+#include <vector>
 
 AudioManager* g_audio = nullptr;
 
@@ -20,13 +21,26 @@ AudioManager::~AudioManager() {
 bool AudioManager::init() {
     if (initialized) return true;
 
-    if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048) < 0) {
-        lastError = std::string("Mix_OpenAudio failed: ") + Mix_GetError();
+    if (!MIX_Init()) {
+        lastError = std::string("MIX_Init failed: ") + SDL_GetError();
         fprintf(stderr, "%s\n", lastError.c_str());
         return false;
     }
 
-    Mix_AllocateChannels(32);
+    SDL_AudioSpec spec{SDL_AUDIO_S16, 2, 44100};
+    mixer_ = MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+    if (!mixer_) {
+        lastError = std::string("MIX_CreateMixerDevice failed: ") + SDL_GetError();
+        fprintf(stderr, "%s\n", lastError.c_str());
+        MIX_Quit();
+        return false;
+    }
+
+    // Fixed track pool (the old 32 mixer channels).
+    for (int i = 0; i < 32; i++) {
+        tracks_.push_back(MIX_CreateTrack(mixer_));
+    }
+
     generateAllSounds();
     initialized = true;
     return true;
@@ -38,49 +52,44 @@ void AudioManager::shutdown() {
     stopMusic();
     stopAllSFX();
 
-    std::unordered_set<Mix_Chunk*> generated(generatedChunks.begin(), generatedChunks.end());
+    for (auto& track : tracks_) {
+        if (track) MIX_DestroyTrack(track);
+    }
+    tracks_.clear();
 
-    // File-loaded chunks (Mix_LoadWAV) — Mix_FreeChunk is the matching free.
-    for (Mix_Chunk* chunk : sfxChunks) {
-        if (!chunk || generated.count(chunk)) continue;
-        Mix_FreeChunk(chunk);
+    if (musicTrack_) {
+        MIX_DestroyTrack(musicTrack_);
+        musicTrack_ = nullptr;
+    }
+
+    for (auto& audio : sfxChunks) {
+        if (audio) MIX_DestroyAudio(audio);
     }
     sfxChunks.clear();
     sfxMap.clear();
 
-    // Generated Mix_Chunks were allocated with new/new[] — Mix_FreeChunk
-    // would SDL_free() those and then we delete[] the same sample buffer.
-    for (Mix_Chunk* chunk : generatedChunks) {
-        if (!chunk) continue;
-        chunk->allocated = 0;
-        chunk->abuf = nullptr;
-        delete chunk;
-    }
-    generatedChunks.clear();
-
-    for (short* buf : generatedBuffers) {
-        delete[] buf;
-    }
-    generatedBuffers.clear();
-
     for (auto& music : musicTracks) {
-        if (music) Mix_FreeMusic(music);
+        if (music) MIX_DestroyAudio(music);
     }
     musicTracks.clear();
 
     activeChannels.clear();
 
-    Mix_CloseAudio();
+    if (mixer_) {
+        MIX_DestroyMixer(mixer_);
+        mixer_ = nullptr;
+    }
+    MIX_Quit();
     initialized = false;
 }
 
 // Procedural sound generation - generate unique game sounds
-Mix_Chunk* AudioManager::generateSound(int type, float duration, float freqStart, float freqEnd, float amplitude) {
-    int sampleRate = 44100;
-    int numSamples = sampleRate * duration;
-    short* samples = new short[numSamples];
-    // Track for cleanup
-    generatedBuffers.push_back(samples);
+MIX_Audio* AudioManager::generateSound(int type, float duration, float freqStart, float freqEnd, float amplitude) {
+    if (!mixer_) return nullptr;
+
+    const int sampleRate = 44100;
+    int numSamples = (int)(sampleRate * duration);
+    std::vector<short> samples(numSamples);
 
     for (int i = 0; i < numSamples; i++) {
         float t = (float)i / sampleRate;
@@ -109,14 +118,8 @@ Mix_Chunk* AudioManager::generateSound(int type, float duration, float freqStart
         samples[i] = (short)(sample * amp * 32767 * 0.5f);
     }
 
-    Mix_Chunk* chunk = new Mix_Chunk();
-    // Track for cleanup
-    generatedChunks.push_back(chunk);
-    chunk->allocated = 1;
-    chunk->abuf = (Uint8*)samples;
-    chunk->alen = numSamples * sizeof(short);
-    chunk->volume = 64;
-    return chunk;
+    SDL_AudioSpec spec{SDL_AUDIO_S16, 1, sampleRate};
+    return MIX_LoadRawAudio(mixer_, samples.data(), samples.size() * sizeof(short), &spec);
 }
 
 SoundHandle AudioManager::loadSFX(const std::string& path, const std::string& name) {
@@ -125,15 +128,15 @@ SoundHandle AudioManager::loadSFX(const std::string& path, const std::string& na
     auto it = sfxMap.find(name);
     if (it != sfxMap.end()) return it->second;
 
-    Mix_Chunk* chunk = Mix_LoadWAV(path.c_str());
-    if (!chunk) {
-        lastError = std::string("Failed to load SFX '") + path + "': " + Mix_GetError();
+    MIX_Audio* audio = MIX_LoadAudio(mixer_, path.c_str(), true);
+    if (!audio) {
+        lastError = std::string("Failed to load SFX '") + path + "': " + SDL_GetError();
         fprintf(stderr, "%s\n", lastError.c_str());
         return INVALID_SOUND;
     }
 
     SoundHandle handle = static_cast<SoundHandle>(sfxChunks.size());
-    sfxChunks.push_back(chunk);
+    sfxChunks.push_back(audio);
     sfxMap[name] = handle;
     return handle;
 }
@@ -141,9 +144,9 @@ SoundHandle AudioManager::loadSFX(const std::string& path, const std::string& na
 SoundHandle AudioManager::loadMusic(const std::string& path) {
     if (!initialized) return INVALID_SOUND;
 
-    Mix_Music* music = Mix_LoadMUS(path.c_str());
+    MIX_Audio* music = MIX_LoadAudio(mixer_, path.c_str(), false);
     if (!music) {
-        lastError = std::string("Failed to load music '") + path + "': " + Mix_GetError();
+        lastError = std::string("Failed to load music '") + path + "': " + SDL_GetError();
         fprintf(stderr, "%s\n", lastError.c_str());
         return INVALID_SOUND;
     }
@@ -153,23 +156,35 @@ SoundHandle AudioManager::loadMusic(const std::string& path) {
     return handle;
 }
 
-SoundHandle AudioManager::playSFX(SoundHandle sound, int loops) {
-    if (!initialized || sound < 0 || sound >= (int)sfxChunks.size()) {
-        return INVALID_SOUND;
-    }
-
+SoundHandle AudioManager::playOnFreeTrack(SoundHandle sound, int loops, float gain, float pan) {
     cleanupFinishedChannels();
 
     int channel = getFreeChannel();
     if (channel == -1) return INVALID_SOUND;
 
-    int vol = static_cast<int>(MIX_MAX_VOLUME * masterVolume * sfxVolume);
-    Mix_Volume(channel, vol);
+    MIX_Track* track = tracks_[channel];
+    MIX_StereoGains gains{
+        pan < 0.0f ? 1.0f : 1.0f - pan,
+        pan > 0.0f ? 1.0f : 1.0f + pan,
+    };
+    MIX_SetTrackAudio(track, sfxChunks[sound]);
+    MIX_SetTrackGain(track, std::clamp(gain, 0.0f, 1.0f));
+    MIX_SetTrackStereo(track, &gains);
+    MIX_SetTrackLoops(track, loops);
+    if (!MIX_PlayTrack(track, 0)) {
+        lastError = std::string("MIX_PlayTrack failed: ") + SDL_GetError();
+        return INVALID_SOUND;
+    }
 
-    Mix_PlayChannel(channel, sfxChunks[sound], loops);
     activeChannels.push_back(channel);
-
     return channel;
+}
+
+SoundHandle AudioManager::playSFX(SoundHandle sound, int loops) {
+    if (!initialized || sound < 0 || sound >= (int)sfxChunks.size()) {
+        return INVALID_SOUND;
+    }
+    return playOnFreeTrack(sound, loops, masterVolume * sfxVolume, 0.0f);
 }
 
 SoundHandle AudioManager::playSFX(const std::string& name, int loops) {
@@ -184,26 +199,31 @@ SoundHandle AudioManager::playSFX(const std::string& name, int loops) {
 void AudioManager::playMusic(SoundHandle music, int loops) {
     if (!initialized || music < 0 || music >= (int)musicTracks.size()) return;
 
-    int vol = static_cast<int>(MIX_MAX_VOLUME * masterVolume * musicVolume);
-    Mix_VolumeMusic(vol);
+    if (!musicTrack_) musicTrack_ = MIX_CreateTrack(mixer_);
+    if (!musicTrack_) return;
 
-    Mix_PlayMusic(musicTracks[music], loops);
+    MIX_SetTrackAudio(musicTrack_, musicTracks[music]);
+    MIX_SetTrackGain(musicTrack_, masterVolume * musicVolume);
+    MIX_SetTrackLoops(musicTrack_, loops);
+    MIX_PlayTrack(musicTrack_, 0);
 }
 
 void AudioManager::stopMusic() {
-    Mix_HaltMusic();
+    if (musicTrack_) MIX_StopTrack(musicTrack_, 0);
 }
 
 void AudioManager::stopChannel(SoundHandle channel) {
-    if (channel < 0) return;
-    Mix_HaltChannel(channel);
+    if (channel < 0 || channel >= (int)tracks_.size() || !tracks_[channel]) return;
+    MIX_StopTrack(tracks_[channel], 0);
     auto it = std::find(activeChannels.begin(), activeChannels.end(), channel);
     if (it != activeChannels.end()) activeChannels.erase(it);
 }
 
 void AudioManager::stopAllSFX() {
     for (int channel : activeChannels) {
-        Mix_HaltChannel(channel);
+        if (channel >= 0 && channel < (int)tracks_.size() && tracks_[channel]) {
+            MIX_StopTrack(tracks_[channel], 0);
+        }
     }
     activeChannels.clear();
 }
@@ -235,27 +255,10 @@ SoundHandle AudioManager::playSFXAt(SoundHandle sound, float x, float y, int loo
         return INVALID_SOUND;
     }
 
-    cleanupFinishedChannels();
-
-    int channel = getFreeChannel();
-    if (channel == -1) return INVALID_SOUND;
-
-    int vol = static_cast<int>(MIX_MAX_VOLUME * masterVolume * sfxVolume);
-    Mix_Volume(channel, vol);
-
-    // Spatial audio: pan based on x position (-1 to 1)
-    Uint8 left = static_cast<Uint8>(255.0f * (0.5f - x * 0.5f));
-    Uint8 right = static_cast<Uint8>(255.0f * (0.5f + x * 0.5f));
-    Mix_SetPanning(channel, left, right);
-
     // Vertical position affects volume
     float vertAttn = 1.0f - std::max(0.0f, y) * 0.3f;
-    Mix_Volume(channel, static_cast<int>(vol * vertAttn));
-
-    Mix_PlayChannel(channel, sfxChunks[sound], loops);
-    activeChannels.push_back(channel);
-
-    return channel;
+    float gain = masterVolume * sfxVolume * std::clamp(vertAttn, 0.0f, 1.0f);
+    return playOnFreeTrack(sound, loops, gain, std::clamp(x, -1.0f, 1.0f));
 }
 
 void AudioManager::computeSpatial(float dx, float dz, float& pan, float& volScale) {
@@ -279,25 +282,11 @@ SoundHandle AudioManager::playSFXAtWorld(SoundHandle sound, float x, float z,
         return INVALID_SOUND;
     }
 
-    cleanupFinishedChannels();
-
-    int channel = getFreeChannel();
-    if (channel == -1) return INVALID_SOUND;
-
     float pan, volScale;
     computeSpatial(x - listenerX, z - listenerZ, pan, volScale);
     float extraScale = std::clamp(volumeScale, 0.0f, 1.0f);
-
-    int vol = static_cast<int>(MIX_MAX_VOLUME * masterVolume * sfxVolume * volScale * extraScale);
-    Uint8 left = static_cast<Uint8>(255.0f * (0.5f - pan * 0.5f));
-    Uint8 right = static_cast<Uint8>(255.0f * (0.5f + pan * 0.5f));
-    Mix_SetPanning(channel, left, right);
-    Mix_Volume(channel, vol);
-
-    Mix_PlayChannel(channel, sfxChunks[sound], loops);
-    activeChannels.push_back(channel);
-
-    return channel;
+    float gain = masterVolume * sfxVolume * volScale * extraScale;
+    return playOnFreeTrack(sound, loops, gain, pan);
 }
 
 SoundHandle AudioManager::playSFXAtWorld(const std::string& name, float x, float z,
@@ -312,13 +301,14 @@ SoundHandle AudioManager::playSFXAtWorld(const std::string& name, float x, float
 }
 
 bool AudioManager::isPlaying(SoundHandle channel) const {
-    if (channel < 0) return false;
-    return Mix_Playing(channel) != 0;
+    if (channel < 0 || channel >= (int)tracks_.size() || !tracks_[channel]) return false;
+    return MIX_TrackPlaying(tracks_[channel]);
 }
 
-SoundHandle AudioManager::addGeneratedSound(Mix_Chunk* chunk, const std::string& name) {
+SoundHandle AudioManager::addGeneratedSound(MIX_Audio* audio, const std::string& name) {
+    if (!audio) return INVALID_SOUND;
     SoundHandle handle = static_cast<SoundHandle>(sfxChunks.size());
-    sfxChunks.push_back(chunk);
+    sfxChunks.push_back(audio);
     sfxMap[name] = handle;
     return handle;
 }
@@ -336,19 +326,23 @@ void AudioManager::generateAllSounds() {
     addGeneratedSound(generateSound(3, 0.05f, 1000.0f, 500.0f, 0.5f), "menu_click");
     addGeneratedSound(generateSound(1, 0.4f, 500.0f, 1500.0f, 0.7f), "upgrade");
     addGeneratedSound(generateSound(0, 0.5f, 400.0f, 2000.0f, 0.8f), "achievement");
-    
-    sndShoot = sfxMap["shoot"];
-    sndLightning = sfxMap["lightning"];
-    sndExplosion = sfxMap["explosion"];
-    sndHit = sfxMap["hit"];
-    sndKill = sfxMap["kill"];
-    sndPowerUp = sfxMap["powerup"];
-    sndBossWarning = sfxMap["boss_warning"];
-    sndWaveComplete = sfxMap["wave_complete"];
-    sndGameOver = sfxMap["game_over"];
-    sndMenuClick = sfxMap["menu_click"];
-    sndUpgrade = sfxMap["upgrade"];
-    sndAchievement = sfxMap["achievement"];
+
+    auto handleOf = [&](const char* name) {
+        auto it = sfxMap.find(name);
+        return it == sfxMap.end() ? INVALID_SOUND : it->second;
+    };
+    sndShoot = handleOf("shoot");
+    sndLightning = handleOf("lightning");
+    sndExplosion = handleOf("explosion");
+    sndHit = handleOf("hit");
+    sndKill = handleOf("kill");
+    sndPowerUp = handleOf("powerup");
+    sndBossWarning = handleOf("boss_warning");
+    sndWaveComplete = handleOf("wave_complete");
+    sndGameOver = handleOf("game_over");
+    sndMenuClick = handleOf("menu_click");
+    sndUpgrade = handleOf("upgrade");
+    sndAchievement = handleOf("achievement");
 }
 
 void AudioManager::playShoot() { if (sndShoot >= 0) playSFX(sndShoot); }
@@ -374,8 +368,8 @@ void AudioManager::playHitAt(float x, float z, float listenerX, float listenerZ)
 }
 
 int AudioManager::getFreeChannel() {
-    for (int i = 0; i < 32; i++) {
-        if (!Mix_Playing(i)) return i;
+    for (int i = 0; i < (int)tracks_.size(); i++) {
+        if (tracks_[i] && !MIX_TrackPlaying(tracks_[i])) return i;
     }
     return -1;
 }
@@ -383,6 +377,9 @@ int AudioManager::getFreeChannel() {
 void AudioManager::cleanupFinishedChannels() {
     activeChannels.erase(
         std::remove_if(activeChannels.begin(), activeChannels.end(),
-            [](int ch) { return !Mix_Playing(ch); }),
+            [&](int ch) {
+                return ch < 0 || ch >= (int)tracks_.size() || !tracks_[ch] ||
+                       !MIX_TrackPlaying(tracks_[ch]);
+            }),
         activeChannels.end());
 }

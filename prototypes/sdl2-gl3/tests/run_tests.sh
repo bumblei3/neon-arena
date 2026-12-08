@@ -54,9 +54,9 @@ echo "=== Running Spatial Hash Tests ==="
 # --- 5. Audio Manager Logic Tests (real AudioManager, pure math paths) ---
 echo ""
 echo "=== Building Audio Tests ==="
-SDL_CFLAGS=$(sdl2-config --cflags)
-SDL_LIBS=$(sdl2-config --libs)
-g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio test_audio.cpp ../src/audio_manager.cpp $SDL_LIBS -lSDL2_mixer
+SDL_CFLAGS=$(pkg-config --cflags sdl3 sdl3-mixer)
+SDL_LIBS=$(pkg-config --libs sdl3 sdl3-mixer)
+g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio test_audio.cpp ../src/audio_manager.cpp $SDL_LIBS -lSDL3_mixer
 
 echo ""
 echo "=== Running Audio Tests ==="
@@ -65,8 +65,8 @@ echo "=== Running Audio Tests ==="
 # --- 6. Savegame Tests ---
 echo ""
 echo "=== Building Savegame Tests ==="
-SDL_CFLAGS=$(sdl2-config --cflags)
-SDL_LIBS=$(sdl2-config --libs)
+SDL_CFLAGS=$(pkg-config --cflags sdl3 sdl3-mixer)
+SDL_LIBS=$(pkg-config --libs sdl3 sdl3-mixer)
 g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_savegame test_savegame.cpp ../src/savegame.cpp ../src/achievements.cpp $SDL_LIBS
 
 echo ""
@@ -76,9 +76,9 @@ echo "=== Running Savegame Tests ==="
 # --- 7. Music Generator Tests ---
 echo ""
 echo "=== Building Music Tests ==="
-SDL_CFLAGS=$(sdl2-config --cflags)
-SDL_LIBS=$(sdl2-config --libs)
-g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_music test_music.cpp ../src/music_generator.cpp ../src/audio_polish.cpp ../src/audio_manager.cpp $SDL_LIBS -lSDL2_mixer
+SDL_CFLAGS=$(pkg-config --cflags sdl3 sdl3-mixer)
+SDL_LIBS=$(pkg-config --libs sdl3 sdl3-mixer)
+g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_music test_music.cpp ../src/music_generator.cpp ../src/audio_polish.cpp ../src/audio_manager.cpp $SDL_LIBS -lSDL3_mixer
 
 echo ""
 echo "=== Running Music Tests ==="
@@ -87,7 +87,7 @@ echo "=== Running Music Tests ==="
 # --- 7b. Audio Polish Tests ---
 echo ""
 echo "=== Building Audio Polish Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio_polish test_audio_polish.cpp ../src/audio_polish.cpp ../src/audio_manager.cpp $SDL_LIBS -lSDL2_mixer
+g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio_polish test_audio_polish.cpp ../src/audio_polish.cpp ../src/audio_manager.cpp $SDL_LIBS -lSDL3_mixer
 
 echo ""
 echo "=== Running Audio Polish Tests ==="
@@ -182,7 +182,7 @@ g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_balancing test_balancing.cpp .
 # --- Coop Tests ---
 echo ""
 echo "=== Building Coop Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $(pkg-config --cflags sdl2) -o test_coop test_coop.cpp ../src/coop.cpp $(pkg-config --libs sdl2)
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $(pkg-config --cflags sdl3 sdl3-mixer) -o test_coop test_coop.cpp ../src/coop.cpp $(pkg-config --libs sdl3 sdl3-mixer)
 
 # --- Playtest Simulation Tests ---
 echo ""

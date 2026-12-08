@@ -2,8 +2,8 @@
   "name": "neon-arena-prototype",
   "version": "0.1.0",
   "dependencies": [
-    "sdl2",
-    "sdl2-mixer",
+    "sdl3",
+    "sdl3-mixer",
     "glew",
     "zlib"
   ]

@@ -11,7 +11,7 @@
 // Controls: WASD + mouse look (click to grab), F toggles walk/fly,
 // E toggles entity markers, ESC quit.
 // Walk mode uses brush collision + gravity/jump (stage 1a); fly is free.
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include <GL/glew.h>
 #include <zlib.h>
 #include <cstdio>
@@ -972,13 +972,13 @@ int main(int argc, char* argv[]) {
     }
 
     // --- SDL/GL setup ---
-    if (SDL_Init(SDL_INIT_VIDEO) < 0) { fprintf(stderr, "SDL init: %s\n", SDL_GetError()); return 1; }
+    if (!SDL_Init(SDL_INIT_VIDEO)) { fprintf(stderr, "SDL init: %s\n", SDL_GetError()); return 1; }
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-    SDL_Window* win = SDL_CreateWindow("neon-bsp-view", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                       1280, 720, SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN);
+    SDL_Window* win = SDL_CreateWindow("neon-bsp-view", 1280, 720, SDL_WINDOW_OPENGL);
     if (!win) { fprintf(stderr, "window: %s\n", SDL_GetError()); return 1; }
+    SDL_SetWindowPosition(win, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     SDL_GLContext ctx = SDL_GL_CreateContext(win);
     if (!ctx) { fprintf(stderr, "gl context: %s\n", SDL_GetError()); return 1; }
     SDL_GL_MakeCurrent(win, ctx);
@@ -1794,19 +1794,19 @@ int main(int argc, char* argv[]) {
     };
 
     bool running = true;
-    Uint32 last = SDL_GetTicks();
+    Uint64 last = SDL_GetTicks();
     printf("viewer running (%s): WASD + mouse (click to grab), F fly/walk, ESC quit\n",
            flyMode ? "fly" : "walk");
     while (running) {
-        Uint32 now = SDL_GetTicks();
+        Uint64 now = SDL_GetTicks();
         float dt = (now - last) / 1000.0f;
         last = now;
         if (dt > 0.1f) dt = 0.1f;
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
-            if (ev.type == SDL_QUIT) running = false;
-            if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_ESCAPE) running = false;
-            if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_f) {
+            if (ev.type == SDL_EVENT_QUIT) running = false;
+            if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_ESCAPE) running = false;
+            if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_F) {
                 flyMode = !flyMode;
                 if (!flyMode) {
                     feetQ[0] = camPos.x; feetQ[1] = -camPos.z; feetQ[2] = camPos.y - 44.0f;
@@ -1814,15 +1814,15 @@ int main(int argc, char* argv[]) {
                 }
                 printf("mode: %s\n", flyMode ? "fly" : "walk");
             }
-            if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_e) {
+            if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_E) {
                 showEntities = !showEntities;
                 printf("entities: %s\n", showEntities ? "on" : "off");
             }
-            if (ev.type == SDL_MOUSEBUTTONDOWN) {
-                SDL_SetRelativeMouseMode(SDL_TRUE);
+            if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                SDL_SetWindowRelativeMouseMode(win, true);
                 if (ev.button.button == SDL_BUTTON_LEFT) tryFire();
             }
-            if (ev.type == SDL_MOUSEMOTION && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)) {
+            if (ev.type == SDL_EVENT_MOUSE_MOTION && (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_LMASK)) {
                 yaw -= ev.motion.xrel * 0.0025f;
                 pitch -= ev.motion.yrel * 0.0025f;
                 if (pitch > 1.4f) pitch = 1.4f;
@@ -1830,7 +1830,7 @@ int main(int argc, char* argv[]) {
             }
         }
         BVec3 fwd{cosf(yaw) * cosf(pitch), sinf(pitch), -sinf(yaw) * cosf(pitch)};
-        const Uint8* keys = SDL_GetKeyboardState(nullptr);
+        const bool* keys = SDL_GetKeyboardState(nullptr);
         if (flyMode) {
             BVec3 right = vnorm(vcross(fwd, BVec3{0, 1, 0}));
             float speed = (keys[SDL_SCANCODE_LSHIFT] ? 600.0f : 200.0f) * dt;
@@ -2475,7 +2475,7 @@ int main(int argc, char* argv[]) {
         }
         SDL_GL_SwapWindow(win);
     }
-    SDL_GL_DeleteContext(ctx);
+    SDL_GL_DestroyContext(ctx);
     SDL_DestroyWindow(win);
     SDL_Quit();
     int foundTex = 0;

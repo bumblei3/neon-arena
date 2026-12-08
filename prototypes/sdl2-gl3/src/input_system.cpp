@@ -17,62 +17,62 @@
 void InputSystem::pollEvents(Game& game) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-        if (event.type == SDL_QUIT) {
+        if (event.type == SDL_EVENT_QUIT) {
             if (game.state == GameState::PLAYING || game.state == GameState::PAUSED) {
                 SavegameManager::save(game);
             }
             game.running = false;
-        } else if (event.type == SDL_KEYDOWN) {
+        } else if (event.type == SDL_EVENT_KEY_DOWN) {
             handleKeyDown(game, event);
-        } else if (event.type == SDL_KEYUP) {
+        } else if (event.type == SDL_EVENT_KEY_UP) {
             handleKeyUp(game, event);
-        } else if (event.type == SDL_MOUSEMOTION) {
+        } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
             handleMouseMotion(game, event);
-        } else if (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP) {
+        } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
             handleMouseButton(game, event);
-        } else if (event.type == SDL_CONTROLLERAXISMOTION) {
+        } else if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
             if (!game.gamepad_) return;
             const int DEAD = 8000;
-            int16_t v = event.caxis.value;
-            if (event.caxis.axis == SDL_CONTROLLER_AXIS_LEFTX) {
+            int16_t v = event.gaxis.value;
+            if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX) {
                 game.keys[SDL_SCANCODE_A] = v < -DEAD;
                 game.keys[SDL_SCANCODE_D] = v > DEAD;
-            } else if (event.caxis.axis == SDL_CONTROLLER_AXIS_LEFTY) {
+            } else if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) {
                 game.keys[SDL_SCANCODE_W] = v < -DEAD;
                 game.keys[SDL_SCANCODE_S] = v > DEAD;
-            } else if (event.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTX) {
+            } else if (event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHTX) {
                 game.mouseX += (float)v / 32767.0f * 4.0f;
-            } else if (event.caxis.axis == SDL_CONTROLLER_AXIS_RIGHTY) {
+            } else if (event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHTY) {
                 game.mouseY += (float)v / 32767.0f * 4.0f;
             }
-        } else if (event.type == SDL_CONTROLLERBUTTONDOWN) {
-            if (event.cbutton.button == SDL_CONTROLLER_BUTTON_A) {
+        } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH) {
                 game.shootRequested = true;
-                if (game.gamepad_) SDL_GameControllerRumble(game.gamepad_, 0x4000, 0x4000, 80);
+                if (game.gamepad_) SDL_RumbleGamepad(game.gamepad_, 0x4000, 0x4000, 80);
             }
-            if (event.cbutton.button == SDL_CONTROLLER_BUTTON_B) game.keys[SDL_SCANCODE_SPACE] = true;
-        } else if (event.type == SDL_CONTROLLERBUTTONUP) {
-            if (event.cbutton.button == SDL_CONTROLLER_BUTTON_A) game.shootRequested = false;
-            if (event.cbutton.button == SDL_CONTROLLER_BUTTON_B) game.keys[SDL_SCANCODE_SPACE] = false;
-        } else if (event.type == SDL_CONTROLLERDEVICEADDED || event.type == SDL_CONTROLLERDEVICEREMOVED) {
+            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) game.keys[SDL_SCANCODE_SPACE] = true;
+        } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
+            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH) game.shootRequested = false;
+            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) game.keys[SDL_SCANCODE_SPACE] = false;
+        } else if (event.type == SDL_EVENT_GAMEPAD_ADDED || event.type == SDL_EVENT_GAMEPAD_REMOVED) {
             CoopManager::handleDeviceEvent(event);
         }
     }
 }
 
 void InputSystem::handleKeyDown(Game& game, SDL_Event& event) {
-    game.keys[event.key.keysym.scancode] = true;
+    game.keys[event.key.scancode] = true;
     if (event.key.repeat) return;
 
     if (game.state == GameState::MENU) {
         game.handleMenuInput(event);
     } else if (game.state == GameState::PAUSED) {
-        if (event.key.keysym.sym == SDLK_ESCAPE) {
+        if (event.key.key == SDLK_ESCAPE) {
             game.state = GameState::PLAYING;
-            SDL_SetRelativeMouseMode(SDL_TRUE);
-        } else if (event.key.keysym.sym == SDLK_q) {
+            SDL_SetWindowRelativeMouseMode(game.window_, true);
+        } else if (event.key.key == SDLK_Q) {
             game.state = GameState::MENU;
-            SDL_SetRelativeMouseMode(SDL_FALSE);
+            SDL_SetWindowRelativeMouseMode(game.window_, false);
             game.updateMenuItems();
         }
     } else if (game.state == GameState::PLAYING) {
@@ -80,24 +80,24 @@ void InputSystem::handleKeyDown(Game& game, SDL_Event& event) {
     } else if (game.state == GameState::OPTIONS) {
         handleOptionsKeyDown(game, event);
     } else if (game.state == GameState::HELP) {
-        if (event.key.keysym.sym == SDLK_ESCAPE || event.key.keysym.sym == SDLK_RETURN ||
-            event.key.keysym.sym == SDLK_SPACE) {
+        if (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_RETURN ||
+            event.key.key == SDLK_SPACE) {
             game.state = GameState::MENU;
             game.updateMenuItems();
         }
     } else if (game.state == GameState::GAME_OVER) {
-        if (event.key.keysym.sym == SDLK_SPACE) {
+        if (event.key.key == SDLK_SPACE) {
             game.startNewRun(game.loadout);
-        } else if (event.key.keysym.sym == SDLK_ESCAPE) {
+        } else if (event.key.key == SDLK_ESCAPE) {
             game.state = GameState::MENU;
-            SDL_SetRelativeMouseMode(SDL_FALSE);
+            SDL_SetWindowRelativeMouseMode(game.window_, false);
             game.updateMenuItems();
         }
     }
 }
 
 void InputSystem::handleKeyUp(Game& game, SDL_Event& event) {
-    game.keys[event.key.keysym.scancode] = false;
+    game.keys[event.key.scancode] = false;
 }
 
 void InputSystem::handleMouseMotion(Game& game, SDL_Event& event) {
@@ -110,10 +110,10 @@ void InputSystem::handleMouseButton(Game& game, SDL_Event& event) {
     if (game.state != GameState::PLAYING) return;
 
     if (event.button.button == SDL_BUTTON_LEFT) {
-        game.shootRequested = (event.type == SDL_MOUSEBUTTONDOWN);
+        game.shootRequested = (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
     }
     if (event.button.button == SDL_BUTTON_RIGHT) {
-        if (event.type == SDL_MOUSEBUTTONDOWN) {
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
             if (game.loadout == Loadout::GHOST) game.adsHeld = true;
             else game.shootLightning = true;
         } else {
@@ -124,12 +124,12 @@ void InputSystem::handleMouseButton(Game& game, SDL_Event& event) {
 }
 
 void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
-    if (event.key.keysym.sym == SDLK_ESCAPE) {
+    if (event.key.key == SDLK_ESCAPE) {
         game.state = GameState::PAUSED;
-        SDL_SetRelativeMouseMode(SDL_FALSE);
+        SDL_SetWindowRelativeMouseMode(game.window_, false);
         SavegameManager::save(game);
     }
-    if (event.key.keysym.sym == SDLK_F9) {
+    if (event.key.key == SDLK_F9) {
         if (ReplayRecorder::isPlaying()) {
             ReplayRecorder::stopPlayback();
         } else if (ReplayRecorder::isRecording()) {
@@ -141,7 +141,7 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
             ReplayRecorder::start();
         }
     }
-    if (event.key.keysym.sym == SDLK_F8) {
+    if (event.key.key == SDLK_F8) {
         if (ReplayRecorder::isPlaying()) {
             ReplayRecorder::stopPlayback();
         } else if (!ReplayRecorder::isRecording()) {
@@ -156,92 +156,92 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
             }
         }
     }
-    if (event.key.keysym.sym == SDLK_F10) {
+    if (event.key.key == SDLK_F10) {
         WaveEditor::isVisible() = !WaveEditor::isVisible();
         WaveEditor::renderEditor();
     }
-    if (event.key.keysym.sym == SDLK_F1) {
+    if (event.key.key == SDLK_F1) {
         game.showPerfOverlay = !game.showPerfOverlay;
     }
     if (game.showUpgradeMenu) {
         handleUpgradeInput(game, event);
-    } else if (event.key.keysym.sym == SDLK_SPACE && game.waveComplete) {
+    } else if (event.key.key == SDLK_SPACE && game.waveComplete) {
         game.nextWave();
     }
 
     // Weapon switching
     if (game.loadout == Loadout::GHOST) {
-        if (event.key.keysym.sym == SDLK_1 || event.key.keysym.sym == SDLK_4) {
+        if (event.key.key == SDLK_1 || event.key.key == SDLK_4) {
             game.currentWeapon = WeaponType::GHOST_SNIPER;
         }
-        if (event.key.keysym.sym == SDLK_g) activateScannerSweep(game);
-        if (event.key.keysym.sym == SDLK_h) activateEMPBlast(game);
-        if (event.key.keysym.sym == SDLK_i || event.key.keysym.sym == SDLK_n) activateTacNuke(game);
-        if (event.key.keysym.sym == SDLK_j) activateCloak(game);
+        if (event.key.key == SDLK_G) activateScannerSweep(game);
+        if (event.key.key == SDLK_H) activateEMPBlast(game);
+        if (event.key.key == SDLK_I || event.key.key == SDLK_N) activateTacNuke(game);
+        if (event.key.key == SDLK_J) activateCloak(game);
     } else {
-        if (event.key.keysym.sym == SDLK_1) game.currentWeapon = WeaponType::RAILGUN;
-        if (event.key.keysym.sym == SDLK_2) game.currentWeapon = WeaponType::LIGHTNING_GUN;
-        if (event.key.keysym.sym == SDLK_3) game.currentWeapon = WeaponType::PLASMA_RIFLE;
-        if (event.key.keysym.sym == SDLK_q) game.currentWeapon = WeaponType::LIGHTNING_GUN;
-        if (event.key.keysym.sym == SDLK_e) activateNuclearBlast(game);
-        if (event.key.keysym.sym == SDLK_r) activateTimeSlow(game);
-        if (event.key.keysym.sym == SDLK_f) activateShield(game);
+        if (event.key.key == SDLK_1) game.currentWeapon = WeaponType::RAILGUN;
+        if (event.key.key == SDLK_2) game.currentWeapon = WeaponType::LIGHTNING_GUN;
+        if (event.key.key == SDLK_3) game.currentWeapon = WeaponType::PLASMA_RIFLE;
+        if (event.key.key == SDLK_Q) game.currentWeapon = WeaponType::LIGHTNING_GUN;
+        if (event.key.key == SDLK_E) activateNuclearBlast(game);
+        if (event.key.key == SDLK_R) activateTimeSlow(game);
+        if (event.key.key == SDLK_F) activateShield(game);
     }
 }
 
 void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
-    if (event.key.keysym.sym == SDLK_ESCAPE) {
+    if (event.key.key == SDLK_ESCAPE) {
         game.state = GameState::MENU;
     }
-    if (event.key.keysym.sym == SDLK_LEFT && game.menuSelection == 0) {
+    if (event.key.key == SDLK_LEFT && game.menuSelection == 0) {
         game.mouseSensitivity -= MOUSE_SENSITIVITY_STEP;
         if (game.mouseSensitivity < MIN_MOUSE_SENSITIVITY) game.mouseSensitivity = MIN_MOUSE_SENSITIVITY;
         game.saveOptions();
     }
-    if (event.key.keysym.sym == SDLK_RIGHT && game.menuSelection == 0) {
+    if (event.key.key == SDLK_RIGHT && game.menuSelection == 0) {
         game.mouseSensitivity += MOUSE_SENSITIVITY_STEP;
         if (game.mouseSensitivity > MAX_MOUSE_SENSITIVITY) game.mouseSensitivity = MAX_MOUSE_SENSITIVITY;
         game.saveOptions();
     }
-    if (event.key.keysym.sym == SDLK_LEFT && game.menuSelection == 1) {
+    if (event.key.key == SDLK_LEFT && game.menuSelection == 1) {
         game.bloomIntensity -= 0.2f;
         if (game.bloomIntensity < 0.0f) game.bloomIntensity = 0.0f;
         game.saveOptions();
     }
-    if (event.key.keysym.sym == SDLK_RIGHT && game.menuSelection == 1) {
+    if (event.key.key == SDLK_RIGHT && game.menuSelection == 1) {
         game.bloomIntensity += 0.2f;
         if (game.bloomIntensity > 2.0f) game.bloomIntensity = 2.0f;
         game.saveOptions();
     }
-    if (event.key.keysym.sym == SDLK_LEFT && game.menuSelection == 2) {
+    if (event.key.key == SDLK_LEFT && game.menuSelection == 2) {
         game.sfxVolume -= 0.1f;
         if (game.sfxVolume < 0.0f) game.sfxVolume = 0.0f;
         game.applyAudioOptions();
         game.saveOptions();
     }
-    if (event.key.keysym.sym == SDLK_RIGHT && game.menuSelection == 2) {
+    if (event.key.key == SDLK_RIGHT && game.menuSelection == 2) {
         game.sfxVolume += 0.1f;
         if (game.sfxVolume > 1.0f) game.sfxVolume = 1.0f;
         game.applyAudioOptions();
         game.saveOptions();
     }
-    if (event.key.keysym.sym == SDLK_LEFT && game.menuSelection == 3) {
+    if (event.key.key == SDLK_LEFT && game.menuSelection == 3) {
         game.musicVolume -= 0.1f;
         if (game.musicVolume < 0.0f) game.musicVolume = 0.0f;
         game.applyAudioOptions();
         game.saveOptions();
     }
-    if (event.key.keysym.sym == SDLK_RIGHT && game.menuSelection == 3) {
+    if (event.key.key == SDLK_RIGHT && game.menuSelection == 3) {
         game.musicVolume += 0.1f;
         if (game.musicVolume > 1.0f) game.musicVolume = 1.0f;
         game.applyAudioOptions();
         game.saveOptions();
     }
-    if (event.key.keysym.sym == SDLK_UP) {
+    if (event.key.key == SDLK_UP) {
         game.menuSelection--;
         if (game.menuSelection < 0) game.menuSelection = 4;
     }
-    if (event.key.keysym.sym == SDLK_DOWN) {
+    if (event.key.key == SDLK_DOWN) {
         game.menuSelection++;
         if (game.menuSelection > 4) game.menuSelection = 0;
     }

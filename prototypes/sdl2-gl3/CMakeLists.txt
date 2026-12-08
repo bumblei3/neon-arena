@@ -1,4 +1,4 @@
-# NEON ARENA - SDL2 + OpenGL 3.3+ Core Profile Prototype
+# NEON ARENA - SDL3 + OpenGL 3.3+ Core Profile Prototype
 # Modern OpenGL with shaders, VBOs, VAOs and bloom post-processing
 
 cmake_minimum_required(VERSION 3.16)
@@ -12,18 +12,18 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 find_package(OpenGL REQUIRED)
-find_package(SDL2 REQUIRED)
+find_package(SDL3 REQUIRED)
 find_package(GLEW REQUIRED)
 
-# Find SDL2_Mixer (config package if available, else path/library search)
-find_package(SDL2_mixer QUIET)
-if(TARGET SDL2_mixer::SDL2_mixer)
-    set(SDL2_MIXER_LIBRARY SDL2_mixer::SDL2_mixer)
+# Find SDL3_mixer (config package if available, else path/library search)
+find_package(SDL3_mixer QUIET)
+if(TARGET SDL3_mixer::SDL3_mixer)
+    set(SDL3_MIXER_LIBRARY SDL3_mixer::SDL3_mixer)
 else()
-    find_path(SDL2_MIXER_INCLUDE_DIR SDL_mixer.h
-        PATHS /usr/include/SDL2
+    find_path(SDL3_MIXER_INCLUDE_DIR SDL_mixer.h
+        PATHS /usr/include/SDL3_mixer
     )
-    find_library(SDL2_MIXER_LIBRARY SDL2_mixer)
+    find_library(SDL3_MIXER_LIBRARY NAMES SDL3_mixer)
 endif()
 
 add_executable(neon-arena
@@ -74,17 +74,17 @@ else()
 endif()
 target_link_libraries(neon-arena PRIVATE
     OpenGL::GL
-    SDL2::SDL2
+    SDL3::SDL3
     GLEW::GLEW
-    ${SDL2_MIXER_LIBRARY}
+    ${SDL3_MIXER_LIBRARY}
 )
 # Windows: SDL_main.h renames main -> SDL_main, so the real entry point
-# comes from SDL2main. Linux/module-mode SDL2 has no such target.
-if(TARGET SDL2::SDL2main)
-    target_link_libraries(neon-arena PRIVATE SDL2::SDL2main)
+# comes from SDL3main. Linux/module-mode SDL3 has no such target.
+if(TARGET SDL3::SDL3main)
+    target_link_libraries(neon-arena PRIVATE SDL3::SDL3main)
 elseif(WIN32)
-    find_library(SDL2_MAIN_LIBRARY NAMES SDL2main SDL2main-static)
-    if(SDL2_MAIN_LIBRARY)
-        target_link_libraries(neon-arena PRIVATE ${SDL2_MAIN_LIBRARY})
+    find_library(SDL3_MAIN_LIBRARY NAMES SDL3main SDL3main-static)
+    if(SDL3_MAIN_LIBRARY)
+        target_link_libraries(neon-arena PRIVATE ${SDL3_MAIN_LIBRARY})
     endif()
 endif()

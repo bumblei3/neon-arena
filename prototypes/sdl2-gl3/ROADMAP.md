@@ -1,6 +1,6 @@
-# NeonArena SDL2-GL3 Prototype — ROADMAP
+# NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-07 (Coop revive fixed: single completion owner in checkRevive, range-cancel wired, timer no longer gamepad-gated)
+> **Last updated:** 2026-12-07 (Migrated to SDL3 + SDL3_mixer new MIX API; Linux CI builds via vcpkg like Windows)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -138,6 +138,17 @@
   clear) for both players, and leaving revive range cancels via the
   previously caller-less CoopManager::cancelRevive(). Covered by new
   timer/cancel cases in test_coop.
+- [x] **Phase 1l — SDL3 migration**: SDL2 → SDL3 in game + tools
+  (events SDL_EVENT_*, event.key.key, gamepad renames + open-by-ID
+  via SDL_GetGamepads, SDL_SetWindowRelativeMouseMode,
+  SDL_CreateWindow without position args, Uint64 ticks,
+  SDL_GL_DestroyContext). Audio moved to the SDL3_mixer 2.x API
+  (MIX_Mixer/MIX_Track/MIX_LoadRawAudio; the SDL2-era classic API
+  is gone in the SDL3 mixer): AudioManager keeps its public
+  surface on a 32-track pool, MusicGenerator now feeds an SDL3
+  audio stream instead of Mix_HookMusic. Linux CI builds via vcpkg
+  manifest like Windows (apt has no SDL3_mixer package); package
+  scripts accept NEON_VCPKG_ROOT for toolchain builds.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
@@ -231,7 +242,7 @@
 ## Milestones
 
 ### Milestone 1: Playable Loop ✅ DONE
-- [x] Window + GL context (SDL2 + GLEW)
+- [x] Window + GL context (SDL3 + GLEW)
 - [x] Basic renderer (shaders, VBO, VAO)
 - [x] Player movement + mouse look
 - [x] Wave spawning system
@@ -266,7 +277,7 @@
 - [x] Balancing: balance report at startup
 
 ### Milestone 4: Input & Controls 📋 PLANNED
-- [x] Gamepad detection (SDL2 GameController API)
+- [x] Gamepad detection (SDL3 Gamepad API)
 - [x] Gamepad input mapping (sticks/buttons)
 - [x] Aim assist for controllers
 - [x] Haptic feedback (rumble on fire)
@@ -359,7 +370,7 @@ make -j$(nproc)
 ./neon-arena
 ```
 
-**Dependencies:** SDL2, SDL2_mixer, GLEW, OpenGL 3.3+
+**Dependencies:** SDL3, SDL3_mixer, GLEW, OpenGL 3.3+
 
 ## Test Suite
 

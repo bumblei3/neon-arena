@@ -1,6 +1,6 @@
 // menu_system.h - Menu navigation and item management (extracted from game.cpp)
 #pragma once
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include <vector>
 #include <string>
 

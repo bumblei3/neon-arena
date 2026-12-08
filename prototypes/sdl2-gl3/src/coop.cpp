@@ -6,57 +6,55 @@
 CoopManager::GamepadState CoopManager::gamepad;
 CoopManager::ReviveState CoopManager::revive;
 bool CoopManager::coopActive = false;
-SDL_GameController* CoopManager::controller = nullptr;
+SDL_Gamepad* CoopManager::controller = nullptr;
 
 void CoopManager::init() {
-    // Initialize SDL GameController subsystem
-    if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) < 0) {
-        printf("Warning: Failed to init GameController: %s\n", SDL_GetError());
+    // Initialize SDL Gamepad subsystem
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
+        printf("Warning: Failed to init Gamepad: %s\n", SDL_GetError());
         return;
     }
-    
-    // Check for connected controllers
-    int numJoysticks = SDL_NumJoysticks();
-    printf("Found %d joystick(s)\n", numJoysticks);
-    
-    for (int i = 0; i < numJoysticks; i++) {
-        if (SDL_IsGameController(i)) {
-            controller = SDL_GameControllerOpen(i);
-            if (controller) {
-                printf("Controller %d connected: %s\n", i, SDL_GameControllerName(controller));
-                gamepad.connected = true;
-            } else {
-                printf("Failed to open controller %d: %s\n", i, SDL_GetError());
-            }
+
+    // Check for connected gamepads (SDL3 opens by joystick ID, not index)
+    int numGamepads = 0;
+    SDL_JoystickID* gamepads = SDL_GetGamepads(&numGamepads);
+    printf("Found %d gamepad(s)\n", numGamepads);
+
+    if (gamepads && numGamepads > 0) {
+        controller = SDL_OpenGamepad(gamepads[0]);
+        if (controller) {
+            printf("Controller connected: %s\n", SDL_GetGamepadName(controller));
+            gamepad.connected = true;
         } else {
-            printf("Joystick %d is not a game controller\n", i);
+            printf("Failed to open controller: %s\n", SDL_GetError());
         }
     }
+    SDL_free(gamepads);
     
     printf("Coop initialized: controller %s\n", gamepad.connected ? "connected" : "not found");
 }
 
 void CoopManager::shutdown() {
     if (controller) {
-        SDL_GameControllerClose(controller);
+        SDL_CloseGamepad(controller);
         controller = nullptr;
     }
-    SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER);
+    SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
     coopActive = false;
 }
 
 void CoopManager::handleDeviceEvent(const SDL_Event& event) {
-    if (event.type == SDL_CONTROLLERDEVICEADDED) {
-        if (!controller && SDL_IsGameController(event.cdevice.which)) {
-            controller = SDL_GameControllerOpen(event.cdevice.which);
+    if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
+        if (!controller && SDL_IsGamepad(event.gdevice.which)) {
+            controller = SDL_OpenGamepad(event.gdevice.which);
             gamepad.connected = controller != nullptr;
             if (controller) {
-                printf("Controller connected: %s\n", SDL_GameControllerName(controller));
+                printf("Controller connected: %s\n", SDL_GetGamepadName(controller));
             }
         }
-    } else if (event.type == SDL_CONTROLLERDEVICEREMOVED) {
-        if (controller && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) == event.cdevice.which) {
-            SDL_GameControllerClose(controller);
+    } else if (event.type == SDL_EVENT_GAMEPAD_REMOVED) {
+        if (controller && SDL_GetJoystickID(SDL_GetGamepadJoystick(controller)) == event.gdevice.which) {
+            SDL_CloseGamepad(controller);
             controller = nullptr;
             gamepad.connected = false;
         }
@@ -75,12 +73,12 @@ void CoopManager::update(float dt) {
     if (!gamepad.connected) return;
     
     // Poll controller state
-    gamepad.leftStickX = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTX);
-    gamepad.leftStickY = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY);
-    gamepad.rightStickX = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_RIGHTX);
-    gamepad.rightStickY = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_RIGHTY);
-    gamepad.rightTrigger = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
-    gamepad.leftTrigger = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+    gamepad.leftStickX = SDL_GetGamepadAxis(controller, SDL_GAMEPAD_AXIS_LEFTX);
+    gamepad.leftStickY = SDL_GetGamepadAxis(controller, SDL_GAMEPAD_AXIS_LEFTY);
+    gamepad.rightStickX = SDL_GetGamepadAxis(controller, SDL_GAMEPAD_AXIS_RIGHTX);
+    gamepad.rightStickY = SDL_GetGamepadAxis(controller, SDL_GAMEPAD_AXIS_RIGHTY);
+    gamepad.rightTrigger = SDL_GetGamepadAxis(controller, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+    gamepad.leftTrigger = SDL_GetGamepadAxis(controller, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
     
     // Apply deadzone
     auto applyDeadzone = [](float val, int deadzone) -> float {

@@ -1,6 +1,6 @@
 #pragma once
 // music_generator.h - Procedural music synthesizer for NeonArena
-#include <SDL_mixer.h>
+#include <SDL3/SDL.h>
 #include <cmath>
 #include <vector>
 #include <cstdint>
@@ -30,8 +30,9 @@ public:
     float getVolume() const { return volume; }
     float getIntensity() const { return intensity; }
 
-    // Music generation callback (called from SDL2's audio thread)
-    static void mixCallback(void* udata, Uint8* stream, int len);
+    // Render interleaved stereo samples (used by the audio-stream
+    // callback below and directly by unit tests).
+    void renderSamples(int16_t* buffer, int stereoFrames);
 
     // Note frequency calculation (MIDI note to Hz)
     float getNoteFrequency(int midiNote);
@@ -46,6 +47,10 @@ private:
     float volume = 0.7f;
     float intensity = 0.5f;
     bool playing = false;
+    SDL_AudioStream* stream_ = nullptr;
+
+    static void streamCallback(void* userdata, SDL_AudioStream* stream,
+                               int additional_amount, int total_amount);
 
     int sampleRate;
     float bpm = 120.0f;

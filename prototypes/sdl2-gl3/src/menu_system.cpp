@@ -24,15 +24,15 @@ void MenuSystem::updateItems(Game& game) {
 }
 
 void MenuSystem::handleInput(Game& game, SDL_Event& event) {
-    if (event.key.keysym.sym == SDLK_UP || event.key.keysym.sym == SDLK_w) {
+    if (event.key.key == SDLK_UP || event.key.key == SDLK_W) {
         game.menuSelection--;
         if (game.menuSelection < 0) game.menuSelection = (int)game.menuItems.size() - 1;
         if (g_audio) g_audio->playMenuClick();
-    } else if (event.key.keysym.sym == SDLK_DOWN || event.key.keysym.sym == SDLK_s) {
+    } else if (event.key.key == SDLK_DOWN || event.key.key == SDLK_S) {
         game.menuSelection++;
         if (game.menuSelection >= (int)game.menuItems.size()) game.menuSelection = 0;
         if (g_audio) g_audio->playMenuClick();
-    } else if (event.key.keysym.sym == SDLK_RETURN || event.key.keysym.sym == SDLK_SPACE) {
+    } else if (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE) {
         if (g_audio) g_audio->playMenuClick();
         bool hasSave = SavegameManager::exists();
         int continueIdx = hasSave ? 0 : -1;
@@ -48,7 +48,7 @@ void MenuSystem::handleInput(Game& game, SDL_Event& event) {
                     ? Loadout::GHOST : Loadout::ARENA;
                 game.adsHeld = false;
                 game.state = GameState::PLAYING;
-                SDL_SetRelativeMouseMode(SDL_TRUE);
+                SDL_SetWindowRelativeMouseMode(game.window_, true);
             }
         } else if (game.menuSelection == arenaIdx) {
             if (hasSave) SavegameManager::remove();

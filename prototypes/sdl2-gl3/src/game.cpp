@@ -17,7 +17,7 @@
 #include <algorithm>
 
 Game::Game() {
-    for (int i = 0; i < SDL_NUM_SCANCODES; i++) {
+    for (int i = 0; i < SDL_SCANCODE_COUNT; i++) {
         keys[i] = false;
     }
 }
@@ -67,17 +67,15 @@ bool Game::init(SDL_Window* window) {
     loadOptions();
 
     // Gamepad detection (Milestone 4)
-    if (SDL_NumJoysticks() > 0) {
-        for (int i = 0; i < SDL_NumJoysticks(); i++) {
-            if (SDL_IsGameController(i)) {
-                gamepad_ = SDL_GameControllerOpen(i);
-                if (gamepad_) {
-                    printf("Gamepad connected: %s\n", SDL_GameControllerName(gamepad_));
-                    break;
-                }
-            }
+    int numGamepads = 0;
+    SDL_JoystickID* gamepads = SDL_GetGamepads(&numGamepads);
+    if (gamepads && numGamepads > 0) {
+        gamepad_ = SDL_OpenGamepad(gamepads[0]);
+        if (gamepad_) {
+            printf("Gamepad connected: %s\n", SDL_GetGamepadName(gamepad_));
         }
     }
+    SDL_free(gamepads);
     if (!gamepad_) printf("No gamepad detected.\n");
 
     renderer_ = new Renderer();
@@ -110,7 +108,7 @@ bool Game::init(SDL_Window* window) {
     echoSystem->init();
     PerfProfiler::startRecording();
 
-    SDL_SetRelativeMouseMode(SDL_TRUE);
+    SDL_SetWindowRelativeMouseMode(window_, true);
     CoopManager::init();
     loadHighScore(*this);
     setupArena();
@@ -166,7 +164,7 @@ void Game::shutdown() {
         echoSystem = nullptr;
     }
     
-    if (gamepad_) { SDL_GameControllerClose(gamepad_); gamepad_ = nullptr; }
+    if (gamepad_) { SDL_CloseGamepad(gamepad_); gamepad_ = nullptr; }
     if (renderer_) {
         renderer_->shutdown();
         delete renderer_;
@@ -180,10 +178,10 @@ void Game::setupArena() {
 }
 
 void Game::run() {
-    Uint32 lastTime = SDL_GetTicks();
+    Uint64 lastTime = SDL_GetTicks();
 
     while (running) {
-        Uint32 now = SDL_GetTicks();
+        Uint64 now = SDL_GetTicks();
         float dt = (now - lastTime) / 1000.0f;
         lastTime = now;
 
@@ -212,7 +210,7 @@ void Game::run() {
         }
         render();
 
-        Uint32 frameTime = SDL_GetTicks() - now;
+        Uint64 frameTime = SDL_GetTicks() - now;
         if (frameTime < TARGET_FRAME_MS) {
             SDL_Delay((Uint32)(TARGET_FRAME_MS - frameTime));
         }
@@ -266,7 +264,7 @@ void Game::startNewRun(Loadout kit) {
         ghostEnergy = 0.0f;
     }
     state = GameState::PLAYING;
-    SDL_SetRelativeMouseMode(SDL_TRUE);
+    SDL_SetWindowRelativeMouseMode(window_, true);
     nextWave();
 }
 

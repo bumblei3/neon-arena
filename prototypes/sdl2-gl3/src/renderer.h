@@ -1,6 +1,6 @@
 // renderer.h - OpenGL 3.3+ Core Profile renderer with bloom
 #pragma once
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include <GL/glew.h>
 #include <vector>
 #include "shader.h"

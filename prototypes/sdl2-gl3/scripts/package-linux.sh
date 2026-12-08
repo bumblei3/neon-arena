@@ -10,7 +10,13 @@ DIST_DIR="$SRC_DIR/dist"
 PKG="neonarena-prototype-${VERSION}-linux-x86_64"
 
 echo "Packaging NeonArena prototype v${VERSION} (out-of-source build in ${BUILD_DIR})"
-cmake -S "$SRC_DIR" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE=Release
+CMAKE_ARGS=(-DCMAKE_BUILD_TYPE=Release)
+if [ -n "${NEON_VCPKG_ROOT:-}" ]; then
+  CMAKE_ARGS+=(-DCMAKE_TOOLCHAIN_FILE="$NEON_VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+               -DVCPKG_MANIFEST_DIR="$SRC_DIR"
+               -DVCPKG_INSTALLED_DIR="$SRC_DIR/build/vcpkg_installed")
+fi
+cmake -S "$SRC_DIR" -B "$BUILD_DIR" "${CMAKE_ARGS[@]}"
 cmake --build "$BUILD_DIR" -j"$(nproc)"
 
 # Smoke gate: the headless balance sim must run before we ship the binary.

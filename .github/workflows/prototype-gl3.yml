@@ -1,4 +1,4 @@
-name: Prototype SDL2-GL3
+name: Prototype SDL3-GL3
 
 on:
   push:
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     
     steps:
     - uses: actions/checkout@v7
@@ -46,27 +46,37 @@ jobs:
             mesa-utils \
             xvfb \
             libglew-dev \
-            libsdl2-dev \
-            zlib1g-dev \
-            libsdl2-mixer-dev; then ok=1; break; fi
+            zlib1g-dev; then ok=1; break; fi
           echo "::warning::apt attempt $i failed, retrying"
           sleep $((i * 15))
         done
         if [ "$ok" != 1 ]; then echo "::error::apt install failed after 3 attempts"; exit 1; fi
     
-    - name: Configure
+    - name: Cache vcpkg installed tree
+      uses: actions/cache@v6
+      with:
+        path: ${{ github.workspace }}/prototypes/sdl2-gl3/build/vcpkg_installed
+        key: vcpkg-proto-${{ runner.os }}-v1-${{ hashFiles('prototypes/sdl2-gl3/vcpkg.json') }}
+        restore-keys: |
+          vcpkg-proto-${{ runner.os }}-v1-
+
+    - name: Configure (CMake + vcpkg manifest)
       run: |
-        cd prototypes/sdl2-gl3
-        cmake .
-    
+        ROOT="${VCPKG_INSTALLATION_ROOT:-$RUNNER_TEMP/vcpkg}"
+        if [ ! -f "$ROOT/scripts/buildsystems/vcpkg.cmake" ]; then
+          git clone --depth 1 https://github.com/microsoft/vcpkg "$ROOT"
+          "$ROOT/bootstrap-vcpkg.sh" -disableMetrics
+        fi
+        echo "NEON_VCPKG_ROOT=$ROOT" >> "$GITHUB_ENV"
+        echo "PKG_CONFIG_PATH=$GITHUB_WORKSPACE/prototypes/sdl2-gl3/build/vcpkg_installed/x64-linux/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
+        cmake -S prototypes/sdl2-gl3 -B prototypes/sdl2-gl3/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_MANIFEST_DIR="$GITHUB_WORKSPACE/prototypes/sdl2-gl3" -DVCPKG_INSTALLED_DIR="$GITHUB_WORKSPACE/prototypes/sdl2-gl3/build/vcpkg_installed"
+
     - name: Build
-      run: |
-        cd prototypes/sdl2-gl3
-        make -j$(nproc)
-    
+      run: cmake --build prototypes/sdl2-gl3/build -j$(nproc)
+
     - name: Build tools (incl. neon-bsp-info)
       run: |
-        cmake -S prototypes/sdl2-gl3/tools -B /tmp/proto-tools
+        cmake -S prototypes/sdl2-gl3/tools -B /tmp/proto-tools -DCMAKE_TOOLCHAIN_FILE="$NEON_VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_MANIFEST_DIR="$GITHUB_WORKSPACE/prototypes/sdl2-gl3" -DVCPKG_INSTALLED_DIR="$GITHUB_WORKSPACE/prototypes/sdl2-gl3/build/vcpkg_installed"
         cmake --build /tmp/proto-tools -j$(nproc)
 
     - name: Package Linux tarball
@@ -94,7 +104,7 @@ jobs:
         cd prototypes/sdl2-gl3
         xvfb-run -a glxinfo -B 2>&1 | head -n 20 || true
         code=0
-        timeout 20 xvfb-run -a -s "-screen 0 1280x720x24" env SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 stdbuf -oL ./neon-arena > smoke.log 2>&1 || code=$?
+        timeout 20 xvfb-run -a -s "-screen 0 1280x720x24" env SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 stdbuf -oL ./build/neon-arena > smoke.log 2>&1 || code=$?
         tail -n 30 smoke.log
         # 124 = still in the main loop when timeout killed it (healthy);
         # anything else means the game exited/crashed during startup.
@@ -105,7 +115,7 @@ jobs:
         grep -q "Status: VALID" smoke.log
         echo "headless smoke run passed (startup reached, still running at timeout)"
         code=0
-        timeout 15 xvfb-run -a -s "-screen 0 1280x720x24" env SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 stdbuf -oL ./neon-arena --ghost > smoke-ghost.log 2>&1 || code=$?
+        timeout 15 xvfb-run -a -s "-screen 0 1280x720x24" env SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 stdbuf -oL ./build/neon-arena --ghost > smoke-ghost.log 2>&1 || code=$?
         tail -n 20 smoke-ghost.log
         if [ "$code" -ne 124 ]; then echo "::error::ghost-mode run exited early (code $code)"; exit 1; fi
         grep -q "GHOST PROTOCOL" smoke-ghost.log
@@ -115,7 +125,7 @@ jobs:
     - name: Headless playtest simulation
       run: |
         cd prototypes/sdl2-gl3
-        ./neon-arena --playtest 20 > playtest.log 2>&1
+        ./build/neon-arena --playtest 20 > playtest.log 2>&1
         tail -n 20 playtest.log
         grep -q "PLAYTEST SIMULATION REPORT" playtest.log
         grep -q "Max Wave Reached:" playtest.log
@@ -245,7 +255,7 @@ jobs:
         if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
         $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir" -PassThru -Wait
         if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
-        foreach ($f in @('neon-arena.exe', 'neon-tools.exe', 'neon-bsp-info.exe', 'neon-bsp-view.exe', 'SDL2.dll', 'README.txt', 'unins000.exe')) {
+        foreach ($f in @('neon-arena.exe', 'neon-tools.exe', 'neon-bsp-info.exe', 'neon-bsp-view.exe', 'SDL3.dll', 'README.txt', 'unins000.exe')) {
           if (-not (Test-Path "$dir\$f")) { throw "missing after install: $f" }
         }
         $text = (& "$dir\neon-arena.exe" --playtest 20) -join "`n"

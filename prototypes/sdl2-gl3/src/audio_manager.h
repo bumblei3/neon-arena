@@ -1,6 +1,6 @@
 // audio_manager.h - Audio management for neon arena prototype
 #pragma once
-#include <SDL_mixer.h>
+#include <SDL3_mixer/SDL_mixer.h>
 #include <string>
 #include <vector>
 #include <unordered_map>
@@ -58,7 +58,7 @@ public:
     const char* getLastError() const { return lastError.c_str(); }
 
     // Procedural sound generation
-    Mix_Chunk* generateSound(int type, float duration, float freqStart, float freqEnd, float amplitude);
+    MIX_Audio* generateSound(int type, float duration, float freqStart, float freqEnd, float amplitude);
     void generateAllSounds();
 
     // Convenience play methods for procedural sounds
@@ -81,11 +81,12 @@ public:
 
 private:
     std::unordered_map<std::string, SoundHandle> sfxMap;
-    std::vector<Mix_Chunk*> sfxChunks;
-    std::vector<Mix_Music*> musicTracks;
+    std::vector<MIX_Audio*> sfxChunks;
+    std::vector<MIX_Audio*> musicTracks;
     std::vector<int> activeChannels;
-    std::vector<short*> generatedBuffers;  // Track for cleanup
-    std::vector<Mix_Chunk*> generatedChunks; // Track for cleanup
+    MIX_Mixer* mixer_ = nullptr;
+    std::vector<MIX_Track*> tracks_;
+    MIX_Track* musicTrack_ = nullptr;
 
     // Procedural sound handles
     SoundHandle sndShoot = INVALID_SOUND;
@@ -109,7 +110,8 @@ private:
     std::string lastError;
     bool initialized = false;
 
-    SoundHandle addGeneratedSound(Mix_Chunk* chunk, const std::string& name);
+    SoundHandle addGeneratedSound(MIX_Audio* audio, const std::string& name);
+    SoundHandle playOnFreeTrack(SoundHandle sound, int loops, float gain, float pan);
     int getFreeChannel();
     void cleanupFinishedChannels();
 };

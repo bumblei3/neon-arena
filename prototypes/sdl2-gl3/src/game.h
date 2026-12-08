@@ -1,7 +1,7 @@
 // game.h - Game logic for neon arena prototype
 #pragma once
-#include <SDL.h>
-#include <SDL_mixer.h>
+#include <SDL3/SDL.h>
+#include <SDL3_mixer/SDL_mixer.h>
 #include "renderer.h"
 #include "game_math.h"
 #include "particle.h"
@@ -318,7 +318,7 @@ private:
     bool shootRequested = false;
     bool shootLightning = false;
     float mouseX = 0, mouseY = 0;
-    bool keys[SDL_NUM_SCANCODES];
+    bool keys[SDL_SCANCODE_COUNT];
 
     // === Weapons ===
     float railgunCooldown = 0.0f;
@@ -499,7 +499,7 @@ private:
     // === Subsystems ===
     Renderer* renderer_ = nullptr;
     SDL_Window* window_ = nullptr;
-    SDL_GameController* gamepad_ = nullptr;
+    SDL_Gamepad* gamepad_ = nullptr;
     TextRenderer text_;
     MenuTextRenderer menuText_;
     SpatialHash* spatialHash = nullptr;
