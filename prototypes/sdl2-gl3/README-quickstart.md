@@ -8,8 +8,13 @@ lab prototype, not the OpenArena mod (the product lives in ../../README.md).
     ./neon-arena            # menu: Start Arena / Start Ghost
     ./neon-arena --ghost    # skip the menu, Ghost loadout
 
-Needs: SDL2, GLEW, OpenGL 3.3 driver (Mesa is fine), PulseAudio for sound
-(falls back silently without it).
+Needs: SDL2, SDL2_mixer, GLEW, OpenGL 3.3 driver (Mesa is fine),
+PulseAudio for sound (falls back silently without it). For the tools
+additionally zlib.
+
+Prebuilt packages come from CI (Prototype SDL2-GL3 workflow):
+Linux tarball and AppImage, plus a Windows artifact with
+neon-arena.exe, the runtime DLLs and the tools (tools/ subdir).
 
 ## Controls
 
@@ -23,21 +28,40 @@ Ghost (StarCraft-style kit):
 
 Both:
 - F1 performance overlay, F10 wave-editor inspector
+- Music adapts to the fight: layer intensity follows alive bots/boss,
+  reverb widens in large arenas, boss waves play the BOSS scene
 - Options (sensitivity, bloom) persist in neon-prototype-options.cfg
   next to the binary. A waves.json next to the binary overrides wave
   composition (written by the neon-tools wave editor).
 
 ## Build from source
 
+Linux:
+
     mkdir -p build && cd build
     cmake .. -DCMAKE_BUILD_TYPE=Release
     make -j$(nproc)
 
-Tests: `bash ../tests/run_tests.sh` from the build directory's parent
-prototype folder. Headless balance sim: `./neon-arena --playtest 20`.
+Tools (neon-tools, neon-bsp-info, neon-bsp-view), from the
+prototype folder:
+
+    cmake -S tools -B build-tools
+    cmake --build build-tools -j$(nproc)
+
+Windows (MSVC, dependencies via the vcpkg manifest in this folder):
+
+    cmake -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake
+    cmake --build build-win --config Release
+    build-win\Release\neon-arena.exe --playtest 20   # headless smoke test
+
+Tests: `bash tests/run_tests.sh` from this prototype folder.
+Headless balance sim: `./neon-arena --playtest 20`.
 
 ## Known limits
 
-- Procedural square arena only — OpenArena maps are not playable yet
-  (neon-bsp-info in ../tools can already inspect OA pk3/BSP files).
-- Bots are primitive shapes, font is a 5x7 bitmap font.
+- Procedural square arena only — OpenArena maps are not playable in the
+  game yet. The tools can already inspect and walk them:
+  neon-bsp-info reads OA pk3/BSP46 files, neon-bsp-view renders them
+  (walk/fly, entity markers, animated movers, wave bots).
+- In-game bots are primitive shapes (bsp-view uses real MD3 models);
+  font is a 5x7 bitmap font.

@@ -1,6 +1,9 @@
 # NeonArena Qualitätssicherung Report
 > Erstellt: 2026-09-05
 > Stand: v0.70
+> Nachtrag: historischer Snapshot. Einzelne Punkte (z. B. Cleanup in
+> audio_manager.cpp) sind seither gefixt; für den aktuellen Stand
+> ROADMAP.md (Prototyp) bzw. CI-Status heranziehen, nicht diesen Report.
 
 ## Kritische Probleme (sofort fixen)
 
