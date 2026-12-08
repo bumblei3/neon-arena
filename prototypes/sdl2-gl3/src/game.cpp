@@ -294,7 +294,6 @@ void Game::resetGame() {
     adsHeld = false;
     ghostEnergy = 0.0f;
     ghostCooldown = 0.0f;
-    ghostKills = 0;
     ghostComboCount = 0;
     ghostComboTimer = 0.0f;
     ghostAmbushActive = false;

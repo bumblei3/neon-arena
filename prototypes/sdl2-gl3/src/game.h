@@ -47,11 +47,6 @@ enum class GameState {
 extern AudioManager* g_audio;
 extern MusicGenerator* g_music;
 
-// Play sound through AudioManager
-inline void playSnd(int soundHandle) {
-    if (g_audio && soundHandle >= 0) g_audio->playSFX(soundHandle);
-}
-
 struct Entity {
     Vec3 pos;
     float yaw;
@@ -331,27 +326,17 @@ private:
     float plasmaCooldown = 0.0f;
     float plasmaFireRate = 0.5f;
     const float plasmaDamage = 80.0f;
-    const float plasmaRadius = 5.0f;
-    const float plasmaSpeed = 30.0f;
     std::vector<LightningArc> lightningArcs;
     int railgunLevel = 1;
     int lightningLevel = 1;
 
     // === Ghost System ===
     float ghostCooldown = 0.0f;
-    const float ghostFireRate = GhostRules::SNIPER_MISS_LOCKOUT;
-    int ghostKills = 0;
     bool ghostAmbushActive = false;
     float ghostAmbushTimer = 0.0f;
-    float ghostAmbushDamageMult = GhostRules::AMBUSH_MULT;
     float lastKnownPlayerX = 0.0f;
     float lastKnownPlayerZ = 0.0f;
     float ghostEnergy = 0.0f;
-    const float GHOST_ENERGY_MAX = GhostRules::ENERGY_MAX;
-    float ghostEnergyRegen = GhostRules::ENERGY_REGEN;
-    float ghostEnergyFromKill = GhostRules::ENERGY_KILL;
-    float ghostEnergyFromStealthKill = GhostRules::ENERGY_STEALTH_KILL;
-    float ghostEnergyFromCombo = 2.0f;
     const float SCANNER_COST = GhostRules::SCANNER_COST;
     const float EMP_COST = GhostRules::EMP_COST;
     const float CLOAK_COST = GhostRules::CLOAK_COST;
@@ -363,8 +348,6 @@ private:
     const float empMaxCooldown = GhostRules::EMP_COOLDOWN;
     float empTimer = 0.0f;
     float empStunTimer = 0.0f;
-    const float EMP_STUN_DURATION = GhostRules::EMP_STUN;
-    float empRadius = GhostRules::EMP_RADIUS;
     float nukeCooldown = 0.0f;
     const float nukeMaxCooldown = GhostRules::NUKE_COOLDOWN;
     float nukePaintTimer = 0.0f;
@@ -379,7 +362,6 @@ private:
     const float cloakMaxCooldown = GhostRules::CLOAK_COOLDOWN;
     float cloakTimer = 0.0f;
     float cloakSpeedBoost = GhostRules::CLOAK_SPEED;
-    float cloakShieldTimer = 0.0f;
     int ghostComboCount = 0;
     float ghostComboTimer = 0.0f;
     const float COMBO_WINDOW = GhostRules::COMBO_WINDOW;
@@ -404,7 +386,6 @@ private:
     float arenaSize = 40.0f;
     float baseArenaSize = 40.0f; // reset point for fusion arena shrink
     WaveFusion currentFusion = WaveFusion::NONE;
-    float arenaShrinkTimer = 0.0f;
     float fusionDisplayTimer = 0.0f;
 
     // === Scoring ===
@@ -457,19 +438,13 @@ private:
     std::string achievementPopupDesc;
     Vec3 achievementPopupColor;
     std::vector<AchievementSystem::ID> pendingAchievements;
-    int killStreakSinceBonus = 0;
-    int killStreakBonusGranted = 0;
-    bool thermalVision = false;
-    float thermalVisionTimer = 0.0f;
 
     // === Coop ===
     bool coopActive = false;
     Entity player2;
-    int player2Score = 0;
     int player2Kills = 0;
     float player2ShootCooldown = 0.0f;
     bool player2Shoot = false;
-    float player2ShootTimer = 0.0f;
     Vec3 coopCameraEye;
     Vec3 coopCameraTarget;
     float coopCameraFov = 60.0f;

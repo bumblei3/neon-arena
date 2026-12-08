@@ -141,7 +141,6 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
             game.comboBonusDamage = GhostRules::comboDamageMultiplier(game.ghostComboCount);
         }
         if (weapon == WeaponType::GHOST_SNIPER) {
-            game.ghostKills++;
             grantKillCloak(game);
         }
     }

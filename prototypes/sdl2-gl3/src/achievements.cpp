@@ -129,11 +129,6 @@ bool AchievementSystem::loadProgress(AchievementProgress& p, FILE* f) {
     return n1 == (uint32_t(ID::COUNT) + 31) / 32 && n2 == 1 && n3 == 1;
 }
 
-const char* AchievementSystem::getIconName(ID id) {
-    initAchievements();
-    return achievements[(int)id].icon;
-}
-
 void AchievementSystem::printAchievements() {
     initAchievements();
     printf("\n=== Achievements (%d total) ===\n", (int)ID::COUNT);

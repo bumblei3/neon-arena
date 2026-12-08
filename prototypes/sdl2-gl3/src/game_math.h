@@ -63,14 +63,6 @@ struct Mat4 {
         return result;
     }
 
-    static Mat4 translate(const Vec3& t) {
-        Mat4 result(true);
-        result(0, 3) = t.x;
-        result(1, 3) = t.y;
-        result(2, 3) = t.z;
-        return result;
-    }
-
     static Mat4 scale(const Vec3& s) {
         Mat4 result(true);
         result(0, 0) = s.x;

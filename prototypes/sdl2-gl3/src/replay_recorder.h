@@ -75,12 +75,10 @@ public:
     
     // Statistics
     static int getEventCount() { return eventCount; }
-    static int getMaxEvents() { return MAX_EVENTS; }
     static uint32_t getDurationMs() { return eventCount > 0 ? events[eventCount-1].timestampMs : 0; }
     
     // Ring buffer mode
     static void setRingBuffer(bool enable) { ringBuffer = enable; }
-    static bool isRingBuffer() { return ringBuffer; }
     
     // JSON helpers
     static const char* inputTypeToString(InputType t);

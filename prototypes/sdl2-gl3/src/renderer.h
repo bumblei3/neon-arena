@@ -53,7 +53,6 @@ public:
     void setHitFlash(float intensity) { hitFlashIntensity = intensity; }
     void setGameOverVignette(float amount) { gameOverVignette = amount; }
     void setChromaticAberration(float amount) { chromaticAberrationAmount = amount; }
-    void setBloomThreshold(float t) { bloomThreshold = t; }
     void setBloomIntensity(float i) { bloomIntensity = i; }
     void setupBloom();
 

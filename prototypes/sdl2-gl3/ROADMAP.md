@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (savegame roundtrip complete;
-> ghost sim stealth/detector + EMP/Nuke; fusion HUD banner)
+> **Last updated:** 2026-12-08 (dead mirror fields/APIs removed;
+> savegame roundtrip complete; ghost sim EMP/Nuke; fusion banner)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -192,6 +192,20 @@
   Append-only + failure-atomic temps keep old v1 saves loadable
   (verified: truncated v1 file loads with defaults, new file
   restores ghost energy 57/100 across restart).
+- [x] **Phase 1q — Dead mirror fields/APIs removed**: Game carried
+  ~20 declaration-only fields duplicating GhostRules constants
+  (ghostEnergyRegen/FromKill/FromStealthKill/FromCombo,
+  GHOST_ENERGY_MAX, ghostAmbushDamageMult, ghostFireRate,
+  EMP_STUN_DURATION, empRadius, plasmaRadius/Speed) or never used
+  at all (arenaShrinkTimer, cloakShieldTimer, thermalVision(+Timer),
+  killStreakSinceBonus/BonusGranted, player2Score/Player2ShootTimer,
+  ghostKills counter written but never read), plus never-called
+  APIs (playSnd, AchievementSystem::getIconName,
+  ReplayRecorder::getMaxEvents/isRingBuffer,
+  Renderer::setBloomThreshold, Mat4::translate). Removed after a
+  zero-reference grep across src/tests/tools; planned skeletons
+  (RivalGhost, coop camera) kept. Behavior unchanged: full suite
+  and both --playtest baselines identical.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

@@ -111,9 +111,6 @@ public:
     static void saveProgress(const AchievementProgress& p, FILE* f);
     static bool loadProgress(AchievementProgress& p, FILE* f);
     
-    // Get icon for achievement (returns placeholder string)
-    static const char* getIconName(ID id);
-    
     // Print all achievements
     static void printAchievements();
     static void printProgress(const AchievementProgress& p);
