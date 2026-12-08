@@ -54,7 +54,7 @@ public:
 
     bool loaded() const { return loaded_; }
     const std::string& modelDir() const { return modelDir_; }
-    const Md3PartData& part(int i) const { return parts_[i]; }
+    const Md3PartData& part(int i) const { return models_[0].parts[i]; }
 
     // Draw all three parts with walk-cycle animation.
     // animTime is game time in seconds; seed phases the cycle per bot.
@@ -64,12 +64,13 @@ public:
     void draw(const float* proj, const float* view, const Vec3& viewPos,
               const float model[16], float animTime, float seed, const Vec3& tint,
               int weaponIdx = -1, int deathKind = -1, float deathElapsed = 0.0f,
-              float flashTimer = 0.0f);
+              float flashTimer = 0.0f, int modelIdx = 0);
 
     // Seconds the death animation for kind 0..2 plays (0 if not loaded)
     float deathDuration(int kind) const {
-        if (!loaded_ || kind < 0 || kind > 2) return 0.0f;
-        return deathRanges_[kind].fps > 0 ? deathRanges_[kind].num / deathRanges_[kind].fps : 0.0f;
+        if (!loaded_ || kind < 0 || kind > 2 || modelCount_ == 0) return 0.0f;
+        const DeathRange& dr = models_[0].deathRanges[kind];
+        return dr.fps > 0 ? dr.num / dr.fps : 0.0f;
     }
 
     bool weaponAvailable(int weaponIdx) const {
@@ -92,9 +93,15 @@ private:
     bool ensureShader();
     void deletePartGL(Md3PartData& part);
 
-    Md3PartData parts_[3];
     struct DeathRange { int first = 0, num = 1; float fps = 20.0f; };
-    DeathRange deathRanges_[3] = {{0, 27, 27.0f}, {28, 22, 22.0f}, {51, 30, 30.0f}}; // BOTH_DEATH1/2/3 defaults
+    struct Md3Model {
+        Md3PartData parts[3];
+        DeathRange deathRanges[3] = {{0, 27, 27.0f}, {28, 22, 22.0f}, {51, 30, 30.0f}}; // BOTH_DEATH1/2/3 defaults
+        bool loaded = false;
+        std::string dir;
+    };
+    Md3Model models_[3];
+    int modelCount_ = 0;
     Md3PartData weaponParts_[5];
     bool weaponLoaded_[5] = {false, false, false, false, false};
     Md3PartData flashParts_[5];

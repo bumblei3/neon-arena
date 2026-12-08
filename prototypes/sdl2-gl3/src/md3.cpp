@@ -458,10 +458,28 @@ bool Md3Library::load(const std::vector<std::string>& pk3Paths) {
         }
     }
     std::sort(candidates.begin(), candidates.end());
-    if (!candidates.empty() && candidates[0] != "models/players/sarge") {
-        // Keep the preferred sarge first when present.
-        auto it = std::find(candidates.begin(), candidates.end(), "models/players/sarge");
-        if (it != candidates.end()) std::rotate(candidates.begin(), it, it + 1);
+    // Preferred models first (stable), then the rest alphabetically.
+    static const char* const kPreferred[] = {
+        "models/players/sarge", "models/players/beret", "models/players/gargoyle",
+        "models/players/major", "models/players/sorceress"
+    };
+    auto prefRank = [&](const std::string& d) {
+        for (int i = 0; i < 5; i++) {
+            if (d == kPreferred[i]) return i;
+        }
+        return 99;
+    };
+    std::stable_sort(candidates.begin(), candidates.end(),
+                     [&](const std::string& a, const std::string& b) { return prefRank(a) < prefRank(b); });
+    // Keep only dirs whose three parts exist somewhere in the pk3s.
+    {
+        std::vector<std::string> complete;
+        for (const auto& d : candidates) {
+            if (hasEntry(pk3Paths, d + "/lower.md3") && hasEntry(pk3Paths, d + "/upper.md3") &&
+                hasEntry(pk3Paths, d + "/head.md3"))
+                complete.push_back(d);
+        }
+        candidates = complete;
     }
 
     // Animation ranges from animation.cfg of the chosen model dir.
@@ -516,11 +534,13 @@ bool Md3Library::load(const std::vector<std::string>& pk3Paths) {
     const char* wantB[3] = {"LEGS_RUN", "TORSO_STAND", ""};
 
     for (const auto& dir : candidates) {
+        if (modelCount_ >= 3) break;
         parseAnims(dir);
+        Md3Model mdl;
         for (const auto& a : anims) {
-            if (a.name == "BOTH_DEATH1") deathRanges_[0] = {a.first, a.num, a.fps};
-            else if (a.name == "BOTH_DEATH2") deathRanges_[1] = {a.first, a.num, a.fps};
-            else if (a.name == "BOTH_DEATH3") deathRanges_[2] = {a.first, a.num, a.fps};
+            if (a.name == "BOTH_DEATH1") mdl.deathRanges[0] = {a.first, a.num, a.fps};
+            else if (a.name == "BOTH_DEATH2") mdl.deathRanges[1] = {a.first, a.num, a.fps};
+            else if (a.name == "BOTH_DEATH3") mdl.deathRanges[2] = {a.first, a.num, a.fps};
         }
         Md3PartData loadedParts[3];
         bool okAll = true;
@@ -567,17 +587,21 @@ bool Md3Library::load(const std::vector<std::string>& pk3Paths) {
         if (!ensureShader()) return false;
         for (int pi = 0; pi < 3; pi++) {
             if (!uploadPart(loadedParts[pi], dir + "/" + partFiles[pi], pk3Paths)) { okAll = false; break; }
-            parts_[pi] = std::move(loadedParts[pi]);
+            mdl.parts[pi] = std::move(loadedParts[pi]);
         }
         if (!okAll) {
-            for (auto& p : parts_) deletePartGL(p);
+            for (auto& p : mdl.parts) deletePartGL(p);
             continue;
         }
-        modelDir_ = dir;
+        mdl.loaded = true;
+        mdl.dir = dir;
+        models_[modelCount_++] = std::move(mdl);
+        if (modelCount_ == 1) modelDir_ = dir;
         loaded_ = true;
         // Weapons (frame 0), attached via tag_weapon at draw time.
         // Missing weapons are non-fatal: bots stay unarmed then.
-        {
+        // Loaded once, on the first successful model.
+        if (modelCount_ == 1) {
             const char* weaponPaths[5] = {
                 "models/weapons2/gauntlet/gauntlet.md3",
                 "models/weapons2/railgun/railgun.md3",
@@ -636,11 +660,20 @@ bool Md3Library::load(const std::vector<std::string>& pk3Paths) {
             if (loadedFlashes > 0)
                 printf("md3 flashes: %d/4 loaded\n", loadedFlashes);
         }
-        printf("md3 model: %s (lower/upper/head, walk frames %zu/%zu/%zu)\n", dir.c_str(),
-               parts_[0].walkFrames.size(), parts_[1].walkFrames.size(), parts_[2].walkFrames.size());
-        return true;
+        printf("md3 model[%d]: %s (lower/upper/head, walk frames %zu/%zu/%zu)\n",
+               modelCount_ - 1, dir.c_str(),
+               models_[modelCount_ - 1].parts[0].walkFrames.size(),
+               models_[modelCount_ - 1].parts[1].walkFrames.size(),
+               models_[modelCount_ - 1].parts[2].walkFrames.size());
+        if (modelCount_ >= 3) break;
     }
-    return false;
+    if (modelCount_ > 0) {
+        printf("md3 models: %d loaded (%s%s%s%s%s)\n", modelCount_,
+               models_[0].dir.c_str(),
+               modelCount_ > 1 ? ", " : "", modelCount_ > 1 ? models_[1].dir.c_str() : "",
+               modelCount_ > 2 ? ", " : "", modelCount_ > 2 ? models_[2].dir.c_str() : "");
+    }
+    return modelCount_ > 0;
 }
 
 void Md3Library::deletePartGL(Md3PartData& part) {
@@ -655,7 +688,8 @@ void Md3Library::deletePartGL(Md3PartData& part) {
 }
 
 void Md3Library::shutdown() {
-    for (auto& p : parts_) deletePartGL(p);
+    for (auto& mdl : models_)
+        for (auto& p : mdl.parts) deletePartGL(p);
     for (auto& p : weaponParts_) deletePartGL(p);
     for (auto& p : flashParts_) deletePartGL(p);
     if (whiteTex_) glDeleteTextures(1, &whiteTex_);
@@ -668,8 +702,12 @@ void Md3Library::shutdown() {
 
 void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
                       const float model[16], float animTime, float seed, const Vec3& tint,
-                      int weaponIdx, int deathKind, float deathElapsed, float flashTimer) {
+                      int weaponIdx, int deathKind, float deathElapsed, float flashTimer,
+                      int modelIdx) {
     if (!loaded_ || !shaderProgram_) return;
+    const Md3Model& mdl = (modelIdx >= 0 && modelIdx < modelCount_ && models_[modelIdx].loaded)
+                              ? models_[modelIdx]
+                              : models_[0];
     glUseProgram(shaderProgram_);
     glUniformMatrix4fv(locProj_, 1, GL_FALSE, proj);
     glUniformMatrix4fv(locView_, 1, GL_FALSE, view);
@@ -679,11 +717,11 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
     glActiveTexture(GL_TEXTURE0);
     int upperFrame = -1;
     for (int pi = 0; pi < 3; pi++) {
-        const auto& part = parts_[pi];
+        const auto& part = mdl.parts[pi];
         if (part.vao == 0 || part.walkFrames.empty()) continue;
         int frame;
         if (deathKind >= 0 && deathKind <= 2) {
-            const DeathRange& dr = deathRanges_[deathKind];
+            const DeathRange& dr = mdl.deathRanges[deathKind];
             int di = dr.fps > 0 ? (int)(deathElapsed * dr.fps) : 0;
             if (di < 0) di = 0;
             if (di >= dr.num) di = dr.num - 1;
@@ -706,9 +744,9 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
     // Weapon attached via the upper part's tag_weapon (frame-matched,
     // same Q3->GL axis conversion as the vertex data).
     if (deathKind < 0 && weaponIdx >= 0 && weaponIdx < 5 && weaponLoaded_[weaponIdx] &&
-        upperFrame >= 0 && upperFrame < (int)parts_[1].weaponTags.size() &&
-        !parts_[1].weaponTags.empty()) {
-        const auto& tg = parts_[1].weaponTags[upperFrame];
+        upperFrame >= 0 && upperFrame < (int)mdl.parts[1].weaponTags.size() &&
+        !mdl.parts[1].weaponTags.empty()) {
+        const auto& tg = mdl.parts[1].weaponTags[upperFrame];
         auto conv = [](const float a[3], float o[3]) { o[0] = a[0]; o[1] = a[2]; o[2] = -a[1]; };
         float c0[3], c1[3], c2[3];
         conv(tg.axisQ[0], c0);

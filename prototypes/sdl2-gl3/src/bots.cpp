@@ -246,6 +246,15 @@ void updateBots(Game& game, float dt) {
     }
 }
 
+// MD3 model slot per bot type (0 sarge melee/flanker/stealth,
+// 1 beret shooter/detector, 2 gargoyle tank/boss; falls back to 0
+// inside Md3Library when fewer models loaded).
+static int md3ModelIdxForBotType(int botType) {
+    if (botType == 1 || botType == 6) return 1;
+    if (botType == 2 || botType == 4) return 2;
+    return 0;
+}
+
 void renderSolidBots(Game& game) {
     for (auto& bot : game.bots) {
         if (!bot.alive) {
@@ -271,7 +280,8 @@ void renderSolidBots(Game& game) {
                                    game.renderer_->getView().ptr(),
                                    game.renderer_->getViewPos(), m,
                                    game.gameTime, 0.0f, Vec3(0.55f, 0.5f, 0.5f),
-                                   -1, bot.deathKind, bot.deathTimer);
+                                   -1, bot.deathKind, bot.deathTimer, 0.0f,
+                                   md3ModelIdxForBotType(bot.botType));
             }
             continue;
         }
@@ -363,7 +373,8 @@ void renderSolidBots(Game& game) {
                                game.renderer_->getView().ptr(),
                                game.renderer_->getViewPos(), m,
                                game.gameTime, bot.pos.x * 3.1f, tint, weaponIdx,
-                               -1, 0.0f, bot.flashTimer);
+                               -1, 0.0f, bot.flashTimer,
+                               md3ModelIdxForBotType(bot.botType));
             continue;
         }
 

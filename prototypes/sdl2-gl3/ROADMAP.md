@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (MD3 muzzle flashes + death anims;
-> MD3 viewmodels/weapons; DE/EN localization)
+> **Last updated:** 2026-12-08 (per-type MD3 models; muzzle flashes,
+> death anims; DE/EN localization)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -318,6 +318,16 @@
   down for the near camera. Verified by Xvfb burst screenshots
   (railgun muzzle burst in arena fire) and the "md3 flashes: 4/4
   loaded" startup log.
+  Engine note: the player flash is scaled down (0.35) for the
+  near camera; a first attempt at full scale filled the screen.
+- [x] **Phase 1z4 — Per-type MD3 models**: Md3Library now loads up
+  to three player models (preference order sarge, beret, gargoyle,
+  then major/sorceress, then alphabetical complete dirs; each
+  with own walk/death ranges) and bots pick by type: melee/
+  flanker/stealth -> sarge, shooter/detector -> beret, tank/boss
+  -> gargoyle (2.5x). Weapons/flashes stay shared. Verified by
+  Xvfb screenshot on a patched wave-5 save (winged gargoyle boss
+  with sarge minions, "md3 models: 3 loaded" log).
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
