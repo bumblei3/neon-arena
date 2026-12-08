@@ -38,7 +38,7 @@ public:
     void drawParticlesInstanced(const Particle* particles, int count);
     void drawParticlesECS(const float* data, int count);
 
-    void drawGround(float time);
+    void drawGround(float time, float arenaSize);
 
     void clear(float r, float g, float b, float a = 1.0f);
 

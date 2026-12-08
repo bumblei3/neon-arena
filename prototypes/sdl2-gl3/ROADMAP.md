@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (dead mirror fields/APIs removed;
-> savegame roundtrip complete; ghost sim EMP/Nuke; fusion banner)
+> **Last updated:** 2026-12-08 (arena boundary glow + taller walls;
+> dead mirror fields removed; savegame roundtrip complete)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -206,6 +206,16 @@
   zero-reference grep across src/tests/tools; planned skeletons
   (RivalGhost, coop camera) kept. Behavior unchanged: full suite
   and both --playtest baselines identical.
+- [x] **Phase 1r — Arena boundary readability**: the enclosure was
+  nearly invisible from inside (dark 3 m wall panels, 1 px outline
+  loops, floor grid running to the horizon). The ground shader now
+  draws a pulsing cyan glow square exactly at uArenaSize (follows
+  fusion shrink) with darker floor outside it; walls are 5 m with a
+  brighter top gradient, floor/top outline rectangles, a dimmer
+  mid-height rectangle and bright corner posts in place of the four
+  duplicated wall-outline blocks. Verified with before/after Xvfb
+  screenshots (gameplay + menu orbit); --playtest numbers unchanged
+  (rendering only).
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

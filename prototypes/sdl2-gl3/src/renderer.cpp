@@ -174,6 +174,7 @@ static const char* groundFragSrc = R"(
     in vec3 vWorldPos;
     out vec4 FragColor;
     uniform float time;
+    uniform float uArenaSize;
     void main() {
         vec2 uv = vUV * 20.0;
         
@@ -201,6 +202,15 @@ static const char* groundFragSrc = R"(
         float gridGlow = 1.0 - smoothstep(0.0, 0.04, gridLine);
         color += vec3(0.0, 0.45, 0.6) * gridGlow * 0.35;
         
+        // Arena boundary: bright square edge where floor meets the
+        // walls (follows fusion shrink via uArenaSize), and darker
+        // floor outside the playable square.
+        float edgeDist = max(abs(vWorldPos.x), abs(vWorldPos.z));
+        float edgeGlow = 1.0 - smoothstep(0.0, 3.2, abs(edgeDist - uArenaSize));
+        color += vec3(0.0, 0.75, 1.0) * edgeGlow * (0.70 + 0.25 * sin(time * 1.2));
+        float outside = smoothstep(uArenaSize, uArenaSize + 18.0, edgeDist);
+        color *= mix(1.0, 0.40, outside);
+
         // Distance fade into the sky clear color (no hard horizon line)
         float dist = length(vWorldPos.xz);
         float fade = 1.0 / (1.0 + dist * 0.015);
@@ -818,7 +828,7 @@ void Renderer::drawParticlesInstanced(const Particle* particles, int count) {
     glBindVertexArray(0);
 }
 
-void Renderer::drawGround(float time) {
+void Renderer::drawGround(float time, float arenaSize) {
     // Draw a large ground quad with plasma shader
     float s = 80.0f;
     Vec3 up(0, 1, 0);
@@ -835,6 +845,7 @@ void Renderer::drawGround(float time) {
     groundShader->setMat4("view", view.ptr());
     groundShader->setMat4("model", model.ptr());
     groundShader->setFloat("time", time);
+    groundShader->setFloat("uArenaSize", arenaSize);
 
     glBindVertexArray(VAOVertex);
     glBindBuffer(GL_ARRAY_BUFFER, VBOVertex);

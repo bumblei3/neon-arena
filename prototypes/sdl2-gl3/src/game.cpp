@@ -848,13 +848,13 @@ void Game::renderParticles() {
 }
 
 void Game::renderArena() {
-    renderer_->drawGround(gameTime);
+    renderer_->drawGround(gameTime, arenaSize);
 
     // Solid wall panels (dark gradient) so the arena reads as an enclosed
     // space; the cyan outline loops below mark the top/bottom edges.
+    float A = arenaSize, h = 5.0f;
     {
-        float A = arenaSize, h = 3.0f;
-        Vec3 botC(0.02f, 0.05f, 0.10f), topC(0.05f, 0.10f, 0.18f);
+        Vec3 botC(0.02f, 0.05f, 0.10f), topC(0.08f, 0.16f, 0.28f);
         Vertex walls[4][4] = {
             { Vertex(Vec3(-A, 0, -A), botC), Vertex(Vec3(A, 0, -A), botC),
               Vertex(Vec3(A, h, -A), topC), Vertex(Vec3(-A, h, -A), topC) },
@@ -868,39 +868,30 @@ void Game::renderArena() {
         for (auto& w : walls) renderer_->drawSceneQuad(w);
     }
 
+    // Outline rectangles at floor/top (bright cyan) and mid-height
+    // (dimmer), plus corner posts so the enclosure and its corners
+    // read from inside the arena.
     Vec3 wallColor(0.0f, 0.8f, 1.0f);
-    float h = 3.0f;
-    Vertex w1[] = {
-        Vertex(Vec3(-arenaSize, 0, -arenaSize), wallColor),
-        Vertex(Vec3(arenaSize, 0, -arenaSize), wallColor),
-        Vertex(Vec3(arenaSize, h, -arenaSize), wallColor),
-        Vertex(Vec3(-arenaSize, h, -arenaSize), wallColor)
+    auto wallRect = [&](float y, const Vec3& c) {
+        Vertex rect[4] = {
+            Vertex(Vec3(-A, y, -A), c), Vertex(Vec3(A, y, -A), c),
+            Vertex(Vec3(A, y, A), c), Vertex(Vec3(-A, y, A), c)
+        };
+        renderer_->drawLineLoop(rect, 4, c);
     };
-    renderer_->drawLineLoop(w1, 4, wallColor);
+    wallRect(0.0f, wallColor);
+    wallRect(h, wallColor);
+    wallRect(h * 0.5f, Vec3(0.05f, 0.55f, 0.70f));
 
-    Vertex w2[] = {
-        Vertex(Vec3(arenaSize, 0, -arenaSize), wallColor),
-        Vertex(Vec3(arenaSize, 0, arenaSize), wallColor),
-        Vertex(Vec3(arenaSize, h, arenaSize), wallColor),
-        Vertex(Vec3(arenaSize, h, -arenaSize), wallColor)
-    };
-    renderer_->drawLineLoop(w2, 4, wallColor);
-
-    Vertex w3[] = {
-        Vertex(Vec3(arenaSize, 0, arenaSize), wallColor),
-        Vertex(Vec3(-arenaSize, 0, arenaSize), wallColor),
-        Vertex(Vec3(-arenaSize, h, arenaSize), wallColor),
-        Vertex(Vec3(arenaSize, h, arenaSize), wallColor)
-    };
-    renderer_->drawLineLoop(w3, 4, wallColor);
-
-    Vertex w4[] = {
-        Vertex(Vec3(-arenaSize, 0, arenaSize), wallColor),
-        Vertex(Vec3(-arenaSize, 0, -arenaSize), wallColor),
-        Vertex(Vec3(-arenaSize, h, -arenaSize), wallColor),
-        Vertex(Vec3(-arenaSize, h, arenaSize), wallColor)
-    };
-    renderer_->drawLineLoop(w4, 4, wallColor);
+    Vec3 postColor(0.35f, 1.0f, 1.0f);
+    const float corners[4][2] = {{-A, -A}, {A, -A}, {A, A}, {-A, A}};
+    for (auto& cn : corners) {
+        Vertex post[] = {
+            Vertex(Vec3(cn[0], 0, cn[1]), postColor),
+            Vertex(Vec3(cn[0], h, cn[1]), postColor)
+        };
+        renderer_->drawLineLoop(post, 2, postColor);
+    }
 }
 
 void Game::renderProjectiles() {
