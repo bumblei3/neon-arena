@@ -138,7 +138,7 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
         game.ghostComboCount++;
         game.ghostComboTimer = game.COMBO_WINDOW;
         if (game.ghostComboCount <= game.COMBO_MAX_LEVEL) {
-            game.comboBonusDamage = 1.0f + (game.ghostComboCount - 1) * 0.25f;
+            game.comboBonusDamage = GhostRules::comboDamageMultiplier(game.ghostComboCount);
         }
         if (weapon == WeaponType::GHOST_SNIPER) {
             game.ghostKills++;

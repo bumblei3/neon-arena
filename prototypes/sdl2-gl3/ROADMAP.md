@@ -1,6 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-07 (OpenGL context raised 3.3 → 4.3 Core, GLSL 430 everywhere)
+> **Last updated:** 2026-12-08 (ghost kill-chain comboBonusDamage wired into
+> fireGhost; OpenGL context raised 3.3 → 4.3 Core, GLSL 430 everywhere)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -159,6 +160,16 @@
   (2013+), and llvmpipe in CI (GL 4.5) still provides contexts —
   requesting 4.6 would fail there. Drivers typically grant up to
   their max (Mesa gives 4.6) when 4.3 is the minimum.
+- [x] **Phase 1n — Ghost kill-chain combo wired**: `comboBonusDamage`
+  was computed on every ghost kill (+25% per kill chained within
+  3 s, capped at 5 kills = x2.0) and decayed/reset in updateSpecials,
+  but no damage site ever consumed it — the whole combo snowball was
+  dead state since the Ghost loadout landed. fireGhost now multiplies
+  sniper damage by it (on top of ambush x2 and modifier/fusion
+  scales); the formula lives in GhostRules::comboDamageMultiplier
+  (single owner, used by registerBotKill) with unit tests in
+  test_ghost. Arena --playtest numbers unchanged (sim does not
+  consume Game state).
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

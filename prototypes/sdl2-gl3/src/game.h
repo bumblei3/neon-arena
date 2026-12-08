@@ -382,8 +382,8 @@ private:
     float cloakShieldTimer = 0.0f;
     int ghostComboCount = 0;
     float ghostComboTimer = 0.0f;
-    const float COMBO_WINDOW = 3.0f;
-    const float COMBO_MAX_LEVEL = 5;
+    const float COMBO_WINDOW = GhostRules::COMBO_WINDOW;
+    const int COMBO_MAX_LEVEL = GhostRules::COMBO_MAX_LEVEL;
     float comboBonusDamage = 1.0f;
 
     // === Specials ===

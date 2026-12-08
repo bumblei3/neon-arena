@@ -143,7 +143,7 @@ void fireGhost(Game& game) {
         return;
     }
 
-    hit->health -= damage * ModifierDamageScale(game.modifierState) * FusionPlayerDamageScale(game.currentFusion);
+    hit->health -= damage * game.comboBonusDamage * ModifierDamageScale(game.modifierState) * FusionPlayerDamageScale(game.currentFusion);
     game.hitmarkerTimer = 0.25f;
     bool killed = hit->health <= 0.0f;
     game.ghostCooldown = GhostRules::sniperLockout(true, killed);

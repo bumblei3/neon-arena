@@ -39,6 +39,10 @@ constexpr float SNIPER_MISS_LOCKOUT = 4.0f;
 constexpr float SNIPER_HIT_LOCKOUT = 1.5f;
 constexpr float SNIPER_KILL_LOCKOUT = 0.8f;
 
+constexpr float COMBO_WINDOW = 3.0f;
+constexpr int COMBO_MAX_LEVEL = 5;
+constexpr float COMBO_DAMAGE_STEP = 0.25f;
+
 constexpr float ADS_FOV = 0.65f;
 constexpr float HIP_FOV = 1.1f;
 
@@ -83,6 +87,15 @@ inline float sniperLockout(bool hit, bool killed) {
 
 inline float sniperDamage(bool ambush) {
     return SNIPER_DAMAGE * (ambush ? AMBUSH_MULT : 1.0f);
+}
+
+// Ghost kill-chain: each kill within COMBO_WINDOW raises the next
+// sniper shot by COMBO_DAMAGE_STEP, capped at COMBO_MAX_LEVEL kills
+// (x2.0). Consumed in fireGhost via Game::comboBonusDamage.
+inline float comboDamageMultiplier(int comboCount) {
+    if (comboCount <= 1) return 1.0f;
+    int capped = comboCount > COMBO_MAX_LEVEL ? COMBO_MAX_LEVEL : comboCount;
+    return 1.0f + (capped - 1) * COMBO_DAMAGE_STEP;
 }
 
 inline float sniperHitRadius(bool marked) {

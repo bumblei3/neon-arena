@@ -39,6 +39,19 @@ int main() {
     T("stealth_kill_pays_more",
         GhostRules::energyFromKill(true) > GhostRules::energyFromKill(false));
 
+    printf("\n[Ghost Combo]\n");
+    T("combo_zero_or_one_no_bonus",
+        GhostRules::comboDamageMultiplier(0) == 1.0f &&
+        GhostRules::comboDamageMultiplier(1) == 1.0f);
+    T("combo_two_steps_25pct",
+        GhostRules::comboDamageMultiplier(2) == 1.25f);
+    T("combo_five_doubles_damage",
+        GhostRules::comboDamageMultiplier(5) == 2.0f);
+    T("combo_capped_at_max_level",
+        GhostRules::comboDamageMultiplier(9) == 2.0f);
+    T("combo_negative_no_penalty",
+        GhostRules::comboDamageMultiplier(-3) == 1.0f);
+
     printf("\n[Hitscan]\n");
     {
         float t = -1.0f;
