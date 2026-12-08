@@ -137,6 +137,7 @@ Test-Hooks via `g_neonwave_*` Cvars.
 | 123 | ghost-lock-cost-saboteur | ghost 1, loadout 1, g_ghost_locktest 1, autostart, failrun | `Ghost: LOCK cost=35 cd=20000 (loadout 1)` | keine Fatal-Warnung |
 | 124 | ghost-lock-cost-infiltrator | ghost 1, loadout 0, g_ghost_locktest 1, autostart, failrun | `Ghost: LOCK cost=50 cd=20000 (loadout 0)` | keine Fatal-Warnung |
 | 125 | ghost-energy-max-clamp | ghost 1, loadout 2, g_ghost_energy_max 50, autostart, failrun | `Ghost: kit ENERGY=50 (loadout 2)` | keine Fatal-Warnung |
+| 126 | ghost-infiltrator-full-round | ghost 1, startwave 1, autokill, fastbreak, Stopp bei Victory | `Ghost: kit ENERGY=80 (loadout 0)`, `DETECTOR turret (wave 8)`, `All waves cleared` | kein Fatal-/GameOver-Fehler |
 | 82 | boss-shielder | bosstype 9 | `boss spawned: SHIELDER`, `SHIELDER deploys energy shield` | keine Fatal-Warnung |
 | 83 | boss-snipelite | bosstype 10 | `boss spawned: SNIPER ELITE`, `SNIPER ELITE rapid rail` | keine Fatal-Warnung |
 | 84 | boss-demolisher | bosstype 11 | `boss spawned: DEMOLISHER`, `DEMOLISHER fires rocket barrage` | keine Fatal-Warnung |
@@ -200,7 +201,7 @@ sich diagnostisch ändern.
 
 ## Gesamtüberblick
 
-Die Suite umfasst **123 Tests** (9b, 1–125 inkl., ohne die entfernten Stubs 85–87). Der vollständige Katalog
+Die Suite umfasst **124 Tests** (9b, 1–126 inkl., ohne die entfernten Stubs 85–87). Der vollständige Katalog
 steht in `tests/run_suite.sh` in der Variable `ALL_TESTS` sowie in der
 `dispatch_test()`-Funktion. Die Tabelle oben ist die menschlich-lesbare
 Dokumentation; jeweils eine Änderung an einem Test erfordert:

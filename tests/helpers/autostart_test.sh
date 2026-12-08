@@ -4,8 +4,9 @@
 # greps the log for --expected and --pattern markers.
 #
 # Usage: autostart_test.sh --autostart [--startwave N] [--cvar name val ...]
-#                            [--expected PATTERN] [--pattern PATTERN ...]
-#                            [--extra-args "..."] [--timeout SECS] "$@"
+#                           [--expect-exit PATTERN]
+#                           [--expected PATTERN] [--pattern PATTERN ...]
+#                           [--extra-args "..."] [--timeout SECS] "$@"
 #
 # The helper builds the ioq3ded command line, runs it, saves the log to
 # $LOGDIR/test${TEST_NUM}.log (set by the caller / run_suite.sh), and
@@ -18,6 +19,7 @@ EXTRA_ARGS=""
 TIMEOUT_SECS="${TIMEOUT_SECS:-60}"
 EXPECTED=""
 PATTERNS=""
+EXPECT_EXIT=""
 CVARS=""
 AUTOSTART=0
 STARTWAVE=0
@@ -29,6 +31,7 @@ while [ $# -gt 0 ]; do
     --startwave) STARTWAVE="$2"; shift 2 ;;
     --cvar) CVARS="$CVARS +set $2"; shift 2 ;;
     --expected) EXPECTED="$2"; shift 2 ;;
+    --expect-exit) EXPECT_EXIT="$2"; shift 2 ;;
     --pattern) PATTERNS="$PATTERNS $2"; shift 2 ;;
     --timeout) TIMEOUT_SECS="$2"; shift 2 ;;
     --extra-args) EXTRA_ARGS="$2"; shift 2 ;;
@@ -87,7 +90,31 @@ if command -v xvfb-run >/dev/null && [ "${OA_BIN:-}" != "/usr/lib/ioquake3/ioq3d
   RUNNER="xvfb-run -a"
 fi
 
-$RUNNER timeout --foreground -k 2s "$TIMEOUT_SECS" "${OA_BIN:-/usr/lib/ioquake3/ioq3ded}" $CMDLINE > "$LOGFILE" 2>&1 || true
+if [ -n "$EXPECT_EXIT" ]; then
+  # Run in the background and stop as soon as PATTERN appears in the log
+  # (e.g. at victory), instead of waiting for the full timeout.
+  $RUNNER timeout --foreground -k 2s "$TIMEOUT_SECS" "${OA_BIN:-/usr/lib/ioquake3/ioq3ded}" $CMDLINE > "$LOGFILE" 2>&1 &
+  SRV=$!
+  DEADLINE=$(( $(date +%s) + TIMEOUT_SECS ))
+  FOUND=0
+  while [ "$(date +%s)" -lt "$DEADLINE" ]; do
+    if grep -q "$EXPECT_EXIT" "$LOGFILE" 2>/dev/null; then FOUND=1; break; fi
+    if ! kill -0 "$SRV" 2>/dev/null; then
+      grep -q "$EXPECT_EXIT" "$LOGFILE" 2>/dev/null && FOUND=1
+      break
+    fi
+    sleep 0.5
+  done
+  if [ "$FOUND" -ne 1 ]; then
+    echo "FAIL: '$EXPECT_EXIT' not seen within ${TIMEOUT_SECS}s; see $LOGFILE"
+    tail -20 "$LOGFILE"
+    exit 1
+  fi
+  kill "$SRV" 2>/dev/null
+  wait "$SRV" 2>/dev/null
+else
+  $RUNNER timeout --foreground -k 2s "$TIMEOUT_SECS" "${OA_BIN:-/usr/lib/ioquake3/ioq3ded}" $CMDLINE > "$LOGFILE" 2>&1 || true
+fi
 
 # ---- assert ----
 FAILED=0

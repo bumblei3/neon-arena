@@ -109,7 +109,7 @@ jobs:
           - chunk_id: 0
             chunk_tests: "1 19 28 40 45 62 74 91 106 121"
           - chunk_id: 1
-            chunk_tests: "2 26 38 58 60 79 101 102 123 125"
+            chunk_tests: "2 26 38 58 60 79 101 102 123 125 126"
           - chunk_id: 2
             chunk_tests: "3 20 29 41 63 66 75 92 107 110 119"
           - chunk_id: 3
