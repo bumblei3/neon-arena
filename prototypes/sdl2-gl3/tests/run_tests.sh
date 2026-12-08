@@ -4,6 +4,50 @@ set -e
 
 cd "$(dirname "$0")"
 
+# --- SDL3 / SDL3_mixer ------------------------------------------------
+# CI builds both from source into a prefix and exports PKG_CONFIG_PATH
+# (see .github/workflows/prototype-gl3.yml). Locally the same prefix can
+# be pointed at with SDL3_PREFIX; if it is unset, a source build in
+# /tmp/sdl3root/usr is picked up when present.
+SDL_CFLAGS=""; SDL_LIBS=""; SDL_MIXER_LIBS=""
+setup_sdl() {
+    local prefix="${SDL3_PREFIX:-}"
+    if [ -z "$prefix" ] && [ -f /tmp/sdl3root/usr/lib/pkgconfig/sdl3-mixer.pc ]; then
+        prefix=/tmp/sdl3root/usr
+    fi
+    local libdirs=""
+    if [ -n "$prefix" ]; then
+        export PKG_CONFIG_PATH="$prefix/lib/pkgconfig:$prefix/lib/x86_64-linux-gnu/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+        # Prebuilt/SDK-Prefix-Bibliotheken stehen nicht im ld.so-Pfad: ohne
+        # LD_LIBRARY_PATH scheitern die ausgefuehrten Binaries mit
+        # "error while loading shared libraries".
+        export LD_LIBRARY_PATH="$prefix/lib/x86_64-linux-gnu:$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        # Mixer lives in lib/, SDL3 in lib/<triplet>/ on this layout.
+        for d in "$prefix/lib/x86_64-linux-gnu" "$prefix/lib"; do
+            [ -d "$d" ] && libdirs="-L$d $libdirs"
+        done
+    fi
+    if pkg-config --exists sdl3 sdl3-mixer 2>/dev/null; then
+        SDL_CFLAGS=$(pkg-config --cflags sdl3 sdl3-mixer)
+        SDL_LIBS="$libdirs$(pkg-config --libs sdl3 sdl3-mixer)"
+        SDL_MIXER_LIBS="-lSDL3_mixer"
+    elif pkg-config --exists sdl3 2>/dev/null; then
+        # Mixer missing: everything that only needs SDL3 still runs.
+        SDL_CFLAGS=$(pkg-config --cflags sdl3)
+        SDL_LIBS="$libdirs$(pkg-config --libs sdl3)"
+        echo "WARNING: sdl3-mixer nicht gefunden - Audio-Tests werden uebersprungen." >&2
+    else
+        echo "ERROR: SDL3 nicht gefunden (SDL3_PREFIX=/pfad/zu/prefix setzen)" >&2
+        exit 1
+    fi
+}
+setup_sdl
+
+# Build-Artefakte immer aufraeumen, auch wenn das Skript abbricht.
+TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest"
+cleanup() { rm -f $TEST_BINS; }
+trap cleanup EXIT
+
 echo "=== Building Tests ==="
 
 # --- 1. Wave Config Tests (standalone, no game.h) ---
@@ -52,50 +96,45 @@ echo "=== Running Spatial Hash Tests ==="
 ./test_spatial_hash
 
 # --- 5. Audio Manager Logic Tests (real AudioManager, pure math paths) ---
-echo ""
-echo "=== Building Audio Tests ==="
-SDL_CFLAGS=$(pkg-config --cflags sdl3 sdl3-mixer)
-SDL_LIBS=$(pkg-config --libs sdl3 sdl3-mixer)
-g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio test_audio.cpp ../src/audio_manager.cpp $SDL_LIBS -lSDL3_mixer
+if [ -n "$SDL_MIXER_LIBS" ]; then
+    echo ""
+    echo "=== Building Audio Tests ==="
+    g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio test_audio.cpp ../src/audio_manager.cpp $SDL_LIBS $SDL_MIXER_LIBS
 
-echo ""
-echo "=== Running Audio Tests ==="
-./test_audio
+    echo ""
+    echo "=== Running Audio Tests ==="
+    ./test_audio
+
+    # --- 7. Music Generator Tests ---
+    echo ""
+    echo "=== Building Music Tests ==="
+    g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_music test_music.cpp ../src/music_generator.cpp ../src/audio_polish.cpp ../src/audio_manager.cpp $SDL_LIBS $SDL_MIXER_LIBS
+
+    echo ""
+    echo "=== Running Music Tests ==="
+    ./test_music
+
+    # --- 7b. Audio Polish Tests ---
+    echo ""
+    echo "=== Building Audio Polish Tests ==="
+    g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio_polish test_audio_polish.cpp ../src/audio_polish.cpp ../src/audio_manager.cpp $SDL_LIBS $SDL_MIXER_LIBS
+
+    echo ""
+    echo "=== Running Audio Polish Tests ==="
+    ./test_audio_polish
+else
+    echo ""
+    echo "=== Skipping Audio Tests (sdl3-mixer nicht verfuegbar) ==="
+fi
 
 # --- 6. Savegame Tests ---
 echo ""
 echo "=== Building Savegame Tests ==="
-SDL_CFLAGS=$(pkg-config --cflags sdl3 sdl3-mixer)
-SDL_LIBS=$(pkg-config --libs sdl3 sdl3-mixer)
 g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_savegame test_savegame.cpp ../src/savegame.cpp ../src/achievements.cpp ../src/overclock.cpp ../src/cover.cpp $SDL_LIBS
 
 echo ""
 echo "=== Running Savegame Tests ==="
 ./test_savegame
-
-# --- 7. Music Generator Tests ---
-echo ""
-echo "=== Building Music Tests ==="
-SDL_CFLAGS=$(pkg-config --cflags sdl3 sdl3-mixer)
-SDL_LIBS=$(pkg-config --libs sdl3 sdl3-mixer)
-g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_music test_music.cpp ../src/music_generator.cpp ../src/audio_polish.cpp ../src/audio_manager.cpp $SDL_LIBS -lSDL3_mixer
-
-echo ""
-echo "=== Running Music Tests ==="
-./test_music
-
-# --- 7b. Audio Polish Tests ---
-echo ""
-echo "=== Building Audio Polish Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio_polish test_audio_polish.cpp ../src/audio_polish.cpp ../src/audio_manager.cpp $SDL_LIBS -lSDL3_mixer
-
-echo ""
-echo "=== Running Audio Polish Tests ==="
-./test_audio_polish
-
-# --- Summary ---
-echo ""
-echo "=== ALL TESTS PASSED ==="
 
 # --- 7. Integration Tests (Module-Level) ---
 echo ""
@@ -154,7 +193,7 @@ echo "=== Running Ghost Tests ==="
 # --- MD3 model parser (synthetic fixture, no GL context needed) ---
 echo ""
 echo "=== Building MD3 Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $(pkg-config --cflags sdl3 sdl3-mixer) -o test_md3 test_md3.cpp ../src/md3.cpp $(pkg-config --libs sdl3 sdl3-mixer) -lGLEW -lGL -lz
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_md3 test_md3.cpp ../src/md3.cpp $SDL_LIBS -lGLEW -lGL -lz
 
 echo ""
 echo "=== Running MD3 Tests ==="
@@ -163,7 +202,7 @@ echo "=== Running MD3 Tests ==="
 # --- World BSP parser/collision (synthetic fixture, no GL needed) ---
 echo ""
 echo "=== Building World BSP Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $(pkg-config --cflags sdl3 sdl3-mixer) -o test_world_bsp test_world_bsp.cpp ../src/world_bsp.cpp $(pkg-config --libs sdl3 sdl3-mixer) -lGLEW -lGL -lz
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_world_bsp test_world_bsp.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
 
 echo ""
 echo "=== Running World BSP Tests ==="
@@ -200,7 +239,7 @@ g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_balancing test_balancing.cpp .
 # --- Coop Tests ---
 echo ""
 echo "=== Building Coop Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $(pkg-config --cflags sdl3 sdl3-mixer) -o test_coop test_coop.cpp ../src/coop.cpp $(pkg-config --libs sdl3 sdl3-mixer)
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_coop test_coop.cpp ../src/coop.cpp $SDL_LIBS
 
 # --- Playtest Simulation Tests ---
 echo ""
@@ -241,5 +280,7 @@ echo ""
 echo "=== Running Achievement Tests ==="
 ./test_achievements
 
-# Cleanup
-rm -f test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest
+# --- Cleanup + Summary (EXIT-Trap laeuft auch bei Fehlern) ---
+cleanup
+echo ""
+echo "=== ALL TESTS PASSED ==="
