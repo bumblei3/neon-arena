@@ -1,4 +1,4 @@
-// main.cpp - SDL3 + OpenGL 3.3+ Core Profile Prototype
+// main.cpp - SDL3 + OpenGL 4.3+ Core Profile Prototype
 #include <SDL3/SDL.h>
 #include <GL/glew.h>
 #include <cstdio>
@@ -37,7 +37,7 @@ int main(int argc, char* argv[]) {
     }
 
     // Set OpenGL attributes BEFORE creating window
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
@@ -47,7 +47,7 @@ int main(int argc, char* argv[]) {
 
     // Create window
     SDL_Window* window = SDL_CreateWindow(
-        "NEON ARENA - OpenGL 3.3 Core Profile",
+        "NEON ARENA - OpenGL 4.3 Core Profile",
         1280,
         720,
         SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
@@ -61,7 +61,7 @@ int main(int argc, char* argv[]) {
         SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 0);
         SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0);
         window = SDL_CreateWindow(
-            "NEON ARENA - OpenGL 3.3 Core Profile",
+            "NEON ARENA - OpenGL 4.3 Core Profile",
             1280,
             720,
             SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE

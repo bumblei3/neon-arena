@@ -1,4 +1,4 @@
-// renderer.h - OpenGL 3.3+ Core Profile renderer with bloom
+// renderer.h - OpenGL 4.3+ Core Profile renderer with bloom
 #pragma once
 #include <SDL3/SDL.h>
 #include <GL/glew.h>

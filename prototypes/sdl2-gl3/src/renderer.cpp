@@ -1,4 +1,4 @@
-// renderer.cpp - OpenGL 3.3+ Core Profile renderer with bloom
+// renderer.cpp - OpenGL 4.3+ Core Profile renderer with bloom
 #include "renderer.h"
 #include "perf_profiler.h"
 #include <cstdio>
@@ -6,7 +6,7 @@
 
 // Embedded shaders to avoid file loading issues
 static const char* lineVertSrc = R"(
-    #version 330 core
+    #version 430 core
     layout(location = 0) in vec3 aPos;
     layout(location = 2) in vec3 aColor;
     uniform mat4 proj;
@@ -21,7 +21,7 @@ static const char* lineVertSrc = R"(
 )";
 
 static const char* lineFragSrc = R"(
-    #version 330 core
+    #version 430 core
     in vec3 vColor;
     out vec4 FragColor;
     void main() {
@@ -30,7 +30,7 @@ static const char* lineFragSrc = R"(
 )";
 
 static const char* triangleVertSrc = R"(
-    #version 330 core
+    #version 430 core
     layout(location = 0) in vec3 aPos;
     layout(location = 1) in vec3 aNormal;
     layout(location = 2) in vec3 aColor;
@@ -50,7 +50,7 @@ static const char* triangleVertSrc = R"(
 )";
 
 static const char* triangleFragSrc = R"(
-    #version 330 core
+    #version 430 core
     in vec3 vColor;
     in vec3 vNormal;
     in vec3 vWorldPos;
@@ -80,7 +80,7 @@ static const char* triangleFragSrc = R"(
 )";
 
 static const char* hudVertSrc = R"(
-    #version 330 core
+    #version 430 core
     layout(location = 0) in vec2 aPos;
     layout(location = 1) in vec2 aTexCoord;
     out vec2 vTexCoord;
@@ -91,7 +91,7 @@ static const char* hudVertSrc = R"(
 )";
 
 static const char* hudFragSrc = R"(
-    #version 330 core
+    #version 430 core
     in vec2 vTexCoord;
     out vec4 FragColor;
     uniform sampler2D uTexture;
@@ -103,7 +103,7 @@ static const char* hudFragSrc = R"(
 )";
 
 static const char* postVertSrc = R"(
-    #version 330 core
+    #version 430 core
     layout(location = 0) in vec2 aPos;
     out vec2 vTexCoord;
     void main() {
@@ -113,7 +113,7 @@ static const char* postVertSrc = R"(
 )";
 
 static const char* brightPassFragSrc = R"(
-    #version 330 core
+    #version 430 core
     in vec2 vTexCoord;
     out vec4 FragColor;
     uniform sampler2D screenTexture;
@@ -130,7 +130,7 @@ static const char* brightPassFragSrc = R"(
 )";
 
 static const char* blurFragSrc = R"(
-    #version 330 core
+    #version 430 core
     in vec2 vTexCoord;
     out vec4 FragColor;
     uniform sampler2D screenTexture;
@@ -150,7 +150,7 @@ static const char* blurFragSrc = R"(
 )";
 
 static const char* groundVertSrc = R"(
-    #version 330 core
+    #version 430 core
     layout(location = 0) in vec3 aPos;
     layout(location = 1) in vec3 aNormal;
     layout(location = 2) in vec3 aColor;
@@ -169,7 +169,7 @@ static const char* groundVertSrc = R"(
 )";
 
 static const char* groundFragSrc = R"(
-    #version 330 core
+    #version 430 core
     in vec2 vUV;
     in vec3 vWorldPos;
     out vec4 FragColor;
@@ -212,7 +212,7 @@ static const char* groundFragSrc = R"(
 )";
 
 static const char* compositeFragSrc = R"(
-    #version 330 core
+    #version 430 core
     in vec2 vTexCoord;
     out vec4 FragColor;
     uniform sampler2D sceneTexture;

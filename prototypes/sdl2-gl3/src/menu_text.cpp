@@ -23,7 +23,7 @@ namespace {
 constexpr float MENU_FONT_GLYPH_H_NDC = 0.10f;
 
 const char* menuTextVertSrc = R"(
-    #version 330 core
+    #version 430 core
     layout(location = 0) in vec2 aPos;
     layout(location = 1) in vec2 aUV;
     layout(location = 2) in vec3 aColor;
@@ -38,7 +38,7 @@ const char* menuTextVertSrc = R"(
 )";
 
 const char* menuTextFragSrc = R"(
-    #version 330 core
+    #version 430 core
     in vec2 vUV;
     in vec3 vColor;
     out vec4 FragColor;

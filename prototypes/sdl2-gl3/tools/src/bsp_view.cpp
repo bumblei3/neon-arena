@@ -224,7 +224,7 @@ BMat4 matLookAt(BVec3 eye, BVec3 center, BVec3 up) {
 }
 
 const char* kVertSrc = R"(
-    #version 330 core
+    #version 430 core
     layout(location = 0) in vec3 aPos;
     layout(location = 1) in vec3 aNormal;
     layout(location = 2) in vec2 aST;
@@ -246,7 +246,7 @@ const char* kVertSrc = R"(
     }
 )";
 const char* kFragSrc = R"(
-    #version 330 core
+    #version 430 core
     in vec2 vST;
     in vec2 vLM;
     in vec3 vNormal;
@@ -973,7 +973,7 @@ int main(int argc, char* argv[]) {
 
     // --- SDL/GL setup ---
     if (!SDL_Init(SDL_INIT_VIDEO)) { fprintf(stderr, "SDL init: %s\n", SDL_GetError()); return 1; }
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_Window* win = SDL_CreateWindow("neon-bsp-view", 1280, 720, SDL_WINDOW_OPENGL);

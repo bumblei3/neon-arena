@@ -69,7 +69,7 @@ const unsigned char TextRenderer::font[59][7] = {
 
 // Embedded text shader
 static const char* textVertSrc = R"(
-    #version 330 core
+    #version 430 core
     layout(location = 0) in vec2 aPos;
     layout(location = 1) in vec2 aUV;
     layout(location = 2) in vec3 aColor;
@@ -84,7 +84,7 @@ static const char* textVertSrc = R"(
 )";
 
 static const char* textFragSrc = R"(
-    #version 330 core
+    #version 430 core
     in vec2 vUV;
     in vec3 vColor;
     out vec4 FragColor;

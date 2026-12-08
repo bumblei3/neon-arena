@@ -1,6 +1,6 @@
 # NeonArena Prototype — Quickstart
 
-SDL3 + OpenGL 3.3 first-person wave-survival sketch. This is a playable
+SDL3 + OpenGL 4.3 first-person wave-survival sketch. This is a playable
 lab prototype, not the OpenArena mod (the product lives in ../../README.md).
 
 ## Run
@@ -8,7 +8,7 @@ lab prototype, not the OpenArena mod (the product lives in ../../README.md).
     ./neon-arena            # menu: Start Arena / Start Ghost
     ./neon-arena --ghost    # skip the menu, Ghost loadout
 
-Needs: SDL3, SDL3_mixer, GLEW, OpenGL 3.3 driver (Mesa is fine),
+Needs: SDL3, SDL3_mixer, GLEW, OpenGL 4.3 driver (Mesa is fine),
 PulseAudio for sound (falls back silently without it). For the tools
 additionally zlib.
 

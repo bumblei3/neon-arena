@@ -1,6 +1,6 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-07 (Migrated to SDL3 + SDL3_mixer new MIX API; Linux CI builds via vcpkg like Windows)
+> **Last updated:** 2026-12-07 (OpenGL context raised 3.3 → 4.3 Core, GLSL 430 everywhere)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -149,6 +149,13 @@
   audio stream instead of Mix_HookMusic. Linux CI builds via vcpkg
   manifest like Windows (apt has no SDL3_mixer package); package
   scripts accept NEON_VCPKG_ROOT for toolchain builds.
+- [x] **Phase 1m — OpenGL 4.3 Core baseline**: context request raised
+  3.3 → 4.3 and all shaders (#version 430 core, game + bsp-view).
+  4.3 is the sweet spot: compute shaders/indirect draws become
+  available for future renderer work, hardware support is universal
+  (2013+), and llvmpipe in CI (GL 4.5) still provides contexts —
+  requesting 4.6 would fail there. Drivers typically grant up to
+  their max (Mesa gives 4.6) when 4.3 is the minimum.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
