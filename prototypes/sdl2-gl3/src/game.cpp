@@ -585,14 +585,18 @@ void Game::checkPlayerDeath() {
 
 void Game::checkRevive() {
     if (!coopActive) return;
-    if (!CoopManager::getRevive().playerDown || CoopManager::getRevive().reviving) return;
+    auto& rev = CoopManager::getRevive();
+    if (!rev.playerDown) return;
 
     float dist = distance(player.pos, player2.pos);
-    if (dist < CoopManager::getRevive().reviveRange) {
-        CoopManager::startRevive();
-    }
-
-    if (CoopManager::getRevive().reviving && CoopManager::getRevive().reviveTimer <= 0.0f) {
+    if (rev.reviving) {
+        // Reviver must stay in range, otherwise the revive is interrupted.
+        if (dist > rev.reviveRange) {
+            CoopManager::cancelRevive();
+            printf("Revive interrupted!\n");
+            return;
+        }
+        if (rev.reviveTimer > 0.0f) return;
         if (!player.alive) {
             CoopManager::completeRevive(*this);
             printf("Player 1 REVIVED!\n");
@@ -600,9 +604,16 @@ void Game::checkRevive() {
             player2.alive = true;
             player2.health = maxHealth * 0.5f;
             player2.pos = player.pos + Vec3(2.0f, 0, 2.0f);
-            CoopManager::getRevive().playerDown = false;
+            rev.playerDown = false;
+            rev.reviving = false;
+            rev.reviveTimer = 0.0f;
             printf("Player 2 REVIVED!\n");
         }
+        return;
+    }
+
+    if (dist < rev.reviveRange) {
+        CoopManager::startRevive();
     }
 }
 

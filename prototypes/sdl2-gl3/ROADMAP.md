@@ -1,6 +1,6 @@
 # NeonArena SDL2-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-07 (Menu font swapped to Orbitron Bold — proportional metrics, OA-style all-caps)
+> **Last updated:** 2026-12-07 (Coop revive fixed: single completion owner in checkRevive, range-cancel wired, timer no longer gamepad-gated)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -128,6 +128,16 @@
   menus and the bitmap fallback. Options labels/bars were re-spaced
   for the wider glyphs. Verified by before/after Xvfb screenshots
   of menu and options.
+- [x] **Phase 1k — Coop revive actually completes**: the heal branches
+  in Game::checkRevive were unreachable — CoopManager::update cleared
+  playerDown/reviving itself when the timer expired (before
+  checkRevive ran), and without a gamepad the timer never ticked at
+  all (early return before the timer block). Now the timer ticks in
+  update() regardless of gamepad and only decrements;
+  Game::checkRevive solely owns completion (heal + teleport +
+  clear) for both players, and leaving revive range cancels via the
+  previously caller-less CoopManager::cancelRevive(). Covered by new
+  timer/cancel cases in test_coop.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

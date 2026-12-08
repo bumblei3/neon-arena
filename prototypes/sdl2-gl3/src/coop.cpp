@@ -64,6 +64,14 @@ void CoopManager::handleDeviceEvent(const SDL_Event& event) {
 }
 
 void CoopManager::update(float dt) {
+    // Revive timer is game state, not input: tick it even without a
+    // gamepad connected. Completion (heal/teleport/clear down) is owned
+    // by Game::checkRevive — clearing playerDown here raced it and made
+    // the heal branch unreachable.
+    if (revive.reviving) {
+        revive.reviveTimer -= dt;
+    }
+
     if (!gamepad.connected) return;
     
     // Poll controller state
@@ -86,16 +94,6 @@ void CoopManager::update(float dt) {
     gamepad.rightStickY = applyDeadzone(gamepad.rightStickY, gamepad.deadzone);
     gamepad.rightTrigger = gamepad.rightTrigger / 32767.0f;
     gamepad.leftTrigger = gamepad.leftTrigger / 32767.0f;
-    
-    // Update revive timer
-    if (revive.reviving) {
-        revive.reviveTimer -= dt;
-        if (revive.reviveTimer <= 0.0f) {
-            revive.reviving = false;
-            revive.playerDown = false;
-            revive.reviveTimer = 0.0f;
-        }
-    }
 }
 
 void CoopManager::calculateSharedCamera(Vec3& outEye, Vec3& outTarget, float& outFov,
