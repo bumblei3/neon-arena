@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (ghost kill-chain comboBonusDamage wired into
-> fireGhost; OpenGL context raised 3.3 → 4.3 Core, GLSL 430 everywhere)
+> **Last updated:** 2026-12-08 (per-loadout --playtest sim: Ghost sniper
+> run via --ghost; ghost kill-chain comboBonusDamage wired into fireGhost)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -180,7 +180,14 @@
   no more damage dealt to railgun-killed corpses. New baseline:
   --playtest 20 clears wave 20 (184 kills, 1 death), death wall just
   past wave 20 — still sim-only evidence, real tuning needs human
-  playtest data.)
+  playtest data.) Per-loadout sim landed 2026-12-08: `--playtest 20
+  --ghost` (or `--playtest-ghost 20`) simulates the Ghost kit —
+  GhostRules sniper damage/lockouts, ambush + kill-chain combo
+  multiplier (Phase 1n), energy regen/kill rewards, cloak from
+  last-known hunt positions; Scanner/EMP/Nuke and stealth/detector
+  waves not modeled, perfect aim overstates as in Arena. Ghost
+  baseline: clears wave 20 (184 kills, 2 deaths, 13 cloak uses),
+  death wall at wave 21 in a 50-wave run. Arena numbers unchanged.
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
 - [x] **Phase 3b — Help/credits screen** in the menu (controls for both
   loadouts in the framed panel; ESC/Return/Space back).

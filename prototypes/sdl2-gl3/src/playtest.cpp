@@ -1,4 +1,5 @@
 #include "playtest.h"
+#include "ghost_rules.h"
 #include <cstdio>
 #include <cmath>
 #include <cstdlib>
@@ -6,11 +7,14 @@
 #include <algorithm>
 #include <vector>
 
-PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int startWave) {
+PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int startWave,
+                                                            SimLoadout loadout) {
+    const bool ghost = (loadout == SimLoadout::Ghost);
     // Fixed seed: --playtest numbers must be reproducible run-to-run so
     // balance passes can attribute changes to the knob they turned.
     std::srand(12345);
     SimulationResult result = {};
+    result.loadout = loadout;
     result.maxWaveReached = startWave - 1;
     result.healthLevel = 1;
     int purchases = 0;
@@ -18,6 +22,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     const BalancingDB& db = BalancingDB::get();
     
     SimPlayer player;
+    player.ghostEnergy = GhostRules::ENERGY_START;  // Ghost runs only; Arena ignores it
+    float lastKnownX = 0.0f, lastKnownZ = 0.0f;      // Ghost cloak hunt target (see bot update)
     std::vector<SimBot> bots;
     
     float gameTime = 0;
@@ -128,19 +134,32 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             // Update bots
             for (auto& bot : bots) {
                 if (!bot.alive) continue;
-                
-                // Move toward player
-                float dx = player.posX - bot.posX;
-                float dz = player.posZ - bot.posZ;
+
+                // Move toward player. Ghost cloak: bots hunt the last-known
+                // position instead (GhostRules::huntPosition semantics);
+                // in Arena runs hunt == player pos, so this path is
+                // numerically identical to the pre-Ghost sim.
+                float huntX = player.posX, huntZ = player.posZ;
+                if (ghost && player.cloakTimer > 0.0f) {
+                    huntX = lastKnownX;
+                    huntZ = lastKnownZ;
+                }
+                float dx = huntX - bot.posX;
+                float dz = huntZ - bot.posZ;
                 float dist = std::sqrt(dx * dx + dz * dz);
-                
+                float playerDist = std::sqrt((player.posX - bot.posX) * (player.posX - bot.posX) +
+                                             (player.posZ - bot.posZ) * (player.posZ - bot.posZ));
+
                 if (dist > 0.1f) {
                     bot.posX += (dx / dist) * bot.moveSpeed * dt;
                     bot.posZ += (dz / dist) * bot.moveSpeed * dt;
                 }
-                
-                // Attack player (dead players cannot be hit again)
-                if (player.alive && dist < bot.attackRange) {
+
+                // Attack player (dead players cannot be hit again). A hit
+                // needs the bot at both its hunt target and the real
+                // player, so cloaking still protects a player who moved
+                // away, but not one standing at the last-known spot.
+                if (player.alive && dist < bot.attackRange && playerDist < bot.attackRange) {
                     bot.attackCooldown -= dt;
                     if (bot.attackCooldown <= 0.0f) {
                         player.health -= bot.attackDamage;
@@ -181,6 +200,68 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     if (pr > 45.0f) { player.posX *= 45.0f / pr; player.posZ *= 45.0f / pr; }
                 }
 
+                if (ghost) {
+                    // Ghost-kit timers/energy (mirrors updateSpecials and
+                    // the game.cpp regen; ticked only while alive, like
+                    // the Arena weapon cooldowns below)
+                    player.ghostEnergy = GhostRules::addEnergy(player.ghostEnergy,
+                                                                 GhostRules::ENERGY_REGEN * dt);
+                    if (player.cloakCooldown > 0.0f) player.cloakCooldown -= dt;
+                    if (player.cloakTimer > 0.0f) player.cloakTimer -= dt;
+                    if (player.ambushTimer > 0.0f) player.ambushTimer -= dt;
+                    if (player.comboTimer > 0.0f) {
+                        player.comboTimer -= dt;
+                        if (player.comboTimer <= 0.0f) player.comboCount = 0;
+                    }
+                    // Sim policy: cloak when the nearest bot is inside
+                    // kite range (same 25u threshold as the kite above).
+                    // Scanner/EMP/Nuke are not modeled in the sim.
+                    if (player.cloakTimer <= 0.0f &&
+                        GhostRules::canActivate(player.ghostEnergy, GhostRules::CLOAK_COST,
+                                                player.cloakCooldown) &&
+                        target && nearestDist < 25.0f) {
+                        player.ghostEnergy = GhostRules::spendEnergy(player.ghostEnergy,
+                                                                      GhostRules::CLOAK_COST);
+                        player.cloakTimer = GhostRules::CLOAK_DURATION;
+                        player.cloakCooldown = GhostRules::CLOAK_COOLDOWN;
+                        lastKnownX = player.posX;
+                        lastKnownZ = player.posZ;
+                        result.ghostCloakUses++;
+                    }
+                    // Fire Ghost Sniper (hitscan; perfect aim in sim,
+                    // same caveat as Arena auto-targeting)
+                    player.ghostCooldown -= dt;
+                    if (player.ghostCooldown <= 0.0f && target && target->alive &&
+                        nearestDist < GhostRules::SNIPER_RANGE) {
+                        bool ambush = player.cloakTimer > 0.0f || player.ambushTimer > 0.0f;
+                        float dmg = GhostRules::sniperDamage(ambush) *
+                                    GhostRules::comboDamageMultiplier(player.comboCount);
+                        target->health -= dmg;
+                        totalDamageDealt += dmg;
+                        result.ghostDamageDealt += dmg;
+                        if (player.cloakTimer > 0.0f) {  // breakCloak on shot
+                            player.cloakTimer = 0.0f;
+                            player.ambushTimer = GhostRules::AMBUSH_WINDOW;
+                            lastKnownX = player.posX;
+                            lastKnownZ = player.posZ;
+                        }
+                        bool killed = target->health <= 0.0f;
+                        player.ghostCooldown = GhostRules::sniperLockout(true, killed);
+                        if (killed) {
+                            killBot(*target);
+                            player.ghostEnergy = GhostRules::addEnergy(
+                                player.ghostEnergy, GhostRules::energyFromKill(false));
+                            player.comboCount++;
+                            player.comboTimer = GhostRules::COMBO_WINDOW;
+                            if (player.comboCount > result.ghostComboPeak)
+                                result.ghostComboPeak = player.comboCount;
+                            if (player.cloakTimer <= 0.0f) {  // grantKillCloak
+                                player.cloakTimer = GhostRules::CLOAK_KILL_DURATION;
+                                player.ambushTimer = GhostRules::AMBUSH_WINDOW;
+                            }
+                        }
+                    }
+                } else {
                 // Fire railgun
                 player.railgunCooldown -= dt;
                 if (player.railgunCooldown <= 0.0f && target && nearestDist < 50.0f) {
@@ -231,6 +312,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     player.plasmaCooldown = 1.0f / plasma->fireRate;
                     if (target->health <= 0) killBot(*target);
                 }
+                }  // Arena weapons (railgun/lightning/plasma)
             }
             
             // Check wave complete
@@ -265,10 +347,12 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         
         // Spend upgrade points (auto-balance): every third purchase is a
         // health upgrade (+25 max, heal 25) like the real upgrade menu;
-        // otherwise upgrade the weakest weapon.
+        // otherwise upgrade the weakest weapon. Ghost runs buy health
+        // only: fireGhost damage has no weapon levels to scale (fixed
+        // GhostRules damage), so Arena weapon levels would be lies here.
         if (upgradePoints >= 5) {
             purchases++;
-            if (purchases % 3 == 0) {
+            if (ghost || purchases % 3 == 0) {
                 player.maxHealth += 25.0f;
                 player.health = fminf(player.maxHealth, player.health + 25.0f);
                 result.healthLevel++;
@@ -309,6 +393,7 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
     printf("\n=========================================\n");
     printf("   PLAYTEST SIMULATION REPORT\n");
     printf("=========================================\n");
+    printf("Loadout:             %s\n", r.loadout == SimLoadout::Ghost ? "Ghost" : "Arena");
     printf("Max Wave Reached:    %d\n", r.maxWaveReached);
     printf("Total Kills:         %d\n", r.totalKills);
     printf("Deaths:              %d\n", r.deaths);
@@ -317,6 +402,11 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
     printf("Damage Dealt:        %.0f\n", r.totalDamageDealt);
     printf("Damage Taken:        %.0f\n", r.totalDamageTaken);
     printf("Plasma Damage:       %.0f\n", r.plasmaDamageDealt);
+    if (r.loadout == SimLoadout::Ghost) {
+        printf("Ghost Sniper Damage: %.0f\n", r.ghostDamageDealt);
+        printf("Cloak Uses:          %d\n", r.ghostCloakUses);
+        printf("Combo Peak:          %d\n", r.ghostComboPeak);
+    }
     printf("DPS Efficiency:      %.1f%%\n", r.dpsEfficiency * 100.0f);
     printf("Avg Bot Alive Time:  %.2f seconds\n", r.avgBotAliveTime);
     int bossKills = 0;
@@ -327,8 +417,12 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
     }
     printf("\n");
     printf("\n");
-    printf("Final Levels:        Railgun=%d, Lightning=%d, Plasma=%d\n",
-           r.railgunLevel, r.lightningLevel, r.plasmaLevel);
+    if (r.loadout == SimLoadout::Ghost) {
+        printf("Final Levels:        Ghost Sniper (fixed damage)\n");
+    } else {
+        printf("Final Levels:        Railgun=%d, Lightning=%d, Plasma=%d\n",
+               r.railgunLevel, r.lightningLevel, r.plasmaLevel);
+    }
     printf("Health Level:        %d\n", r.healthLevel);
     printf("Upgrade Points:      Earned=%d, Spent=%d\n", r.upgradePointsEarned, r.upgradePointsSpent);
     printf("=========================================\n\n");

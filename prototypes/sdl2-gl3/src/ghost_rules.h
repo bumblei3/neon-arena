@@ -26,6 +26,7 @@ constexpr float EMP_VISUAL = 0.6f;
 
 constexpr float CLOAK_DURATION = 5.0f;
 constexpr float CLOAK_KILL_DURATION = 2.0f;
+constexpr float CLOAK_COOLDOWN = 20.0f;
 constexpr float CLOAK_SPEED = 1.3f;
 constexpr float CLOAK_BREAK_RANGE = 2.0f;
 constexpr float AMBUSH_WINDOW = 2.0f;

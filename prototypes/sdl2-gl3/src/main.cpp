@@ -15,15 +15,24 @@
 MusicGenerator* g_music = nullptr;
 
 int main(int argc, char* argv[]) {
-    // Headless balance simulation (no SDL/GL needed): --playtest [waves]
+    // Headless balance simulation (no SDL/GL needed):
+    // --playtest [waves]                     Arena weapons + upgrades
+    // --playtest [waves] --ghost             Ghost sniper sim
     for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--playtest") == 0) {
+        if (strcmp(argv[i], "--playtest") == 0 || strcmp(argv[i], "--playtest-ghost") == 0) {
+            SimLoadout loadout = SimLoadout::Arena;
             int waves = 50;
-            if (i + 1 < argc) {
-                int v = atoi(argv[i + 1]);
-                if (v > 0) waves = v;
+            for (int j = 1; j < argc; j++) {
+                if (strcmp(argv[j], "--ghost") == 0 ||
+                    strcmp(argv[j], "--playtest-ghost") == 0)
+                    loadout = SimLoadout::Ghost;
+                else if (argv[j][0] >= '0' && argv[j][0] <= '9') {
+                    int v = atoi(argv[j]);
+                    if (v > 0) waves = v;
+                }
             }
-            PlaytestSimulator::SimulationResult result = PlaytestSimulator::run(waves);
+            PlaytestSimulator::SimulationResult result =
+                PlaytestSimulator::run(waves, 1, loadout);
             PlaytestSimulator::printReport(result);
             fflush(stdout);
             return 0;

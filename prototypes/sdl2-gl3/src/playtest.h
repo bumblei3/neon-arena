@@ -2,9 +2,12 @@
 #pragma once
 #include "balancing.h"
 
+enum class SimLoadout { Arena, Ghost };
+
 class PlaytestSimulator {
 public:
     struct SimulationResult {
+        SimLoadout loadout = SimLoadout::Arena;
         int maxWaveReached;
         int totalKills;
         float totalDamageDealt;
@@ -22,9 +25,13 @@ public:
         int bossKills[10];  // Boss kills per 5-wave interval
         float avgBotAliveTime;
         float dpsEfficiency;  // damage dealt / damage possible
+        float ghostDamageDealt;  // sniper damage subset (Ghost runs only, 0 in Arena)
+        int ghostCloakUses;      // activateCloak count (Ghost runs only)
+        int ghostComboPeak;      // max kill-chain length reached (Ghost runs only)
     };
 
-    static SimulationResult run(int numWaves = 50, int startWave = 1);
+    static SimulationResult run(int numWaves = 50, int startWave = 1,
+                                SimLoadout loadout = SimLoadout::Arena);
     
     static void printReport(const SimulationResult& r);
     
@@ -50,5 +57,13 @@ private:
         float lightningCooldown = 0;
         float plasmaCooldown = 0;
         bool alive = true;
+        // Ghost-kit state (only ticked/consumed in Ghost runs)
+        float ghostCooldown = 0;
+        float ghostEnergy = 0;
+        float cloakTimer = 0;
+        float cloakCooldown = 0;
+        float ambushTimer = 0;
+        float comboTimer = 0;
+        int comboCount = 0;
     };
 };

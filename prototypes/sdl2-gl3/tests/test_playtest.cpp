@@ -163,11 +163,46 @@ void testPlaytestSimulation() {
     
     // Print detailed report
     PlaytestSimulator::printReport(result);
+
+    TEST("arena_is_default_loadout", result.loadout == SimLoadout::Arena);
+}
+
+void testGhostSimulation() {
+    printf("\n=== Ghost Playtest Simulation ===\n");
+
+    auto ghost = PlaytestSimulator::run(20, 1, SimLoadout::Ghost);
+
+    TEST("ghost_loadout_recorded", ghost.loadout == SimLoadout::Ghost);
+    TEST("ghost_has_kills", ghost.totalKills > 0 && ghost.maxWaveReached >= 1);
+    // Sniper is the only damage source in a Ghost run.
+    TEST("ghost_damage_is_sniper_only",
+         ghost.ghostDamageDealt > 0.0f &&
+         ghost.ghostDamageDealt >= ghost.totalDamageDealt - 0.001f &&
+         ghost.ghostDamageDealt <= ghost.totalDamageDealt + 0.001f);
+    TEST("ghost_no_plasma", ghost.plasmaDamageDealt == 0.0f);
+    // Start energy (40) exactly affords one cloak; the sim policy
+    // cloaks inside kite range, so wave 1-20 must use it.
+    TEST("ghost_cloak_used", ghost.ghostCloakUses > 0);
+    TEST("ghost_combo_chains", ghost.ghostComboPeak >= 2);
+    TEST("ghost_no_nonsense_deaths", ghost.deaths <= 3);
+
+    auto ghostAgain = PlaytestSimulator::run(20, 1, SimLoadout::Ghost);
+    TEST("ghost_deterministic",
+         ghostAgain.totalKills == ghost.totalKills &&
+         ghostAgain.ghostDamageDealt >= ghost.ghostDamageDealt - 0.001f &&
+         ghostAgain.ghostDamageDealt <= ghost.ghostDamageDealt + 0.001f);
+
+    auto ghost50 = PlaytestSimulator::run(50, 1, SimLoadout::Ghost);
+    TEST("ghost_revives_after_death",
+         ghost50.revives == (ghost50.deaths == 3 ? 2 : ghost50.deaths));
+
+    PlaytestSimulator::printReport(ghost);
 }
 
 int main() {
     testBalancingDB();
     testPlaytestSimulation();
+    testGhostSimulation();
     
     printf("\n=== Results: %d passed, %d failed ===\n", testsPassed, testsFailed);
     return testsFailed > 0 ? 1 : 0;

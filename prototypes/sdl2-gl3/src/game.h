@@ -376,7 +376,7 @@ private:
     float nukeFlashTimer = 0.0f;
     float detectorSwarmTimer = 0.0f;
     float cloakCooldown = 0.0f;
-    const float cloakMaxCooldown = 20.0f;
+    const float cloakMaxCooldown = GhostRules::CLOAK_COOLDOWN;
     float cloakTimer = 0.0f;
     float cloakSpeedBoost = GhostRules::CLOAK_SPEED;
     float cloakShieldTimer = 0.0f;

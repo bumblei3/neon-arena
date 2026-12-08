@@ -58,7 +58,8 @@ Windows (MSVC, dependencies via the vcpkg manifest in this folder):
     build-win\Release\neon-arena.exe --playtest 20   # headless smoke test
 
 Tests: `bash tests/run_tests.sh` from this prototype folder.
-Headless balance sim: `./neon-arena --playtest 20`.
+Headless balance sim: `./neon-arena --playtest 20` (Arena) or
+`./neon-arena --playtest 20 --ghost` (Ghost sniper sim).
 
 ## Known limits
 
