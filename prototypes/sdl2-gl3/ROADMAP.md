@@ -146,9 +146,12 @@
   (MIX_Mixer/MIX_Track/MIX_LoadRawAudio; the SDL2-era classic API
   is gone in the SDL3 mixer): AudioManager keeps its public
   surface on a 32-track pool, MusicGenerator now feeds an SDL3
-  audio stream instead of Mix_HookMusic. Linux CI builds via vcpkg
-  manifest like Windows (apt has no SDL3_mixer package); package
-  scripts accept NEON_VCPKG_ROOT for toolchain builds.
+  audio stream instead of Mix_HookMusic. Linux CI builds SDL3+mixer
+  from source into a cached prefix (apt has no SDL3_mixer package
+  and the vcpkg Linux port chain proved fragile — pthread-stubs
+  downloads automake from GNU mirrors, SSL error 60 on the runner);
+  package scripts accept NEON_VCPKG_ROOT for toolchain builds
+  (Windows CI still uses the vcpkg manifest).
 - [x] **Phase 1m — OpenGL 4.3 Core baseline**: context request raised
   3.3 → 4.3 and all shaders (#version 430 core, game + bsp-view).
   4.3 is the sweet spot: compute shaders/indirect draws become
