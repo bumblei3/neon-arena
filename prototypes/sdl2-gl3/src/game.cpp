@@ -709,6 +709,7 @@ void Game::updatePlayer(float dt) {
 
 void Game::updateProjectiles(float dt) {
     for (auto& proj : projectiles) {
+        proj.prevPos = proj.pos;
         proj.pos = proj.pos + proj.dir * proj.speed * dt;
         proj.life -= dt;
     }
@@ -731,7 +732,52 @@ void Game::checkCollisions() {
     for (auto it = projectiles.begin(); it != projectiles.end(); ) {
         bool hit = false;
 
-        if (it->fromPlayer) {
+        // Cover blocks stop projectiles: segment (prevPos->pos) vs
+        // block AABB slab test, sparks at the entry surface point.
+        for (const auto& b : coverBlocks) {
+            Vec3 seg = it->pos - it->prevPos;
+            float tmin = 0.0f, tmax = 1.0f;
+            bool ok = true;
+            const float mins[3] = {b.cx - b.hx, 0.0f, b.cz - b.hz};
+            const float maxs[3] = {b.cx + b.hx, b.h, b.cz + b.hz};
+            const float org[3] = {it->prevPos.x, it->prevPos.y, it->prevPos.z};
+            const float sgm[3] = {seg.x, seg.y, seg.z};
+            for (int a = 0; a < 3 && ok; a++) {
+                if (fabsf(sgm[a]) < 1e-8f) {
+                    if (org[a] < mins[a] || org[a] > maxs[a]) ok = false;
+                } else {
+                    float t1 = (mins[a] - org[a]) / sgm[a];
+                    float t2 = (maxs[a] - org[a]) / sgm[a];
+                    if (t1 > t2) { float tmp = t1; t1 = t2; t2 = tmp; }
+                    tmin = fmaxf(tmin, t1);
+                    tmax = fminf(tmax, t2);
+                    if (tmin > tmax) ok = false;
+                }
+            }
+            if (ok) {
+                float te = fmaxf(0.0f, fminf(1.0f, tmin));
+                Vec3 entry = it->prevPos + seg * te;
+                if (tmin < 0.0f) {
+                    // Spawned already inside (point-blank): snap the
+                    // entry to the nearest box face so sparks stay visible.
+                    float dL = entry.x - (b.cx - b.hx), dR = (b.cx + b.hx) - entry.x;
+                    float dN = entry.z - (b.cz - b.hz), dS = (b.cz + b.hz) - entry.z;
+                    float m = dL; int face = 0;
+                    if (dR < m) { m = dR; face = 1; }
+                    if (dN < m) { face = 2; }
+                    if (dS < m) { face = 3; }
+                    if (face == 0) entry.x = b.cx - b.hx;
+                    else if (face == 1) entry.x = b.cx + b.hx;
+                    else if (face == 2) entry.z = b.cz - b.hz;
+                    else entry.z = b.cz + b.hz;
+                }
+                spawnExplosion(*this, entry, Vec3(1.0f, 0.5f, 0.2f), 12);
+                hit = true;
+                break;
+            }
+        }
+
+        if (!hit && it->fromPlayer) {
             for (auto& bot : bots) {
                 if (!bot.alive) continue;
                 if (distance(it->pos, bot.pos) < 1.5f) {
@@ -747,7 +793,7 @@ void Game::checkCollisions() {
                     break;
                 }
             }
-        } else {
+        } else if (!hit) {
             if (distance(it->pos, player.pos) < 1.0f) {
                 notifyPlayerHit(*this, it->damage * FusionBotDamageScale(currentFusion));
                 hit = true;

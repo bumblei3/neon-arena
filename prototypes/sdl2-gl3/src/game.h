@@ -92,6 +92,7 @@ struct CoverBlock {
 
 struct Projectile {
     Vec3 pos;
+    Vec3 prevPos; // position before this frame's move (cover entry test)
     Vec3 dir;
     float speed;
     float life;
@@ -99,9 +100,9 @@ struct Projectile {
     WeaponType weapon;
     float damage;
 
-    Projectile() : pos(0,0,0), dir(0,0,0), speed(50.0f), life(2.0f), fromPlayer(false), weapon(WeaponType::RAILGUN), damage(50.0f) {}
+    Projectile() : pos(0,0,0), prevPos(0,0,0), dir(0,0,0), speed(50.0f), life(2.0f), fromPlayer(false), weapon(WeaponType::RAILGUN), damage(50.0f) {}
     Projectile(Vec3 p, Vec3 d, bool player, WeaponType w = WeaponType::RAILGUN, float dmg = 50.0f)
-        : pos(p), dir(d.normalized()), speed(50.0f), life(2.0f), fromPlayer(player), weapon(w), damage(dmg) {}
+        : pos(p), prevPos(p), dir(d.normalized()), speed(50.0f), life(2.0f), fromPlayer(player), weapon(w), damage(dmg) {}
 };
 
 struct LightningArc {
