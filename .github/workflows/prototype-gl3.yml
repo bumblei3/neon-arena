@@ -181,14 +181,15 @@ jobs:
 
     - name: Stage Windows package (exe + runtime DLLs)
       run: |
+        # Tool exes stay flat beside the DLLs: Windows searches the exe's
+        # own directory for DLLs, not its parent directory.
         New-Item -ItemType Directory -Force dist-win | Out-Null
-        New-Item -ItemType Directory -Force dist-win/tools | Out-Null
         Copy-Item prototypes/sdl2-gl3/build-win/Release/neon-arena.exe dist-win/
-        Copy-Item prototypes/sdl2-gl3/build-win-tools/Release/neon-tools.exe dist-win/tools/
-        Copy-Item prototypes/sdl2-gl3/build-win-tools/Release/neon-bsp-info.exe dist-win/tools/
-        Copy-Item prototypes/sdl2-gl3/build-win-tools/Release/neon-bsp-view.exe dist-win/tools/
+        Copy-Item prototypes/sdl2-gl3/build-win-tools/Release/neon-tools.exe dist-win/
+        Copy-Item prototypes/sdl2-gl3/build-win-tools/Release/neon-bsp-info.exe dist-win/
+        Copy-Item prototypes/sdl2-gl3/build-win-tools/Release/neon-bsp-view.exe dist-win/
         Copy-Item prototypes/sdl2-gl3/build-win/vcpkg_installed/x64-windows/bin/*.dll dist-win/ -ErrorAction SilentlyContinue
-        Get-ChildItem dist-win -Recurse | Select-Object FullName, Length
+        Get-ChildItem dist-win | Select-Object Name, Length
 
     - name: Upload Windows prototype
       uses: actions/upload-artifact@v4

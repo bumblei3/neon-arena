@@ -14,7 +14,8 @@ additionally zlib.
 
 Prebuilt packages come from CI (Prototype SDL2-GL3 workflow):
 Linux tarball and AppImage, plus a Windows artifact with
-neon-arena.exe, the runtime DLLs and the tools (tools/ subdir).
+neon-arena.exe, the runtime DLLs and the tools (neon-tools,
+neon-bsp-info, neon-bsp-view) beside them.
 
 ## Controls
 

@@ -116,8 +116,8 @@
   `game_math.h` (shadowed CRT `<math.h>` for MSVC `<cmath>`) and
   linking `SDL2::SDL2main` (SDL renames `main`). Installer packaging
   (Inno Setup / zip layout) on top of the artifact is still open.
-  The tools/ targets now build on Windows too and ship under
-  `tools/` in the artifact: bsp-view's sibling-pk3 scan moved from
+  The tools/ targets now build on Windows too and ship in the
+  artifact beside the game exe: bsp-view's sibling-pk3 scan moved from
   POSIX dirent.h to std::filesystem, and its CMake gained the same
   SDL2main link.
 - [x] **OA-compat Stufe 0a**: neon-bsp-info tool reads OA pk3 archives and
