@@ -68,6 +68,9 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         auto waveCfg = db.getWave(wave);
         int botsToSpawn = waveCfg.botCount;
         float waveStartTime = gameTime;
+        const int waveKills = kills;
+        const int waveDeaths = result.deaths;
+        const float waveDamageTaken = totalDamageTaken;
         
         // Spawn initial bots
         for (int i = 0; i < botsToSpawn; i++) {
@@ -558,6 +561,16 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         
         // Wave complete
         result.maxWaveReached = wave;
+        {
+            PlaytestSimulator::SimulationResult::WaveStat ws;
+            ws.wave = wave;
+            ws.bots = botsToSpawn;
+            ws.kills = kills - waveKills;
+            ws.seconds = gameTime - waveStartTime;
+            ws.deaths = result.deaths - waveDeaths;
+            ws.damageTaken = totalDamageTaken - waveDamageTaken;
+            result.waves.push_back(ws);
+        }
         upgradePoints += waveCfg.upgradeReward;
         result.upgradePointsEarned += waveCfg.upgradeReward;
         
@@ -635,6 +648,15 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
     }
     printf("\n");
     printf("\n");
+    if (!r.waves.empty()) {
+        printf("Per-wave:  wave  bots  kills  time    deaths  dmgTaken\n");
+        printf("          -----  ----  -----  -----  ------  --------\n");
+        for (const auto& w : r.waves) {
+            printf("            %4d  %5d  %5d  %5.1fs  %6d  %7.0f\n",
+                   w.wave, w.bots, w.kills, w.seconds, w.deaths, w.damageTaken);
+        }
+        printf("\n");
+    }
     if (r.loadout == SimLoadout::Ghost) {
         printf("Final Levels:        Ghost Sniper (fixed damage)\n");
     } else {

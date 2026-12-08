@@ -1,6 +1,7 @@
 // playtest.h - Headless playtest simulation
 #pragma once
 #include "balancing.h"
+#include <vector>
 
 enum class SimLoadout { Arena, Ghost };
 
@@ -30,6 +31,15 @@ public:
         int ghostComboPeak;      // max kill-chain length reached (Ghost runs only)
         int ghostEmpUses;        // EMP activations (Ghost runs only)
         int ghostNukeUses;       // nuke activations (Ghost runs only; paint may be cancelled)
+        struct WaveStat {
+            int wave = 0;
+            int bots = 0;
+            int kills = 0;
+            float seconds = 0.0f;
+            int deaths = 0;
+            float damageTaken = 0.0f;
+        };
+        std::vector<WaveStat> waves;  // one entry per simulated wave
     };
 
     static SimulationResult run(int numWaves = 50, int startWave = 1,
