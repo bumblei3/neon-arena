@@ -53,6 +53,8 @@ jobs:
             libxcursor-dev \
             libxi-dev \
             libxfixes-dev \
+            libxss-dev \
+            libudev-dev \
             libwayland-dev \
             libxkbcommon-dev \
             libdrm-dev \
