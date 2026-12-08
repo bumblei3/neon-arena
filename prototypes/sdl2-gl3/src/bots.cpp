@@ -318,10 +318,13 @@ void renderSolidBots(Game& game) {
             Vec3 tint = Vec3(1.0f, 1.0f, 1.0f) * 0.70f + botColor * 0.30f;
             if (bot.botType == 5 && !bot.ghostMarked)
                 tint = Vec3(0.22f, 0.22f, 0.45f); // stealth: dim silhouette
+            int weaponIdx = 0; // gauntlet default
+            if (bot.botType == 1 || bot.botType == 6) weaponIdx = 1;      // railgun
+            else if (bot.botType == 2 || bot.botType == 4) weaponIdx = 2; // rocketl
             game.md3Bots->draw(game.renderer_->getProjection().ptr(),
                                game.renderer_->getView().ptr(),
                                game.renderer_->getViewPos(), m,
-                               game.gameTime, bot.pos.x * 3.1f, tint);
+                               game.gameTime, bot.pos.x * 3.1f, tint, weaponIdx);
             continue;
         }
 

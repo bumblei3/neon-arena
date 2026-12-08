@@ -93,6 +93,7 @@ int main() {
     T("parses_minimal_md3", Md3Library::parsePart(bytes, part));
     T("frame_count", part.numFrames == 2);
     T("one_surface", part.surfs.size() == 1 && part.surfs[0].name == "test_surf");
+    T("shader_name_captured", part.surfs.size() == 1 && part.surfs[0].shaderName == "test_shader");
     T("surf_counts", part.surfs.size() == 1 && part.surfs[0].numVerts == 3 &&
                      part.surfs[0].indexCount == 3 && part.surfs[0].baseVert == 0);
     T("vert_buffer_size", part.verts.size() == 2 * 3 * 10);

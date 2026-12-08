@@ -15,6 +15,7 @@
 
 struct Md3SurfaceData {
     std::string name;
+    std::string shaderName; // first shader entry (texture fallback when no skin)
     uint32_t indexOffset = 0, indexCount = 0;
     int baseVert = 0, numVerts = 0;
     GLuint tex = 0;
@@ -55,8 +56,11 @@ public:
 
     // Draw all three parts with walk-cycle animation.
     // animTime is game time in seconds; seed phases the cycle per bot.
+    // weaponIdx: -1 none, 0 gauntlet, 1 railgun, 2 rocket launcher
+    // (attached via the upper part's tag_weapon, frame-matched).
     void draw(const float* proj, const float* view, const Vec3& viewPos,
-              const float model[16], float animTime, float seed, const Vec3& tint);
+              const float model[16], float animTime, float seed, const Vec3& tint,
+              int weaponIdx = -1);
 
     // Parse one MD3 part from raw bytes (no GL, no textures).
     // Returns false on any structural problem; `out` is untouched then.
@@ -69,6 +73,8 @@ private:
     void deletePartGL(Md3PartData& part);
 
     Md3PartData parts_[3];
+    Md3PartData weaponParts_[3];
+    bool weaponLoaded_[3] = {false, false, false};
     bool loaded_ = false;
     std::string modelDir_;
     GLuint shaderProgram_ = 0;

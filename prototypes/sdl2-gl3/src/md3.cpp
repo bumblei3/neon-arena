@@ -263,6 +263,7 @@ bool Md3Library::parsePart(const std::vector<unsigned char>& bytes, Md3PartData&
         int numVerts = rdI(surfOfs + 80);
         int numTris = rdI(surfOfs + 84);
         int ofsTris = rdI(surfOfs + 88);
+        int ofsShaders = rdI(surfOfs + 92);
         int ofsSt = rdI(surfOfs + 96);
         int ofsXyz = rdI(surfOfs + 100);
         int ofsEnd = rdI(surfOfs + 104);
@@ -271,6 +272,11 @@ bool Md3Library::parsePart(const std::vector<unsigned char>& bytes, Md3PartData&
 
         Md3SurfaceData ms;
         ms.name = surfName;
+        if (ofsShaders >= 0 && surfOfs + ofsShaders + 64 <= bytes.size()) {
+            ms.shaderName.assign((const char*)&bytes[surfOfs + ofsShaders],
+                                 strnlen((const char*)&bytes[surfOfs + ofsShaders], 64));
+            std::replace(ms.shaderName.begin(), ms.shaderName.end(), '\\', '/');
+        }
         ms.numVerts = numVerts;
         ms.baseVert = (int)(tmp.verts.size() / 10);
         ms.indexOffset = (uint32_t)tmp.indices.size();
@@ -371,6 +377,7 @@ bool Md3Library::uploadPart(Md3PartData& part, const std::string& texDir,
         std::string texPath;
         auto it = skinMap.find(sf.name);
         if (it != skinMap.end()) texPath = it->second;
+        if (texPath.empty()) texPath = sf.shaderName; // weapons: shader-named textures
         if (texPath.empty()) continue;
         std::replace(texPath.begin(), texPath.end(), '\\', '/');
         std::vector<unsigned char> img;
@@ -545,6 +552,34 @@ bool Md3Library::load(const std::vector<std::string>& pk3Paths) {
         }
         modelDir_ = dir;
         loaded_ = true;
+        // Weapons (frame 0), attached via tag_weapon at draw time.
+        // Missing weapons are non-fatal: bots stay unarmed then.
+        {
+            const char* weaponPaths[3] = {
+                "models/weapons2/gauntlet/gauntlet.md3",
+                "models/weapons2/railgun/railgun.md3",
+                "models/weapons2/rocketl/rocketl.md3",
+            };
+            const char* weaponTexDirs[3] = {
+                "models/weapons2/gauntlet/gauntlet",
+                "models/weapons2/railgun/railgun",
+                "models/weapons2/rocketl/rocketl",
+            };
+            int loadedWeapons = 0;
+            for (int wi = 0; wi < 3; wi++) {
+                std::vector<unsigned char> wbytes;
+                if (!findEntry(pk3Paths, weaponPaths[wi], wbytes)) continue;
+                Md3PartData wp;
+                if (!parsePart(wbytes, wp)) continue;
+                wp.walkFrames = {0};
+                if (!uploadPart(wp, weaponTexDirs[wi], pk3Paths)) continue;
+                weaponParts_[wi] = std::move(wp);
+                weaponLoaded_[wi] = true;
+                loadedWeapons++;
+            }
+            if (loadedWeapons > 0)
+                printf("md3 weapons: %d/3 loaded (gauntlet/railgun/rocketl)\n", loadedWeapons);
+        }
         printf("md3 model: %s (lower/upper/head, walk frames %zu/%zu/%zu)\n", dir.c_str(),
                parts_[0].walkFrames.size(), parts_[1].walkFrames.size(), parts_[2].walkFrames.size());
         return true;
@@ -565,6 +600,7 @@ void Md3Library::deletePartGL(Md3PartData& part) {
 
 void Md3Library::shutdown() {
     for (auto& p : parts_) deletePartGL(p);
+    for (auto& p : weaponParts_) deletePartGL(p);
     if (whiteTex_) glDeleteTextures(1, &whiteTex_);
     whiteTex_ = 0;
     if (shaderProgram_) glDeleteProgram(shaderProgram_);
@@ -574,7 +610,8 @@ void Md3Library::shutdown() {
 }
 
 void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
-                      const float model[16], float animTime, float seed, const Vec3& tint) {
+                      const float model[16], float animTime, float seed, const Vec3& tint,
+                      int weaponIdx) {
     if (!loaded_ || !shaderProgram_) return;
     glUseProgram(shaderProgram_);
     glUniformMatrix4fv(locProj_, 1, GL_FALSE, proj);
@@ -583,11 +620,14 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
     glUniform3f(locTint_, tint.x, tint.y, tint.z);
     glUniform3f(locCamPos_, viewPos.x, viewPos.y, viewPos.z);
     glActiveTexture(GL_TEXTURE0);
-    for (const auto& part : parts_) {
+    int upperFrame = -1;
+    for (int pi = 0; pi < 3; pi++) {
+        const auto& part = parts_[pi];
         if (part.vao == 0 || part.walkFrames.empty()) continue;
         int idx = (int)(animTime * part.walkFps + seed) % (int)part.walkFrames.size();
         if (idx < 0) idx += (int)part.walkFrames.size();
         int frame = part.walkFrames[idx];
+        if (pi == 1) upperFrame = frame;
         glBindVertexArray(part.vao);
         for (const auto& sf : part.surfs) {
             glBindTexture(GL_TEXTURE_2D, sf.tex ? sf.tex : whiteTex_);
@@ -595,6 +635,39 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
                                      (void*)(sf.indexOffset * sizeof(uint32_t)),
                                      sf.baseVert + frame * sf.numVerts);
         }
+    }
+    // Weapon attached via the upper part's tag_weapon (frame-matched,
+    // same Q3->GL axis conversion as the vertex data).
+    if (weaponIdx >= 0 && weaponIdx < 3 && weaponLoaded_[weaponIdx] &&
+        upperFrame >= 0 && upperFrame < (int)parts_[1].weaponTags.size() &&
+        !parts_[1].weaponTags.empty()) {
+        const auto& tg = parts_[1].weaponTags[upperFrame];
+        auto conv = [](const float a[3], float o[3]) { o[0] = a[0]; o[1] = a[2]; o[2] = -a[1]; };
+        float c0[3], c1[3], c2[3];
+        conv(tg.axisQ[0], c0);
+        conv(tg.axisQ[1], c1);
+        conv(tg.axisQ[2], c2);
+        float tm[16] = {c0[0], c0[1], c0[2], 0,
+                        c1[0], c1[1], c1[2], 0,
+                        c2[0], c2[1], c2[2], 0,
+                        tg.originQ[0], tg.originQ[2], -tg.originQ[1], 1};
+        float wm[16] = {};
+        for (int col = 0; col < 4; col++) {
+            for (int row = 0; row < 4; row++) {
+                float sum = 0;
+                for (int k = 0; k < 4; k++) sum += model[k * 4 + row] * tm[col * 4 + k];
+                wm[col * 4 + row] = sum;
+            }
+        }
+        const Md3PartData& wp = weaponParts_[weaponIdx];
+        glBindVertexArray(wp.vao);
+        glUniformMatrix4fv(locModel_, 1, GL_FALSE, wm);
+        for (const auto& sf : wp.surfs) {
+            glBindTexture(GL_TEXTURE_2D, sf.tex ? sf.tex : whiteTex_);
+            glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
+                                     (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
+        }
+        glUniformMatrix4fv(locModel_, 1, GL_FALSE, model);
     }
     glBindVertexArray(0);
 }
