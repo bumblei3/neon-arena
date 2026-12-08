@@ -166,6 +166,8 @@ public:
     // Push a circle (pos.xz, radius) out of cover blocks whose top is
     // above feetY. Called for the player and bots after movement.
     void resolveCover(Vec3& pos, float radius, float feetY);
+    // Segment vs cover AABBs: entry t of closest block hit, -1 none.
+    float coverEntryT(const Vec3& org, const Vec3& seg, float tMax) const;
     const char* tr(const char* en, const char* de) const { return german ? de : en; }
     void shutdown();
     void run();

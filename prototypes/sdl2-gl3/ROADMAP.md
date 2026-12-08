@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (projectiles collide with cover;
-> procedural cover blocks; sky dome)
+> **Last updated:** 2026-12-08 (hitscan/lightning vs cover;
+> cover blocks + projectile collision; sky dome)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -354,6 +354,13 @@
   leftover). Note: Projectile gained prevPos, so pre-existing
   savegames' projectile lists degenerate harmlessly on load
   (zero-initialized entries expire in 2 s).
+- [x] **Phase 1z8 — Hitscan + lightning respect cover**: the
+  ghost sniper ray now stops at the first cover block (slab
+  entry test shared as Game::coverEntryT, sparks + arc endpoint
+  on the surface, counts as a miss), and lightning chains skip
+  bots whose segment from the player is occluded by a block.
+  Verified by Xvfb drive (sniper arc terminating on a tall
+  block face at point-blank range in wave 4).
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

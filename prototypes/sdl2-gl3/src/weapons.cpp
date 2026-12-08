@@ -154,10 +154,19 @@ void fireGhost(Game& game) {
         }
     }
 
+    // Cover blocks stop the hitscan ray (sparks at the entry point)
+    float impactT = hit ? bestT : GhostRules::SNIPER_RANGE;
+    float coverT = game.coverEntryT(muzzlePos, dir * GhostRules::SNIPER_RANGE, 1.0f);
+    if (coverT >= 0.0f && coverT * GhostRules::SNIPER_RANGE < impactT) {
+        impactT = coverT * GhostRules::SNIPER_RANGE;
+        hit = nullptr;
+        spawnExplosion(game, muzzlePos + dir * impactT, Vec3(1.0f, 0.5f, 0.2f), 12);
+    }
+
     // Breaking cloak on the shot still applies ambush to this shot.
     if (game.cloakTimer > 0.0f) breakCloak(game);
 
-    Vec3 impact = muzzlePos + dir * (hit ? bestT : GhostRules::SNIPER_RANGE);
+    Vec3 impact = muzzlePos + dir * impactT;
     game.lightningArcs.push_back(LightningArc(muzzlePos, impact, Vec3(0.2f, 0.6f, 1.0f), 0.35f, 6));
     if (g_audio) g_audio->playShoot();
 
@@ -186,6 +195,9 @@ void findLightningTargets(Vec3 pos, Game& game, std::vector<Entity*>& targets) {
     }
     std::sort(sortedBots.begin(), sortedBots.end());
     for (auto& pair : sortedBots) {
+        // Cover occludes the chain: skip bots with no clear segment
+        Vec3 seg = pair.second->pos - pos;
+        if (game.coverEntryT(pos, seg, 1.0f) >= 0.0f) continue;
         targets.push_back(pair.second);
     }
 }

@@ -72,6 +72,32 @@ void Game::resolveCover(Vec3& pos, float radius, float feetY) {
     }
 }
 
+float Game::coverEntryT(const Vec3& org, const Vec3& seg, float tMax) const {
+    float best = -1.0f;
+    for (const auto& b : coverBlocks) {
+        float tmin = 0.0f, tmax = tMax;
+        bool ok = true;
+        const float mins[3] = {b.cx - b.hx, 0.0f, b.cz - b.hz};
+        const float maxs[3] = {b.cx + b.hx, b.h, b.cz + b.hz};
+        const float o[3] = {org.x, org.y, org.z};
+        const float s[3] = {seg.x, seg.y, seg.z};
+        for (int a = 0; a < 3 && ok; a++) {
+            if (fabsf(s[a]) < 1e-8f) {
+                if (o[a] < mins[a] || o[a] > maxs[a]) ok = false;
+            } else {
+                float t1 = (mins[a] - o[a]) / s[a];
+                float t2 = (maxs[a] - o[a]) / s[a];
+                if (t1 > t2) { float tmp = t1; t1 = t2; t2 = tmp; }
+                tmin = fmaxf(tmin, t1);
+                tmax = fminf(tmax, t2);
+                if (tmin > tmax) ok = false;
+            }
+        }
+        if (ok && (best < 0.0f || tmin < best)) best = tmin;
+    }
+    return best;
+}
+
 void Game::loadOptions() {
     FILE* f = fopen("neon-prototype-options.cfg", "r");
     if (f) {
