@@ -60,6 +60,8 @@ void Game::loadOptions() {
                 musicVolume = fmaxf(0.0f, fminf(1.0f, value));
             } else if (strcmp(key, "invert_y") == 0) {
                 invertY = value > 0.5f;
+            } else if (strcmp(key, "lang_de") == 0) {
+                german = value > 0.5f;
             } else if (strcmp(key, "ads_toggle") == 0) {
                 adsToggle = value > 0.5f;
             } else if (strcmp(key, "pad_deadzone") == 0) {
@@ -92,6 +94,7 @@ void Game::saveOptions() {
     fprintf(f, "sfx_volume %.2f\n", sfxVolume);
     fprintf(f, "music_volume %.2f\n", musicVolume);
     fprintf(f, "invert_y %.0f\n", invertY ? 1.0f : 0.0f);
+    fprintf(f, "lang_de %.0f\n", german ? 1.0f : 0.0f);
     fprintf(f, "ads_toggle %.0f\n", adsToggle ? 1.0f : 0.0f);
     fprintf(f, "pad_deadzone %.0f\n", (float)padDeadzone);
     fprintf(f, "pad_look %.2f\n", padLookScale);

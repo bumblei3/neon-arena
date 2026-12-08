@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (key rebinding; crouch + pad options;
-> jump + ADS toggle; MD3 bot models)
+> **Last updated:** 2026-12-08 (DE/EN menu localization; key
+> rebinding; crouch + pad options; jump + ADS toggle)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -270,6 +270,17 @@
   drives: MOVE FWD W->T and MOVE BACK S->W persist
   (bind_fwd 23 / bind_back 26), and with the rebound config W no
   longer moves forward while T does.
+- [x] **Phase 1x — DE/EN menu localization**: LANGUAGE row in
+  Options (persisted lang_de) switches all menu/pause/game-over/
+  help/bindings strings via Game::tr(); main-menu items are rebuilt
+  on toggle. DE strings are ASCII-only (AE/OE/UE) because the baked
+  Orbitron atlas and bitmap HUD font have no umlaut glyphs; HUD
+  weapon labels and printf logs stay English (documented scope).
+  Value/bar columns position from measured label widths (valX) so
+  long DE labels (EMPINDLICHKEIT, TASTENBELEGUNG im Titel) never
+  strike through bars/values; panel respaced to 12 rows. Verified
+  by Xvfb drives: DE options and main menu screenshots (layout in
+  both languages), cfg round-trips lang_de 1, relaunch boots DE.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

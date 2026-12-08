@@ -8,18 +8,18 @@
 void MenuSystem::updateItems(Game& game) {
     game.menuItems.clear();
     if (SavegameManager::exists()) {
-        game.menuItems.push_back("Continue");
-        game.menuItems.push_back("New Arena");
-        game.menuItems.push_back("New Ghost");
-        game.menuItems.push_back("Sensitivity");
-        game.menuItems.push_back("Help");
-        game.menuItems.push_back("Quit");
+        game.menuItems.push_back(game.tr("Continue", "Weiterspielen"));
+        game.menuItems.push_back(game.tr("New Arena", "Neue Arena"));
+        game.menuItems.push_back(game.tr("New Ghost", "Neuer Ghost"));
+        game.menuItems.push_back(game.tr("Sensitivity", "Optionen"));
+        game.menuItems.push_back(game.tr("Help", "Hilfe"));
+        game.menuItems.push_back(game.tr("Quit", "Beenden"));
     } else {
-        game.menuItems.push_back("Start Arena");
-        game.menuItems.push_back("Start Ghost");
-        game.menuItems.push_back("Sensitivity");
-        game.menuItems.push_back("Help");
-        game.menuItems.push_back("Quit");
+        game.menuItems.push_back(game.tr("Start Arena", "Arena starten"));
+        game.menuItems.push_back(game.tr("Start Ghost", "Ghost starten"));
+        game.menuItems.push_back(game.tr("Sensitivity", "Optionen"));
+        game.menuItems.push_back(game.tr("Help", "Hilfe"));
+        game.menuItems.push_back(game.tr("Quit", "Beenden"));
     }
 }
 

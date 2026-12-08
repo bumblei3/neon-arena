@@ -153,6 +153,7 @@ public:
     void saveOptions();
     void applyAudioOptions();
     void resetBinds();
+    const char* tr(const char* en, const char* de) const { return german ? de : en; }
     void shutdown();
     void run();
     void startNewRun(Loadout kit);
@@ -311,6 +312,7 @@ private:
     float sfxVolume = 1.0f;      // options menu → AudioManager SFX category
     float musicVolume = 0.5f;    // options menu → MusicGenerator master level
     bool invertY = false;        // options menu: flip mouse/pad pitch sign
+    bool german = false;         // options menu: DE menu strings (ASCII-only)
     bool adsToggle = false;      // options menu: ghost ADS toggle vs hold
     // Rebindable gameplay keys (options menu capture flow). System keys
     // (ESC/SPACE/RETURN/arrows in menus, F-keys) stay fixed by design.

@@ -229,7 +229,7 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         }
         if (event.key.key == SDLK_ESCAPE) {
             game.bindingPage = false;
-            game.menuSelection = 9;
+            game.menuSelection = 10;
             return;
         }
         if (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE) {
@@ -251,7 +251,7 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         game.state = GameState::MENU;
     }
     // Enter the key-bindings sub-page from its options row
-    if (game.menuSelection == 9 &&
+    if (game.menuSelection == 10 &&
         (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE || event.key.key == SDLK_RIGHT)) {
         game.bindingPage = true;
         game.bindingSelection = 0;
@@ -342,12 +342,17 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         if (game.padLookScale > 3.0f) game.padLookScale = 3.0f;
         game.saveOptions();
     }
+    if ((event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT) && game.menuSelection == 9) {
+        game.german = !game.german;
+        game.saveOptions();
+        game.updateMenuItems();
+    }
     if (event.key.key == SDLK_UP) {
         game.menuSelection--;
-        if (game.menuSelection < 0) game.menuSelection = 10;
+        if (game.menuSelection < 0) game.menuSelection = 11;
     }
     if (event.key.key == SDLK_DOWN) {
         game.menuSelection++;
-        if (game.menuSelection > 10) game.menuSelection = 0;
+        if (game.menuSelection > 11) game.menuSelection = 0;
     }
 }

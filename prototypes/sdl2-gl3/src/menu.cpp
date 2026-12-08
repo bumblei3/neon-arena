@@ -49,7 +49,7 @@ void Game::renderMenu() {
     // Drop shadow first, then the bright face.
     menuText_.drawTextCentered("NEON ARENA", 0.33f - 0.008f, 1.35f, Vec3(0.0f, 0.10f, 0.14f));
     menuText_.drawTextCentered("NEON ARENA", 0.33f, 1.35f, Vec3(0.25f, 0.95f, 1.0f));
-    menuText_.drawTextCentered("WAVE SURVIVAL", 0.245f, 0.8f, Vec3(0.55f, 0.62f, 0.75f));
+    menuText_.drawTextCentered(tr("WAVE SURVIVAL", "WELLENUEBERLEBEN"), 0.245f, 0.8f, Vec3(0.55f, 0.62f, 0.75f));
 
     // Accent ticks flanking the subtitle
     Vec3 accentColor(0.0f, 0.5f, 0.55f);
@@ -96,8 +96,8 @@ void Game::renderMenu() {
     renderer_->drawLineLoop(ctrlDivider, 2, Vec3(0.0f, 0.35f, 0.4f));
     const Vec3 ctrlColor(0.55f, 0.6f, 0.72f);
     menuText_.drawTextCentered("ARENA: RAIL / LG / PLASMA", -0.36f, 0.5f, ctrlColor);
-    menuText_.drawTextCentered("GHOST: SNIPER + CLOAK", -0.41f, 0.5f, ctrlColor);
-    menuText_.drawTextCentered("WASD+MOUSE AIM / LMB FIRE", -0.46f, 0.5f, ctrlColor);
+    menuText_.drawTextCentered(tr("GHOST: SNIPER + CLOAK", "GHOST: SNIPER + TARNUNG"), -0.41f, 0.5f, ctrlColor);
+    menuText_.drawTextCentered(tr("WASD+MOUSE AIM / LMB FIRE", "WASD+MAUS ZIELEN / LMB FEUER"), -0.46f, 0.5f, ctrlColor);
 
     SDL_GL_SwapWindow(window_);
 }
@@ -143,14 +143,14 @@ void Game::renderPauseMenu() {
     quad(-0.345f, -0.245f, 0.345f, 0.245f, Vec3(0.0f, 0.45f, 0.5f));
     quad(-0.335f, -0.235f, 0.335f, 0.235f, Vec3(0.01f, 0.02f, 0.06f));
 
-    menuText_.drawTextCentered("PAUSED", 0.11f, 1.5f, Vec3(0.0f, 0.8f, 1.0f));
+    menuText_.drawTextCentered(tr("PAUSED", "PAUSIERT"), 0.11f, 1.5f, Vec3(0.0f, 0.8f, 1.0f));
     Vertex divider[] = {
         Vertex(Vec3(-0.26f, 0.045f, 0), Vec3(0.0f, 0.5f, 0.55f)),
         Vertex(Vec3(0.26f, 0.045f, 0), Vec3(0.0f, 0.5f, 0.55f)),
     };
     renderer_->drawLineLoop(divider, 2, Vec3(0.0f, 0.5f, 0.55f));
-    menuText_.drawTextCentered("ESC: RESUME", -0.02f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
-    menuText_.drawTextCentered("Q: QUIT TO MENU", -0.11f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
+    menuText_.drawTextCentered(tr("ESC: RESUME", "ESC: WEITER"), -0.02f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
+    menuText_.drawTextCentered(tr("Q: QUIT TO MENU", "Q: ZUM MENUE"), -0.11f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
 
     SDL_GL_SwapWindow(window_);
 }
@@ -193,8 +193,8 @@ void Game::renderOptions() {
     quad(-0.44f, -0.605f, 0.44f, 0.605f, Vec3(0.01f, 0.02f, 0.06f));
 
     // Title (inside the panel; drop shadow + bright face like the main menu)
-    menuText_.drawTextCentered(bindingPage ? "KEY BINDINGS" : "OPTIONS", 0.45f - 0.008f, 1.35f, Vec3(0.0f, 0.10f, 0.14f));
-    menuText_.drawTextCentered(bindingPage ? "KEY BINDINGS" : "OPTIONS", 0.45f, 1.35f, Vec3(0.25f, 0.95f, 1.0f));
+    menuText_.drawTextCentered(bindingPage ? tr("KEY BINDINGS", "TASTENBELEGUNG") : tr("OPTIONS", "OPTIONEN"), 0.45f - 0.008f, 1.35f, Vec3(0.0f, 0.10f, 0.14f));
+    menuText_.drawTextCentered(bindingPage ? tr("KEY BINDINGS", "TASTENBELEGUNG") : tr("OPTIONS", "OPTIONEN"), 0.45f, 1.35f, Vec3(0.25f, 0.95f, 1.0f));
     Vertex divider[] = {
         Vertex(Vec3(-0.36f, 0.375f, 0), Vec3(0.0f, 0.5f, 0.55f)),
         Vertex(Vec3(0.36f, 0.375f, 0), Vec3(0.0f, 0.5f, 0.55f)),
@@ -205,11 +205,17 @@ void Game::renderOptions() {
     // the TTF atlas and the bitmap fallback stay collision-free).
     if (bindingPage) {
         Vec3 selC(0.0f, 1.0f, 0.8f), normC(0.5f, 0.5f, 0.5f);
-        static const char* const bindNames[BIND_COUNT] = {
+        static const char* const bindNamesEn[BIND_COUNT] = {
             "MOVE FWD", "MOVE BACK", "MOVE LEFT", "MOVE RIGHT",
             "WEAPON 1", "WEAPON 2", "WEAPON 3",
             "SCAN", "EMP", "NUKE", "CLOAK", "BLAST", "SLOW", "SHIELD"
         };
+        static const char* const bindNamesDe[BIND_COUNT] = {
+            "VORWAERTS", "RUECKWAERTS", "LINKS", "RECHTS",
+            "WAFFE 1", "WAFFE 2", "WAFFE 3",
+            "SCAN", "EMP", "ATOMSCHLAG", "TARNUNG", "EXPLOSION", "ZEITLUPE", "SCHILD"
+        };
+        const char* const* bindNames = german ? bindNamesDe : bindNamesEn;
         for (int i = 0; i < BIND_COUNT; i++) {
             float y = 0.30f - i * 0.062f;
             Vec3 c = (i == bindingSelection) ? selC : normC;
@@ -221,7 +227,7 @@ void Game::renderOptions() {
             float vx = -0.42f + menuText_.getTextWidth(label, 0.65f) + 0.015f;
             menuText_.drawText(val, vx, y, 0.65f, c);
         }
-        menuText_.drawTextCentered("ENTER REBIND  0 RESET  ESC BACK", -0.575f, 0.5f,
+        menuText_.drawTextCentered(tr("ENTER REBIND  0 RESET  ESC BACK", "ENTER BELEGEN  0 RESET  ESC ZURUECK"), -0.575f, 0.5f,
                                    Vec3(0.45f, 0.5f, 0.6f));
         SDL_GL_SwapWindow(window_);
         return;
@@ -230,97 +236,116 @@ void Game::renderOptions() {
     // Options items
     Vec3 selColor(0.0f, 1.0f, 0.8f);
     Vec3 normColor(0.5f, 0.5f, 0.5f);
+    // Value column starts after the (possibly long DE) label instead
+    // of at a fixed x, so labels never strike through bars/values.
+    auto valX = [&](const char* label) {
+        float wx = -0.40f + menuText_.getTextWidth(label, 1.0f) + 0.11f;
+        return wx < 0.14f ? 0.14f : wx;
+    };
 
     // Sensitivity
     Vec3 sensColor = (menuSelection == 0) ? selColor : normColor;
-    menuText_.drawText("SENSITIVITY: ", -0.40f, 0.28f, 1.0f, sensColor);
+    menuText_.drawText(tr("SENSITIVITY: ", "EMPINDLICHKEIT: "), -0.40f, 0.30f, 1.0f, sensColor);
     // Show value bar
     float sensPct = mouseSensitivity / 0.005f;
+    float sensX = valX(tr("SENSITIVITY: ", "EMPINDLICHKEIT: "));
     Vertex sensBar[] = {
-        Vertex(Vec3(0.14f, 0.27f, 0), sensColor),
-        Vertex(Vec3(0.14f + sensPct * 0.26f, 0.27f, 0), sensColor),
+        Vertex(Vec3(sensX, 0.27f, 0), sensColor),
+        Vertex(Vec3(sensX + sensPct * (0.40f - sensX), 0.27f, 0), sensColor),
     };
     renderer_->drawLineLoop(sensBar, 2, sensColor);
 
     // Bloom intensity (value bar like sensitivity; LEFT/RIGHT adjusts)
     Vec3 bloomColor = (menuSelection == 1) ? selColor : normColor;
-    menuText_.drawText("BLOOM: ", -0.40f, 0.205f, 1.0f, bloomColor);
+    menuText_.drawText("BLOOM: ", -0.40f, 0.23f, 1.0f, bloomColor);
     float bloomPct = bloomIntensity / 2.0f;
+    float bloomX = valX("BLOOM: ");
     Vertex bloomBar[] = {
-        Vertex(Vec3(0.14f, 0.195f, 0), bloomColor),
-        Vertex(Vec3(0.14f + bloomPct * 0.26f, 0.195f, 0), bloomColor),
+        Vertex(Vec3(bloomX, 0.20f, 0), bloomColor),
+        Vertex(Vec3(bloomX + bloomPct * (0.40f - bloomX), 0.20f, 0), bloomColor),
     };
     renderer_->drawLineLoop(bloomBar, 2, bloomColor);
 
     // SFX volume (AudioManager SFX category)
     Vec3 sfxColor = (menuSelection == 2) ? selColor : normColor;
-    menuText_.drawText("SFX: ", -0.40f, 0.13f, 1.0f, sfxColor);
+    menuText_.drawText("SFX: ", -0.40f, 0.16f, 1.0f, sfxColor);
+    float sfxX = valX("SFX: ");
     Vertex sfxBar[] = {
-        Vertex(Vec3(0.14f, 0.12f, 0), sfxColor),
-        Vertex(Vec3(0.14f + sfxVolume * 0.26f, 0.12f, 0), sfxColor),
+        Vertex(Vec3(sfxX, 0.13f, 0), sfxColor),
+        Vertex(Vec3(sfxX + sfxVolume * (0.40f - sfxX), 0.13f, 0), sfxColor),
     };
     renderer_->drawLineLoop(sfxBar, 2, sfxColor);
 
     // Music volume (MusicGenerator master level)
     Vec3 musicColor = (menuSelection == 3) ? selColor : normColor;
-    menuText_.drawText("MUSIC: ", -0.40f, 0.055f, 1.0f, musicColor);
+    menuText_.drawText(tr("MUSIC: ", "MUSIK: "), -0.40f, 0.09f, 1.0f, musicColor);
+    float musicX = valX(tr("MUSIC: ", "MUSIK: "));
     Vertex musicBar[] = {
-        Vertex(Vec3(0.14f, 0.045f, 0), musicColor),
-        Vertex(Vec3(0.14f + musicVolume * 0.26f, 0.045f, 0), musicColor),
+        Vertex(Vec3(musicX, 0.06f, 0), musicColor),
+        Vertex(Vec3(musicX + musicVolume * (0.40f - musicX), 0.06f, 0), musicColor),
     };
     renderer_->drawLineLoop(musicBar, 2, musicColor);
 
     // Field of view scale (80-150% of the hip/ADS base FOV)
     Vec3 fovColor = (menuSelection == 4) ? selColor : normColor;
-    menuText_.drawText("FOV: ", -0.40f, -0.02f, 1.0f, fovColor);
+    menuText_.drawText("FOV: ", -0.40f, 0.02f, 1.0f, fovColor);
     float fovPct = (fovScale - 0.8f) / 0.7f;
+    float fovX = valX("FOV: ");
     Vertex fovBar[] = {
-        Vertex(Vec3(0.14f, -0.03f, 0), fovColor),
-        Vertex(Vec3(0.14f + fovPct * 0.26f, -0.03f, 0), fovColor),
+        Vertex(Vec3(fovX, -0.01f, 0), fovColor),
+        Vertex(Vec3(fovX + fovPct * (0.40f - fovX), -0.01f, 0), fovColor),
     };
     renderer_->drawLineLoop(fovBar, 2, fovColor);
 
     // Invert mouse/pad Y look
     Vec3 invColor = (menuSelection == 5) ? selColor : normColor;
-    menuText_.drawText("INVERT Y: ", -0.40f, -0.095f, 1.0f, invColor);
-    menuText_.drawText(invertY ? "ON" : "OFF", 0.14f, -0.095f, 1.0f, invColor);
+    menuText_.drawText(tr("INVERT Y: ", "Y-INVERTIEREN: "), -0.40f, -0.05f, 1.0f, invColor);
+    menuText_.drawText(invertY ? "ON" : "OFF", valX(tr("INVERT Y: ", "Y-INVERTIEREN: ")), -0.05f, 1.0f, invColor);
 
     // Ghost ADS: hold RMB or toggle on click
     Vec3 adsColor = (menuSelection == 6) ? selColor : normColor;
-    menuText_.drawText("ADS MODE: ", -0.40f, -0.17f, 1.0f, adsColor);
-    menuText_.drawText(adsToggle ? "TOGGLE" : "HOLD", 0.14f, -0.17f, 1.0f, adsColor);
+    menuText_.drawText(tr("ADS MODE: ", "ADS MODUS: "), -0.40f, -0.12f, 1.0f, adsColor);
+    menuText_.drawText(adsToggle ? tr("TOGGLE", "KLICK") : tr("HOLD", "HALT"), valX(tr("ADS MODE: ", "ADS MODUS: ")), -0.12f, 1.0f, adsColor);
 
     // Gamepad stick deadzone (raw SDL axis units)
     Vec3 padDeadColor = (menuSelection == 7) ? selColor : normColor;
-    menuText_.drawText("PAD DEADZONE: ", -0.40f, -0.245f, 1.0f, padDeadColor);
+    menuText_.drawText(tr("PAD DEADZONE: ", "PAD TOTZONE: "), -0.40f, -0.19f, 1.0f, padDeadColor);
     float padDeadPct = (float)padDeadzone / 16000.0f;
+    float padDeadX = valX(tr("PAD DEADZONE: ", "PAD TOTZONE: "));
     Vertex padDeadBar[] = {
-        Vertex(Vec3(0.14f, -0.255f, 0), padDeadColor),
-        Vertex(Vec3(0.14f + padDeadPct * 0.26f, -0.255f, 0), padDeadColor),
+        Vertex(Vec3(padDeadX, -0.22f, 0), padDeadColor),
+        Vertex(Vec3(padDeadX + padDeadPct * (0.40f - padDeadX), -0.22f, 0), padDeadColor),
     };
     renderer_->drawLineLoop(padDeadBar, 2, padDeadColor);
 
     // Gamepad look sensitivity multiplier
     Vec3 padLookColor = (menuSelection == 8) ? selColor : normColor;
-    menuText_.drawText("PAD LOOK: ", -0.40f, -0.32f, 1.0f, padLookColor);
+    menuText_.drawText(tr("PAD LOOK: ", "PAD-BLICK: "), -0.40f, -0.26f, 1.0f, padLookColor);
     float padLookPct = (padLookScale - 0.3f) / 2.7f;
+    float padLookX = valX(tr("PAD LOOK: ", "PAD-BLICK: "));
     Vertex padLookBar[] = {
-        Vertex(Vec3(0.14f, -0.33f, 0), padLookColor),
-        Vertex(Vec3(0.14f + padLookPct * 0.26f, -0.33f, 0), padLookColor),
+        Vertex(Vec3(padLookX, -0.29f, 0), padLookColor),
+        Vertex(Vec3(padLookX + padLookPct * (0.40f - padLookX), -0.29f, 0), padLookColor),
     };
     renderer_->drawLineLoop(padLookBar, 2, padLookColor);
 
+    // Menu language (DE strings are ASCII-only: the baked atlas and
+    // the bitmap HUD font have no umlaut glyphs, hence AE/OE/UE)
+    Vec3 langColor = (menuSelection == 9) ? selColor : normColor;
+    menuText_.drawText(tr("LANGUAGE: ", "SPRACHE: "), -0.40f, -0.33f, 1.0f, langColor);
+    menuText_.drawText(german ? "DE" : "EN", valX(tr("LANGUAGE: ", "SPRACHE: ")), -0.33f, 1.0f, langColor);
+
     // Key-bindings sub-page entry
-    Vec3 kbColor = (menuSelection == 9) ? selColor : normColor;
-    menuText_.drawText("KEY BINDINGS: ", -0.40f, -0.395f, 1.0f, kbColor);
-    menuText_.drawText("OPEN", 0.14f, -0.395f, 1.0f, kbColor);
+    Vec3 kbColor = (menuSelection == 10) ? selColor : normColor;
+    menuText_.drawText(tr("KEY BINDINGS: ", "TASTEN: "), -0.40f, -0.40f, 1.0f, kbColor);
+    menuText_.drawText(">>", valX(tr("KEY BINDINGS: ", "TASTEN: ")), -0.40f, 1.0f, kbColor);
 
     // Back
-    Vec3 backColor = (menuSelection == 10) ? selColor : normColor;
-    menuText_.drawTextCentered("BACK", -0.47f, 1.0f, backColor);
+    Vec3 backColor = (menuSelection == 11) ? selColor : normColor;
+    menuText_.drawTextCentered(tr("BACK", "ZURUECK"), -0.47f, 1.0f, backColor);
 
     // Controls (short enough to fit the panel)
-    menuText_.drawTextCentered("LEFT/RIGHT: CHANGE    ESC: BACK", -0.56f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
+    menuText_.drawTextCentered(tr("LEFT/RIGHT: CHANGE    ESC: BACK", "LINKS/RECHTS: AENDERN  ESC: ZURUECK"), -0.545f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
 
     SDL_GL_SwapWindow(window_);
 }
@@ -366,7 +391,7 @@ void Game::renderGameOver() {
     quad(-0.415f, -0.415f, 0.415f, 0.415f, Vec3(0.5f, 0.12f, 0.12f));
     quad(-0.40f, -0.40f, 0.40f, 0.40f, Vec3(0.05f, 0.01f, 0.02f));
 
-    menuText_.drawTextCentered("GAME OVER", 0.24f, 1.5f, Vec3(1.0f, 0.2f, 0.2f));
+    menuText_.drawTextCentered(tr("GAME OVER", "SPIEL VORBEI"), 0.24f, 1.5f, Vec3(1.0f, 0.2f, 0.2f));
     Vertex divider[] = {
         Vertex(Vec3(-0.32f, 0.18f, 0), Vec3(0.5f, 0.15f, 0.15f)),
         Vertex(Vec3(0.32f, 0.18f, 0), Vec3(0.5f, 0.15f, 0.15f)),
@@ -376,7 +401,7 @@ void Game::renderGameOver() {
     menuText_.drawTextCentered("HIGH:  " + std::to_string(highScore), -0.01f, 1.0f, Vec3(0.6f, 0.6f, 0.6f));
     menuText_.drawTextCentered("WAVES: " + std::to_string(wave - 1), -0.10f, 0.9f, Vec3(0.5f, 0.5f, 0.5f));
     menuText_.drawTextCentered("KILLS: " + std::to_string(kills), -0.19f, 0.9f, Vec3(0.5f, 0.5f, 0.5f));
-    menuText_.drawTextCentered("SPACE: RETRY   ESC: MENU", -0.30f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
+    menuText_.drawTextCentered(tr("SPACE: RETRY   ESC: MENU", "LEERTASTE: NEUSTART  ESC: MENUE"), -0.30f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     SDL_GL_SwapWindow(window_);
 }
@@ -422,17 +447,17 @@ void Game::renderHelp() {
 
     Vec3 headA(0.0f, 0.9f, 1.0f), headG(0.0f, 1.0f, 0.8f), bodyC(0.65f, 0.7f, 0.8f);
     menuText_.drawTextCentered("ARENA", 0.175f, 0.7f, headA);
-    menuText_.drawTextCentered("WASD/ARROWS MOVE - SHIFT SPRINT", 0.105f, 0.55f, bodyC);
-    menuText_.drawTextCentered("LMB FIRE - 1/2/3/WHEEL WEAPONS", 0.04f, 0.55f, bodyC);
-    menuText_.drawTextCentered("SPACE JUMP/NEXT - CTRL CROUCH", -0.025f, 0.55f, bodyC);
+    menuText_.drawTextCentered(tr("WASD/ARROWS MOVE - SHIFT SPRINT", "WASD/PFEILE LAUFEN - SHIFT SPRINTEN"), 0.105f, 0.55f, bodyC);
+    menuText_.drawTextCentered(tr("LMB FIRE - 1/2/3/WHEEL WEAPONS", "LMB FEUER - 1/2/3/MAUSRAD WAFFEN"), 0.04f, 0.55f, bodyC);
+    menuText_.drawTextCentered(tr("SPACE JUMP/NEXT - CTRL CROUCH", "LEERTASTE SPRUNG/WEITER - STRG DUCKEN"), -0.025f, 0.55f, bodyC);
 
     menuText_.drawTextCentered("GHOST", -0.115f, 0.7f, headG);
-    menuText_.drawTextCentered("G SCAN - H EMP - N NUKE", -0.18f, 0.55f, bodyC);
-    menuText_.drawTextCentered("J CLOAK - RMB ADS SCOPE", -0.245f, 0.55f, bodyC);
-    menuText_.drawTextCentered("F9 RECORD - F8 REPLAY", -0.31f, 0.55f, bodyC);
+    menuText_.drawTextCentered(tr("G SCAN - H EMP - N NUKE", "G SCAN - H EMP - N ATOM"), -0.18f, 0.55f, bodyC);
+    menuText_.drawTextCentered(tr("J CLOAK - RMB ADS SCOPE", "J TARNUNG - RMB ZIELFERNROHR"), -0.245f, 0.55f, bodyC);
+    menuText_.drawTextCentered(tr("F9 RECORD - F8 REPLAY", "F9 AUFNEHMEN - F8 WIEDERGABE"), -0.31f, 0.55f, bodyC);
 
     menuText_.drawTextCentered("NEONARENA PROTOTYPE - SDL3/GL3", -0.40f, 0.55f, Vec3(0.45f, 0.5f, 0.6f));
-    menuText_.drawTextCentered("ESC: BACK", -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
+    menuText_.drawTextCentered(tr("ESC: BACK", "ESC: ZURUECK"), -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     SDL_GL_SwapWindow(window_);
 }
