@@ -43,6 +43,9 @@ public:
     void clear(float r, float g, float b, float a = 1.0f);
 
     void setProjection(const Mat4& proj) { projection = proj; }
+    const Mat4& getProjection() const { return projection; }
+    const Mat4& getView() const { return view; }
+    Vec3 getViewPos() const { return viewPos; }
     void setView(const Mat4& view) { this->view = view; }
     void setViewPos(const Vec3& pos) { viewPos = pos; }
 

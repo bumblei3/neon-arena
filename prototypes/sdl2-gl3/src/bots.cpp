@@ -6,6 +6,7 @@
 #include "specials.h"
 #include "ghost_rules.h"
 #include "bot_spawn_helpers.h"
+#include "md3.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -301,6 +302,29 @@ void renderSolidBots(Game& game) {
             game.renderer_->drawLineLoop(cone, 3, coneColor * 0.55f);
         }
 
+        // MD3 player model when OA data was found at startup; the
+        // primitive octahedra below remain the fallback (and the
+        // shipped tarball path, which carries no OA pk3s).
+        if (game.md3Bots && game.md3Bots->loaded()) {
+            float th = 1.5707963f - bot.yaw;
+            float ca = cosf(th), sa = sinf(th);
+            // MD3 verts are Q3 units (~56 tall after the /64 fixed-point
+            // decode); game bots are ~2.1 units tall -> scale ~0.038.
+            float sc = sizeMult * 0.038f;
+            float m[16] = { ca * sc, 0, -sa * sc, 0,
+                            0, sc, 0, 0,
+                            sa * sc, 0, ca * sc, 0,
+                            bot.pos.x, bot.pos.y, bot.pos.z, 1 };
+            Vec3 tint = Vec3(1.0f, 1.0f, 1.0f) * 0.70f + botColor * 0.30f;
+            if (bot.botType == 5 && !bot.ghostMarked)
+                tint = Vec3(0.22f, 0.22f, 0.45f); // stealth: dim silhouette
+            game.md3Bots->draw(game.renderer_->getProjection().ptr(),
+                               game.renderer_->getView().ptr(),
+                               game.renderer_->getViewPos(), m,
+                               game.gameTime, bot.pos.x * 3.1f, tint);
+            continue;
+        }
+
         if (bot.vy > 0.5f) botColor = botColor * 0.7f + Vec3(0.0f, 0.3f, 0.0f);
         if (bot.vz > 0.5f) botColor = botColor * 0.7f + Vec3(0.3f, 0.1f, 0.0f);
 
@@ -353,6 +377,11 @@ void renderBots(Game& game) {
         float healthPct = bot.health / maxHealth;
         Vec3 botColor((1.0f - healthPct) * 0.8f, healthPct * 1.0f, healthPct * 0.5f);
 
+        // Wireframe pyramids only for primitive bots; MD3 models make
+        // them read as debug overlays. Health bar + state dot below
+        // stay for both paths.
+        bool useMd3 = game.md3Bots && game.md3Bots->loaded();
+        if (!useMd3) {
         float rotOffset = game.gameTime * 1.5f + bot.pos.x * 0.3f;
         float cosR = cosf(rotOffset);
         float sinR = sinf(rotOffset);
@@ -416,6 +445,7 @@ void renderBots(Game& game) {
             Vertex(Vec3(bot.pos.x - s * sinR2, bot.pos.y, bot.pos.z + s * cosR2), botColor),
         };
         game.renderer_->drawLineLoop(bot4, 3, botColor);
+        } // !useMd3 wireframe pyramids
 
         // Health bar above bot
         Vec3 hpColor(1.0f - healthPct, healthPct, 0.0f);

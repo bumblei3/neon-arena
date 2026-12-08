@@ -15,6 +15,7 @@
 #include "particle_ecs.h"
 #include "wave_config.h"
 #include "overclock.h"
+#include "md3.h"
 #include "echo.h"
 #include "wave_system.h"
 #include "input_system.h"
@@ -480,6 +481,7 @@ private:
     SpatialHash* spatialHash = nullptr;
     ParticleSystem* particleSystem = nullptr;
     OverclockManager* overclock = nullptr;
+    Md3Library* md3Bots = nullptr;
     EchoSystem* echoSystem = nullptr;
     WaveSystem waveSystem;
     InputSystem inputSystem;

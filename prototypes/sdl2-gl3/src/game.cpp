@@ -103,6 +103,12 @@ bool Game::init(SDL_Window* window) {
     // Initialize overclock system
     overclock = new OverclockManager();
 
+    // MD3 bot models from OpenArena pk3s when available (primitive
+    // bots remain the fallback when no OA data is installed).
+    md3Bots = new Md3Library();
+    if (!md3Bots->load(findOaPk3s()))
+        printf("md3 bots: no OA pk3/model found, using primitive bots\n");
+
     // Initialize echo system
     echoSystem = new EchoSystem();
     echoSystem->init();
@@ -158,6 +164,11 @@ void Game::shutdown() {
     if (overclock) {
         delete overclock;
         overclock = nullptr;
+    }
+    if (md3Bots) {
+        md3Bots->shutdown();
+        delete md3Bots;
+        md3Bots = nullptr;
     }
     if (echoSystem) {
         delete echoSystem;

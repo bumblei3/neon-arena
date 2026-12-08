@@ -12,6 +12,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 find_package(OpenGL REQUIRED)
+find_package(ZLIB REQUIRED)
 find_package(SDL3 REQUIRED)
 find_package(GLEW REQUIRED)
 
@@ -63,6 +64,7 @@ add_executable(neon-arena
     src/powerups.cpp
     src/specials.cpp
     src/hud.cpp
+    src/md3.cpp
     src/modifier.cpp
 )
 
@@ -76,6 +78,7 @@ target_link_libraries(neon-arena PRIVATE
     OpenGL::GL
     SDL3::SDL3
     GLEW::GLEW
+    ZLIB::ZLIB
     ${SDL3_MIXER_LIBRARY}
 )
 # Windows: SDL_main.h renames main -> SDL_main, so the real entry point

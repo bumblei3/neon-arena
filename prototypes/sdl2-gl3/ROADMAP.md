@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (arena boundary glow + taller walls;
-> dead mirror fields removed; savegame roundtrip complete)
+> **Last updated:** 2026-12-08 (MD3 bot models from OA pk3s; arena
+> boundary glow; savegame roundtrip complete)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -216,6 +216,19 @@
   duplicated wall-outline blocks. Verified with before/after Xvfb
   screenshots (gameplay + menu orbit); --playtest numbers unchanged
   (rendering only).
+- [x] **Phase 1s — MD3 bot models from OA pk3s**: bots render real
+  OpenArena player models (lower/upper/head, skin textures,
+  LEGS_WALK cycle from animation.cfg) via the new src/md3 module
+  (adapted from bsp-view's loader: pk3 zip reader, MD3 parser, skin
+  maps; Q3->GL coordinate conversion, sRGB decode then the game's
+  ACES composite). Model search: $NEON_OA_BASE (exclusive when set),
+  then /usr/share/games/openarena/baseoa and ./baseoa; sarge
+  preferred. Per-type scale/tint (boss 2.5x, detector 1.2x, stealth
+  dimmed until scanned) over the skin; the wireframe-pyramid overlay
+  is suppressed for MD3 bots (health bar/state dot stay). Without
+  OA data the primitive octahedra + wireframes remain the fallback
+  (shipped tarball path). Parser unit-tested with a synthetic MD3
+  (test_md3); verified by Xvfb screenshots with and without pk3s.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
