@@ -197,3 +197,62 @@ jobs:
         name: neonarena-prototype-windows
         path: dist-win
         if-no-files-found: error
+
+  # Phase 5b-ii (installer half): Inno Setup on top of the build-windows
+  # artifact, smoke-tested with a silent install + installed --playtest.
+  windows-installer:
+    needs: build-windows
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Download Windows prototype
+      uses: actions/download-artifact@v4
+      with:
+        name: neonarena-prototype-windows
+        path: prototypes/sdl2-gl3/dist-win-source
+
+    - name: Install Inno Setup
+      shell: pwsh
+      run: choco install innosetup -y --no-progress
+
+    - name: Resolve version
+      shell: pwsh
+      run: |
+        $v = (Get-Content prototypes/sdl2-gl3/VERSION -Raw).Trim()
+        echo "version=$v" >> $env:GITHUB_ENV
+        Write-Host "Prototype version: $v"
+
+    - name: Compile Setup.exe
+      shell: pwsh
+      run: |
+        $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+        if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+        & $iscc "/DMyAppVersion=$env:version" "/DSourceDir=$env:GITHUB_WORKSPACE\prototypes\sdl2-gl3\dist-win-source" prototypes\sdl2-gl3\installer\neon-arena-prototype.iss
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        Get-ChildItem prototypes/sdl2-gl3/dist/*-Setup.exe | Select-Object Name, Length
+
+    - name: Smoke test installer (silent install + installed exe)
+      shell: pwsh
+      run: |
+        $setup = Get-ChildItem "prototypes/sdl2-gl3/dist/*-Setup.exe" | Select-Object -First 1
+        if (-not $setup) { throw "Setup.exe not found" }
+        $dir = "C:\NeonProtoSmoke"
+        if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+        $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir" -PassThru -Wait
+        if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
+        foreach ($f in @('neon-arena.exe', 'neon-tools.exe', 'neon-bsp-info.exe', 'neon-bsp-view.exe', 'SDL2.dll', 'README.txt', 'unins000.exe')) {
+          if (-not (Test-Path "$dir\$f")) { throw "missing after install: $f" }
+        }
+        $text = (& "$dir\neon-arena.exe" --playtest 20) -join "`n"
+        if ($text -notmatch "PLAYTEST SIMULATION REPORT") { throw "installed playtest report missing" }
+        Write-Host "installer smoke test passed (silent install + installed --playtest)"
+
+    - name: Upload Setup.exe
+      uses: actions/upload-artifact@v4
+      with:
+        name: neonarena-prototype-windows-setup
+        path: prototypes/sdl2-gl3/dist/*-Setup.exe
+        if-no-files-found: error

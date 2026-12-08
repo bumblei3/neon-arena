@@ -1,6 +1,6 @@
 # NeonArena SDL2-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-07 (Windows CI now also builds the tools — bsp-view ported from dirent.h to std::filesystem)
+> **Last updated:** 2026-12-07 (Windows installer done: Inno Setup.exe from the CI artifact, silent-install smoke-tested)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -108,18 +108,23 @@
 - [x] **Phase 5b-i — AppImage**: scripts/package-appimage.sh (linuxdeploy
   core bundling SDL2/GLEW/zlib via ldd; upstream SDL plugin repo is gone)
   plus CI artifact upload. Verified extract-and-run playtest + Xvfb smoke.
-- [ ] **Phase 5b-ii — Windows installer**. (Build half done 2026-12-07:
+- [x] **Phase 5b-ii — Windows installer**. Done 2026-12-07 in two halves:
   `build-windows` CI job builds with MSVC via vcpkg manifest
-  (`vcpkg.json`: sdl2/sdl2-mixer/glew, installed tree cached), smokes
+  (`vcpkg.json`: sdl2/sdl2-mixer/glew/zlib, installed tree cached), smokes
   `--playtest` headless and uploads `neonarena-prototype-windows`
   (exe + runtime DLLs). Required two fixes: `src/math.h` renamed to
   `game_math.h` (shadowed CRT `<math.h>` for MSVC `<cmath>`) and
-  linking `SDL2::SDL2main` (SDL renames `main`). Installer packaging
-  (Inno Setup / zip layout) on top of the artifact is still open.
+  linking `SDL2::SDL2main` (SDL renames `main`).
   The tools/ targets now build on Windows too and ship in the
   artifact beside the game exe: bsp-view's sibling-pk3 scan moved from
   POSIX dirent.h to std::filesystem, and its CMake gained the same
   SDL2main link.
+  Installer half: `windows-installer` CI job (needs build-windows)
+  compiles `installer/neon-arena-prototype.iss` with Inno Setup
+  (choco), smoke-tests a silent install (layout checks + installed
+  `--playtest`), and uploads `neonarena-prototype-windows-setup`
+  (`neonarena-prototype-<version>-windows-setup.exe`, icon from
+  `assets/neon-arena-prototype.ico`).
 - [x] **OA-compat Stufe 0a**: neon-bsp-info tool reads OA pk3 archives and
   BSP38/BSP46 maps (lumps, entity classnames, shader names, world bounds).
 - [x] **OA-compat Stufe 0b**: neon-bsp-view renders BSP46 maps (surfaces,
@@ -229,7 +234,7 @@
 - [x] Main menu background (animated arena preview)
 - [ ] Splash screen + intro
 - [ ] Icon + desktop integration
-- [ ] Packaging: AppImage, Windows installer
+- [x] Packaging: AppImage, Windows installer (Setup.exe)
 
 ---
 

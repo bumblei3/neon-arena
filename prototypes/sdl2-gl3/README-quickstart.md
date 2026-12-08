@@ -13,9 +13,11 @@ PulseAudio for sound (falls back silently without it). For the tools
 additionally zlib.
 
 Prebuilt packages come from CI (Prototype SDL2-GL3 workflow):
-Linux tarball and AppImage, plus a Windows artifact with
-neon-arena.exe, the runtime DLLs and the tools (neon-tools,
-neon-bsp-info, neon-bsp-view) beside them.
+Linux tarball and AppImage, a Windows artifact with neon-arena.exe,
+the runtime DLLs and the tools (neon-tools, neon-bsp-info,
+neon-bsp-view) beside them, and a Windows installer
+(neonarena-prototype-<version>-windows-setup.exe, sources in
+installer/).
 
 ## Controls
 
