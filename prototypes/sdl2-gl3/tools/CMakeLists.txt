@@ -24,3 +24,13 @@ find_package(GLEW REQUIRED)
 add_executable(neon-bsp-view src/bsp_view.cpp)
 target_include_directories(neon-bsp-view PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(neon-bsp-view PRIVATE OpenGL::GL SDL2::SDL2 GLEW::GLEW ZLIB::ZLIB)
+# Windows: SDL_main.h renames main -> SDL_main; SDL2main provides the real
+# entry point (same pattern as the main prototype target).
+if(TARGET SDL2::SDL2main)
+    target_link_libraries(neon-bsp-view PRIVATE SDL2::SDL2main)
+elseif(WIN32)
+    find_library(SDL2_MAIN_LIBRARY NAMES SDL2main SDL2main-static)
+    if(SDL2_MAIN_LIBRARY)
+        target_link_libraries(neon-bsp-view PRIVATE ${SDL2_MAIN_LIBRARY})
+    endif()
+endif()

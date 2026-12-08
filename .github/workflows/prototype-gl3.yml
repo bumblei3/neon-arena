@@ -133,9 +133,9 @@ jobs:
         cd prototypes/sdl2-gl3
         bash tests/run_tests.sh
 
-  # Phase 5b-ii (build half): MSVC build via vcpkg manifest. The tools/
-  # targets are NOT built here — neon-bsp-view uses dirent.h (POSIX only).
-  # Installer packaging on top of this artifact is still open.
+  # Phase 5b-ii (build half): MSVC build via vcpkg manifest, including
+  # the tools/ targets (neon-bsp-view uses std::filesystem, no POSIX
+  # dirent). Installer packaging on top of this artifact is still open.
   build-windows:
     runs-on: windows-latest
     timeout-minutes: 40
@@ -157,6 +157,20 @@ jobs:
     - name: Build
       run: cmake --build prototypes/sdl2-gl3/build-win --config Release
 
+    - name: Configure tools (reuse cached vcpkg tree)
+      run: cmake -S prototypes/sdl2-gl3/tools -B prototypes/sdl2-gl3/build-win-tools -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_MANIFEST_DIR="$PWD/prototypes/sdl2-gl3" -DVCPKG_INSTALLED_DIR="$PWD/prototypes/sdl2-gl3/build-win/vcpkg_installed"
+
+    - name: Build tools
+      run: cmake --build prototypes/sdl2-gl3/build-win-tools --config Release
+
+    - name: Smoke run tools (usage)
+      run: |
+        $text = (& prototypes/sdl2-gl3/build-win-tools/Release/neon-tools.exe) -join "`n"
+        $code = $LASTEXITCODE
+        $text -split "`n" | Select-Object -First 10
+        if ($code -ne 0) { Write-Error "neon-tools exited $code"; exit 1 }
+        if ($text -notmatch "Usage") { Write-Error "neon-tools usage missing"; exit 1 }
+
     - name: Smoke run (--playtest, headless)
       run: |
         $text = (& prototypes/sdl2-gl3/build-win/Release/neon-arena.exe --playtest 20) -join "`n"
@@ -168,9 +182,13 @@ jobs:
     - name: Stage Windows package (exe + runtime DLLs)
       run: |
         New-Item -ItemType Directory -Force dist-win | Out-Null
+        New-Item -ItemType Directory -Force dist-win/tools | Out-Null
         Copy-Item prototypes/sdl2-gl3/build-win/Release/neon-arena.exe dist-win/
+        Copy-Item prototypes/sdl2-gl3/build-win-tools/Release/neon-tools.exe dist-win/tools/
+        Copy-Item prototypes/sdl2-gl3/build-win-tools/Release/neon-bsp-info.exe dist-win/tools/
+        Copy-Item prototypes/sdl2-gl3/build-win-tools/Release/neon-bsp-view.exe dist-win/tools/
         Copy-Item prototypes/sdl2-gl3/build-win/vcpkg_installed/x64-windows/bin/*.dll dist-win/ -ErrorAction SilentlyContinue
-        Get-ChildItem dist-win | Select-Object Name, Length
+        Get-ChildItem dist-win -Recurse | Select-Object FullName, Length
 
     - name: Upload Windows prototype
       uses: actions/upload-artifact@v4

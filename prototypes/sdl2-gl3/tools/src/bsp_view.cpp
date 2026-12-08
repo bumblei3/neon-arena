@@ -24,7 +24,8 @@
 #include <set>
 #include <map>
 #include <algorithm>
-#include <dirent.h>
+#include <filesystem>
+#include <system_error>
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "vendor/stb_image.h"
@@ -161,18 +162,20 @@ std::vector<std::string> siblingPk3s(const std::string& inputPath) {
     if (slash != std::string::npos) dir = inputPath.substr(0, slash);
     std::vector<std::string> out;
     out.push_back(inputPath);
-    DIR* d = opendir(dir.c_str());
-    if (!d) return out;
+
+    std::string inputName = std::filesystem::path(inputPath).filename().string();
     std::vector<std::string> names;
-    while (dirent* de = readdir(d)) {
-        std::string n = de->d_name;
-        if (n.size() > 4 && lower(n.substr(n.size() - 4)) == ".pk3") names.push_back(n);
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+        if (!entry.is_regular_file(ec)) continue;
+        std::string n = entry.path().filename().string();
+        if (n.size() > 4 && lower(n.substr(n.size() - 4)) == ".pk3" && n != inputName)
+            names.push_back(n);
     }
-    closedir(d);
     std::sort(names.begin(), names.end());
     for (const auto& n : names) {
-        std::string full = (dir == ".") ? n : dir + "/" + n;
-        if (full != inputPath) out.push_back(full);
+        std::string full = (dir == ".") ? n : (std::filesystem::path(dir) / n).string();
+        out.push_back(full);
     }
     return out;
 }

@@ -1,6 +1,6 @@
 # NeonArena SDL2-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-07 (AudioPolish wired: intensity-driven music layers + music reverb; boss waves play the BOSS scene)
+> **Last updated:** 2026-12-07 (Windows CI now also builds the tools — bsp-view ported from dirent.h to std::filesystem)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -115,8 +115,11 @@
   (exe + runtime DLLs). Required two fixes: `src/math.h` renamed to
   `game_math.h` (shadowed CRT `<math.h>` for MSVC `<cmath>`) and
   linking `SDL2::SDL2main` (SDL renames `main`). Installer packaging
-  (Inno Setup / zip layout) on top of the artifact is still open;
-  tools/ targets are not built on Windows yet (bsp-view: dirent.h).
+  (Inno Setup / zip layout) on top of the artifact is still open.
+  The tools/ targets now build on Windows too and ship under
+  `tools/` in the artifact: bsp-view's sibling-pk3 scan moved from
+  POSIX dirent.h to std::filesystem, and its CMake gained the same
+  SDL2main link.
 - [x] **OA-compat Stufe 0a**: neon-bsp-info tool reads OA pk3 archives and
   BSP38/BSP46 maps (lumps, entity classnames, shader names, world bounds).
 - [x] **OA-compat Stufe 0b**: neon-bsp-view renders BSP46 maps (surfaces,
