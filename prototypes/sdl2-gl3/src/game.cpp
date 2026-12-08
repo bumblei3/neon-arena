@@ -909,6 +909,7 @@ void Game::renderParticles() {
 }
 
 void Game::renderArena() {
+    renderer_->drawSky(gameTime);
     renderer_->drawGround(gameTime, arenaSize);
 
     // Solid wall panels (dark gradient) so the arena reads as an enclosed

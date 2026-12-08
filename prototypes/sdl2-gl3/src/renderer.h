@@ -39,6 +39,7 @@ public:
     void drawParticlesECS(const float* data, int count);
 
     void drawGround(float time, float arenaSize);
+    void drawSky(float time);
 
     void clear(float r, float g, float b, float a = 1.0f);
 
@@ -61,6 +62,7 @@ public:
 
 private:
     void setupVBOs();
+    void setupSkyDome();
     void setupFullscreenQuad();
     void drawFullscreenQuad();
 
@@ -76,6 +78,10 @@ private:
     // Persistent fullscreen quad VAO/VBO (for post-processing)
     unsigned int fsQuadVAO = 0, fsQuadVBO = 0;
 
+    // Sky dome (gradient + stars, drawn first in the scene pass)
+    unsigned int skyVAO = 0, skyVBO = 0;
+    int skyVertCount = 0;
+
     // Instanced rendering
     unsigned int instanceVBO = 0;
     unsigned int particleVAO = 0;
@@ -89,6 +95,7 @@ private:
     Shader* blurShader = nullptr;
     Shader* compositeShader = nullptr;
     Shader* groundShader = nullptr;
+    Shader* skyShader = nullptr;
 
     // Bloom framebuffer
     unsigned int fbo = 0;

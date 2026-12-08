@@ -221,6 +221,48 @@ static const char* groundFragSrc = R"(
     }
 )";
 
+static const char* skyVertSrc = R"(
+    #version 430 core
+    layout(location = 0) in vec3 aPos;
+    uniform mat4 proj;
+    uniform mat4 view;
+    out vec3 vLocal;
+    void main() {
+        vLocal = aPos;
+        gl_Position = proj * view * vec4(aPos, 1.0);
+    }
+)";
+
+static const char* skyFragSrc = R"(
+    #version 430 core
+    in vec3 vLocal;
+    out vec4 FragColor;
+    uniform float time;
+    float hash13(vec3 p) {
+        return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    }
+    void main() {
+        vec3 dir = normalize(vLocal);
+        float t = clamp(vLocal.y / 80.0, -0.1, 1.0);
+        // Bottom matches the ground distance-fade target exactly, so
+        // the horizon seam stays invisible.
+        vec3 col = mix(vec3(0.02, 0.02, 0.05), vec3(0.04, 0.05, 0.16),
+                       smoothstep(0.0, 0.35, t));
+        col = mix(col, vec3(0.005, 0.01, 0.045), smoothstep(0.3, 1.0, t));
+        // Synthwave horizon glow band
+        float band = exp(-abs(vLocal.y - 3.0) / 7.0);
+        col += vec3(0.26, 0.08, 0.30) * band * 0.55;
+        // Stars above the glow band, gentle twinkle
+        vec3 cell = floor(dir * 220.0);
+        float h = hash13(cell);
+        float star = smoothstep(0.997, 1.0, h)
+            * smoothstep(0.12, 0.40, dir.y)
+            * (0.75 + 0.25 * sin(time * 2.0 + h * 80.0));
+        col += vec3(0.9, 0.95, 1.0) * star * 0.7;
+        FragColor = vec4(col, 1.0);
+    }
+)";
+
 static const char* compositeFragSrc = R"(
     #version 430 core
     in vec2 vTexCoord;
@@ -351,7 +393,14 @@ bool Renderer::init(SDL_Window* window, int w, int h) {
         return false;
     }
 
+    skyShader = new Shader();
+    if (!skyShader->load(skyVertSrc, skyFragSrc)) {
+        fprintf(stderr, "Failed to load sky shader\n");
+        return false;
+    }
+
     setupVBOs();
+    setupSkyDome();
     setupBloom();
     setupFullscreenQuad();
 
@@ -366,6 +415,7 @@ void Renderer::shutdown() {
     delete blurShader;
     delete compositeShader;
     delete groundShader;
+    delete skyShader;
 
     glDeleteVertexArrays(1, &VAOVertex);
     glDeleteBuffers(1, &VBOVertex);
@@ -387,6 +437,9 @@ void Renderer::shutdown() {
 
     glDeleteVertexArrays(1, &fsQuadVAO);
     glDeleteBuffers(1, &fsQuadVBO);
+
+    glDeleteVertexArrays(1, &skyVAO);
+    glDeleteBuffers(1, &skyVBO);
 }
 
 void Renderer::setupFullscreenQuad() {
@@ -826,6 +879,60 @@ void Renderer::drawParticlesInstanced(const Particle* particles, int count) {
     PerfProfiler::addDrawCalls(1, 0);
 
     glBindVertexArray(0);
+}
+
+void Renderer::setupSkyDome() {
+    // Cylinder wall (rings) + top fan, radius 150 (inside far plane),
+    // opened at the bottom below the ground plane.
+    const float radius = 150.0f;
+    const float rings[] = {-5.0f, 0.0f, 4.0f, 10.0f, 20.0f, 40.0f, 80.0f};
+    const int ringCount = 7;
+    const int segs = 48;
+    std::vector<float> verts;
+    auto ringPt = [&](int seg, float y) {
+        float a = (float)seg / (float)segs * 6.2831853f;
+        return Vec3(cosf(a) * radius, y, sinf(a) * radius);
+    };
+    auto tri = [&](const Vec3& a, const Vec3& b, const Vec3& c) {
+        verts.push_back(a.x); verts.push_back(a.y); verts.push_back(a.z);
+        verts.push_back(b.x); verts.push_back(b.y); verts.push_back(b.z);
+        verts.push_back(c.x); verts.push_back(c.y); verts.push_back(c.z);
+    };
+    for (int r = 0; r < ringCount - 1; r++) {
+        for (int s = 0; s < segs; s++) {
+            Vec3 a = ringPt(s, rings[r]), b = ringPt(s + 1, rings[r]);
+            Vec3 c = ringPt(s + 1, rings[r + 1]), d = ringPt(s, rings[r + 1]);
+            tri(a, b, c);
+            tri(a, c, d);
+        }
+    }
+    Vec3 center(0, 80.0f, 0);
+    for (int s = 0; s < segs; s++) {
+        tri(center, ringPt(s + 1, 80.0f), ringPt(s, 80.0f));
+    }
+    skyVertCount = (int)(verts.size() / 3);
+    glGenVertexArrays(1, &skyVAO);
+    glGenBuffers(1, &skyVBO);
+    glBindVertexArray(skyVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, skyVBO);
+    glBufferData(GL_ARRAY_BUFFER, verts.size() * sizeof(float), verts.data(), GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, (void*)0);
+    glBindVertexArray(0);
+}
+
+void Renderer::drawSky(float time) {
+    if (!skyShader || skyVertCount == 0) return;
+    skyShader->use();
+    skyShader->setMat4("proj", projection.ptr());
+    skyShader->setMat4("view", view.ptr());
+    skyShader->setFloat("time", time);
+    glDepthMask(GL_FALSE);
+    glBindVertexArray(skyVAO);
+    glDrawArrays(GL_TRIANGLES, 0, skyVertCount);
+    glBindVertexArray(0);
+    glDepthMask(GL_TRUE);
+    PerfProfiler::addDrawCalls(1, skyVertCount / 3);
 }
 
 void Renderer::drawGround(float time, float arenaSize) {

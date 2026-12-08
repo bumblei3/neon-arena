@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (per-type MD3 models; muzzle flashes,
-> death anims; DE/EN localization)
+> **Last updated:** 2026-12-08 (sky dome; per-type MD3 models;
+> muzzle flashes + death anims)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -328,6 +328,12 @@
   -> gargoyle (2.5x). Weapons/flashes stay shared. Verified by
   Xvfb screenshot on a patched wave-5 save (winged gargoyle boss
   with sarge minions, "md3 models: 3 loaded" log).
+- [x] **Phase 1z5 — Sky dome**: gradient sky (deep-blue zenith,
+  purple mid, synthwave horizon glow band, hash-based twinkling
+  stars above the band) on a cylinder+fan dome drawn first in
+  every renderArena pass; bottom color matches the ground
+  distance-fade target so the horizon stays seamless. Verified
+  by Xvfb screenshots (gameplay + menu orbit).
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
