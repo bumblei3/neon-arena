@@ -1,0 +1,7 @@
+menu_atlas.png was baked from DejaVu Sans Mono Bold
+(/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf) with
+tools/generate_menu_font.py.
+
+DejaVu fonts are free to use and distribute under the DejaVu Fonts
+License (public-domain style licensing by the DejaVu contributors);
+see https://dejavu-fonts.github.io/License.html

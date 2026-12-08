@@ -47,9 +47,9 @@ void Game::renderMenu() {
 
     // Title (inside the panel; scale 1.35 keeps it narrower than the box).
     // Drop shadow first, then the bright face.
-    text_.drawTextCentered("NEON ARENA", 0.33f - 0.008f, 1.35f, Vec3(0.0f, 0.10f, 0.14f));
-    text_.drawTextCentered("NEON ARENA", 0.33f, 1.35f, Vec3(0.25f, 0.95f, 1.0f));
-    text_.drawTextCentered("WAVE SURVIVAL", 0.245f, 0.8f, Vec3(0.55f, 0.62f, 0.75f));
+    menuText_.drawTextCentered("NEON ARENA", 0.33f - 0.008f, 1.35f, Vec3(0.0f, 0.10f, 0.14f));
+    menuText_.drawTextCentered("NEON ARENA", 0.33f, 1.35f, Vec3(0.25f, 0.95f, 1.0f));
+    menuText_.drawTextCentered("WAVE SURVIVAL", 0.245f, 0.8f, Vec3(0.55f, 0.62f, 0.75f));
 
     // Accent ticks flanking the subtitle
     Vec3 accentColor(0.0f, 0.5f, 0.55f);
@@ -82,9 +82,9 @@ void Game::renderMenu() {
             Vec3 barColor(0.0f, 0.20f + 0.06f * pulse, 0.19f + 0.05f * pulse);
             quad(-0.405f, yPos - 0.012f, 0.405f, yPos + 0.068f, barColor);
             float cursorX = -0.395f + sinf(gameTime * 6.0f) * 0.006f;
-            text_.drawText(">", cursorX, yPos, 1.1f, Vec3(0.2f, 1.0f, 0.85f));
+            menuText_.drawText(">", cursorX, yPos, 1.1f, Vec3(0.2f, 1.0f, 0.85f));
         }
-        text_.drawText(menuItems[i], -0.34f, yPos, selected ? 1.12f : 1.0f, itemColor);
+        menuText_.drawText(menuItems[i], -0.34f, yPos, selected ? 1.12f : 1.0f, itemColor);
     }
 
     // Controls: short lines that fit the panel (max ~28 chars at scale 0.5),
@@ -95,9 +95,9 @@ void Game::renderMenu() {
     };
     renderer_->drawLineLoop(ctrlDivider, 2, Vec3(0.0f, 0.35f, 0.4f));
     const Vec3 ctrlColor(0.55f, 0.6f, 0.72f);
-    text_.drawTextCentered("ARENA: RAIL / LG / PLASMA", -0.36f, 0.5f, ctrlColor);
-    text_.drawTextCentered("GHOST: SNIPER + CLOAK", -0.41f, 0.5f, ctrlColor);
-    text_.drawTextCentered("WASD+MOUSE AIM / LMB FIRE", -0.46f, 0.5f, ctrlColor);
+    menuText_.drawTextCentered("ARENA: RAIL / LG / PLASMA", -0.36f, 0.5f, ctrlColor);
+    menuText_.drawTextCentered("GHOST: SNIPER + CLOAK", -0.41f, 0.5f, ctrlColor);
+    menuText_.drawTextCentered("WASD+MOUSE AIM / LMB FIRE", -0.46f, 0.5f, ctrlColor);
 
     SDL_GL_SwapWindow(window_);
 }
@@ -143,14 +143,14 @@ void Game::renderPauseMenu() {
     quad(-0.345f, -0.245f, 0.345f, 0.245f, Vec3(0.0f, 0.45f, 0.5f));
     quad(-0.335f, -0.235f, 0.335f, 0.235f, Vec3(0.01f, 0.02f, 0.06f));
 
-    text_.drawTextCentered("PAUSED", 0.11f, 1.5f, Vec3(0.0f, 0.8f, 1.0f));
+    menuText_.drawTextCentered("PAUSED", 0.11f, 1.5f, Vec3(0.0f, 0.8f, 1.0f));
     Vertex divider[] = {
         Vertex(Vec3(-0.26f, 0.045f, 0), Vec3(0.0f, 0.5f, 0.55f)),
         Vertex(Vec3(0.26f, 0.045f, 0), Vec3(0.0f, 0.5f, 0.55f)),
     };
     renderer_->drawLineLoop(divider, 2, Vec3(0.0f, 0.5f, 0.55f));
-    text_.drawTextCentered("ESC: RESUME", -0.02f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
-    text_.drawTextCentered("Q: QUIT TO MENU", -0.11f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
+    menuText_.drawTextCentered("ESC: RESUME", -0.02f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
+    menuText_.drawTextCentered("Q: QUIT TO MENU", -0.11f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
 
     SDL_GL_SwapWindow(window_);
 }
@@ -193,8 +193,8 @@ void Game::renderOptions() {
     quad(-0.44f, -0.52f, 0.44f, 0.52f, Vec3(0.01f, 0.02f, 0.06f));
 
     // Title (inside the panel; drop shadow + bright face like the main menu)
-    text_.drawTextCentered("OPTIONS", 0.33f - 0.008f, 1.35f, Vec3(0.0f, 0.10f, 0.14f));
-    text_.drawTextCentered("OPTIONS", 0.33f, 1.35f, Vec3(0.25f, 0.95f, 1.0f));
+    menuText_.drawTextCentered("OPTIONS", 0.33f - 0.008f, 1.35f, Vec3(0.0f, 0.10f, 0.14f));
+    menuText_.drawTextCentered("OPTIONS", 0.33f, 1.35f, Vec3(0.25f, 0.95f, 1.0f));
     Vertex divider[] = {
         Vertex(Vec3(-0.36f, 0.26f, 0), Vec3(0.0f, 0.5f, 0.55f)),
         Vertex(Vec3(0.36f, 0.26f, 0), Vec3(0.0f, 0.5f, 0.55f)),
@@ -207,7 +207,7 @@ void Game::renderOptions() {
 
     // Sensitivity
     Vec3 sensColor = (menuSelection == 0) ? selColor : normColor;
-    text_.drawText("SENSITIVITY: ", -0.2f, 0.14f, 1.0f, sensColor);
+    menuText_.drawText("SENSITIVITY: ", -0.2f, 0.14f, 1.0f, sensColor);
     // Show value bar
     float sensPct = mouseSensitivity / 0.005f;
     Vertex sensBar[] = {
@@ -218,7 +218,7 @@ void Game::renderOptions() {
 
     // Bloom intensity (value bar like sensitivity; LEFT/RIGHT adjusts)
     Vec3 bloomColor = (menuSelection == 1) ? selColor : normColor;
-    text_.drawText("BLOOM: ", -0.2f, 0.04f, 1.0f, bloomColor);
+    menuText_.drawText("BLOOM: ", -0.2f, 0.04f, 1.0f, bloomColor);
     float bloomPct = bloomIntensity / 2.0f;
     Vertex bloomBar[] = {
         Vertex(Vec3(0.1f, 0.03f, 0), bloomColor),
@@ -228,7 +228,7 @@ void Game::renderOptions() {
 
     // SFX volume (AudioManager SFX category)
     Vec3 sfxColor = (menuSelection == 2) ? selColor : normColor;
-    text_.drawText("SFX: ", -0.2f, -0.06f, 1.0f, sfxColor);
+    menuText_.drawText("SFX: ", -0.2f, -0.06f, 1.0f, sfxColor);
     Vertex sfxBar[] = {
         Vertex(Vec3(0.1f, -0.07f, 0), sfxColor),
         Vertex(Vec3(0.1f + sfxVolume * 0.3f, -0.07f, 0), sfxColor),
@@ -237,7 +237,7 @@ void Game::renderOptions() {
 
     // Music volume (MusicGenerator master level)
     Vec3 musicColor = (menuSelection == 3) ? selColor : normColor;
-    text_.drawText("MUSIC: ", -0.2f, -0.16f, 1.0f, musicColor);
+    menuText_.drawText("MUSIC: ", -0.2f, -0.16f, 1.0f, musicColor);
     Vertex musicBar[] = {
         Vertex(Vec3(0.1f, -0.17f, 0), musicColor),
         Vertex(Vec3(0.1f + musicVolume * 0.3f, -0.17f, 0), musicColor),
@@ -246,10 +246,10 @@ void Game::renderOptions() {
 
     // Back
     Vec3 backColor = (menuSelection == 4) ? selColor : normColor;
-    text_.drawTextCentered("BACK", -0.28f, 1.0f, backColor);
+    menuText_.drawTextCentered("BACK", -0.28f, 1.0f, backColor);
 
     // Controls (short enough to fit the panel)
-    text_.drawTextCentered("LEFT/RIGHT: CHANGE    ESC: BACK", -0.40f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
+    menuText_.drawTextCentered("LEFT/RIGHT: CHANGE    ESC: BACK", -0.40f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
 
     SDL_GL_SwapWindow(window_);
 }
@@ -295,17 +295,17 @@ void Game::renderGameOver() {
     quad(-0.415f, -0.415f, 0.415f, 0.415f, Vec3(0.5f, 0.12f, 0.12f));
     quad(-0.40f, -0.40f, 0.40f, 0.40f, Vec3(0.05f, 0.01f, 0.02f));
 
-    text_.drawTextCentered("GAME OVER", 0.24f, 1.5f, Vec3(1.0f, 0.2f, 0.2f));
+    menuText_.drawTextCentered("GAME OVER", 0.24f, 1.5f, Vec3(1.0f, 0.2f, 0.2f));
     Vertex divider[] = {
         Vertex(Vec3(-0.32f, 0.18f, 0), Vec3(0.5f, 0.15f, 0.15f)),
         Vertex(Vec3(0.32f, 0.18f, 0), Vec3(0.5f, 0.15f, 0.15f)),
     };
     renderer_->drawLineLoop(divider, 2, Vec3(0.5f, 0.15f, 0.15f));
-    text_.drawTextCentered("SCORE: " + std::to_string(score), 0.08f, 1.0f, Vec3(1.0f, 0.8f, 0.0f));
-    text_.drawTextCentered("HIGH:  " + std::to_string(highScore), -0.01f, 1.0f, Vec3(0.6f, 0.6f, 0.6f));
-    text_.drawTextCentered("WAVES: " + std::to_string(wave - 1), -0.10f, 0.9f, Vec3(0.5f, 0.5f, 0.5f));
-    text_.drawTextCentered("KILLS: " + std::to_string(kills), -0.19f, 0.9f, Vec3(0.5f, 0.5f, 0.5f));
-    text_.drawTextCentered("SPACE: RETRY   ESC: MENU", -0.30f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
+    menuText_.drawTextCentered("SCORE: " + std::to_string(score), 0.08f, 1.0f, Vec3(1.0f, 0.8f, 0.0f));
+    menuText_.drawTextCentered("HIGH:  " + std::to_string(highScore), -0.01f, 1.0f, Vec3(0.6f, 0.6f, 0.6f));
+    menuText_.drawTextCentered("WAVES: " + std::to_string(wave - 1), -0.10f, 0.9f, Vec3(0.5f, 0.5f, 0.5f));
+    menuText_.drawTextCentered("KILLS: " + std::to_string(kills), -0.19f, 0.9f, Vec3(0.5f, 0.5f, 0.5f));
+    menuText_.drawTextCentered("SPACE: RETRY   ESC: MENU", -0.30f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     SDL_GL_SwapWindow(window_);
 }
@@ -342,7 +342,7 @@ void Game::renderHelp() {
     quad(-0.455f, -0.535f, 0.455f, 0.535f, Vec3(0.0f, 0.45f, 0.5f));
     quad(-0.44f, -0.52f, 0.44f, 0.52f, Vec3(0.01f, 0.02f, 0.06f));
 
-    text_.drawTextCentered("HELP", 0.33f, 1.35f, Vec3(0.0f, 0.8f, 1.0f));
+    menuText_.drawTextCentered("HELP", 0.33f, 1.35f, Vec3(0.0f, 0.8f, 1.0f));
     Vertex divider[] = {
         Vertex(Vec3(-0.36f, 0.26f, 0), Vec3(0.0f, 0.5f, 0.55f)),
         Vertex(Vec3(0.36f, 0.26f, 0), Vec3(0.0f, 0.5f, 0.55f)),
@@ -350,18 +350,18 @@ void Game::renderHelp() {
     renderer_->drawLineLoop(divider, 2, Vec3(0.0f, 0.5f, 0.55f));
 
     Vec3 headA(0.0f, 0.9f, 1.0f), headG(0.0f, 1.0f, 0.8f), bodyC(0.65f, 0.7f, 0.8f);
-    text_.drawTextCentered("ARENA", 0.175f, 0.7f, headA);
-    text_.drawTextCentered("WASD MOVE - MOUSE AIM", 0.105f, 0.55f, bodyC);
-    text_.drawTextCentered("LMB FIRE - 1/2/3 WEAPONS", 0.04f, 0.55f, bodyC);
-    text_.drawTextCentered("SPACE NEXT WAVE - F10 EDITOR", -0.025f, 0.55f, bodyC);
+    menuText_.drawTextCentered("ARENA", 0.175f, 0.7f, headA);
+    menuText_.drawTextCentered("WASD MOVE - MOUSE AIM", 0.105f, 0.55f, bodyC);
+    menuText_.drawTextCentered("LMB FIRE - 1/2/3 WEAPONS", 0.04f, 0.55f, bodyC);
+    menuText_.drawTextCentered("SPACE NEXT WAVE - F10 EDITOR", -0.025f, 0.55f, bodyC);
 
-    text_.drawTextCentered("GHOST", -0.115f, 0.7f, headG);
-    text_.drawTextCentered("G SCAN - H EMP - N NUKE", -0.18f, 0.55f, bodyC);
-    text_.drawTextCentered("J CLOAK - RMB ADS SCOPE", -0.245f, 0.55f, bodyC);
-    text_.drawTextCentered("F9 RECORD - F8 REPLAY", -0.31f, 0.55f, bodyC);
+    menuText_.drawTextCentered("GHOST", -0.115f, 0.7f, headG);
+    menuText_.drawTextCentered("G SCAN - H EMP - N NUKE", -0.18f, 0.55f, bodyC);
+    menuText_.drawTextCentered("J CLOAK - RMB ADS SCOPE", -0.245f, 0.55f, bodyC);
+    menuText_.drawTextCentered("F9 RECORD - F8 REPLAY", -0.31f, 0.55f, bodyC);
 
-    text_.drawTextCentered("NEONARENA PROTOTYPE - SDL2/GL3", -0.40f, 0.55f, Vec3(0.45f, 0.5f, 0.6f));
-    text_.drawTextCentered("ESC: BACK", -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
+    menuText_.drawTextCentered("NEONARENA PROTOTYPE - SDL2/GL3", -0.40f, 0.55f, Vec3(0.45f, 0.5f, 0.6f));
+    menuText_.drawTextCentered("ESC: BACK", -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     SDL_GL_SwapWindow(window_);
 }

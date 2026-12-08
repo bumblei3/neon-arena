@@ -91,6 +91,10 @@ bool Game::init(SDL_Window* window) {
         return false;
     }
 
+    // Menu font (baked TTF atlas); falls back to the bitmap font inside
+    // MenuTextRenderer when the atlas file is missing.
+    menuText_.init(&text_);
+
     // Initialize particle system
     particleSystem = new ParticleSystem();
     particleSystem->init();

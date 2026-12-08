@@ -42,6 +42,7 @@ add_executable(neon-arena
     src/bot_ai.cpp
     src/menu.cpp
     src/text.cpp
+    src/menu_text.cpp
     src/weapons.cpp
     src/wave_config.h
     src/bots.cpp

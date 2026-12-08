@@ -66,5 +66,7 @@ Headless balance sim: `./neon-arena --playtest 20`.
   game yet. The tools can already inspect and walk them:
   neon-bsp-info reads OA pk3/BSP46 files, neon-bsp-view renders them
   (walk/fly, entity markers, animated movers, wave bots).
-- In-game bots are primitive shapes (bsp-view uses real MD3 models);
-  font is a 5x7 bitmap font.
+- In-game bots are primitive shapes (bsp-view uses real MD3 models).
+  Menus use a baked DejaVu Sans Mono atlas (assets/fonts/); HUD text
+  uses a 5x7 bitmap font. Without the atlas next to the binary the
+  menus fall back to the bitmap font.

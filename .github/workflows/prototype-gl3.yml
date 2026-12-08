@@ -189,6 +189,8 @@ jobs:
         Copy-Item prototypes/sdl2-gl3/build-win-tools/Release/neon-bsp-info.exe dist-win/
         Copy-Item prototypes/sdl2-gl3/build-win-tools/Release/neon-bsp-view.exe dist-win/
         Copy-Item prototypes/sdl2-gl3/build-win/vcpkg_installed/x64-windows/bin/*.dll dist-win/ -ErrorAction SilentlyContinue
+        New-Item -ItemType Directory -Force dist-win/fonts | Out-Null
+        Copy-Item prototypes/sdl2-gl3/assets/fonts/menu_atlas.png dist-win/fonts/
         Get-ChildItem dist-win | Select-Object Name, Length
 
     - name: Upload Windows prototype

@@ -21,6 +21,8 @@ mkdir -p "${DIST_DIR}/${PKG}"
 cp "$BUILD_DIR/neon-arena" "${DIST_DIR}/${PKG}/neon-arena"
 cp "$SRC_DIR/README-quickstart.md" "${DIST_DIR}/${PKG}/README.md"
 cp "$SRC_DIR/VERSION" "${DIST_DIR}/${PKG}/VERSION"
+mkdir -p "${DIST_DIR}/${PKG}/assets/fonts"
+cp "$SRC_DIR/assets/fonts/menu_atlas.png" "${DIST_DIR}/${PKG}/assets/fonts/"
 
 TARBALL="${DIST_DIR}/${PKG}.tar.gz"
 tar -czf "$TARBALL" -C "$DIST_DIR" "$PKG"

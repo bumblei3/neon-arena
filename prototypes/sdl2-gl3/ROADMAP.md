@@ -1,6 +1,6 @@
 # NeonArena SDL2-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-07 (Options gain persisted SFX/MUSIC volumes; main menu polished: pulsing border, title shadow, animated cursor, footer divider)
+> **Last updated:** 2026-12-07 (Menus now render in DejaVu Sans Mono Bold from a baked glyph atlas, bitmap fallback intact)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -108,6 +108,17 @@
   selected item, footer divider above the control lines with more
   breathing room, livelier orbit background (vertical bob). Verified
   by before/after Xvfb screenshots.
+- [x] **Phase 1i — TTF menu font**: menus (main/options/pause/game-over/
+  help) render in DejaVu Sans Mono Bold from a pre-rasterized atlas
+  (assets/fonts/menu_atlas.png baked by tools/generate_menu_font.py)
+  via the new MenuTextRenderer — no SDL_ttf/runtime font dependency.
+  HUD text keeps the 5x7 bitmap font. If the atlas is missing, menu
+  rendering delegates to the bitmap renderer (verified by screenshot
+  with/without the file). Atlas ships in the Linux tarball
+  (assets/fonts/), AppImage (usr/share/neon-arena-prototype/fonts/)
+  and Windows staging (fonts/). Gotcha found en route: NPOT atlas
+  rows (410 px) need glPixelStorei(GL_UNPACK_ALIGNMENT, 1) or every
+  row shifts and glyphs shear diagonally.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

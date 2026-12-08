@@ -6,6 +6,7 @@
 #include "game_math.h"
 #include "particle.h"
 #include "text.h"
+#include "menu_text.h"
 #include "audio_manager.h"
 #include "spatial_hash.h"
 #include "savegame.h"
@@ -500,6 +501,7 @@ private:
     SDL_Window* window_ = nullptr;
     SDL_GameController* gamepad_ = nullptr;
     TextRenderer text_;
+    MenuTextRenderer menuText_;
     SpatialHash* spatialHash = nullptr;
     ParticleSystem* particleSystem = nullptr;
     OverclockManager* overclock = nullptr;

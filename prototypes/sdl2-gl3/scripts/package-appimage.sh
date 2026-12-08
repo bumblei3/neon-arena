@@ -23,6 +23,8 @@ mkdir -p "$APPDIR/usr/bin" \
 cp "$BUILD_DIR/neon-arena" "$APPDIR/usr/bin/neon-arena"
 cp "$SRC_DIR/neon-arena-prototype.desktop" "$APPDIR/usr/share/applications/"
 cp "$SRC_DIR/assets/neon-arena-prototype.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/"
+mkdir -p "$APPDIR/usr/share/neon-arena-prototype/fonts"
+cp "$SRC_DIR/assets/fonts/menu_atlas.png" "$APPDIR/usr/share/neon-arena-prototype/fonts/"
 mkdir -p "$APPDIR/usr/share/doc/neon-arena-prototype"
 cp "$SRC_DIR/README-quickstart.md" "$APPDIR/usr/share/doc/neon-arena-prototype/README.md"
 
