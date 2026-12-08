@@ -79,8 +79,8 @@ void PlayerSystem::update(Game& game, float dt) {
             float rightZ = sinf(game.player.yaw);
             moveX += rightX * pad.leftStickX - fwdX * pad.leftStickY;
             moveZ += rightZ * pad.leftStickX - fwdZ * pad.leftStickY;
-            game.player.yaw += pad.rightStickX * PAD_LOOK_SPEED * dt;
-            game.player.pitch -= pad.rightStickY * PAD_LOOK_SPEED * dt * (game.invertY ? -1.0f : 1.0f);
+            game.player.yaw += pad.rightStickX * PAD_LOOK_SPEED * game.padLookScale * dt;
+            game.player.pitch -= pad.rightStickY * PAD_LOOK_SPEED * game.padLookScale * dt * (game.invertY ? -1.0f : 1.0f);
             game.player.pitch = fmaxf(-1.2f, fminf(1.2f, game.player.pitch));
         }
     }
@@ -89,6 +89,11 @@ void PlayerSystem::update(Game& game, float dt) {
     if (game.cloakTimer > 0.0f) speedMult *= game.cloakSpeedBoost;
     if (game.keys[SDL_SCANCODE_LSHIFT] || game.keys[SDL_SCANCODE_RSHIFT])
         speedMult *= SPRINT_MULTIPLIER;
+    // Crouch (Ctrl/C hold): lower eye height, half speed. No hitbox
+    // benefit yet — bot attacks are distance-based, not height-based.
+    bool crouchHeld = game.keys[SDL_SCANCODE_LCTRL] || game.keys[SDL_SCANCODE_RCTRL] ||
+                      game.keys[SDL_SCANCODE_C];
+    if (crouchHeld) speedMult *= CROUCH_SPEED_MULT;
 
     if (moveX != 0 || moveZ != 0) {
         Vec3 moveDir = Vec3(moveX, 0, moveZ).normalized();
@@ -108,13 +113,17 @@ void PlayerSystem::update(Game& game, float dt) {
     if (!game.playerGrounded) {
         game.playerVy -= PLAYER_GRAVITY * dt;
         game.player.pos.y += game.playerVy * dt;
-        if (game.player.pos.y <= game.playerHeight) {
-            game.player.pos.y = game.playerHeight;
+        float groundY = crouchHeld ? CROUCH_HEIGHT : game.playerHeight;
+        if (game.player.pos.y <= groundY) {
+            game.player.pos.y = groundY;
             game.playerVy = 0.0f;
             game.playerGrounded = true;
         }
     } else {
-        game.player.pos.y = game.playerHeight;
+        float groundY = crouchHeld ? CROUCH_HEIGHT : game.playerHeight;
+        float blend = dt * 12.0f;
+        if (blend > 1.0f) blend = 1.0f;
+        game.player.pos.y += (groundY - game.player.pos.y) * blend;
     }
 
     if (game.player.pos.x < -game.arenaSize) game.player.pos.x = -game.arenaSize;

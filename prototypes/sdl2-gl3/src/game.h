@@ -311,6 +311,8 @@ private:
     float musicVolume = 0.5f;    // options menu → MusicGenerator master level
     bool invertY = false;        // options menu: flip mouse/pad pitch sign
     bool adsToggle = false;      // options menu: ghost ADS toggle vs hold
+    int padDeadzone = 8000;      // options menu: gamepad stick deadzone (raw units)
+    float padLookScale = 1.0f;   // options menu: gamepad look multiplier
     float fovScale = 1.0f;       // options menu: 0.8..1.5x on HIP/ADS FOV
     float maxHealth = 100.0f;
     Loadout loadout = Loadout::ARENA;

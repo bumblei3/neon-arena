@@ -44,12 +44,17 @@ void Game::loadOptions() {
                 invertY = value > 0.5f;
             } else if (strcmp(key, "ads_toggle") == 0) {
                 adsToggle = value > 0.5f;
+            } else if (strcmp(key, "pad_deadzone") == 0) {
+                padDeadzone = (int)fmaxf(0.0f, fminf(16000.0f, value));
+            } else if (strcmp(key, "pad_look") == 0) {
+                padLookScale = fmaxf(0.3f, fminf(3.0f, value));
             } else if (strcmp(key, "fov_scale") == 0) {
                 fovScale = fmaxf(0.8f, fminf(1.5f, value));
             }
         }
         fclose(f);
     }
+    CoopManager::getGamepad().deadzone = padDeadzone;
     applyAudioOptions();
 }
 
@@ -62,6 +67,8 @@ void Game::saveOptions() {
     fprintf(f, "music_volume %.2f\n", musicVolume);
     fprintf(f, "invert_y %.0f\n", invertY ? 1.0f : 0.0f);
     fprintf(f, "ads_toggle %.0f\n", adsToggle ? 1.0f : 0.0f);
+    fprintf(f, "pad_deadzone %.0f\n", (float)padDeadzone);
+    fprintf(f, "pad_look %.2f\n", padLookScale);
     fprintf(f, "fov_scale %.2f\n", fovScale);
     fclose(f);
 }

@@ -20,6 +20,8 @@ constexpr float PAD_LOOK_SPEED = 2.2f;
 constexpr float SPRINT_MULTIPLIER = 1.5f; // Shift held
 constexpr float JUMP_VELOCITY = 7.5f;
 constexpr float PLAYER_GRAVITY = 20.0f;
+constexpr float CROUCH_HEIGHT = 1.05f;
+constexpr float CROUCH_SPEED_MULT = 0.5f;
 
 // --- Gameplay ---
 constexpr float DEFAULT_PLAYER_SPEED = 10.0f;

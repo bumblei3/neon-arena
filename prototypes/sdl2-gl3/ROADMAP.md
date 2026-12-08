@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (jump + ADS toggle; arrows/sprint/
-> wheel controls; MD3 bot models; savegame roundtrip)
+> **Last updated:** 2026-12-08 (crouch + pad deadzone/look options;
+> jump + ADS toggle; arrows/sprint/wheel controls)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -249,6 +249,16 @@
   shifts 271->307px mid-jump and back on landing; ADS zoom and
   hidden viewmodel persist after RMB release in toggle mode
   (identical horizon held vs released), cfg writes ads_toggle 1.
+- [x] **Phase 1v — Crouch + pad options**: Ctrl/C hold crouches
+  (eye 1.7 -> 1.05 smoothed, half speed; lands at crouch height;
+  no hitbox effect yet — bot attacks are distance-based). Options
+  gains PAD DEADZONE (0-16000, also pushed into
+  CoopManager::getGamepad().deadzone live) and PAD LOOK (0.3-3.0x)
+  rows persisted as pad_deadzone/pad_look; the legacy InputSystem
+  axis path uses padDeadzone instead of the hardcoded 8000. Panel
+  enlarged for 10 rows. Verified by Xvfb drives: crouch horizon
+  311 -> 375 -> 311px, cfg round-trip writes pad_deadzone 10000 /
+  pad_look 1.10.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

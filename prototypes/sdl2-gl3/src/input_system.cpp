@@ -49,7 +49,7 @@ void InputSystem::pollEvents(Game& game) {
                 cycleWeapon(game, event.wheel.y > 0 ? -1 : 1);
         } else if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
             if (!game.gamepad_) return;
-            const int DEAD = 8000;
+            const int DEAD = game.padDeadzone;
             int16_t v = event.gaxis.value;
             if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX) {
                 game.keys[SDL_SCANCODE_A] = v < -DEAD;
@@ -276,12 +276,34 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         game.adsToggle = !game.adsToggle;
         game.saveOptions();
     }
+    if (event.key.key == SDLK_LEFT && game.menuSelection == 7) {
+        game.padDeadzone -= 1000;
+        if (game.padDeadzone < 0) game.padDeadzone = 0;
+        CoopManager::getGamepad().deadzone = game.padDeadzone;
+        game.saveOptions();
+    }
+    if (event.key.key == SDLK_RIGHT && game.menuSelection == 7) {
+        game.padDeadzone += 1000;
+        if (game.padDeadzone > 16000) game.padDeadzone = 16000;
+        CoopManager::getGamepad().deadzone = game.padDeadzone;
+        game.saveOptions();
+    }
+    if (event.key.key == SDLK_LEFT && game.menuSelection == 8) {
+        game.padLookScale -= 0.1f;
+        if (game.padLookScale < 0.3f) game.padLookScale = 0.3f;
+        game.saveOptions();
+    }
+    if (event.key.key == SDLK_RIGHT && game.menuSelection == 8) {
+        game.padLookScale += 0.1f;
+        if (game.padLookScale > 3.0f) game.padLookScale = 3.0f;
+        game.saveOptions();
+    }
     if (event.key.key == SDLK_UP) {
         game.menuSelection--;
-        if (game.menuSelection < 0) game.menuSelection = 7;
+        if (game.menuSelection < 0) game.menuSelection = 9;
     }
     if (event.key.key == SDLK_DOWN) {
         game.menuSelection++;
-        if (game.menuSelection > 7) game.menuSelection = 0;
+        if (game.menuSelection > 9) game.menuSelection = 0;
     }
 }
