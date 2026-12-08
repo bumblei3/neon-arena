@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (controls: arrows/sprint/wheel +
-> Invert-Y/FOV options; MD3 bot models; savegame roundtrip)
+> **Last updated:** 2026-12-08 (jump + ADS toggle; arrows/sprint/
+> wheel controls; MD3 bot models; savegame roundtrip)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -239,6 +239,16 @@
   updated. Verified by Xvfb+xdotool drives: wheel switches
   RAILGUN->LIGHTNING, arrow strafe and sprint move the player
   (minimap), options round-trip writes invert_y 1 / fov_scale 1.20.
+- [x] **Phase 1u — Jump + ADS toggle**: SPACE jumps while grounded
+  (vy/gravity in player_system; wave-complete next-wave and
+  upgrade-menu Space meanings guard it out, pad EAST inherits it
+  via keys[SPACE]); playerVy/playerGrounded reset per run. Options
+  gains ADS MODE row (HOLD/TOGGLE, persisted ads_toggle) — toggle
+  latches adsHeld on RMB click, hold keeps the old behavior. Panel
+  respaced to 8 rows. Verified by Xvfb drives: wall-top horizon
+  shifts 271->307px mid-jump and back on landing; ADS zoom and
+  hidden viewmodel persist after RMB release in toggle mode
+  (identical horizon held vs released), cfg writes ads_toggle 1.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

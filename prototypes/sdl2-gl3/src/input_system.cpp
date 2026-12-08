@@ -133,11 +133,13 @@ void InputSystem::handleMouseButton(Game& game, SDL_Event& event) {
     }
     if (event.button.button == SDL_BUTTON_RIGHT) {
         if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
-            if (game.loadout == Loadout::GHOST) game.adsHeld = true;
-            else game.shootLightning = true;
+            if (game.loadout == Loadout::GHOST) {
+                if (game.adsToggle) game.adsHeld = !game.adsHeld;
+                else game.adsHeld = true;
+            } else game.shootLightning = true;
         } else {
             game.shootLightning = false;
-            game.adsHeld = false;
+            if (!game.adsToggle) game.adsHeld = false;
         }
     }
 }
@@ -270,12 +272,16 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         game.invertY = !game.invertY;
         game.saveOptions();
     }
+    if ((event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT) && game.menuSelection == 6) {
+        game.adsToggle = !game.adsToggle;
+        game.saveOptions();
+    }
     if (event.key.key == SDLK_UP) {
         game.menuSelection--;
-        if (game.menuSelection < 0) game.menuSelection = 6;
+        if (game.menuSelection < 0) game.menuSelection = 7;
     }
     if (event.key.key == SDLK_DOWN) {
         game.menuSelection++;
-        if (game.menuSelection > 6) game.menuSelection = 0;
+        if (game.menuSelection > 7) game.menuSelection = 0;
     }
 }

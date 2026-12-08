@@ -96,7 +96,26 @@ void PlayerSystem::update(Game& game, float dt) {
         game.player.pos.z += moveDir.z * game.playerSpeed * dt * speedMult;
     }
 
-    game.player.pos.y = game.playerHeight;
+    // Jump/gravity: SPACE jumps while grounded. The other Space
+    // meanings (next wave at waveComplete, upgrade confirm) are
+    // event-driven in input_system and guarded out here. Pad EAST
+    // maps onto keys[SPACE], so it jumps too.
+    if (game.playerGrounded && game.keys[SDL_SCANCODE_SPACE] &&
+        !game.waveComplete && !game.showUpgradeMenu) {
+        game.playerVy = JUMP_VELOCITY;
+        game.playerGrounded = false;
+    }
+    if (!game.playerGrounded) {
+        game.playerVy -= PLAYER_GRAVITY * dt;
+        game.player.pos.y += game.playerVy * dt;
+        if (game.player.pos.y <= game.playerHeight) {
+            game.player.pos.y = game.playerHeight;
+            game.playerVy = 0.0f;
+            game.playerGrounded = true;
+        }
+    } else {
+        game.player.pos.y = game.playerHeight;
+    }
 
     if (game.player.pos.x < -game.arenaSize) game.player.pos.x = -game.arenaSize;
     if (game.player.pos.x > game.arenaSize) game.player.pos.x = game.arenaSize;

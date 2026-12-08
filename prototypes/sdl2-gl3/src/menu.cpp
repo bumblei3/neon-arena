@@ -207,60 +207,65 @@ void Game::renderOptions() {
 
     // Sensitivity
     Vec3 sensColor = (menuSelection == 0) ? selColor : normColor;
-    menuText_.drawText("SENSITIVITY: ", -0.40f, 0.15f, 1.0f, sensColor);
+    menuText_.drawText("SENSITIVITY: ", -0.40f, 0.17f, 1.0f, sensColor);
     // Show value bar
     float sensPct = mouseSensitivity / 0.005f;
     Vertex sensBar[] = {
-        Vertex(Vec3(0.14f, 0.14f, 0), sensColor),
-        Vertex(Vec3(0.14f + sensPct * 0.26f, 0.14f, 0), sensColor),
+        Vertex(Vec3(0.14f, 0.16f, 0), sensColor),
+        Vertex(Vec3(0.14f + sensPct * 0.26f, 0.16f, 0), sensColor),
     };
     renderer_->drawLineLoop(sensBar, 2, sensColor);
 
     // Bloom intensity (value bar like sensitivity; LEFT/RIGHT adjusts)
     Vec3 bloomColor = (menuSelection == 1) ? selColor : normColor;
-    menuText_.drawText("BLOOM: ", -0.40f, 0.06f, 1.0f, bloomColor);
+    menuText_.drawText("BLOOM: ", -0.40f, 0.09f, 1.0f, bloomColor);
     float bloomPct = bloomIntensity / 2.0f;
     Vertex bloomBar[] = {
-        Vertex(Vec3(0.14f, 0.05f, 0), bloomColor),
-        Vertex(Vec3(0.14f + bloomPct * 0.26f, 0.05f, 0), bloomColor),
+        Vertex(Vec3(0.14f, 0.08f, 0), bloomColor),
+        Vertex(Vec3(0.14f + bloomPct * 0.26f, 0.08f, 0), bloomColor),
     };
     renderer_->drawLineLoop(bloomBar, 2, bloomColor);
 
     // SFX volume (AudioManager SFX category)
     Vec3 sfxColor = (menuSelection == 2) ? selColor : normColor;
-    menuText_.drawText("SFX: ", -0.40f, -0.03f, 1.0f, sfxColor);
+    menuText_.drawText("SFX: ", -0.40f, 0.01f, 1.0f, sfxColor);
     Vertex sfxBar[] = {
-        Vertex(Vec3(0.14f, -0.04f, 0), sfxColor),
-        Vertex(Vec3(0.14f + sfxVolume * 0.26f, -0.04f, 0), sfxColor),
+        Vertex(Vec3(0.14f, 0.00f, 0), sfxColor),
+        Vertex(Vec3(0.14f + sfxVolume * 0.26f, 0.00f, 0), sfxColor),
     };
     renderer_->drawLineLoop(sfxBar, 2, sfxColor);
 
     // Music volume (MusicGenerator master level)
     Vec3 musicColor = (menuSelection == 3) ? selColor : normColor;
-    menuText_.drawText("MUSIC: ", -0.40f, -0.12f, 1.0f, musicColor);
+    menuText_.drawText("MUSIC: ", -0.40f, -0.07f, 1.0f, musicColor);
     Vertex musicBar[] = {
-        Vertex(Vec3(0.14f, -0.13f, 0), musicColor),
-        Vertex(Vec3(0.14f + musicVolume * 0.26f, -0.13f, 0), musicColor),
+        Vertex(Vec3(0.14f, -0.08f, 0), musicColor),
+        Vertex(Vec3(0.14f + musicVolume * 0.26f, -0.08f, 0), musicColor),
     };
     renderer_->drawLineLoop(musicBar, 2, musicColor);
 
     // Field of view scale (80-150% of the hip/ADS base FOV)
     Vec3 fovColor = (menuSelection == 4) ? selColor : normColor;
-    menuText_.drawText("FOV: ", -0.40f, -0.21f, 1.0f, fovColor);
+    menuText_.drawText("FOV: ", -0.40f, -0.15f, 1.0f, fovColor);
     float fovPct = (fovScale - 0.8f) / 0.7f;
     Vertex fovBar[] = {
-        Vertex(Vec3(0.14f, -0.22f, 0), fovColor),
-        Vertex(Vec3(0.14f + fovPct * 0.26f, -0.22f, 0), fovColor),
+        Vertex(Vec3(0.14f, -0.16f, 0), fovColor),
+        Vertex(Vec3(0.14f + fovPct * 0.26f, -0.16f, 0), fovColor),
     };
     renderer_->drawLineLoop(fovBar, 2, fovColor);
 
     // Invert mouse/pad Y look
     Vec3 invColor = (menuSelection == 5) ? selColor : normColor;
-    menuText_.drawText("INVERT Y: ", -0.40f, -0.30f, 1.0f, invColor);
-    menuText_.drawText(invertY ? "ON" : "OFF", 0.14f, -0.30f, 1.0f, invColor);
+    menuText_.drawText("INVERT Y: ", -0.40f, -0.23f, 1.0f, invColor);
+    menuText_.drawText(invertY ? "ON" : "OFF", 0.14f, -0.23f, 1.0f, invColor);
+
+    // Ghost ADS: hold RMB or toggle on click
+    Vec3 adsColor = (menuSelection == 6) ? selColor : normColor;
+    menuText_.drawText("ADS MODE: ", -0.40f, -0.31f, 1.0f, adsColor);
+    menuText_.drawText(adsToggle ? "TOGGLE" : "HOLD", 0.14f, -0.31f, 1.0f, adsColor);
 
     // Back
-    Vec3 backColor = (menuSelection == 6) ? selColor : normColor;
+    Vec3 backColor = (menuSelection == 7) ? selColor : normColor;
     menuText_.drawTextCentered("BACK", -0.41f, 1.0f, backColor);
 
     // Controls (short enough to fit the panel)
@@ -368,7 +373,7 @@ void Game::renderHelp() {
     menuText_.drawTextCentered("ARENA", 0.175f, 0.7f, headA);
     menuText_.drawTextCentered("WASD/ARROWS MOVE - SHIFT SPRINT", 0.105f, 0.55f, bodyC);
     menuText_.drawTextCentered("LMB FIRE - 1/2/3/WHEEL WEAPONS", 0.04f, 0.55f, bodyC);
-    menuText_.drawTextCentered("SPACE NEXT WAVE - F10 EDITOR", -0.025f, 0.55f, bodyC);
+    menuText_.drawTextCentered("SPACE JUMP/NEXT - F10 EDITOR", -0.025f, 0.55f, bodyC);
 
     menuText_.drawTextCentered("GHOST", -0.115f, 0.7f, headG);
     menuText_.drawTextCentered("G SCAN - H EMP - N NUKE", -0.18f, 0.55f, bodyC);

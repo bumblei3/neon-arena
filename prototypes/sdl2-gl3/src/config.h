@@ -18,6 +18,8 @@ constexpr float MOUSE_SENSITIVITY_STEP = 0.0005f;
 constexpr int COOP_DEADZONE = 8000;
 constexpr float PAD_LOOK_SPEED = 2.2f;
 constexpr float SPRINT_MULTIPLIER = 1.5f; // Shift held
+constexpr float JUMP_VELOCITY = 7.5f;
+constexpr float PLAYER_GRAVITY = 20.0f;
 
 // --- Gameplay ---
 constexpr float DEFAULT_PLAYER_SPEED = 10.0f;

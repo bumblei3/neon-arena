@@ -42,6 +42,8 @@ void Game::loadOptions() {
                 musicVolume = fmaxf(0.0f, fminf(1.0f, value));
             } else if (strcmp(key, "invert_y") == 0) {
                 invertY = value > 0.5f;
+            } else if (strcmp(key, "ads_toggle") == 0) {
+                adsToggle = value > 0.5f;
             } else if (strcmp(key, "fov_scale") == 0) {
                 fovScale = fmaxf(0.8f, fminf(1.5f, value));
             }
@@ -59,6 +61,7 @@ void Game::saveOptions() {
     fprintf(f, "sfx_volume %.2f\n", sfxVolume);
     fprintf(f, "music_volume %.2f\n", musicVolume);
     fprintf(f, "invert_y %.0f\n", invertY ? 1.0f : 0.0f);
+    fprintf(f, "ads_toggle %.0f\n", adsToggle ? 1.0f : 0.0f);
     fprintf(f, "fov_scale %.2f\n", fovScale);
     fclose(f);
 }
@@ -298,6 +301,8 @@ void Game::resetGame() {
     player.health = DEFAULT_MAX_HEALTH;
     player.alive = true;
     player.pos = Vec3(0, playerHeight, 0);
+    playerVy = 0.0f;
+    playerGrounded = true;
     waveComplete = true;
     waveBreak = 0;
     projectiles.clear();
