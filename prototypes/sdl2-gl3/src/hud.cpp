@@ -341,6 +341,18 @@ void renderHUD(Game& game) {
         }
     }
 
+    // Fusion announcement (timer set in Game::nextWave on detection).
+    // Before this, fusion name/description only reached the console
+    // printf in nextWave — invisible during a windowed run.
+    if (game.fusionDisplayTimer > 0.0f && game.currentFusion != WaveFusion::NONE) {
+        const FusionEffect* fusion = getFusionEffect(game.currentFusion);
+        float alpha = (game.fusionDisplayTimer > 1.0f) ? 1.0f : game.fusionDisplayTimer;
+        Vec3 fusionColor = Vec3(1.0f, 0.85f, 0.2f) * alpha;
+        game.text_.drawTextCentered(std::string("FUSION: ") + fusion->name,
+                                    0.34f, 1.5f, fusionColor);
+        game.text_.drawTextCentered(fusion->description, 0.22f, 1.0f, fusionColor * 0.85f);
+    }
+
     // Wave complete message area
     if (game.waveComplete && !game.gameOver) {
         Vec3 msgColor(0.0f, 1.0f, 0.5f);

@@ -481,6 +481,7 @@ void Game::updateCamera(float dt) {
 void Game::updateHudTimers(float dt) {
     if (hitFeedbackTimer > 0.0f) { hitFeedbackTimer -= dt; if (hitFeedbackTimer < 0.0f) hitFeedbackTimer = 0.0f; }
     if (waveAnnounceTimer > 0.0f) { waveAnnounceTimer -= dt; if (waveAnnounceTimer < 0.0f) waveAnnounceTimer = 0.0f; }
+    if (fusionDisplayTimer > 0.0f) { fusionDisplayTimer -= dt; if (fusionDisplayTimer < 0.0f) fusionDisplayTimer = 0.0f; }
 }
 
 void Game::updateAchievements() {
@@ -693,6 +694,8 @@ void Game::nextWave() {
         if (fusion->arenaShrinkRate > 0) {
             printf("⚠️ ARENA SHRINKING!\n");
         }
+    } else {
+        fusionDisplayTimer = 0.0f;  // no stale banner from a previous fusion wave
     }
 
     if (g_music) {

@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (per-loadout --playtest sim: Ghost sniper
-> run via --ghost; ghost kill-chain comboBonusDamage wired into fireGhost)
+> **Last updated:** 2026-12-08 (fusion HUD banner wired; per-loadout
+> --playtest sim; ghost kill-chain combo into fireGhost)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -170,6 +170,15 @@
   (single owner, used by registerBotKill) with unit tests in
   test_ghost. Arena --playtest numbers unchanged (sim does not
   consume Game state).
+- [x] **Phase 1o — Fusion HUD banner wired**: Game::nextWave set
+  fusionDisplayTimer = 3.0 on detection, but nothing decayed or read
+  it — fusion name/description only reached a console printf,
+  invisible in a windowed run while fusion effects (speed/damage
+  scales, arena shrink) silently altered gameplay. updateHudTimers
+  now decays the timer (cleared on fusion-less waves), and the HUD
+  draws "FUSION: <name>" + description in gold above the wave
+  announcement with a 1 s fade. Verified by Xvfb screenshot with a
+  crafted waves.json (FROST|SHIELD wave 1 = Permafrost) before/after.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
