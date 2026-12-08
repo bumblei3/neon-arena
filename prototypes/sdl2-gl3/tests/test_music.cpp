@@ -2,6 +2,9 @@
 #include <cstdio>
 #include <cassert>
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <vector>
 #include "../src/music_generator.h"
 
 static int musicPassed = 0, musicFailed = 0;
@@ -12,6 +15,26 @@ static int musicPassed = 0, musicFailed = 0;
     if (expr) { printf("PASSED\n"); musicPassed++; } \
     else { printf("FAILED\n"); musicFailed++; } \
 } while(0)
+
+static double renderEnergy(float intensity) {
+    MusicGenerator gen;
+    gen.init(44100);
+    gen.setVolume(1.0f);
+    gen.playScene(MusicScene::GAMEPLAY);
+    gen.setIntensity(intensity);
+
+    std::vector<int16_t> buffer(44100 * 2, 0);
+    std::srand(12345);
+    MusicGenerator::mixCallback(nullptr, reinterpret_cast<Uint8*>(buffer.data()),
+                                static_cast<int>(buffer.size() * sizeof(int16_t)));
+
+    double energy = 0.0;
+    for (int16_t sample : buffer) {
+        double value = static_cast<double>(sample);
+        energy += value * value;
+    }
+    return energy;
+}
 
 void testMusicGenerator() {
     printf("\n[Music Generator Tests]\n");
@@ -55,6 +78,21 @@ void testMusicGenerator() {
         MUSIC_TEST("volume_clamps_high", std::abs(gen.getVolume() - 1.0f) < 0.001f);
         gen.setVolume(-1.0f); // Clamps to 0.0
         MUSIC_TEST("volume_clamps_low", std::abs(gen.getVolume() - 0.0f) < 0.001f);
+    }
+
+    // Intensity controls layer gains (volume remains master level)
+    {
+        MusicGenerator gen;
+        gen.init();
+        MUSIC_TEST("intensity_default_half", std::abs(gen.getIntensity() - 0.5f) < 0.001f);
+        gen.setIntensity(1.5f);
+        MUSIC_TEST("intensity_clamps_high", std::abs(gen.getIntensity() - 1.0f) < 0.001f);
+        gen.setIntensity(-1.0f);
+        MUSIC_TEST("intensity_clamps_low", std::abs(gen.getIntensity() - 0.0f) < 0.001f);
+
+        double lowEnergy = renderEnergy(0.0f);
+        double highEnergy = renderEnergy(1.0f);
+        MUSIC_TEST("intensity_increases_layer_energy", highEnergy > lowEnergy);
     }
 
     // Test stop

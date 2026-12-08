@@ -1,4 +1,5 @@
 #include "music_generator.h"
+#include "audio_polish.h"
 #include <cmath>
 #include <cstring>
 
@@ -63,6 +64,10 @@ void MusicGenerator::setVolume(float vol) {
     volume = (vol < 0.0f) ? 0.0f : ((vol > 1.0f) ? 1.0f : vol);
 }
 
+void MusicGenerator::setIntensity(float value) {
+    intensity = (value < 0.0f) ? 0.0f : ((value > 1.0f) ? 1.0f : value);
+}
+
 void MusicGenerator::crossfadeTo(MusicScene scene) {
     switch (scene) {
         case MusicScene::MENU:
@@ -103,9 +108,16 @@ void MusicGenerator::mixCallback(void*, Uint8* stream, int len) {
     int numSamples = len / 4; // 4 bytes per stereo sample (2 channels * 2 bytes)
     int16_t* buf = reinterpret_cast<int16_t*>(stream);
     gen->synthesize(buf, numSamples * 2); // stereo interleaved
+    AudioPolish::processReverb(buf, numSamples);
 }
 
 void MusicGenerator::synthesize(int16_t* buffer, int length) {
+    // Intensity mainly changes the arrangement density/energy, while
+    // volume (setVolume) remains the overall mute/master level.
+    const float bassGain = 0.80f + 0.20f * intensity;
+    const float arpGain = 0.35f + 0.65f * intensity;
+    const float drumGain = 0.25f + 0.75f * intensity;
+
     // length is total samples (stereo interleaved)
     for (int i = 0; i < length; i += 2) {
         float sample = 0.0f;
@@ -134,7 +146,7 @@ void MusicGenerator::synthesize(int16_t* buffer, int length) {
             float saw = 2.0f * (t * freq - std::floor(t * freq + 0.5f));
             // Simple low-pass filter
             filterMem += 0.1f * (saw - filterMem);
-            sample += filterMem * bassEnv * 0.3f;
+            sample += filterMem * bassEnv * 0.3f * bassGain;
             bassEnv *= 0.999f; // slow decay
         }
 
@@ -143,7 +155,7 @@ void MusicGenerator::synthesize(int16_t* buffer, int length) {
             float freq = getNoteFrequency(arp.notes[arp.currentStep]);
             float t = beatPosition;
             float square = (std::sin(2.0f * M_PI * freq * t) > 0.0f) ? 0.3f : -0.3f;
-            sample += square * arpEnv * 0.2f;
+            sample += square * arpEnv * 0.2f * arpGain;
             arpEnv *= 0.995f; // faster decay for staccato
         }
 
@@ -155,7 +167,7 @@ void MusicGenerator::synthesize(int16_t* buffer, int length) {
             float kick = std::sin(2.0f * M_PI * kickFreq * kickT) * drumEnv * 0.4f;
             // Add some noise for snare-ish sound
             float noise = ((rand() % 100) / 100.0f - 0.5f) * drumEnv * 0.2f;
-            sample += kick + noise;
+            sample += (kick + noise) * drumGain;
             drumEnv *= 0.99f;
         }
 

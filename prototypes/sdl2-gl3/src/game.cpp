@@ -436,7 +436,6 @@ void Game::updateSpatialHash() {
 }
 
 void Game::updateAudio(float dt) {
-    (void)dt;
     int aliveBots = 0;
     bool bossActive = false;
     for (const auto& bot : bots) {
@@ -446,8 +445,9 @@ void Game::updateAudio(float dt) {
         }
     }
     if (g_audio) {
-        AudioPolish::update(0.016f, aliveBots, wave, bossActive, arenaSize > ARENA_MAX_SIZE);
         AudioPolish::setListenerPosition(player.pos.x, player.pos.z);
+        AudioPolish::update(dt, aliveBots, wave, bossActive, arenaSize > ARENA_MAX_SIZE);
+        if (g_music) g_music->setIntensity(AudioPolish::getIntensity());
     }
 }
 
@@ -669,7 +669,9 @@ void Game::nextWave() {
         }
     }
 
-    if (g_music && wave % 5 != 0) g_music->playScene(MusicScene::GAMEPLAY);
+    if (g_music) {
+        g_music->playScene(wave % 5 == 0 ? MusicScene::BOSS : MusicScene::GAMEPLAY);
+    }
 }
 
 void Game::render() {

@@ -5,6 +5,7 @@
 #include <cstring>
 #include "game.h"
 #include "audio_manager.h"
+#include "audio_polish.h"
 #include "music_generator.h"
 #include "playtest.h"
 #include <cstdlib>
@@ -132,6 +133,7 @@ int main(int argc, char* argv[]) {
     g_music = &music;
 
     // Hook music generator into SDL2's audio system
+    AudioPolish::init();
     Mix_HookMusic(MusicGenerator::mixCallback, nullptr);
     music.setVolume(0.5f); // Start at 50% music volume
 
@@ -181,6 +183,7 @@ int main(int argc, char* argv[]) {
     // Cleanup
     music.stop();
     Mix_HookMusic(nullptr, nullptr);
+    AudioPolish::shutdown();
     game.shutdown();
     SDL_GL_DeleteContext(ctx);
     SDL_DestroyWindow(window);

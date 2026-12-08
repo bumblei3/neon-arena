@@ -1,6 +1,6 @@
 # NeonArena SDL2-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-07 (CI smoke-runs headless via Xvfb/llvmpipe; playtest sim fidelity: plasma fires, bossKills counted, fixed seed)
+> **Last updated:** 2026-12-07 (AudioPolish wired: intensity-driven music layers + music reverb; boss waves play the BOSS scene)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -17,8 +17,8 @@
 | Game Core | game.cpp/h | ✅ Active | Wave survival, player, collisions |
 | Particle ECS | particle_ecs.cpp/h | ✅ Active | SoA, 8192 max, instanced |
 | AudioManager | audio_manager.cpp/h | ✅ Active | SFX, spatial audio |
-| AudioPolish | audio_polish.cpp/h | ✅ Active | Dynamic layers, reverb, occlusion |
-| MusicGenerator | music_generator.cpp/h | ✅ Active | Procedural synthwave, scene-based |
+| AudioPolish | audio_polish.cpp/h | ✅ Active | Intensity from alive bots/boss/wave drives MusicGenerator layer gains; stereo delay-line reverb post-processes the music callback (arena-size wet level); playSFX3D uses listener-relative positional playback + occlusion |
+| MusicGenerator | music_generator.cpp/h | ✅ Active | Procedural synthwave, scene-based; setIntensity (0..1) scales bass/arp/drum layers; BOSS scene selected on boss waves |
 | SpatialHash | spatial_hash.cpp/h | ✅ Active | Collision broadphase |
 | Savegame | savegame.cpp/h | ✅ Active | Auto-save on pause/quit, delete on game over |
 | Overclock | overclock.cpp/h | ✅ Active | Roguelite upgrades + bug effects |
@@ -75,6 +75,15 @@
   hit and nuke sounds play positionally via AudioManager::playSFXAtWorld
   (computeSpatial pan/attenuation, unit-tested against the real manager);
   duplicate railgun shoot sound removed.
+- [x] **Phase 1e — AudioPolish actually consumed**: AudioPolish::update
+  now runs with the real frame dt (was hardcoded 16 ms) and its
+  intensity drives MusicGenerator layer gains (bass/arp/drums) every
+  frame; the delay-line reverb post-processes the music callback
+  (separate L/R lines, arena-size wet level); playSFX3D delegates to
+  AudioManager::playSFXAtWorld(name, ..., occlusion) instead of
+  Mix_Volume-after-play; boss waves now select MusicScene::BOSS
+  (previously no scene change on boss waves). Covered by new
+  test_audio_polish + intensity energy test in test_music.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

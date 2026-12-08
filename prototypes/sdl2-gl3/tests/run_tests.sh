@@ -78,11 +78,20 @@ echo ""
 echo "=== Building Music Tests ==="
 SDL_CFLAGS=$(sdl2-config --cflags)
 SDL_LIBS=$(sdl2-config --libs)
-g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_music test_music.cpp ../src/music_generator.cpp $SDL_LIBS -lSDL2_mixer
+g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_music test_music.cpp ../src/music_generator.cpp ../src/audio_polish.cpp ../src/audio_manager.cpp $SDL_LIBS -lSDL2_mixer
 
 echo ""
 echo "=== Running Music Tests ==="
 ./test_music
+
+# --- 7b. Audio Polish Tests ---
+echo ""
+echo "=== Building Audio Polish Tests ==="
+g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio_polish test_audio_polish.cpp ../src/audio_polish.cpp ../src/audio_manager.cpp $SDL_LIBS -lSDL2_mixer
+
+echo ""
+echo "=== Running Audio Polish Tests ==="
+./test_audio_polish
 
 # --- Summary ---
 echo ""
@@ -215,4 +224,4 @@ echo "=== Running Achievement Tests ==="
 ./test_achievements
 
 # Cleanup
-rm -f test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_integration test_overclock test_echo test_bot_ai test_ghost test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest
+rm -f test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest

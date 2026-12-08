@@ -48,7 +48,11 @@ public:
     // dx/dz are world units (sound minus listener); pan < 0 = left.
     static void computeSpatial(float dx, float dz, float& pan, float& volScale);
     SoundHandle playSFXAtWorld(SoundHandle sound, float x, float z,
-                               float listenerX, float listenerZ, int loops = 0);
+                               float listenerX, float listenerZ, int loops = 0,
+                               float volumeScale = 1.0f);
+    SoundHandle playSFXAtWorld(const std::string& name, float x, float z,
+                               float listenerX, float listenerZ, int loops = 0,
+                               float volumeScale = 1.0f);
 
     bool isPlaying(SoundHandle channel) const;
     const char* getLastError() const { return lastError.c_str(); }

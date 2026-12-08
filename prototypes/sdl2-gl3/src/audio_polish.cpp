@@ -32,17 +32,36 @@ struct DelayLine {
         delaySamples = (int)(seconds * sampleRate);
         if (delaySamples >= MAX_SAMPLES) delaySamples = MAX_SAMPLES - 1;
     }
+
+    void reset() {
+        std::memset(buffer, 0, sizeof(buffer));
+        writePos = 0;
+    }
 };
 
-static DelayLine reverbDelay;
+static DelayLine reverbDelayL;
+static DelayLine reverbDelayR;
+
+static void configureReverbDelay(DelayLine& delay) {
+    delay.setDelay(0.3f, 44100);
+    delay.feedback = 0.3f;
+    delay.wetLevel = AudioPolish::getReverbAmount();
+}
 
 void AudioPolish::init() {
-    reverbDelay.setDelay(0.3f, 44100);
-    reverbDelay.feedback = 0.3f;
-    reverbDelay.wetLevel = 0.3f;
+    configureReverbDelay(reverbDelayL);
+    configureReverbDelay(reverbDelayR);
 }
 
 void AudioPolish::shutdown() {
+    reverbDelayL.reset();
+    reverbDelayR.reset();
+    reverbDelayL.wetLevel = 0.0f;
+    reverbDelayR.wetLevel = 0.0f;
+    reverbAmount = 0.0f;
+    intensity = 0.5f;
+    listenerX = 0.0f;
+    listenerZ = 0.0f;
 }
 
 void AudioPolish::update(float dt, int aliveBots, int wave, bool bossActive, bool playerInLargeArena) {
@@ -73,11 +92,11 @@ void AudioPolish::update(float dt, int aliveBots, int wave, bool bossActive, boo
     // Adjust reverb based on arena size
     if (playerInLargeArena) {
         reverbAmount = 0.3f;
-        reverbDelay.wetLevel = 0.3f;
     } else {
         reverbAmount = 0.1f;
-        reverbDelay.wetLevel = 0.15f;
     }
+    reverbDelayL.wetLevel = reverbAmount;
+    reverbDelayR.wetLevel = reverbAmount;
 }
 
 void AudioPolish::setIntensity(float i) {
@@ -115,25 +134,31 @@ float AudioPolish::calculateReverb(float soundX, float soundZ) {
 }
 
 void AudioPolish::playSFX3D(const std::string& name, float x, float z) {
+    if (!g_audio) return;
+
     float occlusion = calculateOcclusion(x, z);
-    
-    // Adjust volume based on occlusion
-    int vol = (int)(occlusion * MIX_MAX_VOLUME);
-    if (vol < 0) vol = 0;
-    if (vol > MIX_MAX_VOLUME) vol = MIX_MAX_VOLUME;
-    
-    // Play sound with adjusted volume
-    // Note: This is a simplified version - in production you'd use Mix_Volume()
-    // For now, just play the sound normally
-    if (g_audio) {
-        auto handle = g_audio->playSFX(name);
-        if (handle != INVALID_SOUND) {
-            Mix_Volume(handle, vol);
-        }
+    g_audio->playSFXAtWorld(name, x, z, listenerX, listenerZ, 0, occlusion);
+}
+
+static int16_t clampSample(float sample) {
+    if (sample > 1.0f) sample = 1.0f;
+    if (sample < -1.0f) sample = -1.0f;
+    return static_cast<int16_t>(sample * 32767.0f);
+}
+
+void AudioPolish::processReverb(int16_t* buffer, int stereoFrames) {
+    if (!buffer || stereoFrames <= 0 || reverbAmount <= 0.0f) return;
+
+    for (int i = 0; i < stereoFrames; i++) {
+        float left = static_cast<float>(buffer[i * 2]) / 32767.0f;
+        float right = static_cast<float>(buffer[i * 2 + 1]) / 32767.0f;
+        buffer[i * 2] = clampSample(reverbDelayL.process(left));
+        buffer[i * 2 + 1] = clampSample(reverbDelayR.process(right));
     }
 }
 
 void AudioPolish::setReverbAmount(float amount) {
     reverbAmount = (amount < 0.0f) ? 0.0f : ((amount > 1.0f) ? 1.0f : amount);
-    reverbDelay.wetLevel = reverbAmount;
+    reverbDelayL.wetLevel = reverbAmount;
+    reverbDelayR.wetLevel = reverbAmount;
 }

@@ -273,7 +273,8 @@ void AudioManager::computeSpatial(float dx, float dz, float& pan, float& volScal
 }
 
 SoundHandle AudioManager::playSFXAtWorld(SoundHandle sound, float x, float z,
-                                         float listenerX, float listenerZ, int loops) {
+                                         float listenerX, float listenerZ, int loops,
+                                         float volumeScale) {
     if (!initialized || sound < 0 || sound >= (int)sfxChunks.size()) {
         return INVALID_SOUND;
     }
@@ -285,8 +286,9 @@ SoundHandle AudioManager::playSFXAtWorld(SoundHandle sound, float x, float z,
 
     float pan, volScale;
     computeSpatial(x - listenerX, z - listenerZ, pan, volScale);
+    float extraScale = std::clamp(volumeScale, 0.0f, 1.0f);
 
-    int vol = static_cast<int>(MIX_MAX_VOLUME * masterVolume * sfxVolume * volScale);
+    int vol = static_cast<int>(MIX_MAX_VOLUME * masterVolume * sfxVolume * volScale * extraScale);
     Uint8 left = static_cast<Uint8>(255.0f * (0.5f - pan * 0.5f));
     Uint8 right = static_cast<Uint8>(255.0f * (0.5f + pan * 0.5f));
     Mix_SetPanning(channel, left, right);
@@ -296,6 +298,17 @@ SoundHandle AudioManager::playSFXAtWorld(SoundHandle sound, float x, float z,
     activeChannels.push_back(channel);
 
     return channel;
+}
+
+SoundHandle AudioManager::playSFXAtWorld(const std::string& name, float x, float z,
+                                         float listenerX, float listenerZ, int loops,
+                                         float volumeScale) {
+    auto it = sfxMap.find(name);
+    if (it == sfxMap.end()) {
+        lastError = std::string("SFX '") + name + "' not found";
+        return INVALID_SOUND;
+    }
+    return playSFXAtWorld(it->second, x, z, listenerX, listenerZ, loops, volumeScale);
 }
 
 bool AudioManager::isPlaying(SoundHandle channel) const {

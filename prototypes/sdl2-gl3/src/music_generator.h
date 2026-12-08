@@ -23,10 +23,12 @@ public:
     void playScene(MusicScene scene);
     void stop();
     void setVolume(float vol);
+    void setIntensity(float intensity);
 
     bool isPlaying() const { return playing; }
     MusicScene getCurrentScene() const { return currentScene; }
     float getVolume() const { return volume; }
+    float getIntensity() const { return intensity; }
 
     // Music generation callback (called from SDL2's audio thread)
     static void mixCallback(void* udata, Uint8* stream, int len);
@@ -42,6 +44,7 @@ private:
     MusicScene currentScene = MusicScene::MENU;
     MusicScene targetScene = MusicScene::MENU;
     float volume = 0.7f;
+    float intensity = 0.5f;
     bool playing = false;
 
     int sampleRate;
