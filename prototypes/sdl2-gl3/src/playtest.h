@@ -25,9 +25,11 @@ public:
         int bossKills[10];  // Boss kills per 5-wave interval
         float avgBotAliveTime;
         float dpsEfficiency;  // damage dealt / damage possible
-        float ghostDamageDealt;  // sniper damage subset (Ghost runs only, 0 in Arena)
+        float ghostDamageDealt;  // ghost-kit damage subset (sniper+nuke; Ghost runs only, 0 in Arena)
         int ghostCloakUses;      // activateCloak count (Ghost runs only)
         int ghostComboPeak;      // max kill-chain length reached (Ghost runs only)
+        int ghostEmpUses;        // EMP activations (Ghost runs only)
+        int ghostNukeUses;       // nuke activations (Ghost runs only; paint may be cancelled)
     };
 
     static SimulationResult run(int numWaves = 50, int startWave = 1,
@@ -46,7 +48,9 @@ private:
         float spawnTime;
         float deathTime;
         bool alive;
-        int type; // 0=melee, 1=shooter, 2=tank, 3=flanker, 4=boss
+        int type; // 0=melee, 1=shooter, 2=tank, 3=flanker, 4=boss, 5=stealth, 6=detector
+        float maxHealth = 0;  // Ghost runs only (boss phase-3 cloak ignore)
+        float stunTimer = 0;  // Ghost runs only (EMP)
     };
     
     struct SimPlayer {
@@ -65,5 +69,11 @@ private:
         float ambushTimer = 0;
         float comboTimer = 0;
         int comboCount = 0;
+        float empCooldown = 0;
+        float nukeCooldown = 0;
+        float nukePaintTimer = 0;
+        float nukeInboundTimer = 0;
+        float detectorSwarmTimer = 0;
+        float nukeX = 0, nukeZ = 0;
     };
 };

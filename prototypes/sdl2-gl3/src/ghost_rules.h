@@ -22,6 +22,7 @@ constexpr float SCANNER_VISUAL = 0.5f;
 
 constexpr float EMP_RADIUS = 15.0f;
 constexpr float EMP_STUN = 1.5f;
+constexpr float EMP_COOLDOWN = 25.0f;
 constexpr float EMP_VISUAL = 0.6f;
 
 constexpr float CLOAK_DURATION = 5.0f;

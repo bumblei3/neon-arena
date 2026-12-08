@@ -360,7 +360,7 @@ private:
     const float scannerMaxCooldown = 15.0f;
     float scannerTimer = 0.0f;
     float empCooldown = 0.0f;
-    const float empMaxCooldown = 25.0f;
+    const float empMaxCooldown = GhostRules::EMP_COOLDOWN;
     float empTimer = 0.0f;
     float empStunTimer = 0.0f;
     const float EMP_STUN_DURATION = GhostRules::EMP_STUN;

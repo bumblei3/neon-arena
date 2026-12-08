@@ -165,6 +165,8 @@ void testPlaytestSimulation() {
     PlaytestSimulator::printReport(result);
 
     TEST("arena_is_default_loadout", result.loadout == SimLoadout::Arena);
+    TEST("arena_no_ghost_fields", result.ghostEmpUses == 0 && result.ghostNukeUses == 0 &&
+         result.ghostCloakUses == 0);
 }
 
 void testGhostSimulation() {
@@ -174,8 +176,8 @@ void testGhostSimulation() {
 
     TEST("ghost_loadout_recorded", ghost.loadout == SimLoadout::Ghost);
     TEST("ghost_has_kills", ghost.totalKills > 0 && ghost.maxWaveReached >= 1);
-    // Sniper is the only damage source in a Ghost run.
-    TEST("ghost_damage_is_sniper_only",
+    // Ghost-kit damage (sniper + nuke) is the only damage source.
+    TEST("ghost_damage_is_kit_only",
          ghost.ghostDamageDealt > 0.0f &&
          ghost.ghostDamageDealt >= ghost.totalDamageDealt - 0.001f &&
          ghost.ghostDamageDealt <= ghost.totalDamageDealt + 0.001f);
@@ -183,6 +185,8 @@ void testGhostSimulation() {
     // Start energy (40) exactly affords one cloak; the sim policy
     // cloaks inside kite range, so wave 1-20 must use it.
     TEST("ghost_cloak_used", ghost.ghostCloakUses > 0);
+    TEST("ghost_emp_used", ghost.ghostEmpUses > 0);
+    TEST("ghost_nuke_used", ghost.ghostNukeUses > 0);
     TEST("ghost_combo_chains", ghost.ghostComboPeak >= 2);
     TEST("ghost_no_nonsense_deaths", ghost.deaths <= 3);
 

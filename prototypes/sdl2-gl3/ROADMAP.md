@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (fusion HUD banner wired; per-loadout
-> --playtest sim; ghost kill-chain combo into fireGhost)
+> **Last updated:** 2026-12-08 (ghost sim: stealth/detector spawns,
+> EMP + Tac-Nuke modeled; fusion HUD banner; kill-chain combo)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -193,10 +193,16 @@
   --ghost` (or `--playtest-ghost 20`) simulates the Ghost kit —
   GhostRules sniper damage/lockouts, ambush + kill-chain combo
   multiplier (Phase 1n), energy regen/kill rewards, cloak from
-  last-known hunt positions; Scanner/EMP/Nuke and stealth/detector
-  waves not modeled, perfect aim overstates as in Arena. Ghost
-  baseline: clears wave 20 (184 kills, 2 deaths, 13 cloak uses),
-  death wall at wave 21 in a 50-wave run. Arena numbers unchanged.
+  last-known hunt positions, real wave_system spawn priorities
+  including stealth (wave 6+) and detector bots (boss waves 8+;
+  normal-wave detector branch stays shadowed by the shooter rule,
+  as in wave_system), detector/boss-phase-3 cloak ignores with
+  swarm, EMP stun, and the Tac-Nuke paint/inbound/detonate cycle
+  (scanner skipped: sim auto-targets everything, a scan would only
+  drain energy). Perfect aim overstates as in Arena. Ghost
+  baseline: clears wave 20 (184 kills, 1 death, 6 cloak / 2 EMP /
+  2 nuke uses), death wall in wave 21 in a 50-wave run (195 kills,
+  3 deaths). Arena numbers unchanged.
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
 - [x] **Phase 3b — Help/credits screen** in the menu (controls for both
   loadouts in the framed panel; ESC/Return/Space back).

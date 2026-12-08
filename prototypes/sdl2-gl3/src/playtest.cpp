@@ -81,7 +81,82 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             
             // Choose bot type
             float r = (float)rand() / RAND_MAX;
-            if (waveCfg.isBoss && i == 0) {
+            if (ghost) {
+                // Mirror wave_system.cpp spawn priorities (boss-wave and
+                // normal-wave functions). Note the normal-wave detector
+                // branch (i==1) is shadowed by the shooter rule there
+                // (i%3==1 fires first at wave>=4) — kept in the same
+                // order here. Type 5/6 stat formulas mirror
+                // bot_spawn_helpers.h cases 5/6, scaled by the sim's
+                // waveCfg multipliers like every other sim type.
+                if (waveCfg.isBoss && i == 0) {
+                    bot.type = 4;
+                    bot.health = (bossBot->baseHealth + bossBot->healthPerWave * wave) * waveCfg.healthMultiplier;
+                    bot.moveSpeed = bossBot->moveSpeed * waveCfg.speedMultiplier;
+                    bot.attackCooldown = bossBot->attackCooldown;
+                    bot.attackRange = bossBot->attackRange;
+                    bot.attackDamage = bossBot->attackDamage;
+                } else if (waveCfg.isBoss && wave >= GhostRules::DETECTOR_WAVE && i == 1) {
+                    bot.type = 6;
+                    bot.health = (shooterBot->baseHealth + shooterBot->healthPerWave * wave) * waveCfg.healthMultiplier;
+                    bot.moveSpeed = shooterBot->moveSpeed * 0.85f * waveCfg.speedMultiplier;
+                    bot.attackCooldown = shooterBot->attackCooldown;
+                    bot.attackRange = shooterBot->attackRange;
+                    bot.attackDamage = shooterBot->attackDamage;
+                } else if (waveCfg.isBoss) {
+                    bot.type = 0;
+                    bot.health = (meleeBot->baseHealth + meleeBot->healthPerWave * wave) * waveCfg.healthMultiplier;
+                    bot.moveSpeed = meleeBot->moveSpeed * waveCfg.speedMultiplier;
+                    bot.attackCooldown = meleeBot->attackCooldown;
+                    bot.attackRange = meleeBot->attackRange;
+                    bot.attackDamage = meleeBot->attackDamage;
+                } else if (wave >= 3 && i == 0) {
+                    bot.type = 2;
+                    bot.health = (tankBot->baseHealth + tankBot->healthPerWave * wave) * waveCfg.healthMultiplier;
+                    bot.moveSpeed = tankBot->moveSpeed * waveCfg.speedMultiplier;
+                    bot.attackCooldown = tankBot->attackCooldown;
+                    bot.attackRange = tankBot->attackRange;
+                    bot.attackDamage = tankBot->attackDamage;
+                } else if (wave >= 2 && i == botsToSpawn - 1) {
+                    bot.type = 3;
+                    bot.health = (flankerBot->baseHealth + flankerBot->healthPerWave * wave) * waveCfg.healthMultiplier;
+                    bot.moveSpeed = flankerBot->moveSpeed * waveCfg.speedMultiplier;
+                    bot.attackCooldown = flankerBot->attackCooldown;
+                    bot.attackRange = flankerBot->attackRange;
+                    bot.attackDamage = flankerBot->attackDamage;
+                } else if (wave >= 4 && i % 3 == 1) {
+                    bot.type = 1;
+                    bot.health = (shooterBot->baseHealth + shooterBot->healthPerWave * wave) * waveCfg.healthMultiplier;
+                    bot.moveSpeed = shooterBot->moveSpeed * waveCfg.speedMultiplier;
+                    bot.attackCooldown = shooterBot->attackCooldown;
+                    bot.attackRange = shooterBot->attackRange;
+                    bot.attackDamage = shooterBot->attackDamage;
+                } else if (wave >= GhostRules::DETECTOR_WAVE && i == 1) {
+                    bot.type = 6;
+                    bot.health = (shooterBot->baseHealth + shooterBot->healthPerWave * wave) * waveCfg.healthMultiplier;
+                    bot.moveSpeed = shooterBot->moveSpeed * 0.85f * waveCfg.speedMultiplier;
+                    bot.attackCooldown = shooterBot->attackCooldown;
+                    bot.attackRange = shooterBot->attackRange;
+                    bot.attackDamage = shooterBot->attackDamage;
+                } else if (wave >= 6 && i % 5 == 2) {
+                    // Stealth: helper gives flanker*1.4 speed, the normal-wave
+                    // spawner multiplies by another 1.2 — mirror both.
+                    bot.type = 5;
+                    bot.health = (flankerBot->baseHealth * 0.6f + flankerBot->healthPerWave * wave * 0.8f) * waveCfg.healthMultiplier;
+                    bot.moveSpeed = flankerBot->moveSpeed * 1.4f * 1.2f * waveCfg.speedMultiplier;
+                    bot.attackCooldown = flankerBot->attackCooldown;
+                    bot.attackRange = flankerBot->attackRange;
+                    bot.attackDamage = flankerBot->attackDamage;
+                } else {
+                    bot.type = 0;
+                    bot.health = (meleeBot->baseHealth + meleeBot->healthPerWave * wave) * waveCfg.healthMultiplier;
+                    bot.moveSpeed = meleeBot->moveSpeed * waveCfg.speedMultiplier;
+                    bot.attackCooldown = meleeBot->attackCooldown;
+                    bot.attackRange = meleeBot->attackRange;
+                    bot.attackDamage = meleeBot->attackDamage;
+                }
+                bot.maxHealth = bot.health;
+            } else if (waveCfg.isBoss && i == 0) {
                 // Boss
                 bot.type = 4;
                 bot.health = (bossBot->baseHealth + bossBot->healthPerWave * wave) * waveCfg.healthMultiplier;
@@ -139,20 +214,58 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // position instead (GhostRules::huntPosition semantics);
                 // in Arena runs hunt == player pos, so this path is
                 // numerically identical to the pre-Ghost sim.
-                float huntX = player.posX, huntZ = player.posZ;
-                if (ghost && player.cloakTimer > 0.0f) {
-                    huntX = lastKnownX;
-                    huntZ = lastKnownZ;
+                // EMP stun: stunned bots neither move nor attack
+                // (BotAI::State::STUNNED skips the bot update in bots.cpp)
+                if (ghost && bot.stunTimer > 0.0f) {
+                    bot.stunTimer -= dt;
+                    continue;
                 }
-                float dx = huntX - bot.posX;
-                float dz = huntZ - bot.posZ;
+
+                float huntX = player.posX, huntZ = player.posZ;
+                if (ghost && player.cloakTimer > 0.0f && player.detectorSwarmTimer <= 0.0f) {
+                    // Detector bots and phase-3+ bosses (health <= 40%,
+                    // BotAI::getBossPhase) ignore cloak entirely
+                    bool hide = bot.type != 6 &&
+                                !(bot.type == 4 && bot.maxHealth > 0.0f &&
+                                  bot.health / bot.maxHealth <= 0.4f);
+                    if (hide) {
+                        huntX = lastKnownX;
+                        huntZ = lastKnownZ;
+                    }
+                }
+                // Nuke inbound: bots evade the epicenter at 1.6x speed
+                float moveX = huntX, moveZ = huntZ, moveSpeed = bot.moveSpeed;
+                if (ghost && player.nukeInboundTimer > 0.0f) {
+                    GhostRules::HuntPos ev = GhostRules::evadeTarget(
+                        bot.posX, bot.posZ, player.nukeX, player.nukeZ);
+                    moveX = ev.x;
+                    moveZ = ev.z;
+                    moveSpeed = bot.moveSpeed * 1.6f;
+                }
+                float dx = moveX - bot.posX;
+                float dz = moveZ - bot.posZ;
                 float dist = std::sqrt(dx * dx + dz * dz);
                 float playerDist = std::sqrt((player.posX - bot.posX) * (player.posX - bot.posX) +
                                              (player.posZ - bot.posZ) * (player.posZ - bot.posZ));
 
                 if (dist > 0.1f) {
-                    bot.posX += (dx / dist) * bot.moveSpeed * dt;
-                    bot.posZ += (dz / dist) * bot.moveSpeed * dt;
+                    bot.posX += (dx / dist) * moveSpeed * dt;
+                    bot.posZ += (dz / dist) * moveSpeed * dt;
+                }
+
+                // Detector reveal + cloak proximity break. Sim bots have
+                // no yaw, so the detector cone is approximated by range
+                // only (DETECTOR_RANGE); proximity uses the real 2m rule.
+                if (ghost && player.cloakTimer > 0.0f) {
+                    bool reveal = GhostRules::cloakBreaksOnProximity(playerDist);
+                    bool byDetector = bot.type == 6 && playerDist < GhostRules::DETECTOR_RANGE;
+                    if (reveal || byDetector) {
+                        player.cloakTimer = 0.0f;
+                        player.ambushTimer = GhostRules::AMBUSH_WINDOW;
+                        lastKnownX = player.posX;
+                        lastKnownZ = player.posZ;
+                        if (byDetector) player.detectorSwarmTimer = GhostRules::DETECTOR_SWARM;
+                    }
                 }
 
                 // Attack player (dead players cannot be hit again). A hit
@@ -164,6 +277,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     if (bot.attackCooldown <= 0.0f) {
                         player.health -= bot.attackDamage;
                         totalDamageTaken += bot.attackDamage;
+                        if (ghost && player.nukePaintTimer > 0.0f)
+                            player.nukePaintTimer = 0.0f;  // notifyPlayerHit cancels paint
                         bot.attackCooldown = bot.type == 4 ? 1.0f : 1.0f;
                         if (player.health <= 0) {
                             player.alive = false;
@@ -190,8 +305,10 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 }
                 
                 // Kite: back away from the nearest bot when it gets close
-                // (sim player is stationary otherwise; real players kite)
-                if (target && nearestDist < 25.0f && nearestDist > 0.001f) {
+                // (sim player is stationary otherwise; real players kite).
+                // Ghost nuke paint stands still instead (paint cancels on move).
+                if (target && nearestDist < 25.0f && nearestDist > 0.001f &&
+                    !(ghost && player.nukePaintTimer > 0.0f)) {
                     float awayX = (player.posX - target->posX) / nearestDist;
                     float awayZ = (player.posZ - target->posZ) / nearestDist;
                     player.posX += awayX * 6.0f * dt;
@@ -213,9 +330,71 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                         player.comboTimer -= dt;
                         if (player.comboTimer <= 0.0f) player.comboCount = 0;
                     }
+                    if (player.empCooldown > 0.0f) player.empCooldown -= dt;
+                    if (player.nukeCooldown > 0.0f) player.nukeCooldown -= dt;
+                    if (player.detectorSwarmTimer > 0.0f) player.detectorSwarmTimer -= dt;
+
+                    // Ghost kill rewards (registerBotKill, GHOST branch):
+                    // energy by bot type (stealth pays more, marked or not),
+                    // combo chain always; kill-cloak only for sniper kills
+                    // (nuke kills use the RAILGUN feed path in the real game).
+                    auto ghostKillRewards = [&](SimBot& b, bool grantCloak) {
+                        player.ghostEnergy = GhostRules::addEnergy(
+                            player.ghostEnergy, GhostRules::energyFromKill(b.type == 5));
+                        player.comboCount++;
+                        player.comboTimer = GhostRules::COMBO_WINDOW;
+                        if (player.comboCount > result.ghostComboPeak)
+                            result.ghostComboPeak = player.comboCount;
+                        if (grantCloak && player.cloakTimer <= 0.0f) {
+                            player.cloakTimer = GhostRules::CLOAK_KILL_DURATION;
+                            player.ambushTimer = GhostRules::AMBUSH_WINDOW;
+                        }
+                    };
+
+                    // Tac-nuke state machine: paint -> inbound (bots evade,
+                    // see bot update) -> detonate. Cooldown starts when
+                    // inbound begins, as in updateSpecials.
+                    if (player.nukePaintTimer > 0.0f) {
+                        player.nukePaintTimer -= dt;
+                        if (player.nukePaintTimer <= 0.0f) {
+                            player.nukePaintTimer = 0.0f;
+                            player.nukeInboundTimer = GhostRules::NUKE_INBOUND;
+                            player.nukeCooldown = GhostRules::NUKE_COOLDOWN;
+                        }
+                    } else if (player.nukeInboundTimer > 0.0f) {
+                        player.nukeInboundTimer -= dt;
+                        if (player.nukeInboundTimer <= 0.0f) {
+                            player.nukeInboundTimer = 0.0f;
+                            if (GhostRules::inNukeRadius(player.posX, player.posZ,
+                                                         player.nukeX, player.nukeZ)) {
+                                player.health -= GhostRules::NUKE_SELF_DAMAGE;
+                                totalDamageTaken += GhostRules::NUKE_SELF_DAMAGE;
+                                if (player.health <= 0.0f && player.alive) {
+                                    player.alive = false;
+                                    result.deaths++;
+                                }
+                            }
+                            for (auto& b : bots) {
+                                if (!b.alive || !GhostRules::inNukeRadius(
+                                        b.posX, b.posZ, player.nukeX, player.nukeZ))
+                                    continue;
+                                float ndmg = GhostRules::nukeDamageFor(b.type == 4);
+                                b.health -= ndmg;
+                                totalDamageDealt += ndmg;
+                                result.ghostDamageDealt += ndmg;
+                                if (b.health <= 0.0f) {
+                                    killBot(b);
+                                    ghostKillRewards(b, false);
+                                }
+                            }
+                        }
+                    }
                     // Sim policy: cloak when the nearest bot is inside
                     // kite range (same 25u threshold as the kite above).
-                    // Scanner/EMP/Nuke are not modeled in the sim.
+                    // Scanner is not modeled: the sim auto-targets every
+                    // bot (perfect knowledge), so a scan would only drain
+                    // energy; stealth kill energy is type-based, as in
+                    // registerBotKill.
                     if (player.cloakTimer <= 0.0f &&
                         GhostRules::canActivate(player.ghostEnergy, GhostRules::CLOAK_COST,
                                                 player.cloakCooldown) &&
@@ -227,6 +406,52 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                         lastKnownX = player.posX;
                         lastKnownZ = player.posZ;
                         result.ghostCloakUses++;
+                    }
+                    // Sim policy EMP: fire when at least 3 bots are inside
+                    // EMP_RADIUS (stun skips their move+attack, bots.cpp).
+                    if (GhostRules::canActivate(player.ghostEnergy, GhostRules::EMP_COST,
+                                                player.empCooldown)) {
+                        int near = 0;
+                        for (auto& b : bots) {
+                            if (!b.alive) continue;
+                            float ddx = player.posX - b.posX, ddz = player.posZ - b.posZ;
+                            if (std::sqrt(ddx * ddx + ddz * ddz) < GhostRules::EMP_RADIUS) near++;
+                        }
+                        if (near >= 3) {
+                            player.ghostEnergy = GhostRules::spendEnergy(player.ghostEnergy,
+                                                                          GhostRules::EMP_COST);
+                            player.empCooldown = GhostRules::EMP_COOLDOWN;
+                            result.ghostEmpUses++;
+                            for (auto& b : bots) {
+                                if (!b.alive) continue;
+                                float ddx = player.posX - b.posX, ddz = player.posZ - b.posZ;
+                                if (std::sqrt(ddx * ddx + ddz * ddz) < GhostRules::EMP_RADIUS)
+                                    b.stunTimer = GhostRules::EMP_STUN;
+                            }
+                        }
+                    }
+                    // Sim policy Tac Nuke: paint from cloak (bots hunt the
+                    // last-known spot, so the stand-still paint is not
+                    // instantly cancelled) when at least 4 bots cluster
+                    // within NUKE_RADIUS of the nearest bot (aim point).
+                    if (player.nukePaintTimer <= 0.0f && player.nukeInboundTimer <= 0.0f &&
+                        player.cloakTimer > 0.0f && target &&
+                        GhostRules::canActivate(player.ghostEnergy, GhostRules::NUKE_COST,
+                                                player.nukeCooldown)) {
+                        int cluster = 0;
+                        for (auto& b : bots) {
+                            if (b.alive && GhostRules::inNukeRadius(
+                                    b.posX, b.posZ, target->posX, target->posZ))
+                                cluster++;
+                        }
+                        if (cluster >= 4) {
+                            player.ghostEnergy = GhostRules::spendEnergy(player.ghostEnergy,
+                                                                          GhostRules::NUKE_COST);
+                            player.nukeX = target->posX;
+                            player.nukeZ = target->posZ;
+                            player.nukePaintTimer = GhostRules::NUKE_PAINT;
+                            result.ghostNukeUses++;
+                        }
                     }
                     // Fire Ghost Sniper (hitscan; perfect aim in sim,
                     // same caveat as Arena auto-targeting)
@@ -249,16 +474,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                         player.ghostCooldown = GhostRules::sniperLockout(true, killed);
                         if (killed) {
                             killBot(*target);
-                            player.ghostEnergy = GhostRules::addEnergy(
-                                player.ghostEnergy, GhostRules::energyFromKill(false));
-                            player.comboCount++;
-                            player.comboTimer = GhostRules::COMBO_WINDOW;
-                            if (player.comboCount > result.ghostComboPeak)
-                                result.ghostComboPeak = player.comboCount;
-                            if (player.cloakTimer <= 0.0f) {  // grantKillCloak
-                                player.cloakTimer = GhostRules::CLOAK_KILL_DURATION;
-                                player.ambushTimer = GhostRules::AMBUSH_WINDOW;
-                            }
+                            ghostKillRewards(*target, true);
                         }
                     }
                 } else {
@@ -405,6 +621,8 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
     if (r.loadout == SimLoadout::Ghost) {
         printf("Ghost Sniper Damage: %.0f\n", r.ghostDamageDealt);
         printf("Cloak Uses:          %d\n", r.ghostCloakUses);
+        printf("EMP Uses:            %d\n", r.ghostEmpUses);
+        printf("Nuke Uses:           %d\n", r.ghostNukeUses);
         printf("Combo Peak:          %d\n", r.ghostComboPeak);
     }
     printf("DPS Efficiency:      %.1f%%\n", r.dpsEfficiency * 100.0f);
