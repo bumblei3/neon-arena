@@ -56,11 +56,22 @@ public:
 
     // Draw all three parts with walk-cycle animation.
     // animTime is game time in seconds; seed phases the cycle per bot.
-    // weaponIdx: -1 none, 0 gauntlet, 1 railgun, 2 rocket launcher
-    // (attached via the upper part's tag_weapon, frame-matched).
+    // weaponIdx: -1 none, 0 gauntlet, 1 railgun, 2 rocket launcher,
+    // 3 lightning, 4 plasma (attached via the upper part's tag_weapon,
+    // frame-matched).
     void draw(const float* proj, const float* view, const Vec3& viewPos,
               const float model[16], float animTime, float seed, const Vec3& tint,
               int weaponIdx = -1);
+
+    bool weaponAvailable(int weaponIdx) const {
+        return weaponIdx >= 0 && weaponIdx < 5 && weaponLoaded_[weaponIdx];
+    }
+
+    // First-person viewmodel: weapon MD3 attached to the camera
+    // (yaw/pitch in radians, kick 0..1 recoil). Returns false when
+    // that weapon model is unavailable (caller falls back).
+    bool drawViewmodel(const float* proj, const float* view, const Vec3& camPos,
+                       float yaw, float pitch, int weaponIdx, float kick, float time);
 
     // Parse one MD3 part from raw bytes (no GL, no textures).
     // Returns false on any structural problem; `out` is untouched then.
@@ -73,8 +84,8 @@ private:
     void deletePartGL(Md3PartData& part);
 
     Md3PartData parts_[3];
-    Md3PartData weaponParts_[3];
-    bool weaponLoaded_[3] = {false, false, false};
+    Md3PartData weaponParts_[5];
+    bool weaponLoaded_[5] = {false, false, false, false, false};
     bool loaded_ = false;
     std::string modelDir_;
     GLuint shaderProgram_ = 0;

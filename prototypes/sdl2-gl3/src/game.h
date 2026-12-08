@@ -258,6 +258,7 @@ private:
     void updateMenu(float dt);
     void renderMenu();
     void renderViewModel();
+    void renderViewModel3D();
     void renderOptions();
     void renderHelp();
     void renderPauseMenu();

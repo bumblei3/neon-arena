@@ -555,18 +555,22 @@ bool Md3Library::load(const std::vector<std::string>& pk3Paths) {
         // Weapons (frame 0), attached via tag_weapon at draw time.
         // Missing weapons are non-fatal: bots stay unarmed then.
         {
-            const char* weaponPaths[3] = {
+            const char* weaponPaths[5] = {
                 "models/weapons2/gauntlet/gauntlet.md3",
                 "models/weapons2/railgun/railgun.md3",
                 "models/weapons2/rocketl/rocketl.md3",
+                "models/weapons2/lightning/lightning.md3",
+                "models/weapons2/plasma/plasma.md3",
             };
-            const char* weaponTexDirs[3] = {
+            const char* weaponTexDirs[5] = {
                 "models/weapons2/gauntlet/gauntlet",
                 "models/weapons2/railgun/railgun",
                 "models/weapons2/rocketl/rocketl",
+                "models/weapons2/lightning/lightning",
+                "models/weapons2/plasma/plasma",
             };
             int loadedWeapons = 0;
-            for (int wi = 0; wi < 3; wi++) {
+            for (int wi = 0; wi < 5; wi++) {
                 std::vector<unsigned char> wbytes;
                 if (!findEntry(pk3Paths, weaponPaths[wi], wbytes)) continue;
                 Md3PartData wp;
@@ -578,7 +582,7 @@ bool Md3Library::load(const std::vector<std::string>& pk3Paths) {
                 loadedWeapons++;
             }
             if (loadedWeapons > 0)
-                printf("md3 weapons: %d/3 loaded (gauntlet/railgun/rocketl)\n", loadedWeapons);
+                printf("md3 weapons: %d/5 loaded (gauntlet/railgun/rocketl/lightning/plasma)\n", loadedWeapons);
         }
         printf("md3 model: %s (lower/upper/head, walk frames %zu/%zu/%zu)\n", dir.c_str(),
                parts_[0].walkFrames.size(), parts_[1].walkFrames.size(), parts_[2].walkFrames.size());
@@ -638,7 +642,7 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
     }
     // Weapon attached via the upper part's tag_weapon (frame-matched,
     // same Q3->GL axis conversion as the vertex data).
-    if (weaponIdx >= 0 && weaponIdx < 3 && weaponLoaded_[weaponIdx] &&
+    if (weaponIdx >= 0 && weaponIdx < 5 && weaponLoaded_[weaponIdx] &&
         upperFrame >= 0 && upperFrame < (int)parts_[1].weaponTags.size() &&
         !parts_[1].weaponTags.empty()) {
         const auto& tg = parts_[1].weaponTags[upperFrame];
@@ -670,4 +674,42 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
         glUniformMatrix4fv(locModel_, 1, GL_FALSE, model);
     }
     glBindVertexArray(0);
+}
+
+bool Md3Library::drawViewmodel(const float* proj, const float* view, const Vec3& camPos,
+                               float yaw, float pitch, int weaponIdx, float kick, float time) {
+    if (!loaded_ || !shaderProgram_ || weaponIdx < 0 || weaponIdx >= 5 ||
+        !weaponLoaded_[weaponIdx])
+        return false;
+    Vec3 fwd(sinf(yaw) * cosf(pitch), -sinf(pitch), -cosf(yaw) * cosf(pitch));
+    Vec3 right = fwd.cross(Vec3(0, 1, 0)).normalized();
+    Vec3 upv = right.cross(fwd);
+    float bob = sinf(time * 7.0f) * 0.02f;
+    float fwdDist = 1.44f - kick * 0.19f;
+    float rightDist = 0.76f;
+    float upDist = -0.57f + bob + kick * 0.06f;
+    Vec3 pos = camPos + fwd * fwdDist + right * rightDist + upv * upDist;
+    const float sc = 0.038f; // Q3 units -> game units (same scale as bots)
+    float vm[16] = {
+        right.x * sc, right.y * sc, right.z * sc, 0,
+        upv.x * sc, upv.y * sc, upv.z * sc, 0,
+        -fwd.x * sc, -fwd.y * sc, -fwd.z * sc, 0,
+        pos.x, pos.y, pos.z, 1
+    };
+    glUseProgram(shaderProgram_);
+    glUniformMatrix4fv(locProj_, 1, GL_FALSE, proj);
+    glUniformMatrix4fv(locView_, 1, GL_FALSE, view);
+    glUniformMatrix4fv(locModel_, 1, GL_FALSE, vm);
+    glUniform3f(locTint_, 1.0f, 1.0f, 1.0f);
+    glUniform3f(locCamPos_, camPos.x, camPos.y, camPos.z);
+    const Md3PartData& wp = weaponParts_[weaponIdx];
+    glBindVertexArray(wp.vao);
+    glActiveTexture(GL_TEXTURE0);
+    for (const auto& sf : wp.surfs) {
+        glBindTexture(GL_TEXTURE_2D, sf.tex ? sf.tex : whiteTex_);
+        glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
+                                 (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
+    }
+    glBindVertexArray(0);
+    return true;
 }

@@ -874,6 +874,7 @@ void Game::render() {
     renderLightning(*this);
     renderPowerUps(*this);
     renderSpecialEffects(*this);
+    renderViewModel3D();
 
     renderer_->endFrame();
     renderer_->beginOverlay();

@@ -10,11 +10,34 @@ void switchWeapon(Game& game, WeaponType w) {
     game.currentWeapon = w;
 }
 
+void Game::renderViewModel3D() {
+    // MD3 weapon viewmodel in the scene pass (before the composite);
+    // the overlay silhouette in renderViewModel() then skips itself.
+    if (loadout == Loadout::GHOST && adsHeld) return;
+    if (!md3Bots || !md3Bots->loaded()) return;
+    int wi = 1;
+    switch (currentWeapon) {
+        case WeaponType::LIGHTNING_GUN: wi = 3; break;
+        case WeaponType::PLASMA_RIFLE: wi = 4; break;
+        default: wi = 1; break; // railgun + ghost sniper share the railgun model
+    }
+    if (!md3Bots->weaponAvailable(wi)) return;
+    md3Bots->drawViewmodel(renderer_->getProjection().ptr(), renderer_->getView().ptr(),
+                           renderer_->getViewPos(), player.yaw, player.pitch, wi,
+                           viewmodelKick, gameTime);
+}
+
 void Game::renderViewModel() {
     // First-person weapon silhouette, bottom-right, drawn in overlay
     // space after the HUD. Kicks back/down when fired (viewmodelKick),
     // sways gently with game time, hidden while ghost-ADS aiming.
     if (loadout == Loadout::GHOST && adsHeld) return;
+    // MD3 viewmodel already drawn in the scene pass by renderViewModel3D
+    if (md3Bots && md3Bots->loaded()) {
+        int wi = (currentWeapon == WeaponType::LIGHTNING_GUN) ? 3
+                 : (currentWeapon == WeaponType::PLASMA_RIFLE) ? 4 : 1;
+        if (md3Bots->weaponAvailable(wi)) return;
+    }
 
     float kick = viewmodelKick;
     float bob = sinf(gameTime * 7.0f) * 0.004f;

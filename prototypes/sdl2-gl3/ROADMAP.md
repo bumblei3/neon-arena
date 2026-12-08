@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (MD3 weapons for bots; DE/EN menu
-> localization; key rebinding; crouch + pad options)
+> **Last updated:** 2026-12-08 (MD3 weapon viewmodels + bot weapons;
+> DE/EN localization; key rebinding)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -290,6 +290,15 @@
   Verified by Xvfb screenshot (gauntlet gripped in the bot's hand
   at close range) and the "md3 weapons: 3/3 loaded" startup log;
   missing weapons stay non-fatal (bots unarmed as before).
+- [x] **Phase 1z — MD3 weapon viewmodels**: the player's own
+  weapons render as MD3 models (railgun + ghost sniper share the
+  railgun, lightning and plasma have their own; weapon set now
+  5/5) attached to the camera in the scene pass via
+  Md3Library::drawViewmodel (bsp-view camera basis, game-unit
+  scale, recoil kick + bob), replacing the overlay silhouette
+  whenever the model loaded; primitives remain the fallback.
+  Verified by Xvfb screenshots (textured railgun and lightning
+  viewmodels bottom-right, correct per current weapon).
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
