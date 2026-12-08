@@ -220,6 +220,11 @@ void fireLightning(Game& game) {
 
     if (!targets.empty()) {
         Vec3 lightningColor(0.5f, 0.7f, 1.0f);
+        // Damage pass first, collecting kill indices: registerBotKill
+        // can push_back splitter minis (reallocation), which would
+        // dangle the Entity* targets. Indices are taken before any
+        // kill is registered and re-fetched in the kill pass.
+        std::vector<int> killIdx;
         for (int i = 0; i < (int)targets.size() && i < game.lightningChainCount; i++) {
             Vec3 start = game.player.pos + forward * 0.5f;
             Vec3 end = targets[i]->pos;
@@ -227,16 +232,12 @@ void fireLightning(Game& game) {
             targets[i]->health -= (game.lightningDamage + (game.lightningLevel - 1) * 5.0f) * ModifierDamageScale(game.modifierState) * FusionPlayerDamageScale(game.currentFusion);
             game.hitmarkerTimer = 0.25f;
             if (targets[i]->health <= 0 && targets[i]->alive) {
-                targets[i]->alive = false;
-                targets[i]->deathTimer = 0.0f;
-                targets[i]->deathKind = rand() % 3;
-                game.kills++;
-                game.score += 10 * ModifierPointsScale(game.modifierState);
-                int vamp = game.modifierState.vampiricHeal + game.modifierState.synergyVampiricHeal;
-                if (vamp > 0 && game.player.health < game.maxHealth)
-                    game.player.health = fminf(game.maxHealth, game.player.health + vamp);
-                spawnExplosion(game, targets[i]->pos, Vec3(0.0f, 0.8f, 1.0f), 20);
+                killIdx.push_back((int)(targets[i] - &game.bots[0]));
             }
+        }
+        for (int idx : killIdx) {
+            if (idx >= 0 && idx < (int)game.bots.size() && game.bots[idx].alive)
+                registerBotKill(game, game.bots[idx], WeaponType::LIGHTNING_GUN, false);
         }
     } else {
         Vec3 end = game.player.pos + forward * game.lightningRange;

@@ -18,13 +18,14 @@ void activateNuclearBlast(Game& game) {
     if (game.loadout != Loadout::ARENA) return;
     if (game.nuclearBlastCooldown > 0.0f) return;
 
-    for (auto& bot : game.bots) {
-        if (bot.alive) {
-            bot.alive = false;
-            bot.deathTimer = 0.0f;
-            bot.deathKind = rand() % 3;
-            game.score += 50;
-        }
+    // Unified kill path (kills/score/combo/splitters/achievements
+    // all count, as with every other weapon). Snapshot the count:
+    // registerBotKill may append splitter minis, which this blast
+    // intentionally does not chain-wipe.
+    int snapshot = (int)game.bots.size();
+    for (int i = 0; i < snapshot; i++) {
+        if (game.bots[i].alive)
+            registerBotKill(game, game.bots[i], WeaponType::RAILGUN, false);
     }
     game.nuclearBlastCooldown = game.nuclearBlastMaxCooldown;
 }
