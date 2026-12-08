@@ -154,6 +154,7 @@ public:
     bool init(SDL_Window* window);
     void loadOptions();
     void saveOptions();
+    void applyAudioOptions();
     void shutdown();
     void run();
     void startNewRun(Loadout kit);
@@ -307,6 +308,8 @@ private:
     float playerHeight = 1.7f;
     float mouseSensitivity = 0.002f;
     float bloomIntensity = 0.8f; // options menu; coop multiplies by 1.5
+    float sfxVolume = 1.0f;      // options menu → AudioManager SFX category
+    float musicVolume = 0.5f;    // options menu → MusicGenerator master level
     float maxHealth = 100.0f;
     Loadout loadout = Loadout::ARENA;
     WeaponType currentWeapon = WeaponType::RAILGUN;

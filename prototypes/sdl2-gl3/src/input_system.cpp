@@ -213,12 +213,36 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         if (game.bloomIntensity > 2.0f) game.bloomIntensity = 2.0f;
         game.saveOptions();
     }
+    if (event.key.keysym.sym == SDLK_LEFT && game.menuSelection == 2) {
+        game.sfxVolume -= 0.1f;
+        if (game.sfxVolume < 0.0f) game.sfxVolume = 0.0f;
+        game.applyAudioOptions();
+        game.saveOptions();
+    }
+    if (event.key.keysym.sym == SDLK_RIGHT && game.menuSelection == 2) {
+        game.sfxVolume += 0.1f;
+        if (game.sfxVolume > 1.0f) game.sfxVolume = 1.0f;
+        game.applyAudioOptions();
+        game.saveOptions();
+    }
+    if (event.key.keysym.sym == SDLK_LEFT && game.menuSelection == 3) {
+        game.musicVolume -= 0.1f;
+        if (game.musicVolume < 0.0f) game.musicVolume = 0.0f;
+        game.applyAudioOptions();
+        game.saveOptions();
+    }
+    if (event.key.keysym.sym == SDLK_RIGHT && game.menuSelection == 3) {
+        game.musicVolume += 0.1f;
+        if (game.musicVolume > 1.0f) game.musicVolume = 1.0f;
+        game.applyAudioOptions();
+        game.saveOptions();
+    }
     if (event.key.keysym.sym == SDLK_UP) {
         game.menuSelection--;
-        if (game.menuSelection < 0) game.menuSelection = 2;
+        if (game.menuSelection < 0) game.menuSelection = 4;
     }
     if (event.key.keysym.sym == SDLK_DOWN) {
         game.menuSelection++;
-        if (game.menuSelection > 2) game.menuSelection = 0;
+        if (game.menuSelection > 4) game.menuSelection = 0;
     }
 }

@@ -135,7 +135,9 @@ int main(int argc, char* argv[]) {
     // Hook music generator into SDL2's audio system
     AudioPolish::init();
     Mix_HookMusic(MusicGenerator::mixCallback, nullptr);
-    music.setVolume(0.5f); // Start at 50% music volume
+    // Music/SFX volumes come from the persisted options, applied by
+    // Game::init -> loadOptions -> applyAudioOptions (defaults: music
+    // 0.5, sfx 1.0, matching the former hardcoded music level).
 
     // Play menu music
     music.playScene(MusicScene::MENU);

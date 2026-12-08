@@ -28,17 +28,23 @@ Game::~Game() {
 
 void Game::loadOptions() {
     FILE* f = fopen("neon-prototype-options.cfg", "r");
-    if (!f) return;
-    char key[32];
-    float value;
-    while (fscanf(f, "%31s %f", key, &value) == 2) {
-        if (strcmp(key, "sensitivity") == 0) {
-            mouseSensitivity = fmaxf(MIN_MOUSE_SENSITIVITY, fminf(MAX_MOUSE_SENSITIVITY, value));
-        } else if (strcmp(key, "bloom") == 0) {
-            bloomIntensity = fmaxf(0.0f, fminf(2.0f, value));
+    if (f) {
+        char key[32];
+        float value;
+        while (fscanf(f, "%31s %f", key, &value) == 2) {
+            if (strcmp(key, "sensitivity") == 0) {
+                mouseSensitivity = fmaxf(MIN_MOUSE_SENSITIVITY, fminf(MAX_MOUSE_SENSITIVITY, value));
+            } else if (strcmp(key, "bloom") == 0) {
+                bloomIntensity = fmaxf(0.0f, fminf(2.0f, value));
+            } else if (strcmp(key, "sfx_volume") == 0) {
+                sfxVolume = fmaxf(0.0f, fminf(1.0f, value));
+            } else if (strcmp(key, "music_volume") == 0) {
+                musicVolume = fmaxf(0.0f, fminf(1.0f, value));
+            }
         }
+        fclose(f);
     }
-    fclose(f);
+    applyAudioOptions();
 }
 
 void Game::saveOptions() {
@@ -46,7 +52,14 @@ void Game::saveOptions() {
     if (!f) return;
     fprintf(f, "sensitivity %.5f\n", mouseSensitivity);
     fprintf(f, "bloom %.2f\n", bloomIntensity);
+    fprintf(f, "sfx_volume %.2f\n", sfxVolume);
+    fprintf(f, "music_volume %.2f\n", musicVolume);
     fclose(f);
+}
+
+void Game::applyAudioOptions() {
+    if (g_audio) g_audio->setCategoryVolume(AudioCategory::SFX, sfxVolume);
+    if (g_music) g_music->setVolume(musicVolume);
 }
 
 bool Game::init(SDL_Window* window) {

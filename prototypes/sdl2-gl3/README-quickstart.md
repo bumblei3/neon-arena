@@ -33,8 +33,8 @@ Both:
 - F1 performance overlay, F10 wave-editor inspector
 - Music adapts to the fight: layer intensity follows alive bots/boss,
   reverb widens in large arenas, boss waves play the BOSS scene
-- Options (sensitivity, bloom) persist in neon-prototype-options.cfg
-  next to the binary. A waves.json next to the binary overrides wave
+- Options (sensitivity, bloom, SFX/music volumes) persist in
+  neon-prototype-options.cfg next to the binary. A waves.json next to the binary overrides wave
   composition (written by the neon-tools wave editor).
 
 ## Build from source

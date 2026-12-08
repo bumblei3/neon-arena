@@ -1,6 +1,6 @@
 # NeonArena SDL2-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-07 (Replay persistence wired: F8 loads replay.nrp in a fresh session; loadFromFile hardened)
+> **Last updated:** 2026-12-07 (Options gain persisted SFX/MUSIC volumes; main menu polished: pulsing border, title shadow, animated cursor, footer divider)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -93,6 +93,21 @@
   previous events untouched) and normalizes state (indices reset,
   recording/playing cleared) only after a successful read. Covered
   by new testLoadRobustness cases in test_replay_recorder.
+- [x] **Phase 1g — Audio volume options**: SFX and MUSIC rows in the
+  Options panel (LEFT/RIGHT, persisted as sfx_volume/music_volume in
+  neon-prototype-options.cfg, clamped 0..1). AudioManager's category
+  setters and MusicGenerator::setVolume finally have callers:
+  Game::applyAudioOptions runs on load and on every adjust; defaults
+  (SFX 1.0, MUSIC 0.5) match the former behavior (music was hardcoded
+  0.5 in main). Entering Options now always lands on row 0.
+  Verified end-to-end under Xvfb: seeded cfg (0.25/0.75) renders
+  correct bars, Right×2 on SFX persists 0.45.
+- [x] **Phase 1h — Main-menu polish**: pulsing neon panel border
+  (also on Options), title drop shadow + brighter face, accent ticks
+  flanking the subtitle, bobbing ">" cursor and enlarged text on the
+  selected item, footer divider above the control lines with more
+  breathing room, livelier orbit background (vertical bob). Verified
+  by before/after Xvfb screenshots.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
@@ -238,7 +253,7 @@
 
 ### Milestone 6: Polish & Release 📋 PLANNED
 - [ ] Proper menu system (settings, credits, level select)
-- [ ] Options: graphics, audio, controls, accessibility
+- [ ] Options: graphics, controls, accessibility (audio volumes done — see Phase 1g)
 - [ ] Localization (DE, EN)
 - [x] Main menu background (animated arena preview)
 - [ ] Splash screen + intro

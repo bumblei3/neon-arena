@@ -58,6 +58,7 @@ void MenuSystem::handleInput(Game& game, SDL_Event& event) {
             game.startNewRun(Loadout::GHOST);
         } else if (game.menuSelection == optionsIdx) {
             game.state = GameState::OPTIONS;
+            game.menuSelection = 0; // always enter options on the first row
         } else if (game.menuSelection == helpIdx) {
             game.state = GameState::HELP;
         } else if (game.menuSelection == quitIdx) {
