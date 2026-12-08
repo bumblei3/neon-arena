@@ -83,6 +83,14 @@ static std::vector<unsigned char> makeMd3() {
     vert(1, 0, 192, 64, 0, 0);
     vert(1, 1, 0, 0, 0, 0);
     vert(1, 2, 64, 64, 64, 0);
+    // tag_flash block appended after the surface data (112 bytes)
+    size_t tagOfs = b.size();
+    b.resize(tagOfs + 112, 0);
+    put32(b, 80, 1); // numTags
+    put32(b, 96, (uint32_t)tagOfs);
+    memcpy(&b[tagOfs], "tag_flash", 9);
+    putF(b, tagOfs + 64, 10.0f); putF(b, tagOfs + 68, 20.0f); putF(b, tagOfs + 72, 30.0f);
+    putF(b, tagOfs + 76, 1.0f); putF(b, tagOfs + 92, 1.0f); putF(b, tagOfs + 100, 1.0f);
     return b;
 }
 
@@ -112,6 +120,11 @@ int main() {
                       std::abs(part.verts[30] - 3.0f) < 0.001f &&
                       std::abs(part.verts[31] - 0.0f) < 0.001f &&
                       std::abs(part.verts[32] + 1.0f) < 0.001f);
+    T("flash_tag_parsed", part.hasFlashTag &&
+                          std::abs(part.flashTag.originQ[0] - 10.0f) < 0.001f &&
+                          std::abs(part.flashTag.originQ[1] - 20.0f) < 0.001f &&
+                          std::abs(part.flashTag.originQ[2] - 30.0f) < 0.001f &&
+                          std::abs(part.flashTag.axisQ[1][1] - 1.0f) < 0.001f);
 
     printf("\n[MD3 Reject]\n");
     Md3PartData bad;

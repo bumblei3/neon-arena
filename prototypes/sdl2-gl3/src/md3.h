@@ -33,6 +33,8 @@ struct Md3PartData {
     int numFrames = 0;
     struct TagX { float originQ[3] = {0, 0, 0}; float axisQ[3][3] = {}; };
     std::vector<TagX> weaponTags; // upper part only, per frame
+    TagX flashTag;                // tag_flash (weapons, frame 0)
+    bool hasFlashTag = false;
     // GL handles (0 until uploadPart)
     GLuint vao = 0, vbo = 0, ebo = 0;
 };
@@ -61,7 +63,8 @@ public:
     // frame-matched).
     void draw(const float* proj, const float* view, const Vec3& viewPos,
               const float model[16], float animTime, float seed, const Vec3& tint,
-              int weaponIdx = -1, int deathKind = -1, float deathElapsed = 0.0f);
+              int weaponIdx = -1, int deathKind = -1, float deathElapsed = 0.0f,
+              float flashTimer = 0.0f);
 
     // Seconds the death animation for kind 0..2 plays (0 if not loaded)
     float deathDuration(int kind) const {
@@ -94,6 +97,8 @@ private:
     DeathRange deathRanges_[3] = {{0, 27, 27.0f}, {28, 22, 22.0f}, {51, 30, 30.0f}}; // BOTH_DEATH1/2/3 defaults
     Md3PartData weaponParts_[5];
     bool weaponLoaded_[5] = {false, false, false, false, false};
+    Md3PartData flashParts_[5];
+    bool flashLoaded_[5] = {false, false, false, false, false};
     bool loaded_ = false;
     std::string modelDir_;
     GLuint shaderProgram_ = 0;

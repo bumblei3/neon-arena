@@ -62,6 +62,7 @@ struct Entity {
     float bossPhase = 0;
     float vx, vy, vz;
     int splitters = 0;
+    float flashTimer = 0.0f; // >0: muzzle flash visible (MD3 bots)
     float deathTimer = 0.0f; // seconds since death (MD3 corpse anim)
     int deathKind = 0;       // 0..2 death animation variant
     BotAI::BotState aiState;

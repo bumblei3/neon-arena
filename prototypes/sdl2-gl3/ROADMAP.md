@@ -1,6 +1,6 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (MD3 death animations + grounding fix;
+> **Last updated:** 2026-12-08 (MD3 muzzle flashes + death anims;
 > MD3 viewmodels/weapons; DE/EN localization)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
@@ -310,6 +310,14 @@
   and read as prone blobs at distance. Verified by Xvfb
   screenshots (standing grounded bots; corpse prone mid-wave
   while the other bot still stands).
+- [x] **Phase 1z3 — MD3 muzzle flashes**: railgun/rocketl/
+  lightning/plasma flash MD3s load (4/4) with tag_flash parsed in
+  parsePart; bot weapons flash for 0.12 s when a ranged bot fires
+  (flashTimer stamped at every projectile spawn site), and the
+  player viewmodel flashes while recoil kick is high, scaled
+  down for the near camera. Verified by Xvfb burst screenshots
+  (railgun muzzle burst in arena fire) and the "md3 flashes: 4/4
+  loaded" startup log.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

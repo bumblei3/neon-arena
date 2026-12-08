@@ -311,6 +311,24 @@ bool Md3Library::parsePart(const std::vector<unsigned char>& bytes, Md3PartData&
         tmp.surfs.push_back(ms);
         surfOfs += (size_t)ofsEnd;
     }
+    // tag_flash on frame 0 (weapon models; used for muzzle flashes)
+    {
+        int numTags = rdI(80);
+        int ofsTags = rdI(96);
+        for (int t = 0; t < numTags; t++) {
+            size_t to = (size_t)ofsTags + (size_t)t * 112;
+            if (to + 112 > bytes.size()) break;
+            std::string tn((const char*)&bytes[to], strnlen((const char*)&bytes[to], 64));
+            if (tn == "tag_flash") {
+                for (int a = 0; a < 3; a++) tmp.flashTag.originQ[a] = rdf32(&bytes[to + 64 + a * 4]);
+                for (int a = 0; a < 3; a++)
+                    for (int b = 0; b < 3; b++)
+                        tmp.flashTag.axisQ[a][b] = rdf32(&bytes[to + 76 + (a * 3 + b) * 4]);
+                tmp.hasFlashTag = true;
+                break;
+            }
+        }
+    }
     out = std::move(tmp);
     return true;
 }
@@ -588,6 +606,35 @@ bool Md3Library::load(const std::vector<std::string>& pk3Paths) {
             }
             if (loadedWeapons > 0)
                 printf("md3 weapons: %d/5 loaded (gauntlet/railgun/rocketl/lightning/plasma)\n", loadedWeapons);
+            // Muzzle flashes per weapon (gauntlet has none)
+            const char* flashPaths[5] = {
+                nullptr,
+                "models/weapons2/railgun/railgun_flash.md3",
+                "models/weapons2/rocketl/rocketl_flash.md3",
+                "models/weapons2/lightning/lightning_flash.md3",
+                "models/weapons2/plasma/plasma_flash.md3",
+            };
+            const char* flashTexDirs[5] = {
+                nullptr,
+                "models/weapons2/railgun/railgun_flash",
+                "models/weapons2/rocketl/rocketl_flash",
+                "models/weapons2/lightning/lightning_flash",
+                "models/weapons2/plasma/plasma_flash",
+            };
+            int loadedFlashes = 0;
+            for (int wi = 1; wi < 5; wi++) {
+                std::vector<unsigned char> fbytes;
+                if (!findEntry(pk3Paths, flashPaths[wi], fbytes)) continue;
+                Md3PartData fp;
+                if (!parsePart(fbytes, fp)) continue;
+                fp.walkFrames = {0};
+                if (!uploadPart(fp, flashTexDirs[wi], pk3Paths)) continue;
+                flashParts_[wi] = std::move(fp);
+                flashLoaded_[wi] = true;
+                loadedFlashes++;
+            }
+            if (loadedFlashes > 0)
+                printf("md3 flashes: %d/4 loaded\n", loadedFlashes);
         }
         printf("md3 model: %s (lower/upper/head, walk frames %zu/%zu/%zu)\n", dir.c_str(),
                parts_[0].walkFrames.size(), parts_[1].walkFrames.size(), parts_[2].walkFrames.size());
@@ -610,6 +657,7 @@ void Md3Library::deletePartGL(Md3PartData& part) {
 void Md3Library::shutdown() {
     for (auto& p : parts_) deletePartGL(p);
     for (auto& p : weaponParts_) deletePartGL(p);
+    for (auto& p : flashParts_) deletePartGL(p);
     if (whiteTex_) glDeleteTextures(1, &whiteTex_);
     whiteTex_ = 0;
     if (shaderProgram_) glDeleteProgram(shaderProgram_);
@@ -620,7 +668,7 @@ void Md3Library::shutdown() {
 
 void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
                       const float model[16], float animTime, float seed, const Vec3& tint,
-                      int weaponIdx, int deathKind, float deathElapsed) {
+                      int weaponIdx, int deathKind, float deathElapsed, float flashTimer) {
     if (!loaded_ || !shaderProgram_) return;
     glUseProgram(shaderProgram_);
     glUniformMatrix4fv(locProj_, 1, GL_FALSE, proj);
@@ -686,6 +734,36 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
             glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
                                      (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
         }
+        // Muzzle flash at the weapon's tag_flash while the flash timer runs
+        if (flashTimer > 0.0f && flashLoaded_[weaponIdx] && wp.hasFlashTag) {
+            const auto& ftg = wp.flashTag;
+            float fc0[3], fc1[3], fc2[3];
+            conv(ftg.axisQ[0], fc0);
+            conv(ftg.axisQ[1], fc1);
+            conv(ftg.axisQ[2], fc2);
+            float ftm[16] = {fc0[0], fc0[1], fc0[2], 0,
+                             fc1[0], fc1[1], fc1[2], 0,
+                             fc2[0], fc2[1], fc2[2], 0,
+                             ftg.originQ[0], ftg.originQ[2], -ftg.originQ[1], 1};
+            float fm[16] = {};
+            for (int col = 0; col < 4; col++) {
+                for (int row = 0; row < 4; row++) {
+                    float sum = 0;
+                    for (int k = 0; k < 4; k++) sum += wm[k * 4 + row] * ftm[col * 4 + k];
+                    fm[col * 4 + row] = sum;
+                }
+            }
+            const Md3PartData& fp = flashParts_[weaponIdx];
+            glBindVertexArray(fp.vao);
+            glUniformMatrix4fv(locModel_, 1, GL_FALSE, fm);
+            glUniform3f(locTint_, 1.6f, 1.4f, 1.0f);
+            for (const auto& sf : fp.surfs) {
+                glBindTexture(GL_TEXTURE_2D, sf.tex ? sf.tex : whiteTex_);
+                glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
+                                         (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
+            }
+            glUniform3f(locTint_, tint.x, tint.y, tint.z);
+        }
         glUniformMatrix4fv(locModel_, 1, GL_FALSE, model);
     }
     glBindVertexArray(0);
@@ -724,6 +802,43 @@ bool Md3Library::drawViewmodel(const float* proj, const float* view, const Vec3&
         glBindTexture(GL_TEXTURE_2D, sf.tex ? sf.tex : whiteTex_);
         glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
                                  (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
+    }
+    // Muzzle flash while the recoil kick is high (just fired)
+    if (kick > 0.35f && flashLoaded_[weaponIdx] && wp.hasFlashTag) {
+        const auto& ftg = wp.flashTag;
+        float fc0[3] = {ftg.axisQ[0][0], ftg.axisQ[0][2], -ftg.axisQ[0][1]};
+        float fc1[3] = {ftg.axisQ[1][0], ftg.axisQ[1][2], -ftg.axisQ[1][1]};
+        float fc2[3] = {ftg.axisQ[2][0], ftg.axisQ[2][2], -ftg.axisQ[2][1]};
+        float ftm[16] = {fc0[0], fc0[1], fc0[2], 0,
+                         fc1[0], fc1[1], fc1[2], 0,
+                         fc2[0], fc2[1], fc2[2], 0,
+                         ftg.originQ[0], ftg.originQ[2], -ftg.originQ[1], 1};
+        float fm[16] = {};
+        for (int col = 0; col < 4; col++) {
+            for (int row = 0; row < 4; row++) {
+                float sum = 0;
+                for (int k = 0; k < 4; k++) sum += vm[k * 4 + row] * ftm[col * 4 + k];
+                fm[col * 4 + row] = sum;
+            }
+        }
+        // Viewmodel flash is ~1.4u from the camera: shrink it so the
+        // burst frames the muzzle instead of filling the screen.
+        const float flashScale = 0.35f;
+        for (int i = 0; i < 3; i++) {
+            fm[i * 4 + 0] *= flashScale;
+            fm[i * 4 + 1] *= flashScale;
+            fm[i * 4 + 2] *= flashScale;
+        }
+        const Md3PartData& fp = flashParts_[weaponIdx];
+        glBindVertexArray(fp.vao);
+        glUniformMatrix4fv(locModel_, 1, GL_FALSE, fm);
+        glUniform3f(locTint_, 0.95f, 0.85f, 0.65f);
+        for (const auto& sf : fp.surfs) {
+            glBindTexture(GL_TEXTURE_2D, sf.tex ? sf.tex : whiteTex_);
+            glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
+                                     (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
+        }
+        glUniform3f(locTint_, 1.0f, 1.0f, 1.0f);
     }
     glBindVertexArray(0);
     return true;

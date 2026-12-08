@@ -38,6 +38,7 @@ void updateBots(Game& game, float dt) {
             bot.deathTimer += dt; // MD3 corpse animation clock
             continue;
         }
+        if (bot.flashTimer > 0.0f) bot.flashTimer -= dt;
 
         // Regeneration modifier
         if (bot.vy > 0.5f) {
@@ -188,6 +189,7 @@ void updateBots(Game& game, float dt) {
                 ).normalized();
                 Vec3 muzzlePos = bot.pos + Vec3(0, 1.0f, 0);
                 game.projectiles.push_back(Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, 15.0f));
+                bot.flashTimer = 0.12f;
                 bot.attackCooldown = 2.0f * fireRateMult;
             }
             if (bot.botType == 4) {
@@ -203,6 +205,7 @@ void updateBots(Game& game, float dt) {
                         Vec3 muzzlePos = bot.pos + Vec3(0, 2.0f, 0);
                         game.projectiles.push_back(Projectile(muzzlePos, dir, false, WeaponType::RAILGUN, 20.0f));
                     }
+                    bot.flashTimer = 0.12f;
                     bot.attackCooldown = 3.0f * fireRateMult;
                 } else if (phase == 2) {
                     // Aimed double shot
@@ -214,6 +217,7 @@ void updateBots(Game& game, float dt) {
                     Vec3 muzzlePos = bot.pos + Vec3(0, 2.0f, 0);
                     game.projectiles.push_back(Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, 25.0f));
                     game.projectiles.push_back(Projectile(muzzlePos + Vec3(1,0,0), toPlayerDir, false, WeaponType::RAILGUN, 25.0f));
+                    bot.flashTimer = 0.12f;
                     bot.attackCooldown = 2.5f * fireRateMult;
                 } else if (phase == 3) {
                     // Frenzy: rapid aimed shots
@@ -224,6 +228,7 @@ void updateBots(Game& game, float dt) {
                     ).normalized();
                     Vec3 muzzlePos = bot.pos + Vec3(0, 2.0f, 0);
                     game.projectiles.push_back(Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, 20.0f));
+                    bot.flashTimer = 0.12f;
                     bot.attackCooldown = 1.5f * fireRateMult;
                 } else {
                     // Desperation: rain of projectiles
@@ -233,6 +238,7 @@ void updateBots(Game& game, float dt) {
                         Vec3 muzzlePos = bot.pos + Vec3(0, 2.0f, 0);
                         game.projectiles.push_back(Projectile(muzzlePos, dir, false, WeaponType::RAILGUN, 30.0f));
                     }
+                    bot.flashTimer = 0.12f;
                     bot.attackCooldown = 2.0f * fireRateMult;
                 }
             }
@@ -356,7 +362,8 @@ void renderSolidBots(Game& game) {
             game.md3Bots->draw(game.renderer_->getProjection().ptr(),
                                game.renderer_->getView().ptr(),
                                game.renderer_->getViewPos(), m,
-                               game.gameTime, bot.pos.x * 3.1f, tint, weaponIdx);
+                               game.gameTime, bot.pos.x * 3.1f, tint, weaponIdx,
+                               -1, 0.0f, bot.flashTimer);
             continue;
         }
 
