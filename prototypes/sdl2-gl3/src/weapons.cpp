@@ -216,6 +216,8 @@ void fireLightning(Game& game) {
             game.hitmarkerTimer = 0.25f;
             if (targets[i]->health <= 0 && targets[i]->alive) {
                 targets[i]->alive = false;
+                targets[i]->deathTimer = 0.0f;
+                targets[i]->deathKind = rand() % 3;
                 game.kills++;
                 game.score += 10 * ModifierPointsScale(game.modifierState);
                 int vamp = game.modifierState.vampiricHeal + game.modifierState.synergyVampiricHeal;

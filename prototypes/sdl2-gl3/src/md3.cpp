@@ -499,6 +499,11 @@ bool Md3Library::load(const std::vector<std::string>& pk3Paths) {
 
     for (const auto& dir : candidates) {
         parseAnims(dir);
+        for (const auto& a : anims) {
+            if (a.name == "BOTH_DEATH1") deathRanges_[0] = {a.first, a.num, a.fps};
+            else if (a.name == "BOTH_DEATH2") deathRanges_[1] = {a.first, a.num, a.fps};
+            else if (a.name == "BOTH_DEATH3") deathRanges_[2] = {a.first, a.num, a.fps};
+        }
         Md3PartData loadedParts[3];
         bool okAll = true;
         for (int pi = 0; pi < 3 && okAll; pi++) {
@@ -615,7 +620,7 @@ void Md3Library::shutdown() {
 
 void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
                       const float model[16], float animTime, float seed, const Vec3& tint,
-                      int weaponIdx) {
+                      int weaponIdx, int deathKind, float deathElapsed) {
     if (!loaded_ || !shaderProgram_) return;
     glUseProgram(shaderProgram_);
     glUniformMatrix4fv(locProj_, 1, GL_FALSE, proj);
@@ -628,9 +633,19 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
     for (int pi = 0; pi < 3; pi++) {
         const auto& part = parts_[pi];
         if (part.vao == 0 || part.walkFrames.empty()) continue;
-        int idx = (int)(animTime * part.walkFps + seed) % (int)part.walkFrames.size();
-        if (idx < 0) idx += (int)part.walkFrames.size();
-        int frame = part.walkFrames[idx];
+        int frame;
+        if (deathKind >= 0 && deathKind <= 2) {
+            const DeathRange& dr = deathRanges_[deathKind];
+            int di = dr.fps > 0 ? (int)(deathElapsed * dr.fps) : 0;
+            if (di < 0) di = 0;
+            if (di >= dr.num) di = dr.num - 1;
+            frame = dr.first + di;
+            if (frame >= part.numFrames) frame = part.numFrames - 1;
+        } else {
+            int idx = (int)(animTime * part.walkFps + seed) % (int)part.walkFrames.size();
+            if (idx < 0) idx += (int)part.walkFrames.size();
+            frame = part.walkFrames[idx];
+        }
         if (pi == 1) upperFrame = frame;
         glBindVertexArray(part.vao);
         for (const auto& sf : part.surfs) {
@@ -642,7 +657,7 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
     }
     // Weapon attached via the upper part's tag_weapon (frame-matched,
     // same Q3->GL axis conversion as the vertex data).
-    if (weaponIdx >= 0 && weaponIdx < 5 && weaponLoaded_[weaponIdx] &&
+    if (deathKind < 0 && weaponIdx >= 0 && weaponIdx < 5 && weaponLoaded_[weaponIdx] &&
         upperFrame >= 0 && upperFrame < (int)parts_[1].weaponTags.size() &&
         !parts_[1].weaponTags.empty()) {
         const auto& tg = parts_[1].weaponTags[upperFrame];

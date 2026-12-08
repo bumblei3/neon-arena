@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (MD3 weapon viewmodels + bot weapons;
-> DE/EN localization; key rebinding)
+> **Last updated:** 2026-12-08 (MD3 death animations + grounding fix;
+> MD3 viewmodels/weapons; DE/EN localization)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -299,6 +299,17 @@
   whenever the model loaded; primitives remain the fallback.
   Verified by Xvfb screenshots (textured railgun and lightning
   viewmodels bottom-right, correct per current weapon).
+- [x] **Phase 1z2 — MD3 death animations + pelvis-origin fix**:
+  BOTH_DEATH1/2/3 ranges parse from animation.cfg; dead bots play
+  the death animation (random kind stamped at all three kill
+  paths: registerBotKill, lightning chain, nuclear blast) and
+  tick via deathTimer in updateBots before disappearing.
+  Also fixes model grounding: MD3 parts share a pelvis origin
+  (feet ~26 Q3 units below it), so the model matrix now lifts by
+  that offset — bots previously sank pelvis-deep into the floor
+  and read as prone blobs at distance. Verified by Xvfb
+  screenshots (standing grounded bots; corpse prone mid-wave
+  while the other bot still stands).
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

@@ -61,7 +61,13 @@ public:
     // frame-matched).
     void draw(const float* proj, const float* view, const Vec3& viewPos,
               const float model[16], float animTime, float seed, const Vec3& tint,
-              int weaponIdx = -1);
+              int weaponIdx = -1, int deathKind = -1, float deathElapsed = 0.0f);
+
+    // Seconds the death animation for kind 0..2 plays (0 if not loaded)
+    float deathDuration(int kind) const {
+        if (!loaded_ || kind < 0 || kind > 2) return 0.0f;
+        return deathRanges_[kind].fps > 0 ? deathRanges_[kind].num / deathRanges_[kind].fps : 0.0f;
+    }
 
     bool weaponAvailable(int weaponIdx) const {
         return weaponIdx >= 0 && weaponIdx < 5 && weaponLoaded_[weaponIdx];
@@ -84,6 +90,8 @@ private:
     void deletePartGL(Md3PartData& part);
 
     Md3PartData parts_[3];
+    struct DeathRange { int first = 0, num = 1; float fps = 20.0f; };
+    DeathRange deathRanges_[3] = {{0, 27, 27.0f}, {28, 22, 22.0f}, {51, 30, 30.0f}}; // BOTH_DEATH1/2/3 defaults
     Md3PartData weaponParts_[5];
     bool weaponLoaded_[5] = {false, false, false, false, false};
     bool loaded_ = false;

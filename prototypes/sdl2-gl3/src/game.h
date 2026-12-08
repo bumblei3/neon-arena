@@ -62,6 +62,8 @@ struct Entity {
     float bossPhase = 0;
     float vx, vy, vz;
     int splitters = 0;
+    float deathTimer = 0.0f; // seconds since death (MD3 corpse anim)
+    int deathKind = 0;       // 0..2 death animation variant
     BotAI::BotState aiState;
     int ghostMarked = 0;  // 1 = marked by scanner (visible)
     float ghostMarkTimer = 0.0f;

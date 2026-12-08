@@ -34,7 +34,10 @@ void updateBots(Game& game, float dt) {
     bool cloaked = game.cloakTimer > 0.0f && !swarmCalled;
 
     for (auto& bot : game.bots) {
-        if (!bot.alive) continue;
+        if (!bot.alive) {
+            bot.deathTimer += dt; // MD3 corpse animation clock
+            continue;
+        }
 
         // Regeneration modifier
         if (bot.vy > 0.5f) {
@@ -239,7 +242,33 @@ void updateBots(Game& game, float dt) {
 
 void renderSolidBots(Game& game) {
     for (auto& bot : game.bots) {
-        if (!bot.alive) continue;
+        if (!bot.alive) {
+            // MD3 death animation: corpse plays out then disappears.
+            // (Primitive fallback has no corpse — instant removal.)
+            if (game.md3Bots && game.md3Bots->loaded() &&
+                bot.deathTimer < game.md3Bots->deathDuration(bot.deathKind)) {
+                float sizeMult = 1.0f;
+                if (bot.botType == 4) sizeMult = 2.5f;
+                if (bot.botType == 6) sizeMult = 1.2f;
+                float th = 1.5707963f - bot.yaw;
+                float ca = cosf(th), sa = sinf(th);
+                float sc = sizeMult * 0.038f;
+                // MD3 parts share a pelvis origin: feet sit ~26 Q3 units
+                // below it, so lift the model origin by that much
+                // (plus half the bot's hover bob) to ground the feet.
+                float originY = 26.1f * sc + (bot.pos.y - 0.5f) * 0.5f;
+                float m[16] = { ca * sc, 0, -sa * sc, 0,
+                                0, sc, 0, 0,
+                                sa * sc, 0, ca * sc, 0,
+                                bot.pos.x, originY, bot.pos.z, 1 };
+                game.md3Bots->draw(game.renderer_->getProjection().ptr(),
+                                   game.renderer_->getView().ptr(),
+                                   game.renderer_->getViewPos(), m,
+                                   game.gameTime, 0.0f, Vec3(0.55f, 0.5f, 0.5f),
+                                   -1, bot.deathKind, bot.deathTimer);
+            }
+            continue;
+        }
 
         float pulse = 1.0f + sinf(game.gameTime * 4.0f + bot.pos.x * 0.5f) * 0.15f;
         float s = 0.8f * pulse;
@@ -310,11 +339,14 @@ void renderSolidBots(Game& game) {
             float ca = cosf(th), sa = sinf(th);
             // MD3 verts are Q3 units (~56 tall after the /64 fixed-point
             // decode); game bots are ~2.1 units tall -> scale ~0.038.
+            // Parts share a pelvis origin (feet ~26 units below it):
+            // lift the model origin so the feet land on the floor.
             float sc = sizeMult * 0.038f;
+            float originY = 26.1f * sc + (bot.pos.y - 0.5f) * 0.5f;
             float m[16] = { ca * sc, 0, -sa * sc, 0,
                             0, sc, 0, 0,
                             sa * sc, 0, ca * sc, 0,
-                            bot.pos.x, bot.pos.y, bot.pos.z, 1 };
+                            bot.pos.x, originY, bot.pos.z, 1 };
             Vec3 tint = Vec3(1.0f, 1.0f, 1.0f) * 0.70f + botColor * 0.30f;
             if (bot.botType == 5 && !bot.ghostMarked)
                 tint = Vec3(0.22f, 0.22f, 0.45f); // stealth: dim silhouette

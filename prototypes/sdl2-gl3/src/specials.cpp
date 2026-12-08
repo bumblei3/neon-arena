@@ -21,6 +21,8 @@ void activateNuclearBlast(Game& game) {
     for (auto& bot : game.bots) {
         if (bot.alive) {
             bot.alive = false;
+            bot.deathTimer = 0.0f;
+            bot.deathKind = rand() % 3;
             game.score += 50;
         }
     }
@@ -92,6 +94,8 @@ void notifyPlayerHit(Game& game, float damage) {
 
 void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, const char* feedOverride) {
     bot.alive = false;
+    bot.deathTimer = 0.0f;
+    bot.deathKind = rand() % 3;
     game.kills++;
     game.killStreak++;
     addScore(game, 10);
