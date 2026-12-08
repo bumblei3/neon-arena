@@ -150,6 +150,51 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
     // Achievement progress
     AchievementSystem::saveProgress(game.achievementProgress, f);
 
+    // Extended state, appended after the v1 achievement progress:
+    // loadout + ghost timers/energy, the Game scalars that overclock
+    // buffs/bugs mutate, and the overclock manager's bookkeeping.
+    // Older v1 saves end at saveProgress; load() treats missing
+    // appended bytes as "keep defaults" (failure-atomic temps).
+    int loadoutIdx = static_cast<int>(game.loadout);
+    writeVal(f, loadoutIdx);
+    writeVal(f, game.ghostEnergy);
+    writeVal(f, game.ghostCooldown);
+    writeVal(f, game.ghostAmbushTimer);
+    writeVal(f, game.ghostAmbushActive);
+    writeVal(f, game.cloakTimer);
+    writeVal(f, game.cloakCooldown);
+    writeVal(f, game.scannerCooldown);
+    writeVal(f, game.empCooldown);
+    writeVal(f, game.nukeCooldown);
+    writeVal(f, game.nukePaintTimer);
+    writeVal(f, game.nukeInboundTimer);
+    writeVal(f, game.empStunTimer);
+    writeVal(f, game.plasmaFireRate);
+    writeVal(f, game.lightningChainCount);
+    writeVal(f, game.shieldMaxCooldown);
+    writeVal(f, game.splitterVirusLevel);
+    writeVal(f, game.splitterFriendlyFire);
+    writeVal(f, game.scoreMultiplierFloat);
+    writeVal(f, game.scoreDecayRate);
+    writeVal(f, game.phaseShiftKills);
+    writeVal(f, game.phaseGlitchChance);
+    writeVal(f, game.railgunFeedbackChance);
+    writeVal(f, game.plasmaOverheatPenalty);
+    writeVal(f, game.lightningBacklashChance);
+    writeVal(f, game.shieldCrashChance);
+    int ocUses = game.overclock ? game.overclock->getUseCount() : 0;
+    float ocGlitch = game.overclock ? game.overclock->getGlitchMeter() : 0.0f;
+    writeVal(f, ocUses);
+    writeVal(f, ocGlitch);
+    size_t ocCount = game.overclock ? game.overclock->getActiveUpgrades().size() : 0;
+    writeVal(f, ocCount);
+    if (game.overclock) {
+        for (const auto& a : game.overclock->getActiveUpgrades()) {
+            writeVal(f, a.defIndex);
+            writeVal(f, a.level);
+        }
+    }
+
     fclose(f);
     return true;
 }
@@ -260,6 +305,88 @@ bool SavegameManager::load(Game& game, const std::string& path) {
 
     // Damage Numbers
     readVec(f, game.damageNumbers);
+
+    // Achievement progress. save() has written this since v1, but
+    // load() used to stop before it — unlocked achievements were
+    // silently lost on every continue.
+    AchievementSystem::loadProgress(game.achievementProgress, f);
+
+    // Extended state appended by newer saves (see save()). Read into
+    // temps first and apply only if every read succeeded: v1 files
+    // end after the achievements above and simply keep defaults.
+    {
+        bool ok = true;
+        auto rd = [&](auto& v) { ok = readVal(f, v) && ok; };
+        int loadoutIdx = 0;
+        float ghostEnergy = 0, ghostCooldown = 0, ghostAmbushTimer = 0;
+        bool ghostAmbushActive = false;
+        float cloakTimer = 0, cloakCooldown = 0, scannerCooldown = 0;
+        float empCooldown = 0, nukeCooldown = 0, nukePaintTimer = 0;
+        float nukeInboundTimer = 0, empStunTimer = 0;
+        float plasmaFireRate = 0, shieldMaxCooldown = 0;
+        int lightningChainCount = 0, splitterVirusLevel = 0;
+        bool splitterFriendlyFire = false;
+        float scoreMultiplierFloat = 0, scoreDecayRate = 0;
+        int phaseShiftKills = 0;
+        float phaseGlitchChance = 0, railgunFeedbackChance = 0;
+        float plasmaOverheatPenalty = 0, lightningBacklashChance = 0;
+        float shieldCrashChance = 0;
+        int ocUses = 0;
+        float ocGlitch = 0;
+        size_t ocCount = 0;
+        rd(loadoutIdx);
+        rd(ghostEnergy); rd(ghostCooldown); rd(ghostAmbushTimer); rd(ghostAmbushActive);
+        rd(cloakTimer); rd(cloakCooldown); rd(scannerCooldown);
+        rd(empCooldown); rd(nukeCooldown); rd(nukePaintTimer);
+        rd(nukeInboundTimer); rd(empStunTimer);
+        rd(plasmaFireRate); rd(lightningChainCount); rd(shieldMaxCooldown);
+        rd(splitterVirusLevel); rd(splitterFriendlyFire);
+        rd(scoreMultiplierFloat); rd(scoreDecayRate); rd(phaseShiftKills);
+        rd(phaseGlitchChance); rd(railgunFeedbackChance);
+        rd(plasmaOverheatPenalty); rd(lightningBacklashChance); rd(shieldCrashChance);
+        rd(ocUses); rd(ocGlitch); rd(ocCount);
+        std::vector<ActiveUpgrade> ocActive;
+        if (ocCount > 64) {
+            ok = false;
+        } else {
+            for (size_t i = 0; i < ocCount; i++) {
+                ActiveUpgrade a{};
+                rd(a.defIndex);
+                rd(a.level);
+                ocActive.push_back(a);
+            }
+        }
+        if (ok) {
+            if (loadoutIdx == 0 || loadoutIdx == 1)
+                game.loadout = static_cast<Loadout>(loadoutIdx);
+            game.ghostEnergy = ghostEnergy;
+            game.ghostCooldown = ghostCooldown;
+            game.ghostAmbushTimer = ghostAmbushTimer;
+            game.ghostAmbushActive = ghostAmbushActive;
+            game.cloakTimer = cloakTimer;
+            game.cloakCooldown = cloakCooldown;
+            game.scannerCooldown = scannerCooldown;
+            game.empCooldown = empCooldown;
+            game.nukeCooldown = nukeCooldown;
+            game.nukePaintTimer = nukePaintTimer;
+            game.nukeInboundTimer = nukeInboundTimer;
+            game.empStunTimer = empStunTimer;
+            game.plasmaFireRate = plasmaFireRate;
+            game.lightningChainCount = lightningChainCount;
+            game.shieldMaxCooldown = shieldMaxCooldown;
+            game.splitterVirusLevel = splitterVirusLevel;
+            game.splitterFriendlyFire = splitterFriendlyFire;
+            game.scoreMultiplierFloat = scoreMultiplierFloat;
+            game.scoreDecayRate = scoreDecayRate;
+            game.phaseShiftKills = phaseShiftKills;
+            game.phaseGlitchChance = phaseGlitchChance;
+            game.railgunFeedbackChance = railgunFeedbackChance;
+            game.plasmaOverheatPenalty = plasmaOverheatPenalty;
+            game.lightningBacklashChance = lightningBacklashChance;
+            game.shieldCrashChance = shieldCrashChance;
+            if (game.overclock) game.overclock->restoreState(ocActive, ocUses, ocGlitch);
+        }
+    }
 
     fclose(f);
     return true;

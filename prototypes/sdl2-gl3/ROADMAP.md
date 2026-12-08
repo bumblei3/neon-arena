@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (ghost sim: stealth/detector spawns,
-> EMP + Tac-Nuke modeled; fusion HUD banner; kill-chain combo)
+> **Last updated:** 2026-12-08 (savegame roundtrip complete;
+> ghost sim stealth/detector + EMP/Nuke; fusion HUD banner)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -179,6 +179,19 @@
   draws "FUSION: <name>" + description in gold above the wave
   announcement with a 1 s fade. Verified by Xvfb screenshot with a
   crafted waves.json (FROST|SHIELD wave 1 = Permafrost) before/after.
+- [x] **Phase 1p — Savegame roundtrip complete**: load() never read
+  the achievement progress save() writes (unlocked achievements lost
+  on continue), and loadout/ghost timers/energy plus all overclock
+  state (active upgrades, glitch, use count, and the Game scalars
+  overclock buffs/bugs mutate) were not persisted at all — a
+  continued run silently reset them. load() now reads achievements;
+  save() appends loadout, ghost energy/timers, overclock-affected
+  scalars and manager bookkeeping after the v1 block.
+  OverclockManager::restoreState restores bookkeeping only (effects
+  already applied to persisted Game fields are not re-applied).
+  Append-only + failure-atomic temps keep old v1 saves loadable
+  (verified: truncated v1 file loads with defaults, new file
+  restores ghost energy 57/100 across restart).
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

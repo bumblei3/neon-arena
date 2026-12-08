@@ -67,7 +67,7 @@ echo ""
 echo "=== Building Savegame Tests ==="
 SDL_CFLAGS=$(pkg-config --cflags sdl3 sdl3-mixer)
 SDL_LIBS=$(pkg-config --libs sdl3 sdl3-mixer)
-g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_savegame test_savegame.cpp ../src/savegame.cpp ../src/achievements.cpp $SDL_LIBS
+g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_savegame test_savegame.cpp ../src/savegame.cpp ../src/achievements.cpp ../src/overclock.cpp $SDL_LIBS
 
 echo ""
 echo "=== Running Savegame Tests ==="

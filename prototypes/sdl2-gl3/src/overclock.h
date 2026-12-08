@@ -45,6 +45,12 @@ public:
     // Reset all upgrades
     void reset();
 
+    // Restore manager bookkeeping from a savegame (active upgrades,
+    // use count, glitch meter) WITHOUT reapplying buff/bug effects:
+    // those already mutated Game fields at buy time and are persisted
+    // separately by SavegameManager.
+    void restoreState(const std::vector<ActiveUpgrade>& active, int useCount_, float glitch);
+
     // Glitch meter (fills with bugs collected)
     float getGlitchMeter() const { return glitchMeter; }
     void addGlitch(float amount);

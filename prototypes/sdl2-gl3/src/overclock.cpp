@@ -171,6 +171,25 @@ void OverclockManager::reset() {
     glitchMeter = 0.0f;
 }
 
+void OverclockManager::restoreState(const std::vector<ActiveUpgrade>& active, int useCount_, float glitch) {
+    activeUpgrades.clear();
+    for (const auto& a : active) {
+        if (a.defIndex < 0 || a.defIndex >= (int)upgrades.size()) continue;
+        int lvl = a.level;
+        int maxLvl = upgrades[a.defIndex].maxLevel;
+        if (lvl < 1) lvl = 1;
+        if (lvl > maxLvl) lvl = maxLvl;
+        int idx = findActive(a.defIndex);
+        if (idx >= 0) {
+            if (lvl > activeUpgrades[idx].level) activeUpgrades[idx].level = lvl;
+        } else {
+            activeUpgrades.push_back({a.defIndex, lvl});
+        }
+    }
+    useCount = useCount_ < 0 ? 0 : useCount_;
+    glitchMeter = glitch < 0.0f ? 0.0f : (glitch > 100.0f ? 100.0f : glitch);
+}
+
 void OverclockManager::addGlitch(float amount) {
     glitchMeter += amount;
     if (glitchMeter > 100.0f) glitchMeter = 100.0f;

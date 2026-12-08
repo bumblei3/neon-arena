@@ -5,6 +5,7 @@
 #include <cmath>
 #include <vector>
 #include "../src/savegame.h"
+#include "../src/overclock.h"
 
 // Mock Game for savegame testing
 struct MockVec3 {
@@ -290,5 +291,24 @@ void testSavegame() {
 
 int main() {
     testSavegame();
+    // Real OverclockManager restoreState (savegame load path): bookkeeping
+    // only, effects are not reapplied by design (see overclock.cpp).
+    printf("\n[Overclock Restore]\n");
+    {
+        OverclockManager m;
+        m.restoreState({{0, 2}, {5, 1}, {5, 2}, {999, 3}, {3, 99}}, 7, 42.0f);
+        SG_TEST("restore_level0", m.getLevel(0) == 2);
+        SG_TEST("restore_duplicate_merged_to_max", m.getLevel(5) == 2);
+        SG_TEST("restore_invalid_def_skipped", m.getLevel(999) == 0);
+        SG_TEST("restore_level_clamped_to_max", m.getLevel(3) == 3);
+        SG_TEST("restore_use_count", m.getUseCount() == 7);
+        SG_TEST("restore_glitch_meter", std::abs(m.getGlitchMeter() - 42.0f) < 0.001f);
+        SG_TEST("restore_bug_count", m.getTotalBugCount() == 7);
+        m.restoreState({}, -1, 250.0f);
+        SG_TEST("restore_negative_use_clamped", m.getUseCount() == 0);
+        SG_TEST("restore_glitch_clamped", std::abs(m.getGlitchMeter() - 100.0f) < 0.001f);
+        SG_TEST("restore_empty_clears", m.getTotalBugCount() == 0);
+    }
+    printf("\n[Savegame Results] Passed: %d, Failed: %d\n", sgPassed, sgFailed);
     return sgFailed > 0 ? 1 : 0;
 }
