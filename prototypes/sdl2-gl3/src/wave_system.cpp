@@ -54,6 +54,7 @@ static float spawnAngleFor(int i, int count, float playerYaw) {
 void WaveSystem::spawnWave(Game& game) {
     game.wave++;
     game.bots.clear();
+    generateCoverBlocks(game);
 
     WaveConfig config = WaveEditor::configWithOverrides(game.wave);
 

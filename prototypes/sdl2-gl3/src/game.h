@@ -84,6 +84,12 @@ enum class Loadout {
     GHOST
 };
 
+struct CoverBlock {
+    float cx = 0, cz = 0;  // center
+    float hx = 0, hz = 0;  // half extents
+    float h = 0;           // height (top surface)
+};
+
 struct Projectile {
     Vec3 pos;
     Vec3 dir;
@@ -156,6 +162,9 @@ public:
     void saveOptions();
     void applyAudioOptions();
     void resetBinds();
+    // Push a circle (pos.xz, radius) out of cover blocks whose top is
+    // above feetY. Called for the player and bots after movement.
+    void resolveCover(Vec3& pos, float radius, float feetY);
     const char* tr(const char* en, const char* de) const { return german ? de : en; }
     void shutdown();
     void run();
@@ -237,6 +246,7 @@ public:
     friend void renderUpgradeMenu(Game& game);
     friend class SpatialHash;
     friend class SavegameManager;
+    friend void generateCoverBlocks(Game& game);
     friend class OverclockManager;
     friend class EchoSystem;
     friend class CoopManager;
@@ -414,6 +424,7 @@ private:
 
     // === World ===
     std::vector<Entity> bots;
+    std::vector<CoverBlock> coverBlocks; // regenerated per wave (seeded)
     std::vector<Projectile> projectiles;
     std::vector<Particle> particles;
     float arenaSize = 40.0f;

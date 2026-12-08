@@ -44,6 +44,34 @@ void Game::resetBinds() {
     for (int i = 0; i < BIND_COUNT; i++) binds[i] = defaults[i];
 }
 
+void Game::resolveCover(Vec3& pos, float radius, float feetY) {
+    for (const auto& b : coverBlocks) {
+        if (feetY >= b.h - 0.05f) continue; // feet at/above top: no side collision
+        float nx = fmaxf(b.cx - b.hx, fminf(b.cx + b.hx, pos.x));
+        float nz = fmaxf(b.cz - b.hz, fminf(b.cz + b.hz, pos.z));
+        float dx = pos.x - nx, dz = pos.z - nz;
+        float d2 = dx * dx + dz * dz;
+        if (d2 >= radius * radius) continue;
+        if (d2 > 1e-8f) {
+            float d = sqrtf(d2);
+            pos.x = nx + dx / d * radius;
+            pos.z = nz + dz / d * radius;
+        } else {
+            // Center inside the box: push out along smallest penetration.
+            float left = pos.x - (b.cx - b.hx), right = (b.cx + b.hx) - pos.x;
+            float nearZ = pos.z - (b.cz - b.hz), farZ = (b.cz + b.hz) - pos.z;
+            float m = left;
+            int axis = 0;
+            float dir = -1.0f;
+            if (right < m) { m = right; axis = 0; dir = 1.0f; }
+            if (nearZ < m) { m = nearZ; axis = 1; dir = -1.0f; }
+            if (farZ < m) { axis = 1; dir = 1.0f; }
+            if (axis == 0) pos.x = b.cx + dir * (b.hx + radius);
+            else pos.z = b.cz + dir * (b.hz + radius);
+        }
+    }
+}
+
 void Game::loadOptions() {
     FILE* f = fopen("neon-prototype-options.cfg", "r");
     if (f) {
@@ -953,6 +981,37 @@ void Game::renderArena() {
             Vertex(Vec3(cn[0], h, cn[1]), postColor)
         };
         renderer_->drawLineLoop(post, 2, postColor);
+    }
+
+    // Procedural cover blocks (seeded per wave): dark boxes with a
+    // cyan top edge, same gradient language as the walls.
+    for (const auto& b : coverBlocks) {
+        float x0 = b.cx - b.hx, x1 = b.cx + b.hx;
+        float z0 = b.cz - b.hz, z1 = b.cz + b.hz;
+        Vec3 cBot(0.02f, 0.05f, 0.10f), cTop(0.06f, 0.12f, 0.22f);
+        Vertex topQuad[] = {
+            Vertex(Vec3(x0, b.h, z0), cTop), Vertex(Vec3(x1, b.h, z0), cTop),
+            Vertex(Vec3(x1, b.h, z1), cTop), Vertex(Vec3(x0, b.h, z1), cTop)
+        };
+        renderer_->drawSceneQuad(topQuad);
+        Vertex sides[4][4] = {
+            { Vertex(Vec3(x0, 0, z0), cBot), Vertex(Vec3(x1, 0, z0), cBot),
+              Vertex(Vec3(x1, b.h, z0), cTop), Vertex(Vec3(x0, b.h, z0), cTop) },
+            { Vertex(Vec3(x1, 0, z0), cBot), Vertex(Vec3(x1, 0, z1), cBot),
+              Vertex(Vec3(x1, b.h, z1), cTop), Vertex(Vec3(x1, b.h, z0), cTop) },
+            { Vertex(Vec3(x1, 0, z1), cBot), Vertex(Vec3(x0, 0, z1), cBot),
+              Vertex(Vec3(x0, b.h, z1), cTop), Vertex(Vec3(x1, b.h, z1), cTop) },
+            { Vertex(Vec3(x0, 0, z1), cBot), Vertex(Vec3(x0, 0, z0), cBot),
+              Vertex(Vec3(x0, b.h, z0), cTop), Vertex(Vec3(x0, b.h, z1), cTop) },
+        };
+        for (auto& s : sides) renderer_->drawSceneQuad(s);
+        Vertex topRect[] = {
+            Vertex(Vec3(x0, b.h, z0), Vec3(0.0f, 0.5f, 0.65f)),
+            Vertex(Vec3(x1, b.h, z0), Vec3(0.0f, 0.5f, 0.65f)),
+            Vertex(Vec3(x1, b.h, z1), Vec3(0.0f, 0.5f, 0.65f)),
+            Vertex(Vec3(x0, b.h, z1), Vec3(0.0f, 0.5f, 0.65f))
+        };
+        renderer_->drawLineLoop(topRect, 4, Vec3(0.0f, 0.5f, 0.65f));
     }
 }
 

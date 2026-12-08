@@ -388,6 +388,9 @@ bool SavegameManager::load(Game& game, const std::string& path) {
         }
     }
 
+    // Cover layout is deterministic per wave; regenerate on load.
+    if (game.wave > 0) generateCoverBlocks(game);
+
     fclose(f);
     return true;
 }

@@ -164,6 +164,7 @@ void updateBots(Game& game, float dt) {
         if (bot.pos.x > game.arenaSize - 2) bot.pos.x = game.arenaSize - 2;
         if (bot.pos.z < -game.arenaSize + 2) bot.pos.z = -game.arenaSize + 2;
         if (bot.pos.z > game.arenaSize - 2) bot.pos.z = game.arenaSize - 2;
+        game.resolveCover(bot.pos, 0.8f, 0.0f);
 
         // Bot attacks based on AI decision
         bot.attackCooldown -= dt;

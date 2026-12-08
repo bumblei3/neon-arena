@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (sky dome; per-type MD3 models;
-> muzzle flashes + death anims)
+> **Last updated:** 2026-12-08 (procedural cover blocks; sky dome;
+> per-type MD3 models)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -334,6 +334,17 @@
   every renderArena pass; bottom color matches the ground
   distance-fade target so the horizon stays seamless. Verified
   by Xvfb screenshots (gameplay + menu orbit).
+- [x] **Phase 1z6 — Procedural cover blocks**: each wave seeds
+  3-10 axis-aligned cover blocks (deterministic LCG by wave
+  number, center kept clear, no overlaps; heights 1.2 jumpable /
+  2.2 tall) regenerated on savegame load so continuations match.
+  Player and bots collide via Game::resolveCover (circle vs AABB
+  push-out, skipped when feet are above the top); the player can
+  jump onto low blocks (groundEye follows block tops). Rendered
+  as gradient boxes with cyan top edges in renderArena.
+  Projectiles do not collide with cover yet. Verified by Xvfb
+  drives (strafe stopped at a generated block face; jump over it
+  shifts the horizon 311->405px and back).
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

@@ -105,6 +105,18 @@ void PlayerSystem::update(Game& game, float dt) {
     // meanings (next wave at waveComplete, upgrade confirm) are
     // event-driven in input_system and guarded out here. Pad EAST
     // maps onto keys[SPACE], so it jumps too.
+    auto groundEyeFor = [&]() {
+        float eyeBase = crouchHeld ? CROUCH_HEIGHT : game.playerHeight;
+        float groundEye = eyeBase;
+        float feetY = game.player.pos.y - eyeBase;
+        for (const auto& b : game.coverBlocks) {
+            if (game.player.pos.x >= b.cx - b.hx && game.player.pos.x <= b.cx + b.hx &&
+                game.player.pos.z >= b.cz - b.hz && game.player.pos.z <= b.cz + b.hz &&
+                feetY >= b.h - 0.25f)
+                groundEye = fmaxf(groundEye, b.h + eyeBase);
+        }
+        return groundEye;
+    };
     if (game.playerGrounded && game.keys[SDL_SCANCODE_SPACE] &&
         !game.waveComplete && !game.showUpgradeMenu) {
         game.playerVy = JUMP_VELOCITY;
@@ -113,14 +125,14 @@ void PlayerSystem::update(Game& game, float dt) {
     if (!game.playerGrounded) {
         game.playerVy -= PLAYER_GRAVITY * dt;
         game.player.pos.y += game.playerVy * dt;
-        float groundY = crouchHeld ? CROUCH_HEIGHT : game.playerHeight;
+        float groundY = groundEyeFor();
         if (game.player.pos.y <= groundY) {
             game.player.pos.y = groundY;
             game.playerVy = 0.0f;
             game.playerGrounded = true;
         }
     } else {
-        float groundY = crouchHeld ? CROUCH_HEIGHT : game.playerHeight;
+        float groundY = groundEyeFor();
         float blend = dt * 12.0f;
         if (blend > 1.0f) blend = 1.0f;
         game.player.pos.y += (groundY - game.player.pos.y) * blend;
@@ -130,6 +142,8 @@ void PlayerSystem::update(Game& game, float dt) {
     if (game.player.pos.x > game.arenaSize) game.player.pos.x = game.arenaSize;
     if (game.player.pos.z < -game.arenaSize) game.player.pos.z = -game.arenaSize;
     if (game.player.pos.z > game.arenaSize) game.player.pos.z = game.arenaSize;
+    game.resolveCover(game.player.pos, 0.6f,
+                      game.player.pos.y - (crouchHeld ? CROUCH_HEIGHT : game.playerHeight));
 
     if (game.shootRequested && game.currentWeapon == WeaponType::RAILGUN) {
         fireRailgun(game);
