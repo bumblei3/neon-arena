@@ -1,6 +1,6 @@
 # NeonArena SDL2-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-07 (Windows installer done: Inno Setup.exe from the CI artifact, silent-install smoke-tested)
+> **Last updated:** 2026-12-07 (Replay persistence wired: F8 loads replay.nrp in a fresh session; loadFromFile hardened)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -43,7 +43,7 @@
 | Achievements | achievements.cpp/h | ✅ Active | 25 achievements, hook into kills/waves/combat |
 | MapValidator | map_validator.cpp/h | ✅ Active | Validates default arena at startup (report in log); also standalone CLI tool |
 | PerfProfiler | perf_profiler.cpp/h | ✅ Active | Per-frame recording in the game loop, summary printed on exit |
-| ReplayRecorder | replay_recorder.cpp/h | ✅ Active | F9 records per-frame position, F8 plays it back in the game loop |
+| ReplayRecorder | replay_recorder.cpp/h | ✅ Active | F9 records/saves replay.nrp, F8 plays back in the game loop and loads the saved file when the session buffer is empty |
 | Texture | texture.cpp/h | ✅ Active | stb_image loading |
 | Shader | shader.cpp/h | ✅ Active | GL shader compilation |
 | Text | text.cpp/h | ✅ Active | Bitmap font rendering |
@@ -84,6 +84,15 @@
   Mix_Volume-after-play; boss waves now select MusicScene::BOSS
   (previously no scene change on boss waves). Covered by new
   test_audio_polish + intensity energy test in test_music.
+- [x] **Phase 1f — Replay persistence wired**: F9 stop saved
+  replay.nrp but nothing could ever load it back (loadFromFile had
+  zero game callers; F8 only played the in-memory buffer). F8 now
+  falls back to loadFromFile("replay.nrp") when the session buffer
+  is empty, and save/load print their event counts. loadFromFile
+  hardened: reads into a temp buffer (truncated/corrupt files leave
+  previous events untouched) and normalizes state (indices reset,
+  recording/playing cleared) only after a successful read. Covered
+  by new testLoadRobustness cases in test_replay_recorder.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

@@ -254,6 +254,65 @@ void testMaxEvents() {
     TEST("max_events_value", ReplayRecorder::MAX_EVENTS == 65536);
 }
 
+// === Test Load Robustness (game F8 relies on these guarantees) ===
+
+void testLoadRobustness() {
+    printf("\n[Load Robustness Tests]\n");
+
+    // Missing file: fails, previous recordings stay intact.
+    ReplayRecorder::start();
+    ReplayRecorder::recordEvent(ReplayRecorder::InputType::MOVE, 3.0f, 0.0f);
+    ReplayRecorder::recordEvent(ReplayRecorder::InputType::FIRE, 0.0f, 0.0f, 1);
+    ReplayRecorder::stop();
+    TEST("missing_file_rejected", !ReplayRecorder::loadFromFile("/tmp/does-not-exist-replay.nrp"));
+    TEST("missing_file_keeps_events", ReplayRecorder::getEventCount() == 2);
+
+    // Truncated file (header claims 10 events, file holds 2): fails,
+    // previous recordings stay intact.
+    const char* truncFile = "/tmp/test_replay_trunc.bin";
+    {
+        FILE* f = fopen(truncFile, "wb");
+        TEST("trunc_fixture_created", f != nullptr);
+        if (f) {
+            ReplayRecorder::ReplayHeader hdr;
+            hdr.eventCount = 10;
+            hdr.durationMs = 0;
+            hdr.mapNameLen = 0;
+            fwrite(&hdr, sizeof(hdr), 1, f);
+            ReplayRecorder::InputEvent e(0, ReplayRecorder::InputType::MOVE, 9.0f, 0.0f, 0);
+            fwrite(&e, sizeof(e), 1, f);
+            fwrite(&e, sizeof(e), 1, f);
+            fclose(f);
+        }
+    }
+    TEST("truncated_file_rejected", !ReplayRecorder::loadFromFile(truncFile));
+    TEST("truncated_file_keeps_events", ReplayRecorder::getEventCount() == 2);
+    TEST("truncated_file_not_playing", !ReplayRecorder::isPlaying());
+
+    // Successful load normalizes state even from a dirty recorder:
+    // recording flag cleared, stale indices reset, content replaced.
+    const char* goodFile = "/tmp/test_replay_good.bin";
+    ReplayRecorder::start();
+    ReplayRecorder::recordEvent(ReplayRecorder::InputType::MOVE, 7.0f, 0.0f);
+    ReplayRecorder::recordEvent(ReplayRecorder::InputType::FIRE, 0.0f, 0.0f, 1);
+    ReplayRecorder::recordEvent(ReplayRecorder::InputType::AIM, 0.25f, 0.0f);
+    ReplayRecorder::stop();
+    TEST("good_save", ReplayRecorder::saveToFile(goodFile));
+
+    ReplayRecorder::start(); // recording=true, junk event pending
+    ReplayRecorder::recordEvent(ReplayRecorder::InputType::JUMP);
+    TEST("good_load", ReplayRecorder::loadFromFile(goodFile));
+    TEST("load_clears_recording", !ReplayRecorder::isRecording());
+    TEST("load_not_playing_yet", !ReplayRecorder::isPlaying());
+    TEST("load_replaces_content", ReplayRecorder::getEventCount() == 3);
+
+    ReplayRecorder::startPlayback();
+    ReplayRecorder::InputEvent e;
+    TEST("loaded_first_event", ReplayRecorder::getNextEvent(e) &&
+         e.type == ReplayRecorder::InputType::MOVE && e.x == 7.0f);
+    ReplayRecorder::stopPlayback();
+}
+
 // === Main ===
 
 int main() {
@@ -265,6 +324,7 @@ int main() {
     testRingBuffer();
     testInputTypes();
     testSaveLoad();
+    testLoadRobustness();
     testJSONExport();
     testJSONImport();
     testDuration();

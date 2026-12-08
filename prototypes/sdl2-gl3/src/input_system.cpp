@@ -134,7 +134,9 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
             ReplayRecorder::stopPlayback();
         } else if (ReplayRecorder::isRecording()) {
             ReplayRecorder::stop();
-            ReplayRecorder::saveToFile("replay.nrp");
+            if (ReplayRecorder::saveToFile("replay.nrp")) {
+                printf("Replay saved: %d events (replay.nrp)\n", ReplayRecorder::getEventCount());
+            }
         } else {
             ReplayRecorder::start();
         }
@@ -142,8 +144,16 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
     if (event.key.keysym.sym == SDLK_F8) {
         if (ReplayRecorder::isPlaying()) {
             ReplayRecorder::stopPlayback();
-        } else if (!ReplayRecorder::isRecording() && ReplayRecorder::getEventCount() > 0) {
-            ReplayRecorder::startPlayback();
+        } else if (!ReplayRecorder::isRecording()) {
+            // Fresh session (nothing recorded yet): fall back to the
+            // replay saved by F9 in a previous session.
+            if (ReplayRecorder::getEventCount() == 0 &&
+                ReplayRecorder::loadFromFile("replay.nrp")) {
+                printf("Replay loaded: %d events (replay.nrp)\n", ReplayRecorder::getEventCount());
+            }
+            if (ReplayRecorder::getEventCount() > 0) {
+                ReplayRecorder::startPlayback();
+            }
         }
     }
     if (event.key.keysym.sym == SDLK_F10) {

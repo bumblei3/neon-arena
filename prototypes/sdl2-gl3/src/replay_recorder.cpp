@@ -103,25 +103,34 @@ bool ReplayRecorder::saveToFile(const char* filename) {
 bool ReplayRecorder::loadFromFile(const char* filename) {
     FILE* f = fopen(filename, "rb");
     if (!f) return false;
-    
+
     ReplayHeader header;
     if (fread(&header, sizeof(header), 1, f) != 1) {
         fclose(f);
         return false;
     }
-    
+
     if (header.magic[0] != 'N' || header.magic[1] != 'R' || header.magic[2] != 'P' || header.magic[3] != 'Y') {
         fclose(f);
         return false;
     }
-    
-    eventCount = header.eventCount < MAX_EVENTS ? header.eventCount : MAX_EVENTS;
-    if (fread(events, sizeof(InputEvent), eventCount, f) != (size_t)eventCount) {
+
+    // Read into a temp buffer first: a truncated/corrupt file must not
+    // leave half-loaded events or a mutated eventCount behind.
+    uint32_t want = header.eventCount < MAX_EVENTS ? header.eventCount : MAX_EVENTS;
+    std::vector<InputEvent> tmp(want);
+    if (want > 0 && fread(tmp.data(), sizeof(InputEvent), want, f) != (size_t)want) {
         fclose(f);
         return false;
     }
-    
+
     fclose(f);
+    if (want > 0) memcpy(events, tmp.data(), want * sizeof(InputEvent));
+    eventCount = (int)want;
+    writeIndex = 0;
+    readIndex = 0;
+    recording = false;
+    playing = false;
     return true;
 }
 
