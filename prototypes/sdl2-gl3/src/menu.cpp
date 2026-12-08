@@ -193,13 +193,39 @@ void Game::renderOptions() {
     quad(-0.44f, -0.605f, 0.44f, 0.605f, Vec3(0.01f, 0.02f, 0.06f));
 
     // Title (inside the panel; drop shadow + bright face like the main menu)
-    menuText_.drawTextCentered("OPTIONS", 0.45f - 0.008f, 1.35f, Vec3(0.0f, 0.10f, 0.14f));
-    menuText_.drawTextCentered("OPTIONS", 0.45f, 1.35f, Vec3(0.25f, 0.95f, 1.0f));
+    menuText_.drawTextCentered(bindingPage ? "KEY BINDINGS" : "OPTIONS", 0.45f - 0.008f, 1.35f, Vec3(0.0f, 0.10f, 0.14f));
+    menuText_.drawTextCentered(bindingPage ? "KEY BINDINGS" : "OPTIONS", 0.45f, 1.35f, Vec3(0.25f, 0.95f, 1.0f));
     Vertex divider[] = {
         Vertex(Vec3(-0.36f, 0.375f, 0), Vec3(0.0f, 0.5f, 0.55f)),
         Vertex(Vec3(0.36f, 0.375f, 0), Vec3(0.0f, 0.5f, 0.55f)),
     };
     renderer_->drawLineLoop(divider, 2, Vec3(0.0f, 0.5f, 0.55f));
+
+    // Key-bindings sub-page (single column; widths measured so both
+    // the TTF atlas and the bitmap fallback stay collision-free).
+    if (bindingPage) {
+        Vec3 selC(0.0f, 1.0f, 0.8f), normC(0.5f, 0.5f, 0.5f);
+        static const char* const bindNames[BIND_COUNT] = {
+            "MOVE FWD", "MOVE BACK", "MOVE LEFT", "MOVE RIGHT",
+            "WEAPON 1", "WEAPON 2", "WEAPON 3",
+            "SCAN", "EMP", "NUKE", "CLOAK", "BLAST", "SLOW", "SHIELD"
+        };
+        for (int i = 0; i < BIND_COUNT; i++) {
+            float y = 0.30f - i * 0.062f;
+            Vec3 c = (i == bindingSelection) ? selC : normC;
+            std::string label = std::string(bindNames[i]) + ": ";
+            menuText_.drawText(label, -0.42f, y, 0.65f, c);
+            std::string val = (bindingCapture == i)
+                                  ? "PRESS..."
+                                  : SDL_GetScancodeName(binds[i]);
+            float vx = -0.42f + menuText_.getTextWidth(label, 0.65f) + 0.015f;
+            menuText_.drawText(val, vx, y, 0.65f, c);
+        }
+        menuText_.drawTextCentered("ENTER REBIND  0 RESET  ESC BACK", -0.575f, 0.5f,
+                                   Vec3(0.45f, 0.5f, 0.6f));
+        SDL_GL_SwapWindow(window_);
+        return;
+    }
 
     // Options items
     Vec3 selColor(0.0f, 1.0f, 0.8f);
@@ -284,12 +310,17 @@ void Game::renderOptions() {
     };
     renderer_->drawLineLoop(padLookBar, 2, padLookColor);
 
+    // Key-bindings sub-page entry
+    Vec3 kbColor = (menuSelection == 9) ? selColor : normColor;
+    menuText_.drawText("KEY BINDINGS: ", -0.40f, -0.395f, 1.0f, kbColor);
+    menuText_.drawText("OPEN", 0.14f, -0.395f, 1.0f, kbColor);
+
     // Back
-    Vec3 backColor = (menuSelection == 9) ? selColor : normColor;
-    menuText_.drawTextCentered("BACK", -0.42f, 1.0f, backColor);
+    Vec3 backColor = (menuSelection == 10) ? selColor : normColor;
+    menuText_.drawTextCentered("BACK", -0.47f, 1.0f, backColor);
 
     // Controls (short enough to fit the panel)
-    menuText_.drawTextCentered("LEFT/RIGHT: CHANGE    ESC: BACK", -0.52f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
+    menuText_.drawTextCentered("LEFT/RIGHT: CHANGE    ESC: BACK", -0.56f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
 
     SDL_GL_SwapWindow(window_);
 }

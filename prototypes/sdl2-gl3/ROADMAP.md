@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (crouch + pad deadzone/look options;
-> jump + ADS toggle; arrows/sprint/wheel controls)
+> **Last updated:** 2026-12-08 (key rebinding; crouch + pad options;
+> jump + ADS toggle; MD3 bot models)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -259,6 +259,17 @@
   enlarged for 10 rows. Verified by Xvfb drives: crouch horizon
   311 -> 375 -> 311px, cfg round-trip writes pad_deadzone 10000 /
   pad_look 1.10.
+- [x] **Phase 1w — Key rebinding**: 14 gameplay actions (move x4,
+  weapons 1-3, scan/emp/nuke/cloak, blast/slow/shield) are
+  rebindable via the new KEY BINDINGS options sub-page: Up/Down
+  select, ENTER arms capture (next key assigns, duplicates swap,
+  ESC cancels), 0 resets defaults; persisted as bind_* scancodes
+  in neon-prototype-options.cfg. Movement/event handlers consume
+  binds[] (arrows and Q/4/N alternates stay fixed; ESC/SPACE/
+  RETURN/F-keys intentionally not rebindable). Verified by Xvfb
+  drives: MOVE FWD W->T and MOVE BACK S->W persist
+  (bind_fwd 23 / bind_back 26), and with the rebound config W no
+  longer moves forward while T does.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

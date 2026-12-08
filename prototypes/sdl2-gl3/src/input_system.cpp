@@ -190,29 +190,73 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
         game.nextWave();
     }
 
-    // Weapon switching
+    // Weapon switching (rebindable; Q/4 remain fixed alternates)
+    SDL_Scancode sc = event.key.scancode;
     if (game.loadout == Loadout::GHOST) {
-        if (event.key.key == SDLK_1 || event.key.key == SDLK_4) {
+        if (sc == game.binds[Game::BIND_WEAPON_1] || event.key.key == SDLK_4) {
             game.currentWeapon = WeaponType::GHOST_SNIPER;
         }
-        if (event.key.key == SDLK_G) activateScannerSweep(game);
-        if (event.key.key == SDLK_H) activateEMPBlast(game);
-        if (event.key.key == SDLK_I || event.key.key == SDLK_N) activateTacNuke(game);
-        if (event.key.key == SDLK_J) activateCloak(game);
+        if (sc == game.binds[Game::BIND_SCAN]) activateScannerSweep(game);
+        if (sc == game.binds[Game::BIND_EMP]) activateEMPBlast(game);
+        if (sc == game.binds[Game::BIND_NUKE] || event.key.key == SDLK_N) activateTacNuke(game);
+        if (sc == game.binds[Game::BIND_CLOAK]) activateCloak(game);
     } else {
-        if (event.key.key == SDLK_1) game.currentWeapon = WeaponType::RAILGUN;
-        if (event.key.key == SDLK_2) game.currentWeapon = WeaponType::LIGHTNING_GUN;
-        if (event.key.key == SDLK_3) game.currentWeapon = WeaponType::PLASMA_RIFLE;
+        if (sc == game.binds[Game::BIND_WEAPON_1]) game.currentWeapon = WeaponType::RAILGUN;
+        if (sc == game.binds[Game::BIND_WEAPON_2]) game.currentWeapon = WeaponType::LIGHTNING_GUN;
+        if (sc == game.binds[Game::BIND_WEAPON_3]) game.currentWeapon = WeaponType::PLASMA_RIFLE;
         if (event.key.key == SDLK_Q) game.currentWeapon = WeaponType::LIGHTNING_GUN;
-        if (event.key.key == SDLK_E) activateNuclearBlast(game);
-        if (event.key.key == SDLK_R) activateTimeSlow(game);
-        if (event.key.key == SDLK_F) activateShield(game);
+        if (sc == game.binds[Game::BIND_BLAST]) activateNuclearBlast(game);
+        if (sc == game.binds[Game::BIND_SLOW]) activateTimeSlow(game);
+        if (sc == game.binds[Game::BIND_SHIELD]) activateShield(game);
     }
 }
 
 void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
+    // Key-bindings sub-page intercepts all keys while active.
+    if (game.bindingPage) {
+        if (game.bindingCapture >= 0) {
+            if (event.key.key != SDLK_ESCAPE) {
+                SDL_Scancode sc = event.key.scancode;
+                int cap = game.bindingCapture;
+                for (int i = 0; i < Game::BIND_COUNT; i++) {
+                    if (game.binds[i] == sc) game.binds[i] = game.binds[cap]; // swap on conflict
+                }
+                game.binds[cap] = sc;
+                game.saveOptions();
+            }
+            game.bindingCapture = -1;
+            return;
+        }
+        if (event.key.key == SDLK_ESCAPE) {
+            game.bindingPage = false;
+            game.menuSelection = 9;
+            return;
+        }
+        if (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE) {
+            game.bindingCapture = game.bindingSelection;
+            return;
+        }
+        if (event.key.key == SDLK_0) {
+            game.resetBinds();
+            game.saveOptions();
+            return;
+        }
+        if (event.key.key == SDLK_UP)
+            game.bindingSelection = (game.bindingSelection + Game::BIND_COUNT - 1) % Game::BIND_COUNT;
+        if (event.key.key == SDLK_DOWN)
+            game.bindingSelection = (game.bindingSelection + 1) % Game::BIND_COUNT;
+        return;
+    }
     if (event.key.key == SDLK_ESCAPE) {
         game.state = GameState::MENU;
+    }
+    // Enter the key-bindings sub-page from its options row
+    if (game.menuSelection == 9 &&
+        (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE || event.key.key == SDLK_RIGHT)) {
+        game.bindingPage = true;
+        game.bindingSelection = 0;
+        game.bindingCapture = -1;
+        return;
     }
     if (event.key.key == SDLK_LEFT && game.menuSelection == 0) {
         game.mouseSensitivity -= MOUSE_SENSITIVITY_STEP;
@@ -300,10 +344,10 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
     }
     if (event.key.key == SDLK_UP) {
         game.menuSelection--;
-        if (game.menuSelection < 0) game.menuSelection = 9;
+        if (game.menuSelection < 0) game.menuSelection = 10;
     }
     if (event.key.key == SDLK_DOWN) {
         game.menuSelection++;
-        if (game.menuSelection > 9) game.menuSelection = 0;
+        if (game.menuSelection > 10) game.menuSelection = 0;
     }
 }

@@ -62,10 +62,10 @@ void PlayerSystem::update(Game& game, float dt) {
     }
 
     float moveX = 0, moveZ = 0;
-    if (game.keys[SDL_SCANCODE_W] || game.keys[SDL_SCANCODE_UP]) moveZ -= 1;
-    if (game.keys[SDL_SCANCODE_S] || game.keys[SDL_SCANCODE_DOWN]) moveZ += 1;
-    if (game.keys[SDL_SCANCODE_A] || game.keys[SDL_SCANCODE_LEFT]) moveX -= 1;
-    if (game.keys[SDL_SCANCODE_D] || game.keys[SDL_SCANCODE_RIGHT]) moveX += 1;
+    if (game.keys[game.binds[Game::BIND_MOVE_FWD]] || game.keys[SDL_SCANCODE_UP]) moveZ -= 1;
+    if (game.keys[game.binds[Game::BIND_MOVE_BACK]] || game.keys[SDL_SCANCODE_DOWN]) moveZ += 1;
+    if (game.keys[game.binds[Game::BIND_MOVE_LEFT]] || game.keys[SDL_SCANCODE_LEFT]) moveX -= 1;
+    if (game.keys[game.binds[Game::BIND_MOVE_RIGHT]] || game.keys[SDL_SCANCODE_RIGHT]) moveX += 1;
 
     // Solo pad: left stick moves with the facing, right stick looks.
     // Coop keeps the pad on player 2.

@@ -26,6 +26,24 @@ Game::~Game() {
     shutdown();
 }
 
+// options.cfg key names per BindAction (order must match Game::BindAction)
+static const char* const BIND_KEYS[] = {
+    "bind_fwd", "bind_back", "bind_left", "bind_right",
+    "bind_w1", "bind_w2", "bind_w3",
+    "bind_scan", "bind_emp", "bind_nuke", "bind_cloak",
+    "bind_blast", "bind_slow", "bind_shield"
+};
+
+void Game::resetBinds() {
+    const SDL_Scancode defaults[BIND_COUNT] = {
+        SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D,
+        SDL_SCANCODE_1, SDL_SCANCODE_2, SDL_SCANCODE_3,
+        SDL_SCANCODE_G, SDL_SCANCODE_H, SDL_SCANCODE_I, SDL_SCANCODE_J,
+        SDL_SCANCODE_E, SDL_SCANCODE_R, SDL_SCANCODE_F
+    };
+    for (int i = 0; i < BIND_COUNT; i++) binds[i] = defaults[i];
+}
+
 void Game::loadOptions() {
     FILE* f = fopen("neon-prototype-options.cfg", "r");
     if (f) {
@@ -50,6 +68,14 @@ void Game::loadOptions() {
                 padLookScale = fmaxf(0.3f, fminf(3.0f, value));
             } else if (strcmp(key, "fov_scale") == 0) {
                 fovScale = fmaxf(0.8f, fminf(1.5f, value));
+            } else {
+                for (int i = 0; i < BIND_COUNT; i++) {
+                    if (strcmp(key, BIND_KEYS[i]) == 0) {
+                        int sc = (int)value;
+                        if (sc >= 0 && sc < SDL_SCANCODE_COUNT) binds[i] = (SDL_Scancode)sc;
+                        break;
+                    }
+                }
             }
         }
         fclose(f);
@@ -69,6 +95,8 @@ void Game::saveOptions() {
     fprintf(f, "ads_toggle %.0f\n", adsToggle ? 1.0f : 0.0f);
     fprintf(f, "pad_deadzone %.0f\n", (float)padDeadzone);
     fprintf(f, "pad_look %.2f\n", padLookScale);
+    for (int i = 0; i < BIND_COUNT; i++)
+        fprintf(f, "%s %.0f\n", BIND_KEYS[i], (float)binds[i]);
     fprintf(f, "fov_scale %.2f\n", fovScale);
     fclose(f);
 }

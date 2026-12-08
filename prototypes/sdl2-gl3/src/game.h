@@ -152,6 +152,7 @@ public:
     void loadOptions();
     void saveOptions();
     void applyAudioOptions();
+    void resetBinds();
     void shutdown();
     void run();
     void startNewRun(Loadout kit);
@@ -311,6 +312,24 @@ private:
     float musicVolume = 0.5f;    // options menu → MusicGenerator master level
     bool invertY = false;        // options menu: flip mouse/pad pitch sign
     bool adsToggle = false;      // options menu: ghost ADS toggle vs hold
+    // Rebindable gameplay keys (options menu capture flow). System keys
+    // (ESC/SPACE/RETURN/arrows in menus, F-keys) stay fixed by design.
+    enum BindAction {
+        BIND_MOVE_FWD = 0, BIND_MOVE_BACK, BIND_MOVE_LEFT, BIND_MOVE_RIGHT,
+        BIND_WEAPON_1, BIND_WEAPON_2, BIND_WEAPON_3,
+        BIND_SCAN, BIND_EMP, BIND_NUKE, BIND_CLOAK,
+        BIND_BLAST, BIND_SLOW, BIND_SHIELD,
+        BIND_COUNT
+    };
+    SDL_Scancode binds[BIND_COUNT] = {
+        SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D,
+        SDL_SCANCODE_1, SDL_SCANCODE_2, SDL_SCANCODE_3,
+        SDL_SCANCODE_G, SDL_SCANCODE_H, SDL_SCANCODE_I, SDL_SCANCODE_J,
+        SDL_SCANCODE_E, SDL_SCANCODE_R, SDL_SCANCODE_F
+    };
+    bool bindingPage = false;    // options sub-page: key bindings list
+    int bindingSelection = 0;    // highlighted binding row (0..BIND_COUNT-1)
+    int bindingCapture = -1;     // armed binding index, -1 = not capturing
     int padDeadzone = 8000;      // options menu: gamepad stick deadzone (raw units)
     float padLookScale = 1.0f;   // options menu: gamepad look multiplier
     float fovScale = 1.0f;       // options menu: 0.8..1.5x on HIP/ADS FOV
