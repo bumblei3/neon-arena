@@ -16,7 +16,7 @@ void PlayerSystem::update(Game& game, float dt) {
     if (fabsf(game.mouseY) > 80.0f) game.mouseY = 0.0f;
     if (game.mouseX != 0 || game.mouseY != 0) {
         game.player.yaw += game.mouseX * game.mouseSensitivity;
-        game.player.pitch -= game.mouseY * game.mouseSensitivity;
+        game.player.pitch -= game.mouseY * game.mouseSensitivity * (game.invertY ? -1.0f : 1.0f);
         game.player.pitch = fmaxf(-1.2f, fminf(1.2f, game.player.pitch));
     }
     game.mouseX = 0;
@@ -62,10 +62,10 @@ void PlayerSystem::update(Game& game, float dt) {
     }
 
     float moveX = 0, moveZ = 0;
-    if (game.keys[SDL_SCANCODE_W]) moveZ -= 1;
-    if (game.keys[SDL_SCANCODE_S]) moveZ += 1;
-    if (game.keys[SDL_SCANCODE_A]) moveX -= 1;
-    if (game.keys[SDL_SCANCODE_D]) moveX += 1;
+    if (game.keys[SDL_SCANCODE_W] || game.keys[SDL_SCANCODE_UP]) moveZ -= 1;
+    if (game.keys[SDL_SCANCODE_S] || game.keys[SDL_SCANCODE_DOWN]) moveZ += 1;
+    if (game.keys[SDL_SCANCODE_A] || game.keys[SDL_SCANCODE_LEFT]) moveX -= 1;
+    if (game.keys[SDL_SCANCODE_D] || game.keys[SDL_SCANCODE_RIGHT]) moveX += 1;
 
     // Solo pad: left stick moves with the facing, right stick looks.
     // Coop keeps the pad on player 2.
@@ -80,13 +80,15 @@ void PlayerSystem::update(Game& game, float dt) {
             moveX += rightX * pad.leftStickX - fwdX * pad.leftStickY;
             moveZ += rightZ * pad.leftStickX - fwdZ * pad.leftStickY;
             game.player.yaw += pad.rightStickX * PAD_LOOK_SPEED * dt;
-            game.player.pitch -= pad.rightStickY * PAD_LOOK_SPEED * dt;
+            game.player.pitch -= pad.rightStickY * PAD_LOOK_SPEED * dt * (game.invertY ? -1.0f : 1.0f);
             game.player.pitch = fmaxf(-1.2f, fminf(1.2f, game.player.pitch));
         }
     }
 
     float speedMult = ModifierSpeedScale(game.modifierState) * FusionPlayerSpeedScale(game.currentFusion);
     if (game.cloakTimer > 0.0f) speedMult *= game.cloakSpeedBoost;
+    if (game.keys[SDL_SCANCODE_LSHIFT] || game.keys[SDL_SCANCODE_RSHIFT])
+        speedMult *= SPRINT_MULTIPLIER;
 
     if (moveX != 0 || moveZ != 0) {
         Vec3 moveDir = Vec3(moveX, 0, moveZ).normalized();

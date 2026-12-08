@@ -307,6 +307,8 @@ private:
     float bloomIntensity = 0.8f; // options menu; coop multiplies by 1.5
     float sfxVolume = 1.0f;      // options menu → AudioManager SFX category
     float musicVolume = 0.5f;    // options menu → MusicGenerator master level
+    bool invertY = false;        // options menu: flip mouse/pad pitch sign
+    float fovScale = 1.0f;       // options menu: 0.8..1.5x on HIP/ADS FOV
     float maxHealth = 100.0f;
     Loadout loadout = Loadout::ARENA;
     WeaponType currentWeapon = WeaponType::RAILGUN;

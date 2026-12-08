@@ -14,6 +14,20 @@
 #include "wave_editor.h"
 #include <cstdio>
 
+// Cycle Arena weapons (mouse wheel / pad D-pad). Ghost has a single
+// weapon, so cycling is a no-op there.
+void InputSystem::cycleWeapon(Game& game, int dir) {
+    if (game.loadout != Loadout::ARENA || game.showUpgradeMenu) return;
+    const WeaponType order[3] = {WeaponType::RAILGUN, WeaponType::LIGHTNING_GUN,
+                                 WeaponType::PLASMA_RIFLE};
+    int idx = 0;
+    for (int i = 0; i < 3; i++) {
+        if (game.currentWeapon == order[i]) idx = i;
+    }
+    idx = (idx + dir + 3) % 3;
+    game.currentWeapon = order[idx];
+}
+
 void InputSystem::pollEvents(Game& game) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
@@ -30,6 +44,9 @@ void InputSystem::pollEvents(Game& game) {
             handleMouseMotion(game, event);
         } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
             handleMouseButton(game, event);
+        } else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
+            if (game.state == GameState::PLAYING && event.wheel.y != 0)
+                cycleWeapon(game, event.wheel.y > 0 ? -1 : 1);
         } else if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
             if (!game.gamepad_) return;
             const int DEAD = 8000;
@@ -51,6 +68,8 @@ void InputSystem::pollEvents(Game& game) {
                 if (game.gamepad_) SDL_RumbleGamepad(game.gamepad_, 0x4000, 0x4000, 80);
             }
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) game.keys[SDL_SCANCODE_SPACE] = true;
+            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_LEFT) cycleWeapon(game, -1);
+            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) cycleWeapon(game, 1);
         } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH) game.shootRequested = false;
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) game.keys[SDL_SCANCODE_SPACE] = false;
@@ -237,12 +256,26 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         game.applyAudioOptions();
         game.saveOptions();
     }
+    if (event.key.key == SDLK_LEFT && game.menuSelection == 4) {
+        game.fovScale -= 0.1f;
+        if (game.fovScale < 0.8f) game.fovScale = 0.8f;
+        game.saveOptions();
+    }
+    if (event.key.key == SDLK_RIGHT && game.menuSelection == 4) {
+        game.fovScale += 0.1f;
+        if (game.fovScale > 1.5f) game.fovScale = 1.5f;
+        game.saveOptions();
+    }
+    if ((event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT) && game.menuSelection == 5) {
+        game.invertY = !game.invertY;
+        game.saveOptions();
+    }
     if (event.key.key == SDLK_UP) {
         game.menuSelection--;
-        if (game.menuSelection < 0) game.menuSelection = 4;
+        if (game.menuSelection < 0) game.menuSelection = 6;
     }
     if (event.key.key == SDLK_DOWN) {
         game.menuSelection++;
-        if (game.menuSelection > 4) game.menuSelection = 0;
+        if (game.menuSelection > 6) game.menuSelection = 0;
     }
 }

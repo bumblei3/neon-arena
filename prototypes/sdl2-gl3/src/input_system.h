@@ -18,4 +18,6 @@ public:
     void handleMouseButton(Game& game, SDL_Event& event);
     void handlePlayingKeyDown(Game& game, SDL_Event& event);
     void handleOptionsKeyDown(Game& game, SDL_Event& event);
+private:
+    void cycleWeapon(Game& game, int dir);
 };

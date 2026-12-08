@@ -40,6 +40,10 @@ void Game::loadOptions() {
                 sfxVolume = fmaxf(0.0f, fminf(1.0f, value));
             } else if (strcmp(key, "music_volume") == 0) {
                 musicVolume = fmaxf(0.0f, fminf(1.0f, value));
+            } else if (strcmp(key, "invert_y") == 0) {
+                invertY = value > 0.5f;
+            } else if (strcmp(key, "fov_scale") == 0) {
+                fovScale = fmaxf(0.8f, fminf(1.5f, value));
             }
         }
         fclose(f);
@@ -54,6 +58,8 @@ void Game::saveOptions() {
     fprintf(f, "bloom %.2f\n", bloomIntensity);
     fprintf(f, "sfx_volume %.2f\n", sfxVolume);
     fprintf(f, "music_volume %.2f\n", musicVolume);
+    fprintf(f, "invert_y %.0f\n", invertY ? 1.0f : 0.0f);
+    fprintf(f, "fov_scale %.2f\n", fovScale);
     fclose(f);
 }
 
@@ -799,9 +805,9 @@ void Game::render() {
     } else {
         eye = player.pos + shakeOffset;
         center = eye + forward;
-        fov = (loadout == Loadout::GHOST && adsHeld)
+        fov = ((loadout == Loadout::GHOST && adsHeld)
             ? GhostRules::ADS_FOV
-            : GhostRules::HIP_FOV;
+            : GhostRules::HIP_FOV) * fovScale;
     }
     
     Vec3 up(0, 1, 0);

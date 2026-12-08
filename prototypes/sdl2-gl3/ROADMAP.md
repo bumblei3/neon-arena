@@ -1,7 +1,7 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (MD3 bot models from OA pk3s; arena
-> boundary glow; savegame roundtrip complete)
+> **Last updated:** 2026-12-08 (controls: arrows/sprint/wheel +
+> Invert-Y/FOV options; MD3 bot models; savegame roundtrip)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -229,6 +229,16 @@
   OA data the primitive octahedra + wireframes remain the fallback
   (shipped tarball path). Parser unit-tested with a synthetic MD3
   (test_md3); verified by Xvfb screenshots with and without pk3s.
+- [x] **Phase 1t — Standard controls filled in**: arrow keys now
+  move like WASD (previously menu-only), Shift sprints at 1.5x
+  (SPRINT_MULTIPLIER, stacks with cloak/modifier speeds), mouse
+  wheel and pad D-pad cycle Arena weapons (Ghost single-weapon
+  no-op), and the Options menu gains FOV scale (80-150% on hip/ADS
+  FOV) and Invert-Y (mouse + pad pitch) rows, persisted as
+  fov_scale/invert_y in neon-prototype-options.cfg. Help screen
+  updated. Verified by Xvfb+xdotool drives: wheel switches
+  RAILGUN->LIGHTNING, arrow strafe and sprint move the player
+  (minimap), options round-trip writes invert_y 1 / fov_scale 1.20.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
