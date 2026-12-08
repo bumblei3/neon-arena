@@ -54,19 +54,19 @@ void Game::renderMenu() {
     // Accent ticks flanking the subtitle
     Vec3 accentColor(0.0f, 0.5f, 0.55f);
     Vertex accentL[] = {
-        Vertex(Vec3(-0.34f, 0.255f, 0), accentColor),
-        Vertex(Vec3(-0.25f, 0.255f, 0), accentColor),
+        Vertex(Vec3(-0.40f, 0.255f, 0), accentColor),
+        Vertex(Vec3(-0.32f, 0.255f, 0), accentColor),
     };
     Vertex accentR[] = {
-        Vertex(Vec3(0.25f, 0.255f, 0), accentColor),
-        Vertex(Vec3(0.34f, 0.255f, 0), accentColor),
+        Vertex(Vec3(0.32f, 0.255f, 0), accentColor),
+        Vertex(Vec3(0.40f, 0.255f, 0), accentColor),
     };
     renderer_->drawLineLoop(accentL, 2, accentColor);
     renderer_->drawLineLoop(accentR, 2, accentColor);
 
     Vertex divider[] = {
-        Vertex(Vec3(-0.36f, 0.195f, 0), Vec3(0.0f, 0.5f, 0.55f)),
-        Vertex(Vec3(0.36f, 0.195f, 0), Vec3(0.0f, 0.5f, 0.55f)),
+        Vertex(Vec3(-0.36f, 0.22f, 0), Vec3(0.0f, 0.5f, 0.55f)),
+        Vertex(Vec3(0.36f, 0.22f, 0), Vec3(0.0f, 0.5f, 0.55f)),
     };
     renderer_->drawLineLoop(divider, 2, Vec3(0.0f, 0.5f, 0.55f));
 
@@ -207,40 +207,40 @@ void Game::renderOptions() {
 
     // Sensitivity
     Vec3 sensColor = (menuSelection == 0) ? selColor : normColor;
-    menuText_.drawText("SENSITIVITY: ", -0.2f, 0.14f, 1.0f, sensColor);
+    menuText_.drawText("SENSITIVITY: ", -0.40f, 0.14f, 1.0f, sensColor);
     // Show value bar
     float sensPct = mouseSensitivity / 0.005f;
     Vertex sensBar[] = {
-        Vertex(Vec3(0.1f, 0.13f, 0), sensColor),
-        Vertex(Vec3(0.1f + sensPct * 0.3f, 0.13f, 0), sensColor),
+        Vertex(Vec3(0.14f, 0.13f, 0), sensColor),
+        Vertex(Vec3(0.14f + sensPct * 0.26f, 0.13f, 0), sensColor),
     };
     renderer_->drawLineLoop(sensBar, 2, sensColor);
 
     // Bloom intensity (value bar like sensitivity; LEFT/RIGHT adjusts)
     Vec3 bloomColor = (menuSelection == 1) ? selColor : normColor;
-    menuText_.drawText("BLOOM: ", -0.2f, 0.04f, 1.0f, bloomColor);
+    menuText_.drawText("BLOOM: ", -0.40f, 0.04f, 1.0f, bloomColor);
     float bloomPct = bloomIntensity / 2.0f;
     Vertex bloomBar[] = {
-        Vertex(Vec3(0.1f, 0.03f, 0), bloomColor),
-        Vertex(Vec3(0.1f + bloomPct * 0.3f, 0.03f, 0), bloomColor),
+        Vertex(Vec3(0.14f, 0.03f, 0), bloomColor),
+        Vertex(Vec3(0.14f + bloomPct * 0.26f, 0.03f, 0), bloomColor),
     };
     renderer_->drawLineLoop(bloomBar, 2, bloomColor);
 
     // SFX volume (AudioManager SFX category)
     Vec3 sfxColor = (menuSelection == 2) ? selColor : normColor;
-    menuText_.drawText("SFX: ", -0.2f, -0.06f, 1.0f, sfxColor);
+    menuText_.drawText("SFX: ", -0.40f, -0.06f, 1.0f, sfxColor);
     Vertex sfxBar[] = {
-        Vertex(Vec3(0.1f, -0.07f, 0), sfxColor),
-        Vertex(Vec3(0.1f + sfxVolume * 0.3f, -0.07f, 0), sfxColor),
+        Vertex(Vec3(0.14f, -0.07f, 0), sfxColor),
+        Vertex(Vec3(0.14f + sfxVolume * 0.26f, -0.07f, 0), sfxColor),
     };
     renderer_->drawLineLoop(sfxBar, 2, sfxColor);
 
     // Music volume (MusicGenerator master level)
     Vec3 musicColor = (menuSelection == 3) ? selColor : normColor;
-    menuText_.drawText("MUSIC: ", -0.2f, -0.16f, 1.0f, musicColor);
+    menuText_.drawText("MUSIC: ", -0.40f, -0.16f, 1.0f, musicColor);
     Vertex musicBar[] = {
-        Vertex(Vec3(0.1f, -0.17f, 0), musicColor),
-        Vertex(Vec3(0.1f + musicVolume * 0.3f, -0.17f, 0), musicColor),
+        Vertex(Vec3(0.14f, -0.17f, 0), musicColor),
+        Vertex(Vec3(0.14f + musicVolume * 0.26f, -0.17f, 0), musicColor),
     };
     renderer_->drawLineLoop(musicBar, 2, musicColor);
 

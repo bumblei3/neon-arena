@@ -1,6 +1,6 @@
 # NeonArena SDL2-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-07 (Menus now render in DejaVu Sans Mono Bold from a baked glyph atlas, bitmap fallback intact)
+> **Last updated:** 2026-12-07 (Menu font swapped to Orbitron Bold — proportional metrics, OA-style all-caps)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
 > See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
@@ -119,6 +119,15 @@
   and Windows staging (fonts/). Gotcha found en route: NPOT atlas
   rows (410 px) need glPixelStorei(GL_UNPACK_ALIGNMENT, 1) or every
   row shifts and glyphs shear diagonally.
+- [x] **Phase 1j — OpenArena-style menu font**: swapped the baked
+  DejaVu Sans Mono atlas for Orbitron Bold (SIL OFL, bundled in
+  assets/fonts/ with OFL.txt), whose wide geometric bold caps match
+  the Quake3/OpenArena menu look. The generator now emits
+  proportional per-glyph metrics (src/menu_font_metrics.h: ink rect,
+  advance, bearings) and MenuTextRenderer uppercases like the OA/Q3
+  menus and the bitmap fallback. Options labels/bars were re-spaced
+  for the wider glyphs. Verified by before/after Xvfb screenshots
+  of menu and options.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
