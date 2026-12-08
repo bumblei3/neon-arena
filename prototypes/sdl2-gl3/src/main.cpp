@@ -8,6 +8,8 @@
 #include "audio_polish.h"
 #include "music_generator.h"
 #include "playtest.h"
+#include "md3.h"
+#include "world_bsp.h"
 #include <cstdlib>
 #include "perf_profiler.h"
 
@@ -36,6 +38,20 @@ int main(int argc, char* argv[]) {
             PlaytestSimulator::printReport(result);
             fflush(stdout);
             return 0;
+        }
+    }
+
+    // BSP map exploration (own loop, no Game): --map <file.bsp>
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--map") == 0 && i + 1 < argc) {
+            WorldBsp world;
+            std::vector<std::string> pk3s = findOaPk3s();
+            for (const auto& p : siblingPk3Paths(argv[i + 1])) {
+                bool dup = false;
+                for (const auto& q : pk3s) dup = dup || (q == p);
+                if (!dup) pk3s.push_back(p);
+            }
+            return world.runExplore(argv[i + 1], pk3s) ? 0 : 1;
         }
     }
 

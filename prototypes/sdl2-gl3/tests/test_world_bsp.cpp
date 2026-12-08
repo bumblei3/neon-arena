@@ -1,0 +1,165 @@
+// test_world_bsp.cpp - BSP46 parser/collision tests (synthetic fixture,
+// no GL context needed: parse() + boxCollidesData() are pure CPU).
+#define STB_IMAGE_IMPLEMENTATION
+#include "vendor/stb_image.h"
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <vector>
+#include "../src/world_bsp.h"
+
+static int passed = 0, failed = 0;
+
+#define T(name, expr) do { \
+    printf("  Running %s... ", name); \
+    fflush(stdout); \
+    if (expr) { printf("PASSED\n"); passed++; } \
+    else { printf("FAILED\n"); failed++; } \
+} while (0)
+
+static void put32(std::vector<unsigned char>& b, size_t o, uint32_t v) {
+    b[o] = (unsigned char)(v & 0xff);
+    b[o + 1] = (unsigned char)((v >> 8) & 0xff);
+    b[o + 2] = (unsigned char)((v >> 16) & 0xff);
+    b[o + 3] = (unsigned char)((v >> 24) & 0xff);
+}
+static void putF(std::vector<unsigned char>& b, size_t o, float f) {
+    uint32_t v;
+    memcpy(&v, &f, 4);
+    put32(b, o, v);
+}
+
+// Minimal BSP46: 1 shader, 1 solid brush (box 0..100 x 0..100 x 0..50),
+// 1 surface triangle, 1 lightmap page, 1 deathmatch spawn.
+static std::vector<unsigned char> makeBsp() {
+    std::vector<unsigned char> b(144, 0); // header placeholder
+    uint32_t ofs[17] = {}, len[17] = {};
+    auto addLump = [&](int id, const std::vector<unsigned char>& data) {
+        ofs[id] = (uint32_t)b.size();
+        len[id] = (uint32_t)data.size();
+        b.insert(b.end(), data.begin(), data.end());
+    };
+    {
+        std::string ents =
+            "{\n\"classname\" \"worldspawn\"\n}\n"
+            "{\n\"classname\" \"info_player_deathmatch\"\n\"origin\" \"100 200 64\"\n\"angle\" \"90\"\n}\n";
+        addLump(0, std::vector<unsigned char>(ents.begin(), ents.end()));
+    }
+    {
+        std::vector<unsigned char> sh(72, 0);
+        memcpy(sh.data(), "testwall", 8);
+        put32(sh, 68, 1); // CONTENTS_SOLID
+        addLump(1, sh);
+    }
+    {
+        std::vector<unsigned char> pl(6 * 16, 0);
+        const float planes[6][4] = {
+            {-1, 0, 0, 0}, {1, 0, 0, 100}, {0, -1, 0, 0},
+            {0, 1, 0, 100}, {0, 0, -1, 0}, {0, 0, 1, 50}};
+        for (int i = 0; i < 6; i++)
+            for (int a = 0; a < 4; a++) putF(pl, (size_t)i * 16 + a * 4, planes[i][a]);
+        addLump(2, pl);
+    }
+    {
+        std::vector<unsigned char> m(40, 0);
+        put32(m, 24, 0); put32(m, 28, 1); // firstSurface, numSurfaces
+        put32(m, 32, 0); put32(m, 36, 1); // firstBrush, numBrushes
+        addLump(7, m);
+    }
+    {
+        std::vector<unsigned char> br(12, 0);
+        put32(br, 0, 0); put32(br, 4, 6); put32(br, 8, 0);
+        addLump(8, br);
+        std::vector<unsigned char> bs(6 * 8, 0);
+        for (int i = 0; i < 6; i++) put32(bs, (size_t)i * 8, (uint32_t)i);
+        addLump(9, bs);
+    }
+    {
+        std::vector<unsigned char> v(3 * 44, 0);
+        // v0 (0,0,0) st(0,0) lm(0,0) n(0,0,1)
+        putF(v, 28 + 8, 1.0f);
+        // v1 (100,0,0) st(1,0) lm(.5,.5) n(0,0,1)
+        size_t o1 = 44;
+        putF(v, o1 + 0, 100.0f);
+        putF(v, o1 + 12, 1.0f);
+        putF(v, o1 + 20, 0.5f); putF(v, o1 + 24, 0.5f);
+        putF(v, o1 + 36, 1.0f);
+        // v2 (0,100,0) st(0,1) lm(1,1) n(0,0,1)
+        size_t o2 = 88;
+        putF(v, o2 + 4, 100.0f);
+        putF(v, o2 + 16, 1.0f);
+        putF(v, o2 + 20, 1.0f); putF(v, o2 + 24, 1.0f);
+        putF(v, o2 + 36, 1.0f);
+        addLump(10, v);
+        std::vector<unsigned char> ix(12, 0);
+        put32(ix, 0, 0); put32(ix, 4, 1); put32(ix, 8, 2);
+        addLump(11, ix);
+    }
+    {
+        std::vector<unsigned char> s(104, 0);
+        put32(s, 0, 0);  // shaderNum
+        put32(s, 8, 1);  // surfaceType PLANAR
+        put32(s, 12, 0); // firstVert
+        put32(s, 16, 3); // numVerts
+        put32(s, 20, 0); // firstIndex
+        put32(s, 24, 3); // numIndexes
+        put32(s, 28, 0); // lightmapNum
+        addLump(13, s);
+    }
+    addLump(14, std::vector<unsigned char>(128 * 128 * 3, 0));
+    memcpy(&b[0], "IBSP", 4);
+    put32(b, 4, 46);
+    for (int i = 0; i < 17; i++) {
+        put32(b, 8 + (size_t)i * 8, ofs[i]);
+        put32(b, 8 + (size_t)i * 8 + 4, len[i]);
+    }
+    return b;
+}
+
+int main() {
+    printf("\n[BSP Parse]\n");
+    BspData data;
+    std::string err;
+    auto bytes = makeBsp();
+    T("parses_minimal_bsp46", WorldBsp::parse(bytes, data, err));
+    if (!err.empty()) printf("  error: %s\n", err.c_str());
+    T("shader_names", data.shaderNames.size() == 1 && data.shaderNames[0] == "testwall");
+    T("spawn_point", data.hasSpawn && data.spawnPointsQ.size() == 1 &&
+                     std::abs(data.spawnOrgQ[0] - 100.0f) < 0.001f &&
+                     std::abs(data.spawnOrgQ[1] - 200.0f) < 0.001f &&
+                     std::abs(data.spawnOrgQ[2] - 64.0f) < 0.001f);
+    T("spawn_yaw", std::abs(data.spawnYawDeg - 90.0f) < 0.001f);
+    T("one_draw", data.draws.size() == 1 && data.draws[0].indexCount == 3 &&
+                  data.draws[0].shaderNum == 0 && data.draws[0].lightmapNum == 0);
+    T("vert_count", data.verts.size() == 3 * 10);
+    // v2 Q3 (0,100,0) -> GL (0,0,-100) at float offset 20
+    T("vert_conversion", data.verts.size() > 22 &&
+                         std::abs(data.verts[20] - 0.0f) < 0.001f &&
+                         std::abs(data.verts[21] - 0.0f) < 0.001f &&
+                         std::abs(data.verts[22] + 100.0f) < 0.001f);
+    T("lightmap_page", data.lightmapCount == 1);
+    T("one_solid_brush", data.solidBrushes.size() == 1);
+
+    printf("\n[BSP Collision]\n");
+    T("box_inside_brush_collides", WorldBsp::boxCollidesData(data, 50, 50, 0));
+    T("box_far_away_free", !WorldBsp::boxCollidesData(data, 500, 500, 0));
+    T("box_above_brush_free", !WorldBsp::boxCollidesData(data, 50, 50, 60));
+
+    printf("\n[BSP Reject]\n");
+    BspData bad;
+    std::string e2;
+    T("reject_empty", !WorldBsp::parse({}, bad, e2));
+    auto badMagic = bytes;
+    memcpy(&badMagic[0], "XXXX", 4);
+    T("reject_bad_magic", !WorldBsp::parse(badMagic, bad, e2));
+    auto badVer = bytes;
+    put32(badVer, 4, 38);
+    T("reject_version_38", !WorldBsp::parse(badVer, bad, e2));
+    auto truncated = bytes;
+    truncated.resize(200);
+    T("reject_truncated", !WorldBsp::parse(truncated, bad, e2));
+    T("out_untouched_on_failure", bad.draws.empty() && bad.verts.empty());
+
+    printf("\n=== World BSP tests: %d passed, %d failed ===\n", passed, failed);
+    return failed ? 1 : 0;
+}

@@ -65,6 +65,7 @@ add_executable(neon-arena
     src/specials.cpp
     src/hud.cpp
     src/md3.cpp
+    src/world_bsp.cpp
     src/cover.cpp
     src/modifier.cpp
 )

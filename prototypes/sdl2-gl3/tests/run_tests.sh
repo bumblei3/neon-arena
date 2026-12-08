@@ -160,6 +160,15 @@ echo ""
 echo "=== Running MD3 Tests ==="
 ./test_md3
 
+# --- World BSP parser/collision (synthetic fixture, no GL needed) ---
+echo ""
+echo "=== Building World BSP Tests ==="
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $(pkg-config --cflags sdl3 sdl3-mixer) -o test_world_bsp test_world_bsp.cpp ../src/world_bsp.cpp $(pkg-config --libs sdl3 sdl3-mixer) -lGLEW -lGL -lz
+
+echo ""
+echo "=== Running World BSP Tests ==="
+./test_world_bsp
+
 # --- 12. Wave Editor Tests ---
 echo ""
 echo "=== Building Wave Editor Tests ==="
@@ -233,4 +242,4 @@ echo "=== Running Achievement Tests ==="
 ./test_achievements
 
 # Cleanup
-rm -f test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest
+rm -f test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest

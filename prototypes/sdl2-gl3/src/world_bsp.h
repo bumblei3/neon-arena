@@ -1,0 +1,90 @@
+// world_bsp.h - OpenArena BSP46 world: parse, render, brush collision.
+//
+// Extracted from tools/src/bsp_view.cpp (which keeps its own richer
+// viewer with movers/pickups/wave bots on top of the same formats).
+// Coordinates stay in Q3 units internally (x, y-north, z-up) exactly
+// like the viewer; rendering converts verts to GL (x, z, -y), with
+// submodel entity-origin offsets applied per surface model index.
+// Static submodels only this slice: movers are not animated here.
+#pragma once
+#include "game_math.h"
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+struct BspDraw {
+    int shaderNum = -1;
+    int lightmapNum = -1;
+    int modelIdx = 0;
+    uint32_t indexOffset = 0, indexCount = 0;
+};
+
+struct BspData {
+    std::vector<std::string> shaderNames;
+    std::vector<BspDraw> draws;
+    std::vector<float> verts;      // 10 floats/vert, GL-converted
+    std::vector<uint32_t> indices; // expanded (patches tessellated)
+    std::vector<std::array<float, 3>> spawnPointsQ;
+    float spawnOrgQ[3] = {0, 0, 0}; // chosen spawn (feet), Q3 coords
+    float spawnYawDeg = 0.0f;       // chosen spawn "angle" key
+    bool hasSpawn = false;
+    struct Plane { float n[3]; float d; };
+    std::vector<Plane> planes;
+    struct BrushSide { int planeNum; };
+    std::vector<BrushSide> brushSides;
+    struct BrushSolid { int firstSide = 0, numSides = 0, modelIdx = 0; };
+    std::vector<BrushSolid> solidBrushes;
+    std::vector<std::array<float, 3>> modelOffsetsQ; // per submodel, entity origin
+    std::vector<unsigned char> lightmapData;         // 128x128x3 pages concatenated
+    int lightmapCount = 0;
+};
+
+// *.pk3 files sitting next to the given .bsp file, sorted.
+std::vector<std::string> siblingPk3Paths(const std::string& bspFile);
+
+class WorldBsp {
+public:
+    // CPU-only parse of BSP46 bytes (unit-testable, no GL).
+    // Returns false on any structural problem; `out` is untouched then.
+    static bool parse(const std::vector<unsigned char>& bsp, BspData& out,
+                      std::string& error);
+
+    // Parse + GL upload (requires a current GL context).
+    // pk3Paths are searched (in order) for diffuse textures.
+    bool load(const std::string& bspPath, const std::vector<std::string>& pk3Paths);
+    void shutdown();
+    bool loaded() const { return loaded_; }
+    const BspData& data() const { return data_; }
+
+    // Q3-space player box (half 15, height 56) vs solid brushes, on
+    // parsed data (no GL needed; used by tests and boxCollides()).
+    static bool boxCollidesData(const BspData& data, float fx, float fy, float fz);
+
+    // Draw all surfaces (diffuse * lightmap, viewer-style fog).
+    void draw(const float* proj, const float* view, const Vec3& camPosGL);
+
+    // Q3-space player box (half 15, height 56) vs solid brushes.
+    bool boxCollides(float fx, float fy, float fz) const;
+    // Axis-separated substepped move (steps <= 4u); reverts the final
+    // colliding step. Returns true when a step was blocked.
+    bool moveAxis(float feetQ[3], int axis, float delta) const;
+
+    // Interactive walk/fly exploration loop (own window/GL context):
+    // WASD + mouse look, SPACE jump, SHIFT sprint, F fly, ESC quit.
+    bool runExplore(const std::string& bspPath, const std::vector<std::string>& pk3Paths);
+
+private:
+    static bool pointInBrushData(const BspData& data, float qx, float qy, float qz,
+                                 const BspData::BrushSolid& br);
+    unsigned int textureForShader(int shaderNum);
+    void deleteGL();
+
+    BspData data_;
+    bool loaded_ = false;
+    unsigned int vao_ = 0, vbo_ = 0, ebo_ = 0, program_ = 0, whiteTex_ = 0;
+    std::vector<unsigned int> lightmapTex_;
+    std::vector<unsigned int> diffuseCache_; // per shaderNum, 0 = not yet
+    std::vector<std::string> pk3Paths_;
+    int locProj_ = -1, locView_ = -1, locModel_ = -1, locCam_ = -1;
+};
