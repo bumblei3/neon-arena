@@ -68,9 +68,9 @@ jobs:
       uses: actions/cache@v6
       with:
         path: ${{ github.workspace }}/prototypes/sdl2-gl3/build-sdl3-prefix
-        key: sdl3-src-${{ runner.os }}-v1
+        key: sdl3-src-${{ runner.os }}-v2
         restore-keys: |
-          sdl3-src-${{ runner.os }}-v1-
+          sdl3-src-${{ runner.os }}-v2-
 
     - name: Build SDL3 + SDL3_mixer from source if needed
       run: |
@@ -79,10 +79,12 @@ jobs:
           # Ubuntu runners ship no SDL3_mixer package, and the vcpkg
           # Linux port chain (pthread-stubs downloading automake from
           # GNU mirrors) proved fragile (SSL error 60 on the runner).
-          # Build SDL3 + mixer release-3.2.x from source into a
-          # cacheable prefix instead — same recipe as local checks.
+          # Build SDL3 + mixer from source into a cacheable prefix
+          # instead — same recipe as local checks. Branch pairing
+          # matters: mixer release-3.2.x (3.2.7) requires SDL >= 3.4.0,
+          # while the SDL release-3.2.x branch tops out at 3.2.x.
           rm -rf "$PREFIX"
-          git clone --depth 1 -b release-3.2.x https://github.com/libsdl-org/SDL "$RUNNER_TEMP/sdl-src-SDL"
+          git clone --depth 1 -b release-3.4.x https://github.com/libsdl-org/SDL "$RUNNER_TEMP/sdl-src-SDL"
           cmake -S "$RUNNER_TEMP/sdl-src-SDL" -B "$RUNNER_TEMP/sdl-src-SDL/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" -DSDL_TEST_LIBRARY=OFF
           cmake --build "$RUNNER_TEMP/sdl-src-SDL/build" -j$(nproc)
           cmake --install "$RUNNER_TEMP/sdl-src-SDL/build"
