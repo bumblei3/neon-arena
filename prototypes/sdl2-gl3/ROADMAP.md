@@ -446,6 +446,32 @@
   (in-game editor, neon-tools and cmdAdd) are now seeded from
   generateWaveConfig() with neutral 1.0 factors; tests in
   test_wave_editor.
+
+  Aim accuracy (2026-12-09): every number above is perfect aim. New
+  `--accuracy A` (0..1 or percent, default 1) gives each railgun/
+  plasma/sniper shot a hit chance of A at <= 15 u, falling linearly to
+  0.6*A at 50 u; the lightning beam is held on target and forgives half
+  the miss chance. A sniper miss still breaks cloak and costs the 4 s
+  miss lockout. Misses roll on a separate fixed-seed RNG, so spawns
+  are identical at every accuracy and A=1 reproduces the old numbers
+  exactly (report gains an "Accuracy" line with shots hit/fired).
+  Falloff and beam bonus are assumptions until calibrated against real
+  runs. 50 waves, --max-deaths 15:
+
+  | accuracy | Arena wave | shots hit |
+  |----------|-----------|-----------|
+  | 100%     | 50 (13 deaths) | 100% |
+  | 80%      | 41        | 79.5%     |
+  | 60%      | 32        | 64.2%     |
+  | 50%      | 26        | 54.3%     |
+  | 40%      | 22        | 47.2%     |
+
+  Ghost (20 waves, --max-deaths 15): 100% -> wave 20 (1 death), 70% ->
+  wave 10, 50% -> wave 6. The miss lockout makes Ghost far more
+  aim-sensitive than Arena. Next: measure real hit rates (per-wave
+  playtest log) before retuning the HP curve or the sniper lockouts.
+  Tests: testAimAccuracy in test_playtest (hitChance shape, A=1 parity,
+  reproducibility, lower accuracy is harder for Arena and Ghost).
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
 - [x] **Phase 3b — Help/credits screen** in the menu (controls for both
   loadouts in the framed panel; ESC/Return/Space back).

@@ -308,6 +308,54 @@ void testBalanceGoal() {
     TEST("balance_10_deaths_reaches_48", tight.maxWaveReached >= 48);
 }
 
+void testAimAccuracy() {
+    printf("\n=== Aim Accuracy ===\n");
+
+    // hitChance: 1 is perfect aim at any range, aimed shots fall off
+    // with distance, the lightning beam forgives half the miss chance.
+    TEST("aim_perfect_always_hits",
+         PlaytestSimulator::hitChance(1.0f, 49.0f, false) == 1.0f &&
+         PlaytestSimulator::hitChance(1.0f, 5.0f, true) == 1.0f);
+    TEST("aim_close_range_is_base",
+         PlaytestSimulator::hitChance(0.5f, 10.0f, false) == 0.5f);
+    float farP = PlaytestSimulator::hitChance(0.5f, PlaytestSimulator::kAimFalloffEnd, false);
+    TEST("aim_far_range_falls_off",
+         farP > 0.299f && farP < 0.301f);  // 0.5 * kAimFalloffMin
+    TEST("aim_beam_forgives_half",
+         PlaytestSimulator::hitChance(0.5f, 10.0f, true) == 0.75f);
+
+    // accuracy 1 must be the old perfect-aim sim, number for number.
+    auto def = PlaytestSimulator::run(20);
+    auto perfect = PlaytestSimulator::run(20, 1, SimLoadout::Arena, 3, false,
+                                          EnemyModifier::NONE, true, 1.0f);
+    TEST("aim_accuracy_1_matches_default",
+         def.maxWaveReached == perfect.maxWaveReached &&
+         def.totalKills == perfect.totalKills &&
+         def.deaths == perfect.deaths &&
+         def.gameTimeSeconds == perfect.gameTimeSeconds &&
+         perfect.shotsHit == perfect.shotsFired && perfect.shotsFired > 0);
+
+    // Lower accuracy: shots miss, reproducibly, and the run gets harder.
+    auto half = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 15, true,
+                                       EnemyModifier::NONE, true, 0.5f);
+    auto halfAgain = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 15, true,
+                                            EnemyModifier::NONE, true, 0.5f);
+    TEST("aim_half_accuracy_misses",
+         half.shotsHit < half.shotsFired && half.shotsHit > 0);
+    TEST("aim_half_accuracy_reproducible",
+         half.maxWaveReached == halfAgain.maxWaveReached &&
+         half.shotsHit == halfAgain.shotsHit && half.deaths == halfAgain.deaths);
+    auto full = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 15, true);
+    TEST("aim_half_accuracy_is_harder",
+         half.maxWaveReached < full.maxWaveReached);
+
+    // Ghost: a sniper miss costs the long miss lockout.
+    auto ghostHalf = PlaytestSimulator::run(20, 1, SimLoadout::Ghost, 3, false,
+                                            EnemyModifier::NONE, true, 0.5f);
+    TEST("aim_ghost_misses_cost_progress",
+         ghostHalf.shotsHit < ghostHalf.shotsFired && ghostHalf.maxWaveReached < 20);
+}
+
 int main() {
     testBalancingDB();
     testPlaytestSimulation();
@@ -315,6 +363,7 @@ int main() {
     testModifierProfiles();
     testModifierIntegration();
     testBalanceGoal();
+    testAimAccuracy();
     
     printf("\n=== Results: %d passed, %d failed ===\n", testsPassed, testsFailed);
     return testsFailed > 0 ? 1 : 0;

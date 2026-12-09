@@ -27,6 +27,18 @@ public:
     // their documented effects.
     static ModifierProfile buildModifierProfile(EnemyModifier mods, WaveFusion fusion);
 
+    // Hit probability for one shot of a player with base accuracy
+    // `accuracy` (0..1, 1 = the old perfect-aim sim) at distance `dist`.
+    // Aimed shots (railgun, plasma, ghost sniper) fall off linearly from
+    // full accuracy at <= kAimFalloffStart to kAimFalloffMin of it at
+    // kAimFalloffEnd. The lightning beam is held on target, so it
+    // forgives half of the miss chance. These are model assumptions,
+    // to be calibrated against real playtest data.
+    static constexpr float kAimFalloffStart = 15.0f;
+    static constexpr float kAimFalloffEnd = 50.0f;
+    static constexpr float kAimFalloffMin = 0.6f;
+    static float hitChance(float accuracy, float dist, bool beam);
+
     struct SimulationResult {
         SimLoadout loadout = SimLoadout::Arena;
         int maxWaveReached;
@@ -51,6 +63,9 @@ public:
         int ghostComboPeak;      // max kill-chain length reached (Ghost runs only)
         int ghostEmpUses;        // EMP activations (Ghost runs only)
         int ghostNukeUses;       // nuke activations (Ghost runs only; paint may be cancelled)
+        float accuracy = 1.0f;   // base aim accuracy the run used (--accuracy)
+        int shotsFired = 0;      // railgun/lightning/plasma/sniper trigger pulls
+        int shotsHit = 0;        // of those, shots that landed
         struct WaveStat {
             int wave = 0;
             int bots = 0;
@@ -64,11 +79,13 @@ public:
 
     // kite=false disables the sim's auto-kiting policy (test hook: lets
     // bots close in so modifier attack-speed effects are observable).
+    // accuracy < 1 makes shots miss (see hitChance); misses draw from a
+    // separate RNG so the spawn sequence is the same at every accuracy.
     static SimulationResult run(int numWaves = 50, int startWave = 1,
                                 SimLoadout loadout = SimLoadout::Arena,
                                 int maxDeaths = 3, bool modifiers = false,
                                 EnemyModifier forcedMods = EnemyModifier::NONE,
-                                bool kite = true);
+                                bool kite = true, float accuracy = 1.0f);
 
     static void printReport(const SimulationResult& r);
     

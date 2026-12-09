@@ -24,6 +24,7 @@ int main(int argc, char* argv[]) {
     // --playtest [waves] --max-deaths N       run until N deaths (default 3)
     // --playtest [waves] --modifiers        model all implemented wave mods
     // --playtest [waves] --force-mod 0xNN  force a modifier mask (e.g. 0x40 VAMPIRE)
+    // --playtest [waves] --accuracy A       aim accuracy 0..1 or percent (default 1 = perfect)
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--playtest") == 0 || strcmp(argv[i], "--playtest-ghost") == 0) {
             SimLoadout loadout = SimLoadout::Arena;
@@ -32,6 +33,7 @@ int main(int argc, char* argv[]) {
             bool modifiers = false;
             bool haveForcedMods = false;
             unsigned forcedMods = 0;
+            float accuracy = 1.0f;
             for (int j = 1; j < argc; j++) {
                 if (strcmp(argv[j], "--ghost") == 0 ||
                     strcmp(argv[j], "--playtest-ghost") == 0)
@@ -41,6 +43,11 @@ int main(int argc, char* argv[]) {
                 else if (strcmp(argv[j], "--force-mod") == 0 && j + 1 < argc) {
                     forcedMods = strtoul(argv[++j], nullptr, 0);
                     haveForcedMods = true;
+                } else if (strcmp(argv[j], "--accuracy") == 0 && j + 1 < argc) {
+                    accuracy = static_cast<float>(atof(argv[++j]));
+                    if (accuracy > 1.0f) accuracy /= 100.0f;  // "50" means 50%
+                    if (accuracy < 0.05f) accuracy = 0.05f;
+                    if (accuracy > 1.0f) accuracy = 1.0f;
                 } else if (strcmp(argv[j], "--max-deaths") == 0 && j + 1 < argc) {
                     maxDeaths = atoi(argv[++j]);
                     if (maxDeaths < 1) maxDeaths = 1;
@@ -52,7 +59,8 @@ int main(int argc, char* argv[]) {
             PlaytestSimulator::SimulationResult result =
                 PlaytestSimulator::run(waves, 1, loadout, maxDeaths, modifiers,
                     haveForcedMods ? static_cast<EnemyModifier>(forcedMods)
-                                   : EnemyModifier::NONE);
+                                   : EnemyModifier::NONE,
+                    true, accuracy);
             PlaytestSimulator::printReport(result);
             fflush(stdout);
             return 0;

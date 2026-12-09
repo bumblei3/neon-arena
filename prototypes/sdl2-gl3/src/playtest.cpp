@@ -7,6 +7,7 @@
 #include <cstring>
 #include <algorithm>
 #include <vector>
+#include <random>
 
 // Builds the per-wave effect profile from the raw modifier flags and
 // the fusion they form. Fusion waves use their table values; the four
@@ -48,18 +49,42 @@ ModifierProfile PlaytestSimulator::buildModifierProfile(EnemyModifier mods,
     return p;
 }
 
+float PlaytestSimulator::hitChance(float accuracy, float dist, bool beam) {
+    float a = std::clamp(accuracy, 0.0f, 1.0f);
+    if (a >= 1.0f) return 1.0f;
+    if (beam) return a + (1.0f - a) * 0.5f;
+    float t = std::clamp((dist - kAimFalloffStart) / (kAimFalloffEnd - kAimFalloffStart),
+                         0.0f, 1.0f);
+    return a * (1.0f - (1.0f - kAimFalloffMin) * t);
+}
+
 PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int startWave,
                                                             SimLoadout loadout,
                                                             int maxDeaths,
                                                             bool modifiers,
                                                             EnemyModifier forcedMods,
-                                                            bool kite) {
+                                                            bool kite,
+                                                            float accuracy) {
     const bool ghost = (loadout == SimLoadout::Ghost);
+    accuracy = std::clamp(accuracy, 0.0f, 1.0f);
     // Fixed seed: --playtest numbers must be reproducible run-to-run so
     // balance passes can attribute changes to the knob they turned.
     std::srand(12345);
     SimulationResult result = {};
     result.loadout = loadout;
+    result.accuracy = accuracy;
+    // Aim rolls use their own fixed-seed RNG: the spawn sequence (rand())
+    // stays identical across accuracies, and accuracy 1 never rolls, so
+    // the perfect-aim numbers are unchanged.
+    std::mt19937 aimRng(777);
+    auto shotHits = [&](float dist, bool beam) {
+        result.shotsFired++;
+        float p = hitChance(accuracy, dist, beam);
+        bool hit = p >= 1.0f ||
+                   std::uniform_real_distribution<float>(0.0f, 1.0f)(aimRng) < p;
+        if (hit) result.shotsHit++;
+        return hit;
+    };
     result.maxWaveReached = startWave - 1;
     result.healthLevel = 1;
     int purchases = 0;
@@ -579,45 +604,55 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                             result.ghostNukeUses++;
                         }
                     }
-                    // Fire Ghost Sniper (hitscan; perfect aim in sim,
-                    // same caveat as Arena auto-targeting)
+                    // Fire Ghost Sniper (hitscan; hit chance from --accuracy,
+                    // a miss still breaks cloak and costs the miss lockout)
                     player.ghostCooldown -= dt;
                     if (player.ghostCooldown <= 0.0f && target && target->alive &&
                         nearestDist < GhostRules::SNIPER_RANGE) {
                         bool ambush = player.cloakTimer > 0.0f || player.ambushTimer > 0.0f;
-                        float dmg = GhostRules::sniperDamage(ambush) *
-                                    GhostRules::comboDamageMultiplier(player.comboCount) *
-                                    playerDmgScale;
-                        target->health -= dmg;
-                        totalDamageDealt += dmg;
-                        result.ghostDamageDealt += dmg;
                         if (player.cloakTimer > 0.0f) {  // breakCloak on shot
                             player.cloakTimer = 0.0f;
                             player.ambushTimer = GhostRules::AMBUSH_WINDOW;
                             lastKnownX = player.posX;
                             lastKnownZ = player.posZ;
                         }
-                        bool killed = target->health <= 0.0f;
-                        player.ghostCooldown = GhostRules::sniperLockout(true, killed);
-                        if (killed) {
-                            killBot(*target);
-                            ghostKillRewards(*target, true);
+                        if (!shotHits(nearestDist, false)) {
+                            player.ghostCooldown = GhostRules::sniperLockout(false, false);
+                        } else {
+                            float dmg = GhostRules::sniperDamage(ambush) *
+                                        GhostRules::comboDamageMultiplier(player.comboCount) *
+                                        playerDmgScale;
+                            target->health -= dmg;
+                            totalDamageDealt += dmg;
+                            result.ghostDamageDealt += dmg;
+                            bool killed = target->health <= 0.0f;
+                            player.ghostCooldown = GhostRules::sniperLockout(true, killed);
+                            if (killed) {
+                                killBot(*target);
+                                ghostKillRewards(*target, true);
+                            }
                         }
                     }
                 } else {
                 // Fire railgun
                 player.railgunCooldown -= dt;
                 if (player.railgunCooldown <= 0.0f && target && nearestDist < 50.0f) {
-                    float dmg = railgun->damage * (1.0f + 0.15f * (result.railgunLevel - 1)) * playerDmgScale;
-                    target->health -= dmg;
-                    totalDamageDealt += dmg;
                     player.railgunCooldown = 1.0f / railgun->fireRate;
-                    if (target->health <= 0) killBot(*target);
+                    if (shotHits(nearestDist, false)) {
+                        float dmg = railgun->damage * (1.0f + 0.15f * (result.railgunLevel - 1)) * playerDmgScale;
+                        target->health -= dmg;
+                        totalDamageDealt += dmg;
+                        if (target->health <= 0) killBot(*target);
+                    }
                 }
                 
                 // Fire lightning
                 player.lightningCooldown -= dt;
-                if (player.lightningCooldown <= 0.0f && target && target->alive && nearestDist < 15.0f) {
+                if (player.lightningCooldown <= 0.0f && target && target->alive && nearestDist < 15.0f &&
+                    !shotHits(nearestDist, true)) {
+                    // beam slipped off the target this tick: no damage, no chain
+                    player.lightningCooldown = 1.0f / lightning->fireRate;
+                } else if (player.lightningCooldown <= 0.0f && target && target->alive && nearestDist < 15.0f) {
                     float dmg = lightning->damage * (1.0f + 0.12f * (result.lightningLevel - 1)) * playerDmgScale;
                     // Chain to nearby bots
                     int chains = 3;
@@ -648,12 +683,14 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // Fire plasma (projectile at nearest bot; no splash in the real game)
                 player.plasmaCooldown -= dt;
                 if (player.plasmaCooldown <= 0.0f && target && target->alive && nearestDist < 50.0f) {
-                    float dmg = plasma->damage * (1.0f + plasma->upgradeMult * (result.plasmaLevel - 1)) * playerDmgScale;
-                    target->health -= dmg;
-                    totalDamageDealt += dmg;
-                    result.plasmaDamageDealt += dmg;
                     player.plasmaCooldown = 1.0f / plasma->fireRate;
-                    if (target->health <= 0) killBot(*target);
+                    if (shotHits(nearestDist, false)) {
+                        float dmg = plasma->damage * (1.0f + plasma->upgradeMult * (result.plasmaLevel - 1)) * playerDmgScale;
+                        target->health -= dmg;
+                        totalDamageDealt += dmg;
+                        result.plasmaDamageDealt += dmg;
+                        if (target->health <= 0) killBot(*target);
+                    }
                 }
                 }  // Arena weapons (railgun/lightning/plasma)
             }
@@ -769,6 +806,10 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
         printf("Nuke Uses:           %d\n", r.ghostNukeUses);
         printf("Combo Peak:          %d\n", r.ghostComboPeak);
     }
+    if (r.shotsFired > 0)
+        printf("Accuracy:            %.0f%% base, %d/%d shots hit (%.1f%%)\n",
+               r.accuracy * 100.0f, r.shotsHit, r.shotsFired,
+               100.0f * r.shotsHit / r.shotsFired);
     printf("DPS Efficiency:      %.1f%%\n", r.dpsEfficiency * 100.0f);
     printf("Avg Bot Alive Time:  %.2f seconds\n", r.avgBotAliveTime);
     int bossKills = 0;
