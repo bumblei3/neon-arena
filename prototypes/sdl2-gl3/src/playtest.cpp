@@ -87,6 +87,9 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     };
     result.maxWaveReached = startWave - 1;
     result.healthLevel = 1;
+    // Weapons start at level 1 like the game (they started at 0 here:
+    // weaker railgun, shorter lightning range than the real first wave).
+    result.railgunLevel = result.lightningLevel = result.plasmaLevel = 1;
     int purchases = 0;
     
     const BalancingDB& db = BalancingDB::get();
@@ -107,8 +110,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     float totalDamageTaken = 0;
     
     // Weapon stats from DB
-    auto* railgun = db.getWeapon("Railgun");
-    auto* plasma = db.getWeapon("Plasma Rifle");
+    // Arena weapon numbers: arena_weapons.h (shared with the game).
     
     // Bot stats
     auto* meleeBot = db.getBot("Melee");
@@ -633,12 +635,25 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                         }
                     }
                 } else {
+                // One weapon in hand, like a player: lightning while a bot
+                // is in its range, else the stronger aimed weapon
+                // (ArenaWeapons::chooseWeapon). Every cooldown keeps
+                // ticking, as in the game (updateWeapons), so switching
+                // costs nothing.
+                const ArenaWeapons::Weapon held = ArenaWeapons::chooseWeapon(
+                    target && target->alive ? nearestDist : -1.0f,
+                    result.railgunLevel, result.lightningLevel);
+                if (held == ArenaWeapons::Weapon::Railgun) result.railgunTime += dt;
+                else if (held == ArenaWeapons::Weapon::Lightning) result.lightningTime += dt;
+                else result.plasmaTime += dt;
+
                 // Fire railgun
                 player.railgunCooldown -= dt;
-                if (player.railgunCooldown <= 0.0f && target && nearestDist < 50.0f) {
-                    player.railgunCooldown = 1.0f / railgun->fireRate;
+                if (held == ArenaWeapons::Weapon::Railgun &&
+                    player.railgunCooldown <= 0.0f && target && nearestDist < 50.0f) {
+                    player.railgunCooldown = ArenaWeapons::RAIL_COOLDOWN;
                     if (shotHits(nearestDist)) {
-                        float dmg = railgun->damage * (1.0f + 0.15f * (result.railgunLevel - 1)) * playerDmgScale;
+                        float dmg = ArenaWeapons::railDamage(result.railgunLevel) * playerDmgScale;
                         target->health -= dmg;
                         totalDamageDealt += dmg;
                         if (target->health <= 0) killBot(*target);
@@ -652,7 +667,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // no cover to block the beam.)
                 player.lightningCooldown -= dt;
                 const float lgRange = ArenaWeapons::lightningRange(result.lightningLevel);
-                if (player.lightningCooldown <= 0.0f && target && target->alive && nearestDist < lgRange) {
+                if (held == ArenaWeapons::Weapon::Lightning &&
+                    player.lightningCooldown <= 0.0f && target && target->alive && nearestDist < lgRange) {
                     float dmg = ArenaWeapons::lightningDamage(result.lightningLevel) * playerDmgScale;
                     std::vector<std::pair<float, SimBot*>> inRange;
                     for (auto& bot : bots) {
@@ -678,12 +694,14 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     player.lightningCooldown = ArenaWeapons::LIGHTNING_COOLDOWN;
                 }
 
-                // Fire plasma (projectile at nearest bot; no splash in the real game)
+                // Fire plasma (projectile at nearest bot; no splash and no
+                // upgrade in the real game)
                 player.plasmaCooldown -= dt;
-                if (player.plasmaCooldown <= 0.0f && target && target->alive && nearestDist < 50.0f) {
-                    player.plasmaCooldown = 1.0f / plasma->fireRate;
+                if (held == ArenaWeapons::Weapon::Plasma &&
+                    player.plasmaCooldown <= 0.0f && target && target->alive && nearestDist < 50.0f) {
+                    player.plasmaCooldown = ArenaWeapons::PLASMA_COOLDOWN;
                     if (shotHits(nearestDist)) {
-                        float dmg = plasma->damage * (1.0f + plasma->upgradeMult * (result.plasmaLevel - 1)) * playerDmgScale;
+                        float dmg = ArenaWeapons::PLASMA_DAMAGE * playerDmgScale;
                         target->health -= dmg;
                         totalDamageDealt += dmg;
                         result.plasmaDamageDealt += dmg;
@@ -737,31 +755,41 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             ws.damageTaken = totalDamageTaken - waveDamageTaken;
             result.waves.push_back(ws);
         }
-        upgradePoints += waveCfg.upgradeReward;
-        result.upgradePointsEarned += waveCfg.upgradeReward;
-        
-        // Spend upgrade points (auto-balance): every third purchase is a
-        // health upgrade (+25 max, heal 25) like the real upgrade menu;
-        // otherwise upgrade the weakest weapon. Ghost runs buy health
-        // only: fireGhost damage has no weapon levels to scale (fixed
-        // GhostRules damage), so Arena weapon levels would be lies here.
-        if (upgradePoints >= 5) {
+        // Upgrade points and shop as in the game (arena_weapons.h): the
+        // modifiers' points scale is not modelled.
+        const int reward = ArenaWeapons::upgradePointsForWave(wave);
+        upgradePoints += reward;
+        result.upgradePointsEarned += reward;
+
+        // Spend them like a player: every third purchase is max health
+        // (+25, full heal, as in the shop), otherwise the lower of
+        // railgun damage / lightning range (the shop has no plasma
+        // upgrade), all capped at UPGRADE_MAX_LEVEL. Ghost runs buy
+        // health only: the sniper has no levels. Move speed is not
+        // modelled (the sim's kiting speed is fixed).
+        const int maxLvl = ArenaWeapons::UPGRADE_MAX_LEVEL;
+        while (upgradePoints >= ArenaWeapons::UPGRADE_COST) {
+            bool canHealth = result.healthLevel < maxLvl;
+            bool canRail = !ghost && result.railgunLevel < maxLvl;
+            bool canLg = !ghost && result.lightningLevel < maxLvl;
+            if (!canHealth && !canRail && !canLg) break;
             purchases++;
-            if (ghost || purchases % 3 == 0) {
-                player.maxHealth += 25.0f;
-                player.health = fminf(player.maxHealth, player.health + 25.0f);
+            bool wantHealth = ghost || purchases % 3 == 0 || (!canRail && !canLg);
+            if (wantHealth && canHealth) {
+                player.maxHealth += ArenaWeapons::HEALTH_PER_LEVEL;
+                player.health = player.maxHealth;
                 result.healthLevel++;
-            } else if (result.railgunLevel <= result.lightningLevel && result.railgunLevel <= result.plasmaLevel) {
+            } else if (canRail && (!canLg || result.railgunLevel <= result.lightningLevel)) {
                 result.railgunLevel++;
-            } else if (result.lightningLevel <= result.plasmaLevel) {
+            } else if (canLg) {
                 result.lightningLevel++;
             } else {
-                result.plasmaLevel++;
+                break;
             }
-            upgradePoints -= 5;
-            result.upgradePointsSpent += 5;
+            upgradePoints -= ArenaWeapons::UPGRADE_COST;
+            result.upgradePointsSpent += ArenaWeapons::UPGRADE_COST;
         }
-        
+
         wave++;
     }
     
@@ -798,6 +826,12 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
     printf("Damage Taken:        %.0f\n", r.totalDamageTaken);
     printf("Plasma Damage:       %.0f\n", r.plasmaDamageDealt);
     printf("Lightning Damage:    %.0f\n", r.lightningDamageDealt);
+    if (r.loadout == SimLoadout::Arena) {
+        float t = r.railgunTime + r.lightningTime + r.plasmaTime;
+        if (t > 0.0f)
+            printf("Weapon in hand:      railgun %.0f%%, lightning %.0f%%, plasma %.0f%%\n",
+                   100.0f * r.railgunTime / t, 100.0f * r.lightningTime / t, 100.0f * r.plasmaTime / t);
+    }
     if (r.loadout == SimLoadout::Ghost) {
         printf("Ghost Sniper Damage: %.0f\n", r.ghostDamageDealt);
         printf("Cloak Uses:          %d\n", r.ghostCloakUses);

@@ -418,14 +418,14 @@ private:
 
     // === Weapons ===
     float railgunCooldown = 0.0f;
-    const float railgunFireRate = 0.3f;
+    const float railgunFireRate = ArenaWeapons::RAIL_COOLDOWN;
     float lightningCooldown = 0.0f;
     const float lightningFireRate = ArenaWeapons::LIGHTNING_COOLDOWN;
     float lightningRange = ArenaWeapons::LIGHTNING_RANGE;  // grows with lightningLevel
     int lightningChainCount = ArenaWeapons::LIGHTNING_CHAINS;  // overclock can add chains
     float plasmaCooldown = 0.0f;
-    float plasmaFireRate = 0.5f;
-    const float plasmaDamage = 80.0f;
+    float plasmaFireRate = ArenaWeapons::PLASMA_COOLDOWN;  // overclock shortens it
+    const float plasmaDamage = ArenaWeapons::PLASMA_DAMAGE;
     std::vector<LightningArc> lightningArcs;
     int railgunLevel = 1;
     int lightningLevel = 1;
@@ -512,7 +512,7 @@ private:
     float hitmarkerTimer = 0.0f;  // crosshair hit feedback (hud.cpp)
     float viewmodelKick = 0.0f;   // weapon recoil animation (weapons.cpp)
     int upgradeSelection = 0;
-    const int maxUpgradeLevel = 5;
+    const int maxUpgradeLevel = ArenaWeapons::UPGRADE_MAX_LEVEL;
 
     // === Power-Ups ===
     std::vector<PowerUp> powerUps;

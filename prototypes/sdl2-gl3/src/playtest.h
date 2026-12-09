@@ -47,6 +47,7 @@ public:
         float totalDamageTaken;
         float plasmaDamageDealt;  // subset of totalDamageDealt from plasma fire
         float lightningDamageDealt;  // subset of totalDamageDealt from lightning
+        float railgunTime, lightningTime, plasmaTime;  // Arena: seconds each weapon was in hand
         float gameTimeSeconds;
         int railgunLevel;
         int lightningLevel;

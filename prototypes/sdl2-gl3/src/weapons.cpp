@@ -94,7 +94,7 @@ void fireRailgun(Game& game) {
     game.railgunCooldown = game.railgunFireRate;
     game.viewmodelKick = 1.0f;
 
-    float damage = 50.0f + (game.railgunLevel - 1) * 15.0f;
+    float damage = ArenaWeapons::railDamage(game.railgunLevel);
 
     Vec3 forward(
         sinf(game.player.yaw) * cosf(game.player.pitch),

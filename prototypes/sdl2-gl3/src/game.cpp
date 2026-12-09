@@ -835,11 +835,10 @@ void Game::checkWaveComplete() {
     if (echoSystem) echoSystem->stopRecording();
     score += wave * 100 * ModifierPointsScale(modifierState);
     score += FusionBonusPoints(currentFusion); // fusion clear bonus
-    upgradePoints += (1 + wave / 3) * ModifierPointsScale(modifierState);
+    upgradePoints += ArenaWeapons::upgradePointsForWave(wave) * ModifierPointsScale(modifierState);
     showUpgradeMenu = true;
     AchievementSystem::checkWaveAchievements(achievementProgress, wave, gameTime, tookDamageThisWave);
-    if (wave % 5 == 0) {
-        upgradePoints += 3 * ModifierPointsScale(modifierState);
+    if (wave % 5 == 0) {  // the boss bonus is part of upgradePointsForWave
         printf("BOSS KILLED! Wave %d cleared! Score: %d\n", wave, score);
     } else {
         printf("Wave %d cleared! Score: %d\n", wave, score);

@@ -132,11 +132,12 @@ void testPlaytestSimulation() {
     TEST("sim_no_nonsense_deaths", result.deaths <= 3);
     TEST("sim_upgrade_levels", result.railgunLevel >= 1 && result.plasmaLevel >= 1 && result.lightningLevel >= 1);
 
-    // Plasma used to be leveled but never fired in the sim (dead
-    // plasmaCooldown field); its damage must now be a positive,
-    // proper subset of total damage dealt.
-    TEST("sim_plasma_fires", result.plasmaDamageDealt > 0.0f &&
-         result.plasmaDamageDealt < result.totalDamageDealt);
+    // One weapon in hand: the railgun out-damages plasma at every
+    // level, so the sim never holds plasma; lightning damage is a
+    // positive, proper subset of the total.
+    TEST("sim_plasma_not_held", result.plasmaDamageDealt == 0.0f && result.plasmaTime == 0.0f);
+    TEST("sim_lightning_subset", result.lightningDamageDealt > 0.0f &&
+         result.lightningDamageDealt < result.totalDamageDealt);
 
     // bossKills[] was never written before; a run clearing boss waves
     // (5/10/15...) must report at least one boss kill.
@@ -378,6 +379,28 @@ void testArenaWeapons() {
     TEST("lightning_level3", ArenaWeapons::lightningDamage(3) == 35.0f &&
                              ArenaWeapons::lightningRange(3) == 19.0f);
     TEST("lightning_rate_20_per_s", ArenaWeapons::LIGHTNING_COOLDOWN == 0.05f);
+    TEST("rail_levels", ArenaWeapons::railDamage(1) == 50.0f && ArenaWeapons::railDamage(5) == 110.0f);
+
+    // One weapon in hand: lightning in its range, else the railgun (it
+    // out-damages plasma at every level).
+    using W = ArenaWeapons::Weapon;
+    TEST("choose_lightning_in_range", ArenaWeapons::chooseWeapon(10.0f, 1, 1) == W::Lightning);
+    TEST("choose_rail_out_of_range", ArenaWeapons::chooseWeapon(20.0f, 1, 1) == W::Railgun);
+    TEST("choose_range_grows_with_level", ArenaWeapons::chooseWeapon(20.0f, 1, 4) == W::Lightning);
+    TEST("choose_rail_without_bots", ArenaWeapons::chooseWeapon(-1.0f, 1, 1) == W::Railgun);
+
+    // Shop: points per wave and the level cap, as in the game.
+    TEST("points_wave_1", ArenaWeapons::upgradePointsForWave(1) == 1);
+    TEST("points_boss_wave_5", ArenaWeapons::upgradePointsForWave(5) == 1 + 1 + 3);
+    TEST("points_wave_9", ArenaWeapons::upgradePointsForWave(9) == 4);
+
+    auto r = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 3, true);
+    TEST("sim_levels_capped", r.railgunLevel <= ArenaWeapons::UPGRADE_MAX_LEVEL &&
+                              r.lightningLevel <= ArenaWeapons::UPGRADE_MAX_LEVEL &&
+                              r.healthLevel <= ArenaWeapons::UPGRADE_MAX_LEVEL);
+    TEST("sim_no_plasma_upgrades", r.plasmaLevel == 1);
+    TEST("sim_one_weapon_in_hand", r.railgunTime > 0.0f && r.lightningTime > 0.0f &&
+                                   r.plasmaDamageDealt == 0.0f);
 }
 
 int main() {

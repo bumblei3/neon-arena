@@ -531,6 +531,17 @@
   of the damage). Arena is far easier than the sim used to say; the
   sim still fires all three Arena weapons at once, unlike a player.
   Also fixed: the lightning range upgrade survived into the next run.
+- [x] **Sim plays like a player (2026-12-09)**: one Arena weapon in hand
+  (lightning while a bot is in its range, else the railgun, which
+  out-damages plasma at every level); the shop as in the game (1 point
+  per upgrade, 1 + wave/3 points plus 3 on boss waves, level cap 5, no
+  plasma upgrade, health upgrade heals fully); weapons start at level 1
+  (were 0); railgun +15 dmg per level (was +15%). Shared in
+  arena_weapons.h. --playtest 50 --modifiers --max-deaths 3, wave at
+  accuracy 1.0/0.7/0.5/0.3: Arena 39/34/34/34, Ghost 23/7/2/- (Ghost
+  before: 24/6/2). Arena barely depends on aim (lightning carries it),
+  Ghost depends on it entirely. Not modelled: move speed upgrade, the
+  modifiers' points scale.
 - [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;

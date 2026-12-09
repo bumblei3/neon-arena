@@ -424,7 +424,7 @@ void applyUpgrade(Game& game, int selection) {
         case 2: // Max health
             if (game.healthLevel < game.maxUpgradeLevel) {
                 game.healthLevel++;
-                game.maxHealth += 25.0f;
+                game.maxHealth += ArenaWeapons::HEALTH_PER_LEVEL;
                 game.player.health = game.maxHealth;
                 game.upgradePoints--;
                 bought = true;
