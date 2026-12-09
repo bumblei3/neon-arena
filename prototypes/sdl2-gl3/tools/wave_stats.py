@@ -8,7 +8,8 @@ src/playtest.cpp):
 
   aimed weapons (rail, plasma, sniper): p = A at <= 15 units, falling
       linearly to 0.6*A at 50 units and beyond
-  lightning (beam):                     p = A + (1 - A) / 2
+  lightning: does not aim in the game or the sim (locks onto bots in
+      range), so it is not part of A
 
 So the near-band hit rate of the aimed weapons estimates A directly,
 and the far/near ratio checks the assumed falloff (model: 0.6).

@@ -31,13 +31,13 @@ public:
     // `accuracy` (0..1, 1 = the old perfect-aim sim) at distance `dist`.
     // Aimed shots (railgun, plasma, ghost sniper) fall off linearly from
     // full accuracy at <= kAimFalloffStart to kAimFalloffMin of it at
-    // kAimFalloffEnd. The lightning beam is held on target, so it
-    // forgives half of the miss chance. These are model assumptions,
-    // to be calibrated against real playtest data.
+    // kAimFalloffEnd. The lightning gun does not aim (it locks onto bots
+    // in range, as in the game) and never rolls. These are model
+    // assumptions, calibrated with tools/wave_stats.py.
     static constexpr float kAimFalloffStart = 15.0f;
     static constexpr float kAimFalloffEnd = 50.0f;
     static constexpr float kAimFalloffMin = 0.6f;
-    static float hitChance(float accuracy, float dist, bool beam);
+    static float hitChance(float accuracy, float dist);
 
     struct SimulationResult {
         SimLoadout loadout = SimLoadout::Arena;
@@ -46,6 +46,7 @@ public:
         float totalDamageDealt;
         float totalDamageTaken;
         float plasmaDamageDealt;  // subset of totalDamageDealt from plasma fire
+        float lightningDamageDealt;  // subset of totalDamageDealt from lightning
         float gameTimeSeconds;
         int railgunLevel;
         int lightningLevel;

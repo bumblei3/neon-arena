@@ -3,6 +3,7 @@
 #include <cassert>
 #include "../src/balancing.h"
 #include "../src/playtest.h"
+#include "../src/arena_weapons.h"
 
 static int testsPassed = 0, testsFailed = 0;
 
@@ -312,17 +313,25 @@ void testAimAccuracy() {
     printf("\n=== Aim Accuracy ===\n");
 
     // hitChance: 1 is perfect aim at any range, aimed shots fall off
-    // with distance, the lightning beam forgives half the miss chance.
+    // with distance.
     TEST("aim_perfect_always_hits",
-         PlaytestSimulator::hitChance(1.0f, 49.0f, false) == 1.0f &&
-         PlaytestSimulator::hitChance(1.0f, 5.0f, true) == 1.0f);
+         PlaytestSimulator::hitChance(1.0f, 49.0f) == 1.0f &&
+         PlaytestSimulator::hitChance(1.0f, 5.0f) == 1.0f);
     TEST("aim_close_range_is_base",
-         PlaytestSimulator::hitChance(0.5f, 10.0f, false) == 0.5f);
-    float farP = PlaytestSimulator::hitChance(0.5f, PlaytestSimulator::kAimFalloffEnd, false);
+         PlaytestSimulator::hitChance(0.5f, 10.0f) == 0.5f);
+    float farP = PlaytestSimulator::hitChance(0.5f, PlaytestSimulator::kAimFalloffEnd);
     TEST("aim_far_range_falls_off",
          farP > 0.299f && farP < 0.301f);  // 0.5 * kAimFalloffMin
-    TEST("aim_beam_forgives_half",
-         PlaytestSimulator::hitChance(0.5f, 10.0f, true) == 0.75f);
+
+    // Lightning does not aim (as in the game): it deals the same damage
+    // at any accuracy, and its shots are not counted as aimed shots.
+    auto lgPerfect = PlaytestSimulator::run(20, 1, SimLoadout::Arena, 3, false,
+                                            EnemyModifier::NONE, true, 1.0f);
+    auto lgPoor = PlaytestSimulator::run(5, 1, SimLoadout::Arena, 3, false,
+                                         EnemyModifier::NONE, true, 0.1f);
+    TEST("lightning_deals_damage", lgPerfect.lightningDamageDealt > 0.0f);
+    TEST("lightning_ignores_accuracy", lgPoor.lightningDamageDealt > 0.0f &&
+         lgPoor.shotsFired > 0 && lgPoor.shotsHit < lgPoor.shotsFired);
 
     // accuracy 1 must be the old perfect-aim sim, number for number.
     auto def = PlaytestSimulator::run(20);
@@ -346,8 +355,14 @@ void testAimAccuracy() {
          half.maxWaveReached == halfAgain.maxWaveReached &&
          half.shotsHit == halfAgain.shotsHit && half.deaths == halfAgain.deaths);
     auto full = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 15, true);
+    // Harder: a lower wave, or (since the game-accurate lightning lets
+    // Arena clear all 50) the same wave with more damage taken and more
+    // time needed.
     TEST("aim_half_accuracy_is_harder",
-         half.maxWaveReached < full.maxWaveReached);
+         half.maxWaveReached < full.maxWaveReached ||
+         (half.maxWaveReached == full.maxWaveReached &&
+          half.totalDamageTaken > full.totalDamageTaken &&
+          half.gameTimeSeconds > full.gameTimeSeconds));
 
     // Ghost: a sniper miss costs the long miss lockout.
     auto ghostHalf = PlaytestSimulator::run(20, 1, SimLoadout::Ghost, 3, false,
@@ -356,7 +371,17 @@ void testAimAccuracy() {
          ghostHalf.shotsHit < ghostHalf.shotsFired && ghostHalf.maxWaveReached < 20);
 }
 
+void testArenaWeapons() {
+    printf("\n=== Arena Weapons (shared game/sim numbers) ===\n");
+    TEST("lightning_level1", ArenaWeapons::lightningDamage(1) == 25.0f &&
+                             ArenaWeapons::lightningRange(1) == 15.0f);
+    TEST("lightning_level3", ArenaWeapons::lightningDamage(3) == 35.0f &&
+                             ArenaWeapons::lightningRange(3) == 19.0f);
+    TEST("lightning_rate_20_per_s", ArenaWeapons::LIGHTNING_COOLDOWN == 0.05f);
+}
+
 int main() {
+    testArenaWeapons();
     testBalancingDB();
     testPlaytestSimulation();
     testGhostSimulation();

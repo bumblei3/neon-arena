@@ -11,6 +11,7 @@
 #include "spatial_hash.h"
 #include "savegame.h"
 #include "wave_stats.h"
+#include "arena_weapons.h"
 #include "achievements.h"
 #include "music_generator.h"
 #include "particle_ecs.h"
@@ -419,10 +420,9 @@ private:
     float railgunCooldown = 0.0f;
     const float railgunFireRate = 0.3f;
     float lightningCooldown = 0.0f;
-    const float lightningFireRate = 0.05f;
-    float lightningRange = 15.0f;
-    const float lightningDamage = 25.0f;
-    int lightningChainCount = 3;
+    const float lightningFireRate = ArenaWeapons::LIGHTNING_COOLDOWN;
+    float lightningRange = ArenaWeapons::LIGHTNING_RANGE;  // grows with lightningLevel
+    int lightningChainCount = ArenaWeapons::LIGHTNING_CHAINS;  // overclock can add chains
     float plasmaCooldown = 0.0f;
     float plasmaFireRate = 0.5f;
     const float plasmaDamage = 80.0f;

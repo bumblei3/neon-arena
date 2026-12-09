@@ -393,6 +393,8 @@ void resetUpgrades(Game& game) {
     game.upgradePoints = 0;
     game.railgunLevel = 1;
     game.lightningLevel = 1;
+    // Range follows the level: it used to keep a past run's upgrades.
+    game.lightningRange = ArenaWeapons::lightningRange(1);
     game.healthLevel = 1;
     game.speedLevel = 1;
     game.showUpgradeMenu = false;
@@ -414,7 +416,7 @@ void applyUpgrade(Game& game, int selection) {
         case 1: // Lightning range
             if (game.lightningLevel < game.maxUpgradeLevel) {
                 game.lightningLevel++;
-                game.lightningRange += 2.0f;
+                game.lightningRange = ArenaWeapons::lightningRange(game.lightningLevel);
                 game.upgradePoints--;
                 bought = true;
             }

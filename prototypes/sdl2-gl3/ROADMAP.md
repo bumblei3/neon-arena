@@ -521,6 +521,16 @@
   fails on blank frames, an inverted or dead mouse pitch and a dead
   turn, and writes a contact sheet; runs in CI with the sheet as an
   artifact. Verified that it fails with the old inverted pitch.
+- [x] **Sim lightning = game lightning (2026-12-09)**: the sim fired 8 dmg
+  at 10/s, chained bot to bot with falloff and rolled aim per tick; the
+  game fires 25 dmg (+5/level) at 20/s at the 3 nearest bots within
+  15 (+2/level) units of the player, no aiming. Shared numbers now in
+  src/arena_weapons.h (game, sim, balance DB). Effect, Arena --playtest
+  50 --modifiers --max-deaths 3: wave 39/19/11/11 at accuracy
+  1.0/0.7/0.5/0.3 before, wave 50 at all four after (lightning ~40-60%
+  of the damage). Arena is far easier than the sim used to say; the
+  sim still fires all three Arena weapons at once, unlike a player.
+  Also fixed: the lightning range upgrade survived into the next run.
 - [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
