@@ -242,6 +242,16 @@ std::vector<std::string> findOaPk3s() {
     return out;
 }
 
+std::vector<std::string> listPk3Entries(const std::vector<std::string>& pk3Paths) {
+    std::vector<std::string> out;
+    for (const auto& path : pk3Paths) {
+        Pk3* pk = loadPk3(path);
+        if (!pk->loaded) continue;
+        for (const auto& e : pk->entries) out.push_back(e.name);
+    }
+    return out;
+}
+
 bool Md3Library::parsePart(const std::vector<unsigned char>& bytes, Md3PartData& out) {
     if (bytes.size() < 108 || memcmp(bytes.data(), "IDP3", 4) != 0) return false;
     auto rdI = [&](size_t o) -> int32_t { return rdi32(&bytes[o]); };

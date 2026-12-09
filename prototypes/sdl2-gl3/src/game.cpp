@@ -12,6 +12,10 @@
 #include "wave_editor.h"
 #include "balancing.h"
 #include "replay_recorder.h"
+#include "menu_system.h"
+#include "md3.h"
+#include "screenshot.h"
+#include <cstring>
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -119,6 +123,96 @@ bool Game::loadMap(const std::string& name) {
     return true;
 }
 
+void Game::unloadMap() {
+    if (!mapArena) return;
+    mapArena->shutdown();
+    delete mapArena;
+    mapArena = nullptr;
+    baseArenaSize = arenaSize = 40.0f;  // flat-arena default (game.h)
+    player.pos = Vec3(0, playerHeight, 0);
+}
+
+bool Game::applyMapChoice() {
+    mapStatus.clear();
+    if (chosenMap.empty()) {
+        unloadMap();
+        return true;
+    }
+    if (mapArena && mapArena->name() == chosenMap) return true;
+    // Parsing + the walk graph take 20 ms - 1.5 s: show it instead of a
+    // frozen menu.
+    renderLoading(chosenMap);
+    if (loadMap(chosenMap)) return true;
+    mapStatus = std::string(tr("MAP FAILED: ", "KARTE FEHLGESCHLAGEN: ")) + mapChoiceLabel(chosenMap, german);
+    fprintf(stderr, "map %s failed to load, back to the flat arena\n", chosenMap.c_str());
+    chosenMap.clear();
+    unloadMap();
+    saveOptions();
+    return false;
+}
+
+void Game::openMapSelect() {
+    if (mapList.empty()) mapList = MapArena::listMaps(findOaPk3s());
+    mapSelection = 0;
+    for (size_t i = 0; i < mapList.size(); i++)
+        if (mapList[i] == chosenMap) mapSelection = (int)i + 1;
+    state = GameState::MAP_SELECT;
+}
+
+void Game::handleMapSelectKey(SDL_Event& event) {
+    const int rows = (int)mapList.size() + 1;  // row 0: flat arena
+    auto move = [&](int d) {
+        mapSelection = std::clamp(mapSelection + d, 0, rows - 1);
+        if (g_audio) g_audio->playMenuClick();
+    };
+    switch (event.key.key) {
+    case SDLK_UP: case SDLK_W: move(-1); break;
+    case SDLK_DOWN: case SDLK_S: move(1); break;
+    case SDLK_PAGEUP: move(-10); break;
+    case SDLK_PAGEDOWN: move(10); break;
+    case SDLK_HOME: move(-rows); break;
+    case SDLK_END: move(rows); break;
+    case SDLK_RETURN: case SDLK_SPACE:
+        if (event.key.repeat) break;
+        chosenMap = mapSelection == 0 ? std::string() : mapList[(size_t)mapSelection - 1];
+        mapStatus.clear();
+        saveOptions();
+        if (g_audio) g_audio->playMenuClick();
+        state = GameState::MENU;
+        updateMenuItems();
+        break;
+    case SDLK_N:
+        if (event.key.repeat) break;
+        mapNeon = !mapNeon;
+        saveOptions();
+        if (g_audio) g_audio->playMenuClick();
+        break;
+    case SDLK_ESCAPE:
+        if (event.key.repeat) break;
+        state = GameState::MENU;
+        updateMenuItems();
+        break;
+    default: break;
+    }
+}
+
+void Game::present() {
+    frameCounter++;
+    if (!screenshotPath.empty() && frameCounter >= screenshotFrame) {
+        int w = 0, h = 0;
+        SDL_GetWindowSizeInPixels(window_, &w, &h);
+        bool ok = saveGlScreenshot(screenshotPath, w, h);
+        printf("screenshot %s: %s (%dx%d)\n", screenshotPath.c_str(), ok ? "saved" : "FAILED", w, h);
+        if (mapArena)
+            printf("map %s: %d of %zu surfaces drawn\n", mapArena->name().c_str(),
+                   mapArena->world().lastDrawn(), mapArena->world().data().draws.size());
+        fflush(stdout);
+        screenshotPath.clear();
+        running = false;
+    }
+    SDL_GL_SwapWindow(window_);
+}
+
 void Game::placePlayerOnMap() {
     if (!mapArena) return;
     float yaw = 0.0f;
@@ -134,9 +228,16 @@ void Game::placePlayerOnMap() {
 void Game::loadOptions() {
     FILE* f = fopen("neon-prototype-options.cfg", "r");
     if (f) {
-        char key[32];
-        float value;
-        while (fscanf(f, "%31s %f", key, &value) == 2) {
+        // Line-based: fscanf("%s %f") stopped at the first non-number
+        // value, and arena_map holds a map name.
+        char line[160], key[32], val[96];
+        while (fgets(line, sizeof(line), f)) {
+            if (sscanf(line, "%31s %95s", key, val) != 2) continue;
+            if (strcmp(key, "arena_map") == 0) {
+                chosenMap = strcmp(val, "-") == 0 ? std::string() : std::string(val);
+                continue;
+            }
+            float value = strtof(val, nullptr);
             if (strcmp(key, "sensitivity") == 0) {
                 mouseSensitivity = fmaxf(MIN_MOUSE_SENSITIVITY, fminf(MAX_MOUSE_SENSITIVITY, value));
             } else if (strcmp(key, "bloom") == 0) {
@@ -157,6 +258,8 @@ void Game::loadOptions() {
                 padLookScale = fmaxf(0.3f, fminf(3.0f, value));
             } else if (strcmp(key, "fov_scale") == 0) {
                 fovScale = fmaxf(0.8f, fminf(1.5f, value));
+            } else if (strcmp(key, "map_neon") == 0) {
+                mapNeon = value > 0.5f;
             } else if (strcmp(key, "fullscreen") == 0) {
                 fullscreen = value > 0.5f;
             } else {
@@ -201,6 +304,8 @@ void Game::saveOptions() {
         fprintf(f, "%s %.0f\n", BIND_KEYS[i], (float)binds[i]);
     fprintf(f, "fov_scale %.2f\n", fovScale);
     fprintf(f, "fullscreen %.0f\n", fullscreen ? 1.0f : 0.0f);
+    fprintf(f, "arena_map %s\n", chosenMap.empty() ? "-" : chosenMap.c_str());
+    fprintf(f, "map_neon %.0f\n", mapNeon ? 1.0f : 0.0f);
     fclose(f);
 }
 
@@ -516,7 +621,7 @@ void Game::resetGame() {
 }
 
 void Game::update(float dt) {
-    if (state == GameState::MENU) {
+    if (state == GameState::MENU || state == GameState::MAP_SELECT) {
         if (g_music) g_music->playScene(MusicScene::MENU);
         updateMenu(dt);
         return;
@@ -965,6 +1070,12 @@ void Game::render() {
         return;
     }
 
+    if (state == GameState::MAP_SELECT) {
+        renderMapSelect();
+        PerfProfiler::endFrame();
+        return;
+    }
+
     if (showUpgradeMenu && waveComplete) {
         renderer_->beginFrame();
         renderer_->clear(0.02f, 0.02f, 0.05f, 1.0f);
@@ -1078,7 +1189,7 @@ void Game::render() {
 
     PerfProfiler::endSection("render");
     PerfProfiler::endFrame();
-    SDL_GL_SwapWindow(window_);
+    present();
 }
 
 void Game::renderParticles() {
@@ -1094,6 +1205,7 @@ void Game::renderArena() {
     renderer_->drawSky(gameTime);
     if (mapArena) {
         // BSP map instead of the flat floor, walls and cover blocks.
+        mapArena->setLook(mapNeon ? 1.0f : 0.0f, gameTime);
         mapArena->draw(renderer_->getProjection(), renderer_->getView(),
                        renderer_->getViewPos());
         return;

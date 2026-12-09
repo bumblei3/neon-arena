@@ -79,6 +79,7 @@ add_executable(neon-arena
     src/map_nav.cpp
     src/cover.cpp
     src/modifier.cpp
+    src/screenshot.cpp
 )
 
 target_include_directories(neon-arena PRIVATE src)

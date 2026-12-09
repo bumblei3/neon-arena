@@ -107,6 +107,7 @@ public:
 
     const std::string& name() const { return name_; }
     const MapCollision& collision() const { return col_; }
+    const WorldBsp& world() const { return world_; }
     // Walkable graph for bot routing, built from the spawns on load.
     const MapNav& nav() const { return nav_; }
     // Spawn feet positions (game units), settled on the floor.
@@ -117,6 +118,12 @@ public:
     // Below this height a body has fallen out of the map.
     float killY() const { return minY_ - 8.0f; }
 
+    // Map names ("oa_dm1") from pk3 entry names: maps/<name>.bsp at the top
+    // of maps/, lower-cased, sorted, without duplicates.
+    static std::vector<std::string> mapNamesFromEntries(const std::vector<std::string>& entries);
+    // Same over the entries of the given pk3s.
+    static std::vector<std::string> listMaps(const std::vector<std::string>& pk3Paths);
+
     // Player start: random spawn, facing the map's spawn centroid.
     Vec3 playerSpawn(float& yawOut) const;
     // Bot spawn `index` of a wave: cycles through the spawns farthest from
@@ -124,6 +131,7 @@ public:
     Vec3 botSpawn(const Vec3& playerPos, int index) const;
 
     void draw(const Mat4& proj, const Mat4& view, const Vec3& eye);
+    void setLook(float neon, float time) { world_.setLook(neon, time); }
 
 private:
     WorldBsp world_;

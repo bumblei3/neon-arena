@@ -1,5 +1,7 @@
 // menu.cpp - Menu system for neon arena prototype
 #include "game.h"
+#include "menu_system.h"
+#include <algorithm>
 
 void Game::updateMenu(float dt) {
     stateTimer += dt;
@@ -73,25 +75,27 @@ void Game::renderMenu() {
     // Menu items with a highlight bar behind the selection, a bobbing
     // cursor marker and slightly enlarged selected text
     for (int i = 0; i < (int)menuItems.size(); i++) {
-        float yPos = 0.13f - i * 0.082f; // text baseline (fits 6 items)
+        float yPos = 0.14f - i * 0.068f; // text baseline (fits 7 items)
         bool selected = (i == menuSelection);
         Vec3 itemColor = selected ?
             Vec3(0.25f, 1.0f, 0.85f) : Vec3(0.55f, 0.58f, 0.62f);
 
         if (selected) {
             Vec3 barColor(0.0f, 0.20f + 0.06f * pulse, 0.19f + 0.05f * pulse);
-            quad(-0.405f, yPos - 0.012f, 0.405f, yPos + 0.068f, barColor);
+            quad(-0.405f, yPos - 0.010f, 0.405f, yPos + 0.058f, barColor);
             float cursorX = -0.395f + sinf(gameTime * 6.0f) * 0.006f;
             menuText_.drawText(">", cursorX, yPos, 1.1f, Vec3(0.2f, 1.0f, 0.85f));
         }
-        menuText_.drawText(menuItems[i], -0.34f, yPos, selected ? 1.12f : 1.0f, itemColor);
+        menuText_.drawText(menuItems[i], -0.34f, yPos, selected ? 1.0f : 0.9f, itemColor);
     }
+    if (!mapStatus.empty())  // last map load failed
+        menuText_.drawTextCentered(mapStatus, -0.30f, 0.5f, Vec3(1.0f, 0.35f, 0.3f));
 
     // Controls: short lines that fit the panel (max ~28 chars at scale 0.5),
     // set off by a divider so they read as a footer block
     Vertex ctrlDivider[] = {
-        Vertex(Vec3(-0.36f, -0.315f, 0), Vec3(0.0f, 0.35f, 0.4f)),
-        Vertex(Vec3(0.36f, -0.315f, 0), Vec3(0.0f, 0.35f, 0.4f)),
+        Vertex(Vec3(-0.36f, -0.325f, 0), Vec3(0.0f, 0.35f, 0.4f)),
+        Vertex(Vec3(0.36f, -0.325f, 0), Vec3(0.0f, 0.35f, 0.4f)),
     };
     renderer_->drawLineLoop(ctrlDivider, 2, Vec3(0.0f, 0.35f, 0.4f));
     const Vec3 ctrlColor(0.55f, 0.6f, 0.72f);
@@ -99,7 +103,7 @@ void Game::renderMenu() {
     menuText_.drawTextCentered(tr("GHOST: SNIPER + CLOAK", "GHOST: SNIPER + TARNUNG"), -0.41f, 0.5f, ctrlColor);
     menuText_.drawTextCentered(tr("WASD+MOUSE AIM / LMB FIRE", "WASD+MAUS ZIELEN / LMB FEUER"), -0.46f, 0.5f, ctrlColor);
 
-    SDL_GL_SwapWindow(window_);
+    present();
 }
 
 void Game::renderPauseMenu() {
@@ -152,7 +156,7 @@ void Game::renderPauseMenu() {
     menuText_.drawTextCentered(tr("ESC: RESUME", "ESC: WEITER"), -0.02f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
     menuText_.drawTextCentered(tr("Q: QUIT TO MENU", "Q: ZUM MENUE"), -0.11f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
 
-    SDL_GL_SwapWindow(window_);
+    present();
 }
 
 void Game::renderOptions() {
@@ -229,7 +233,7 @@ void Game::renderOptions() {
         }
         menuText_.drawTextCentered(tr("ENTER REBIND  0 RESET  ESC BACK", "ENTER BELEGEN  0 RESET  ESC ZURUECK"), -0.575f, 0.5f,
                                    Vec3(0.45f, 0.5f, 0.6f));
-        SDL_GL_SwapWindow(window_);
+        present();
         return;
     }
 
@@ -347,7 +351,7 @@ void Game::renderOptions() {
     // Controls (short enough to fit the panel)
     menuText_.drawTextCentered(tr("LEFT/RIGHT: CHANGE    ESC: BACK", "LINKS/RECHTS: AENDERN  ESC: ZURUECK"), -0.545f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
 
-    SDL_GL_SwapWindow(window_);
+    present();
 }
 
 void Game::renderGameOver() {
@@ -403,7 +407,7 @@ void Game::renderGameOver() {
     menuText_.drawTextCentered("KILLS: " + std::to_string(kills), -0.19f, 0.9f, Vec3(0.5f, 0.5f, 0.5f));
     menuText_.drawTextCentered(tr("SPACE: RETRY   ESC: MENU", "LEERTASTE: NEUSTART  ESC: MENUE"), -0.30f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
-    SDL_GL_SwapWindow(window_);
+    present();
 }
 
 void Game::renderHelp() {
@@ -463,5 +467,85 @@ void Game::renderHelp() {
     menuText_.drawTextCentered("NEONARENA PROTOTYPE - SDL3/GL3", -0.40f, 0.55f, Vec3(0.45f, 0.5f, 0.6f));
     menuText_.drawTextCentered(tr("ESC: BACK", "ESC: ZURUECK"), -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
-    SDL_GL_SwapWindow(window_);
+    present();
+}
+
+void Game::renderMapSelect() {
+    renderer_->beginFrame();
+    renderer_->clear(0.02f, 0.02f, 0.05f, 1.0f);
+    float ang = gameTime * 0.12f;
+    Vec3 eye(cosf(ang) * 20.0f, 5.0f, sinf(ang) * 20.0f);
+    Mat4 view = Mat4::lookAt(eye, Vec3(0, 1.0f, 0), Vec3(0, 1, 0));
+    float aspect = (float)renderer_->getWidth() / renderer_->getHeight();
+    renderer_->setView(view);
+    renderer_->setProjection(Mat4::perspective(1.1f, aspect, 0.1f, 200.0f));
+    renderer_->setViewPos(eye);
+    renderArena();
+    renderer_->endFrame();
+    renderer_->beginOverlay();
+
+    auto quad = [&](float x0, float y0, float x1, float y1, Vec3 c) {
+        Vertex box[] = {
+            Vertex(Vec3(x0, y0, 0), c), Vertex(Vec3(x1, y0, 0), c),
+            Vertex(Vec3(x1, y1, 0), c), Vertex(Vec3(x0, y1, 0), c),
+        };
+        renderer_->drawQuad(box);
+    };
+    float pulse = 0.5f + 0.5f * sinf(gameTime * 2.2f);
+    quad(-0.455f, -0.62f, 0.455f, 0.62f, Vec3(0.0f, 0.45f + 0.17f * pulse, 0.5f + 0.22f * pulse));
+    quad(-0.44f, -0.605f, 0.44f, 0.605f, Vec3(0.01f, 0.02f, 0.06f));
+    menuText_.drawTextCentered(tr("MAP", "KARTE"), 0.45f - 0.008f, 1.35f, Vec3(0.0f, 0.10f, 0.14f));
+    menuText_.drawTextCentered(tr("MAP", "KARTE"), 0.45f, 1.35f, Vec3(0.25f, 0.95f, 1.0f));
+    Vertex divider[] = {
+        Vertex(Vec3(-0.36f, 0.375f, 0), Vec3(0.0f, 0.5f, 0.55f)),
+        Vertex(Vec3(0.36f, 0.375f, 0), Vec3(0.0f, 0.5f, 0.55f)),
+    };
+    renderer_->drawLineLoop(divider, 2, Vec3(0.0f, 0.5f, 0.55f));
+
+    // Scrolling window of rows around the selection; row 0 is the flat
+    // arena, the rest the OA maps found in the pk3s.
+    const int rows = (int)mapList.size() + 1, shown = 12;
+    int first = std::clamp(mapSelection - shown / 2, 0, std::max(0, rows - shown));
+    for (int r = first; r < std::min(rows, first + shown); r++) {
+        float y = 0.29f - (r - first) * 0.06f;
+        bool sel = r == mapSelection;
+        std::string name = r == 0 ? std::string(tr("NEON ARENA (FLAT)", "NEON-ARENA (FLACH)"))
+                                  : mapChoiceLabel(mapList[(size_t)r - 1], german);
+        bool current = r == 0 ? chosenMap.empty() : mapList[(size_t)r - 1] == chosenMap;
+        if (sel) quad(-0.405f, y - 0.010f, 0.405f, y + 0.050f, Vec3(0.0f, 0.20f + 0.06f * pulse, 0.19f + 0.05f * pulse));
+        Vec3 c = sel ? Vec3(0.25f, 1.0f, 0.85f) : (current ? Vec3(0.3f, 0.75f, 1.0f) : Vec3(0.55f, 0.58f, 0.62f));
+        if (current) menuText_.drawText("*", -0.39f, y, 0.75f, c);
+        menuText_.drawText(name, -0.34f, y, 0.75f, c);
+    }
+    if (mapList.empty())
+        menuText_.drawTextCentered(tr("NO OPENARENA MAPS FOUND (NEON_OA_BASE)", "KEINE OPENARENA-KARTEN (NEON_OA_BASE)"),
+                                   0.25f, 0.5f, Vec3(1.0f, 0.5f, 0.3f));
+    menuText_.drawTextCentered(std::to_string(mapSelection + 1) + " / " + std::to_string(rows) + "    " +
+                                   tr("N: NEON LOOK ", "N: NEON-LOOK ") + (mapNeon ? "ON" : tr("OFF", "AUS")),
+                               -0.46f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
+    menuText_.drawTextCentered(tr("UP/DOWN  PGUP/PGDN", "HOCH/RUNTER  BILD AUF/AB"), -0.51f, 0.5f,
+                               Vec3(0.45f, 0.5f, 0.6f));
+    menuText_.drawTextCentered(tr("ENTER: SELECT  ESC: BACK", "ENTER: WAEHLEN  ESC: ZURUECK"), -0.56f, 0.5f,
+                               Vec3(0.45f, 0.5f, 0.6f));
+    present();
+}
+
+void Game::renderLoading(const std::string& what) {
+    renderer_->beginFrame();
+    renderer_->clear(0.02f, 0.02f, 0.05f, 1.0f);
+    renderer_->endFrame();
+    renderer_->beginOverlay();
+    Vertex box[] = {
+        Vertex(Vec3(-0.40f, -0.10f, 0), Vec3(0.0f, 0.45f, 0.5f)), Vertex(Vec3(0.40f, -0.10f, 0), Vec3(0.0f, 0.45f, 0.5f)),
+        Vertex(Vec3(0.40f, 0.12f, 0), Vec3(0.0f, 0.45f, 0.5f)), Vertex(Vec3(-0.40f, 0.12f, 0), Vec3(0.0f, 0.45f, 0.5f)),
+    };
+    renderer_->drawQuad(box);
+    Vertex inner[] = {
+        Vertex(Vec3(-0.39f, -0.09f, 0), Vec3(0.01f, 0.02f, 0.06f)), Vertex(Vec3(0.39f, -0.09f, 0), Vec3(0.01f, 0.02f, 0.06f)),
+        Vertex(Vec3(0.39f, 0.11f, 0), Vec3(0.01f, 0.02f, 0.06f)), Vertex(Vec3(-0.39f, 0.11f, 0), Vec3(0.01f, 0.02f, 0.06f)),
+    };
+    renderer_->drawQuad(inner);
+    menuText_.drawTextCentered(tr("LOADING", "LADE"), 0.03f, 0.9f, Vec3(0.25f, 0.95f, 1.0f));
+    menuText_.drawTextCentered(mapChoiceLabel(what, german), -0.05f, 0.6f, Vec3(0.55f, 0.6f, 0.72f));
+    SDL_GL_SwapWindow(window_);  // not present(): a load frame is no screenshot frame
 }

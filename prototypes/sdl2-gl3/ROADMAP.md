@@ -502,8 +502,22 @@
   Tests: test_map_nav (graph, levels, routes round a wall, stairs vs.
   drop, sealed room, ledge choice, walkable, steering).
 - [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
-- [ ] **Map mode, stage 4**: map choice in the menu, neon look for the
-  map textures (they are dark), visibility culling.
+- [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
+  (flat arena or any OA map in the pk3s, paged list, loading screen;
+  choice persisted as arena_map in the options file, a map that fails
+  to load falls back to the flat arena with a message). Neon look for
+  the map textures (N on the MAP page, map_neon): brightened surfaces
+  plus pink/cyan edge lines. Visibility culling: BSP tree, leafs and
+  cluster PVS parsed, surfaces drawn only for leafs in the camera
+  cluster's PVS and inside the frustum (submodels always drawn,
+  NEON_NO_PVS=1 to compare). `--screenshot <png>` for look checks.
+  Measured at the spawn view: oa_dm1 121/882 surfaces drawn (avg FPS
+  559 -> 965), aggressor 350/1209, oa_dm4 417/1038, islanddm 504/557
+  (open map, little to cull); screenshots with and without culling
+  differ only by run-to-run noise. All 85 OA maps load and render;
+  on average 46% of the surfaces are drawn at the spawn.
+  Tests: BSP visibility cases in test_world_bsp (pointLeaf,
+  clusterVisible, PVS mask, missing vis/tree, frustum).
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
 - [x] **Phase 3b — Help/credits screen** in the menu (controls for both
   loadouts in the framed panel; ESC/Return/Space back).

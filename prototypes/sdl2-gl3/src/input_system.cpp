@@ -102,6 +102,11 @@ void InputSystem::pollEvents(Game& game) {
 
 void InputSystem::handleKeyDown(Game& game, SDL_Event& event) {
     game.keys[event.key.scancode] = true;
+    // Map page: held UP/DOWN scrolls (key repeat) through ~90 maps.
+    if (game.state == GameState::MAP_SELECT) {
+        game.handleMapSelectKey(event);
+        return;
+    }
     if (event.key.repeat) return;
 
     if (game.state == GameState::MENU) {

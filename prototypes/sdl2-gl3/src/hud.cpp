@@ -514,5 +514,5 @@ void renderUpgradeMenu(Game& game) {
     // Controls
     game.text_.drawTextCentered("UP/DOWN: SELECT  ENTER: BUY  TAB: NEXT WAVE", -0.55f, 0.7f, Vec3(0.3f, 0.3f, 0.4f));
 
-    SDL_GL_SwapWindow(game.window_);
+    game.present();
 }

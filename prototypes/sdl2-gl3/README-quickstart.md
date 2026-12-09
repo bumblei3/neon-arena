@@ -16,6 +16,12 @@ around walls and up stairs (walk graph built on load). Map mode has no
 savegames yet, and doors/lifts/jump pads/teleporters are not simulated:
 areas behind them stay out of the bots' reach.
 
+The main menu's MAP entry picks the map without the command line
+(flat arena or any OA map; N toggles the neon look). The choice is
+saved as `arena_map`/`map_neon` in `neon-prototype-options.cfg`.
+`--screenshot <file.png> [--screenshot-frame N]` saves frame N and
+quits; `NEON_NO_PVS=1` turns visibility culling off for comparisons.
+
 Needs: SDL3, SDL3_mixer, GLEW, OpenGL 4.3 driver (Mesa is fine),
 PulseAudio for sound (falls back silently without it). For the tools
 additionally zlib.

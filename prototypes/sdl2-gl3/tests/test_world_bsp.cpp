@@ -160,6 +160,58 @@ int main() {
     T("reject_truncated", !WorldBsp::parse(truncated, bad, e2));
     T("out_untouched_on_failure", bad.draws.empty() && bad.verts.empty());
 
+    // Hand-built tree: plane x = 0 splits leaf 0 (x >= 0, cluster 0)
+    // from leaf 1 (x < 0, cluster 1). Cluster 0 does not see cluster 1;
+    // cluster 1 sees both. Draw 0 lives in leaf 0, draw 1 in leaf 1,
+    // draw 2 is listed by no leaf, draw 3 belongs to a submodel.
+    printf("\n[BSP Visibility]\n");
+    BspData v;
+    v.planes.push_back({{1, 0, 0}, 0});
+    v.nodes.push_back({0, {-1, -2}});
+    BspData::Leaf l0, l1;
+    l0.cluster = 0; l0.firstSurf = 0; l0.numSurfs = 1;
+    l0.mins[0] = 0;    l0.mins[1] = -100; l0.mins[2] = -100;
+    l0.maxs[0] = 100;  l0.maxs[1] = 100;  l0.maxs[2] = 100;
+    l1.cluster = 1; l1.firstSurf = 1; l1.numSurfs = 1;
+    l1.mins[0] = -100; l1.mins[1] = -100; l1.mins[2] = -100;
+    l1.maxs[0] = 0;    l1.maxs[1] = 100;  l1.maxs[2] = 100;
+    v.leafs = {l0, l1};
+    v.leafSurfaces = {0, 1};
+    v.surfToDraw = {0, 1, 2, 3};
+    v.draws.resize(4);
+    v.draws[3].modelIdx = 1;
+    v.visClusters = 2;
+    v.visRowBytes = 1;
+    v.visBits = {0x01, 0x03};
+    const float inA[3] = {50, 0, 0}, inB[3] = {-50, 0, 0};
+    T("point_leaf_front", WorldBsp::pointLeaf(v, inA) == 0);
+    T("point_leaf_back", WorldBsp::pointLeaf(v, inB) == 1);
+    T("cluster_sees_itself", WorldBsp::clusterVisible(v, 0, 0));
+    T("cluster_0_not_1", !WorldBsp::clusterVisible(v, 0, 1));
+    T("cluster_1_sees_0", WorldBsp::clusterVisible(v, 1, 0));
+    T("invalid_cluster_visible", WorldBsp::clusterVisible(v, -1, 1) && WorldBsp::clusterVisible(v, 0, 7));
+    std::vector<unsigned char> mask;
+    int n = WorldBsp::markVisibleDraws(v, inA, nullptr, mask);
+    T("pvs_hides_unseen_leaf", n == 3 && mask[0] && !mask[1] && mask[2] && mask[3]);
+    n = WorldBsp::markVisibleDraws(v, inB, nullptr, mask);
+    T("pvs_both_from_back", n == 4);
+    BspData noVis = v;
+    noVis.visBits.clear();
+    T("no_vis_data_draws_all", WorldBsp::markVisibleDraws(noVis, inA, nullptr, mask) == 4);
+    BspData noTree = v;
+    noTree.nodes.clear();
+    T("no_tree_draws_all", WorldBsp::pointLeaf(noTree, inA) == -1 &&
+                           WorldBsp::markVisibleDraws(noTree, inA, nullptr, mask) == 4);
+    // Frustum: clip = translate GL x by -150, identity otherwise, so the
+    // view volume is GL x in [149, 151]. Neither leaf reaches it; the
+    // unlisted and submodel draws stay.
+    float clip[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -150, 0, 0, 1};
+    n = WorldBsp::markVisibleDraws(v, inB, clip, mask);
+    T("frustum_culls_leafs", n == 2 && !mask[0] && !mask[1] && mask[2] && mask[3]);
+    float ident[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    n = WorldBsp::markVisibleDraws(v, inB, ident, mask);
+    T("frustum_keeps_overlapping_leafs", n == 4);
+
     printf("\n=== World BSP tests: %d passed, %d failed ===\n", passed, failed);
     return failed ? 1 : 0;
 }

@@ -42,7 +42,8 @@ enum class GameState {
     PLAYING,
     PAUSED,
     GAME_OVER,
-    WAVE_COMPLETE
+    WAVE_COMPLETE,
+    MAP_SELECT   // menu page: flat arena or an OpenArena map
 };
 
 // AudioManager
@@ -179,7 +180,27 @@ public:
     MapArena* mapArena = nullptr;
     MapBody playerBody;
     bool loadMap(const std::string& name);
+    void unloadMap();   // back to the flat arena
     void placePlayerOnMap();
+    // Map choice from the menu's MAP page ("" = flat arena), persisted as
+    // arena_map in the options file. applyMapChoice loads/unloads so the
+    // world matches it before a run starts; false (and back to the flat
+    // arena, message in mapStatus) when the map does not load.
+    std::string chosenMap;
+    std::vector<std::string> mapList;  // OA maps in the pk3s, filled on first use
+    int mapSelection = 0;              // MAP page row, 0 = flat arena
+    std::string mapStatus;
+    bool mapNeon = true;  // neon look for map textures (N on the MAP page)
+    bool applyMapChoice();
+    void openMapSelect();
+    void handleMapSelectKey(SDL_Event& event);
+    void renderMapSelect();
+    void renderLoading(const std::string& what);
+    // Swap the frame; with --screenshot, save frame N as PNG and quit.
+    std::string screenshotPath;
+    int screenshotFrame = 120;
+    int frameCounter = 0;
+    void present();
     const char* tr(const char* en, const char* de) const { return german ? de : en; }
     void shutdown();
     void run();
@@ -321,6 +342,7 @@ private:
     GameState state = GameState::MENU;
     int menuSelection = 0;
     std::vector<std::string> menuItems;
+    std::vector<int> menuActions;  // MenuAction per menuItems row (menu_system.h)
     float stateTimer = 0;
     bool running = true;
     bool gameOver = false;

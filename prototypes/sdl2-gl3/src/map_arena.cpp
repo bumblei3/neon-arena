@@ -1,5 +1,6 @@
 // map_arena.cpp - see map_arena.h
 #include "map_arena.h"
+#include "md3.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -336,6 +337,25 @@ void MapArena::shutdown() {
     spawns_.clear();
     nav_.clear();
     name_.clear();
+}
+
+std::vector<std::string> MapArena::mapNamesFromEntries(const std::vector<std::string>& entries) {
+    std::vector<std::string> names;
+    for (std::string e : entries) {
+        for (auto& c : e) c = (char)tolower((unsigned char)c);
+        if (e.size() <= 9 || e.compare(0, 5, "maps/") != 0 || e.compare(e.size() - 4, 4, ".bsp") != 0)
+            continue;
+        std::string n = e.substr(5, e.size() - 9);
+        if (n.empty() || n.find('/') != std::string::npos) continue;
+        names.push_back(n);
+    }
+    std::sort(names.begin(), names.end());
+    names.erase(std::unique(names.begin(), names.end()), names.end());
+    return names;
+}
+
+std::vector<std::string> MapArena::listMaps(const std::vector<std::string>& pk3Paths) {
+    return mapNamesFromEntries(listPk3Entries(pk3Paths));
 }
 
 Vec3 MapArena::playerSpawn(float& yawOut) const {

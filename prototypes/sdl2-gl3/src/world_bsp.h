@@ -40,6 +40,19 @@ struct BspData {
     std::vector<std::array<float, 3>> modelOffsetsQ; // per submodel, entity origin
     std::vector<unsigned char> lightmapData;         // 128x128x3 pages concatenated
     int lightmapCount = 0;
+
+    // Visibility (PVS): BSP tree down to leafs, each leaf in a cluster;
+    // visBits row c says which clusters cluster c can see. Leaf bounds
+    // are Q3 units. surfToDraw maps a BSP surface to its entry in draws
+    // (-1: not drawn, e.g. caulk/sky).
+    struct Node { int plane = 0; int child[2] = {0, 0}; };  // child < 0: leaf -(child+1)
+    struct Leaf { int cluster = -1; int firstSurf = 0, numSurfs = 0; float mins[3], maxs[3]; };
+    std::vector<Node> nodes;
+    std::vector<Leaf> leafs;
+    std::vector<int> leafSurfaces;
+    std::vector<int> surfToDraw;
+    int visClusters = 0, visRowBytes = 0;
+    std::vector<unsigned char> visBits;
 };
 
 // *.pk3 files sitting next to the given .bsp file, sorted.
@@ -65,6 +78,8 @@ public:
     // Game pipeline (HDR scene buffer + tonemap/gamma composite): skip
     // the viewer's own gamma so the map is not gamma-corrected twice.
     void setLinearOutput(bool linear) { linearOutput_ = linear; }
+    // Neon look amount (0 = shipped textures, 1 = neon) and its clock.
+    void setLook(float neon, float time) { neon_ = neon; time_ = time; }
     void shutdown();
     bool loaded() const { return loaded_; }
     const BspData& data() const { return data_; }
@@ -72,6 +87,22 @@ public:
     // Q3-space player box (half 15, height 56) vs solid brushes, on
     // parsed data (no GL needed; used by tests and boxCollides()).
     static bool boxCollidesData(const BspData& data, float fx, float fy, float fz);
+
+    // PVS on parsed data (no GL; tests). Leaf holding a Q3 point (-1: no
+    // tree). Whether cluster `to` is potentially visible from `from`
+    // (true when the map has no vis data or either cluster is invalid).
+    static int pointLeaf(const BspData& data, const float q[3]);
+    static bool clusterVisible(const BspData& data, int from, int to);
+    // mask[d] = 1 for every draw that can be seen from camQ (Q3 units):
+    // surfaces of leafs in the camera cluster's PVS, inside the frustum
+    // when clipGL (column-major proj*view for GL-converted Q3 verts) is
+    // given. Submodel draws and draws no leaf lists are always marked; a
+    // camera outside the tree (cluster -1, e.g. in a wall) marks all.
+    // Returns the number of marked draws.
+    static int markVisibleDraws(const BspData& data, const float camQ[3], const float* clipGL,
+                                std::vector<unsigned char>& mask);
+    // Draw statistics of the last draw() call.
+    int lastDrawn() const { return lastDrawn_; }
 
     // Draw all surfaces (diffuse * lightmap, viewer-style fog).
     void draw(const float* proj, const float* view, const Vec3& camPosGL);
@@ -99,5 +130,9 @@ private:
     std::vector<unsigned int> diffuseCache_; // per shaderNum, 0 = not yet
     std::vector<std::string> pk3Paths_;
     int locProj_ = -1, locView_ = -1, locModel_ = -1, locCam_ = -1, locLinear_ = -1;
+    int locNeon_ = -1, locTime_ = -1;
+    float neon_ = 0.0f, time_ = 0.0f;
     bool linearOutput_ = false;
+    std::vector<unsigned char> visMask_;
+    int lastDrawn_ = 0;
 };

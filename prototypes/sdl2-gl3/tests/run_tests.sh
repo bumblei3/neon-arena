@@ -232,7 +232,7 @@ echo "=== Running World BSP Tests ==="
 # --- Map arena (BSP collision/movement/spawns, synthetic map, no GL) ---
 echo ""
 echo "=== Building Map Arena Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_arena test_map_arena.cpp ../src/map_arena.cpp ../src/map_nav.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_arena test_map_arena.cpp ../src/map_arena.cpp ../src/md3.cpp ../src/map_nav.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
 
 echo ""
 echo "=== Running Map Arena Tests ==="
@@ -241,7 +241,7 @@ echo "=== Running Map Arena Tests ==="
 # --- Map nav (walk graph, A*, partial paths; synthetic map, no GL) ---
 echo ""
 echo "=== Building Map Nav Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_nav test_map_nav.cpp ../src/map_arena.cpp ../src/map_nav.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_nav test_map_nav.cpp ../src/map_arena.cpp ../src/md3.cpp ../src/map_nav.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
 
 echo ""
 echo "=== Running Map Nav Tests ==="
