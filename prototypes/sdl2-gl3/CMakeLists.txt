@@ -93,3 +93,13 @@ elseif(WIN32)
         target_link_libraries(neon-arena PRIVATE ${SDL3_MAIN_LIBRARY})
     endif()
 endif()
+
+# Ship the baked menu font atlas next to the binary: MenuTextRenderer falls
+# back to the 5x7 bitmap font when assets/fonts/menu_atlas.png is missing,
+# which makes dev builds look noticeably worse than the packaged tarball.
+add_custom_command(TARGET neon-arena POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts
+        $<TARGET_FILE_DIR:neon-arena>/assets/fonts
+    COMMENT "Copying menu font atlas next to the binary"
+)
