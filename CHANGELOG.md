@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Ghost G13 Playtest-Daten: pro Wellenende eine `GhostStats:`-Zeile je menschlichem Ghost in `games.log` (Kit, Wellenzeit, Kills/Tode, Rail-Treffer, Ambush, Cloak-Uptime, Energie Schnitt/Minimum/Cap, Einsätze und Energie je Fähigkeit, Lockdown-Treffer/Fehlschüsse, EMP-Stuns, Detector-Reveals, Cloak-Bruchgründe) plus `GhostWave:`-Kopf; `tools/ghost-stats.py` wertet pro Kit aus (`--waves`, `--json`, `--selftest`). Test 127 (`g_ghost_statstest`) pinnt die Zeile.
+
+### Fixed
+- Ghost Multiscan: der 2-s-Damage-Bonus (+60 % Rail) wirkte nie — er wurde vor dem Basisschaden auf einer uninitialisierten Variable gerechnet und dann überschrieben. Toter Zoom-Bonus (`ghostSnipe`, nie gesetzt) entfernt.
+- Ghost-Logzeilen `EMP cast` und `nuke detonated` endeten mit einem wörtlichen `\n` statt Zeilenumbruch.
+- `GHOST_LOADOUT_ANALYSIS.md`: Multiscan stand auch bei Infiltrator/Saboteur (im Code Spectre-only), Nuke-Kosten 80 statt 85.
+
 ### Changed
 - CI: engine-quake3e baut nur noch, wenn sich `patches/**` oder der Workflow ändern (plus Tags, wöchentlich und manuell) statt bei jedem Push — der Patch war seit September unverändert, trotzdem lief der Build (inkl. knapper macOS-Runner) bei jedem Commit, 34 von 100 Läufen wurden von der Concurrency abgebrochen. Quake3e ist auf einen festen Commit gepinnt (`QUAKE3E_REF`) statt `HEAD` zu klonen. build-installer nimmt die Engine-Run desselben Commits, sonst die letzte erfolgreiche auf main.
 - CI: build-mod überspringt reine Prototyp-Pushes (`prototypes/**`); der Prototyp hat seinen eigenen Workflow.

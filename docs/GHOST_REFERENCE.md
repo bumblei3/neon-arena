@@ -112,7 +112,7 @@ Kosten/CDs gelten für Infiltrator; Saboteur/Spectre siehe Loadout-Tabelle.
 ### Multiscan (Spectre)
 
 - Command `multiscan`, 30 Energy, 3 s CD, 500 u Radius.
-- Enttarnt `PW_INVIS` im Radius (`<name> DETECTED`) und gibt 2 s Damage-Bonus.
+- Enttarnt `PW_INVIS` im Radius (`<name> DETECTED`) und gibt 2 s Damage-Bonus: Rail +60 % (vor dem Ambush-2×). Bis Dez 2026 wirkungslos (Bonus wurde vor dem Basisschaden gerechnet und überschrieben).
 - Kein Default-Bind.
 
 ## Detector
@@ -183,6 +183,32 @@ Leiste unten links: Kit-Name + Energy (`INFIL` / `SAB` / `SPEC`). Pips **J H K**
 | `bg_public.h` | `STAT_GHOST_ENERGY` / `_CDS` / `_ST` |
 
 `g_ghost.o` steht in beiden Makefile-Objektlisten (`BASEGAME` und `MISSIONPACK`). Alles hinter `NEONARENA_MOD`.
+
+## Playtest-Daten
+
+Bei jedem Wellenende (geschafft / gescheitert / Sieg) schreibt der Server pro
+menschlichem Ghost eine Zeile nach `games.log` (`g_log`, Default
+`~/.openarena/neonarena/games.log`), dazu einen Kopf:
+
+```
+GhostWave: wave=N result=cleared|failed|victory ghosts=K
+GhostStats: wave=N result=... client=C kit=0|1|2 time=… t_cloak=… t_cap=… e_avg=… e_min=…
+  kills=… deaths=… shots=… hits=… ambush=… ambush_hits=… emp_stuns=… lock_hits=…
+  lock_miss=… reveals=… noenergy=… cloak=n/e emp=n/e lock=n/e nuke=n/e scan=n/e
+  brk_manual=… brk_shot=… brk_dmg=… brk_drain=… brk_det=… brk_abil=… brk_other=…
+```
+
+(eine Zeile; hier umbrochen). Zeiten in Zehntelsekunden; `t_cap` = Zeit auf
+Max-Energy (verschenkter Regen); `<fähigkeit>=Einsätze/Energie` (Lockdown netto
+nach Miss-Refund, Cloak inkl. Drain); `noenergy` = abgelehnte Tastendrücke;
+`brk_*` = warum der Cloak brach. Auswertung pro Kit:
+
+```sh
+python3 tools/ghost-stats.py              # Tabelle pro Kit
+python3 tools/ghost-stats.py --waves 8-20 # nur Detector-Wellen
+```
+
+Test-Probe: `g_ghost_statstest 1` (Test 127, exakte Zeile).
 
 ## Log-Marker
 
