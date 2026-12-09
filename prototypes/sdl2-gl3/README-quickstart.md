@@ -22,6 +22,17 @@ saved as `arena_map`/`map_neon` in `neon-prototype-options.cfg`.
 `--screenshot <file.png> [--screenshot-frame N]` saves frame N and
 quits; `NEON_NO_PVS=1` turns visibility culling off for comparisons.
 
+## Playtest stats
+
+Every wave appends one `WaveStats:` line to `neon-wave-stats.log` in
+the working directory: result (cleared/failed/quit/skipped), time,
+kills, downs, damage taken, and per weapon the shots and hits in three
+distance bands (near <= 15, mid <= 50, far) to the bot nearest the
+crosshair. Summarize it and get an `--accuracy` value for the sim:
+
+    python3 tools/wave_stats.py neon-wave-stats.log --loadout ghost
+
+
 Needs: SDL3, SDL3_mixer, GLEW, OpenGL 4.3 driver (Mesa is fine),
 PulseAudio for sound (falls back silently without it). For the tools
 additionally zlib.

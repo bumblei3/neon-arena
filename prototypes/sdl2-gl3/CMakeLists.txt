@@ -80,6 +80,7 @@ add_executable(neon-arena
     src/cover.cpp
     src/modifier.cpp
     src/screenshot.cpp
+    src/wave_stats.cpp
 )
 
 target_include_directories(neon-arena PRIVATE src)

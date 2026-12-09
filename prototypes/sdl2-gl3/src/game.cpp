@@ -410,6 +410,7 @@ bool Game::init(SDL_Window* window) {
 }
 
 void Game::shutdown() {
+    finishWaveStats("quit");
     if (mapArena) {
         mapArena->shutdown();
         delete mapArena;
@@ -559,6 +560,7 @@ void Game::handleMenuInput(SDL_Event& event) {
 }
 
 void Game::resetGame() {
+    finishWaveStats("quit");  // a run abandoned mid-wave
     gameOver = false;
     wave = 0;
     score = 0;
@@ -631,6 +633,7 @@ void Game::update(float dt) {
 
     if (gameOver) {
         state = GameState::GAME_OVER;
+        finishWaveStats("failed");
         if (g_music) g_music->playScene(MusicScene::GAME_OVER);
         if (echoSystem) { echoSystem->stopRecording(); echoSystem->play(); }
         SavegameManager::remove();
@@ -643,6 +646,8 @@ void Game::update(float dt) {
         return;
     }
 
+    if (!waveStats.active()) beginWaveStats(true);  // resumed mid-wave (savegame)
+    waveStats.tick(dt);
     updateCoop(dt);
     updateGameplay(dt);
     updateEchoSystem(dt);
@@ -824,6 +829,7 @@ void Game::checkWaveComplete() {
     if (anyAlive || bots.empty()) return;
 
     waveComplete = true;
+    finishWaveStats("cleared");
     waveBreak = 0;
     killStreak = 0;
     if (echoSystem) echoSystem->stopRecording();
@@ -853,10 +859,12 @@ void Game::checkPlayerDeath() {
             player.alive = false;
             if (!CoopManager::getRevive().playerDown) {
                 CoopManager::getRevive().playerDown = true;
+                waveStats.down();
                 printf("Player 1 DOWN! Player 2 has 5 seconds to revive!\n");
             }
         }
     } else {
+        if (!wasGameOver) waveStats.down();
         gameOver = true;
         saveHighScore(*this);
         printf("Game Over! Waves survived: %d, Kills: %d\n", wave - 1, kills);
@@ -866,6 +874,7 @@ void Game::checkPlayerDeath() {
         player2.alive = false;
         if (!CoopManager::getRevive().playerDown) {
             CoopManager::getRevive().playerDown = true;
+            waveStats.down();
             printf("Player 2 DOWN! Player 1 has 5 seconds to revive!\n");
         }
     }
@@ -995,6 +1004,7 @@ void Game::checkCollisions() {
             for (auto& bot : bots) {
                 if (!bot.alive) continue;
                 if (distance(it->pos, bot.pos) < 1.5f) {
+                    if (it->statBin >= 0) waveStats.hit(weaponStat(it->weapon), it->statBin);
                     bot.health -= it->damage * ModifierDamageScale(modifierState) * FusionPlayerDamageScale(currentFusion);
                     hitmarkerTimer = 0.25f;
                     if (bot.health <= 0) {
@@ -1029,6 +1039,7 @@ void Game::nextWave() {
     // wave, SPACE could not jump and Enter bought upgrades mid-fight.
     showUpgradeMenu = false;
     waveSystem.nextWave(*this);
+    beginWaveStats(false);
 
     // Detect wave fusion (same config the spawner used, editor overrides included)
     WaveConfig config = WaveEditor::configWithOverrides(wave);
@@ -1311,4 +1322,42 @@ Vec3 Game::normalize(Vec3 v) {
 
 float Game::distance(Vec3 a, Vec3 b) {
     return (a - b).length();
+}
+
+WaveStats::Weapon weaponStat(WeaponType w) {
+    switch (w) {
+    case WeaponType::LIGHTNING_GUN: return WaveStats::LIGHTNING;
+    case WeaponType::PLASMA_RIFLE: return WaveStats::PLASMA;
+    case WeaponType::GHOST_SNIPER: return WaveStats::SNIPER;
+    default: return WaveStats::RAIL;
+    }
+}
+
+void Game::beginWaveStats(bool resumed) {
+    finishWaveStats("skipped");  // TAB skipped a wave that was still running
+    waveStats.begin(wave, loadout == Loadout::GHOST ? "ghost" : "arena",
+                    mapArena ? mapArena->name() : std::string(), resumed);
+}
+
+void Game::finishWaveStats(const char* result) {
+    std::string line = waveStats.end(result);
+    if (line.empty()) return;
+    printf("%s\n", line.c_str());
+    if (!WaveStats::appendLine("neon-wave-stats.log", line))
+        fprintf(stderr, "wave stats: cannot write neon-wave-stats.log\n");
+}
+
+float Game::aimTargetDistance() const {
+    Vec3 fwd(sinf(player.yaw) * cosf(player.pitch), -sinf(player.pitch),
+             -cosf(player.yaw) * cosf(player.pitch));
+    float bestCos = -2.0f, bestDist = -1.0f;
+    for (const auto& bot : bots) {
+        if (!bot.alive) continue;
+        Vec3 to = bot.pos - player.pos;
+        float d = to.length();
+        if (d < 1e-4f) return 0.0f;
+        float c = (to.x * fwd.x + to.y * fwd.y + to.z * fwd.z) / d;
+        if (c > bestCos) { bestCos = c; bestDist = d; }
+    }
+    return bestDist;
 }

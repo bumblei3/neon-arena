@@ -47,7 +47,7 @@ setup_sdl() {
 setup_sdl
 
 # Build-Artefakte immer aufraeumen, auch wenn das Skript abbricht.
-TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest test_hud_space test_movement test_map_arena test_map_nav"
+TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest test_hud_space test_movement test_map_arena test_map_nav test_wave_stats"
 cleanup() { rm -f $TEST_BINS; }
 trap cleanup EXIT
 
@@ -246,6 +246,15 @@ g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_nav test_map_n
 echo ""
 echo "=== Running Map Nav Tests ==="
 ./test_map_nav
+
+# --- Wave stats (per-wave playtest log; pure, no SDL) ---
+echo ""
+echo "=== Building Wave Stats Tests ==="
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_wave_stats test_wave_stats.cpp ../src/wave_stats.cpp
+
+echo ""
+echo "=== Running Wave Stats Tests ==="
+./test_wave_stats
 
 # --- 12. Wave Editor Tests ---
 echo ""

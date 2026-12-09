@@ -83,6 +83,7 @@ void notifyPlayerHit(Game& game, float damage) {
     // MOD_SHIELD: brief invulnerability at wave start
     if (game.modifierState.shieldActive) return;
     game.player.health -= damage;
+    game.waveStats.damageTaken(damage);
     game.tookDamageThisWave = true;
     game.shakeAmount = 3.0f;
     if (game.nukePaintTimer > 0.0f) cancelNukePaint(game);
@@ -98,6 +99,7 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
     bot.deathTimer = 0.0f;
     bot.deathKind = rand() % 3;
     game.kills++;
+    game.waveStats.kill();
     game.killStreak++;
     addScore(game, 10);
     game.hitmarkerTimer = 0.35f; // kill: slightly longer hitmarker

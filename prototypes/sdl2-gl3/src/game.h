@@ -10,6 +10,7 @@
 #include "audio_manager.h"
 #include "spatial_hash.h"
 #include "savegame.h"
+#include "wave_stats.h"
 #include "achievements.h"
 #include "music_generator.h"
 #include "particle_ecs.h"
@@ -84,6 +85,9 @@ enum class WeaponType {
     GHOST_SNIPER
 };
 
+// WaveStats slot of a weapon (game.cpp).
+WaveStats::Weapon weaponStat(WeaponType w);
+
 enum class Loadout {
     ARENA,
     GHOST
@@ -104,6 +108,7 @@ struct Projectile {
     bool fromPlayer;
     WeaponType weapon;
     float damage;
+    int statBin = -1;  // WaveStats distance band of a player shot (-1: not counted)
 
     Projectile() : pos(0,0,0), prevPos(0,0,0), dir(0,0,0), speed(50.0f), life(2.0f), fromPlayer(false), weapon(WeaponType::RAILGUN), damage(50.0f) {}
     Projectile(Vec3 p, Vec3 d, bool player, WeaponType w = WeaponType::RAILGUN, float dmg = 50.0f)
@@ -389,6 +394,15 @@ private:
     bool fullscreen = false;     // F11 / Alt+Enter, persisted as "fullscreen"
     float maxHealth = 100.0f;
     Loadout loadout = Loadout::ARENA;
+
+    // Per-wave playtest stats (shots/hits per weapon and distance band),
+    // one line per wave appended to neon-wave-stats.log.
+    WaveStats waveStats;
+    void beginWaveStats(bool resumed);
+    void finishWaveStats(const char* result);  // cleared / failed / quit
+    // Distance from the player to the bot nearest the view direction
+    // (smallest angle); -1 with no bot alive. Bins a shot for waveStats.
+    float aimTargetDistance() const;
     WeaponType currentWeapon = WeaponType::RAILGUN;
     bool adsHeld = false;
     bool shootRequested = false;

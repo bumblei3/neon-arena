@@ -472,6 +472,15 @@
   playtest log) before retuning the HP curve or the sniper lockouts.
   Tests: testAimAccuracy in test_playtest (hitChance shape, A=1 parity,
   reproducibility, lower accuracy is harder for Arena and Ghost).
+  Per-wave playtest log (2026-12-09): src/wave_stats.* appends a
+  WaveStats line per wave to neon-wave-stats.log (shots/hits per weapon
+  in the sim's distance bands, time, kills, downs, damage);
+  tools/wave_stats.py turns it into a calibrated --accuracy and checks
+  the far/near falloff the model assumes (0.6). Lightning is left out of
+  the estimate: in the game the beam locks onto any bot within 15 units,
+  while the sim treats it as aimed (A + (1-A)/2), so the sim understates
+  it at low A. Next: play 10+ waves per loadout, then retune.
+  Tests: test_wave_stats.
 - [x] **Camera fix (2026-12-09)**: Mat4::lookAt had its rotation
   transposed since the first commit: correct only at yaw 0/180, mirrored
   and shifted otherwise (invisible near the arena origin, fatal on BSP

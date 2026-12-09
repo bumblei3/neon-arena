@@ -1,0 +1,78 @@
+// test_wave_stats.cpp - per-wave playtest stats (bins, counters, log line)
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include "../src/wave_stats.h"
+#include "../src/playtest.h"
+
+static int passed = 0, failed = 0;
+
+#define T(name, expr) do { \
+    printf("  Running %s... ", name); \
+    fflush(stdout); \
+    if (expr) { printf("PASSED\n"); passed++; } \
+    else { printf("FAILED\n"); failed++; } \
+} while (0)
+
+static bool has(const std::string& s, const char* part) { return s.find(part) != std::string::npos; }
+
+int main() {
+    printf("\n[Distance Bands]\n");
+    const float s = PlaytestSimulator::kAimFalloffStart, e = PlaytestSimulator::kAimFalloffEnd;
+    T("near_at_falloff_start", WaveStats::distBin(s) == WaveStats::NEAR && WaveStats::distBin(0.0f) == WaveStats::NEAR);
+    T("mid_between", WaveStats::distBin(s + 0.1f) == WaveStats::MID && WaveStats::distBin(e) == WaveStats::MID);
+    T("far_beyond_end", WaveStats::distBin(e + 0.1f) == WaveStats::FAR);
+    T("no_target_is_far", WaveStats::distBin(-1.0f) == WaveStats::FAR);
+
+    printf("\n[Counting]\n");
+    WaveStats w;
+    w.shot(WaveStats::RAIL, WaveStats::NEAR);
+    T("inactive_ignores", w.shots(WaveStats::RAIL, WaveStats::NEAR) == 0 && w.end("cleared").empty());
+    w.begin(3, "ghost", "oa_dm1");
+    T("active_after_begin", w.active() && w.wave() == 3);
+    w.shot(WaveStats::SNIPER, WaveStats::NEAR);
+    w.shot(WaveStats::SNIPER, WaveStats::NEAR);
+    w.shot(WaveStats::SNIPER, WaveStats::FAR);
+    w.hit(WaveStats::SNIPER, WaveStats::NEAR);
+    w.shot(WaveStats::RAIL, 7);  // bad bin ignored
+    w.kill();
+    w.kill();
+    w.damageTaken(12.4f);
+    w.damageTaken(-5.0f);        // healing is not damage
+    w.down();
+    w.tick(1.25f);
+    w.tick(0.5f);
+    T("counts_per_bin", w.shots(WaveStats::SNIPER, WaveStats::NEAR) == 2 &&
+                        w.shots(WaveStats::SNIPER, WaveStats::FAR) == 1 &&
+                        w.hits(WaveStats::SNIPER, WaveStats::NEAR) == 1);
+    std::string line = w.end("failed");
+    printf("    %s\n", line.c_str());
+    T("line_header", has(line, "WaveStats: wave=3 result=failed loadout=ghost map=oa_dm1 time=1.8 kills=2 downs=1 dmg_taken=12"));
+    T("line_weapon", has(line, " sniper_shots=2,0,1 sniper_hits=1,0,0"));
+    T("unfired_weapons_left_out", !has(line, "rail_") && !has(line, "lg_") && !has(line, "plasma_"));
+    T("not_resumed", !has(line, "resumed"));
+    T("inactive_after_end", !w.active() && w.end("cleared").empty());
+
+    printf("\n[Begin Resets]\n");
+    w.begin(4, "arena", "", true);
+    w.shot(WaveStats::LIGHTNING, WaveStats::MID);
+    line = w.end("quit");
+    T("flat_map_name", has(line, "wave=4 result=quit loadout=arena map=flat time=0.0 kills=0 downs=0 dmg_taken=0"));
+    T("resumed_flag", has(line, " resumed=1"));
+    T("previous_counts_gone", !has(line, "sniper_") && has(line, " lg_shots=0,1,0 lg_hits=0,0,0"));
+
+    printf("\n[Log File]\n");
+    const char* path = "test_wave_stats.log";
+    remove(path);
+    T("append_two_lines", WaveStats::appendLine(path, "a") && WaveStats::appendLine(path, "b"));
+    char buf[16] = {};
+    FILE* f = fopen(path, "r");
+    size_t n = f ? fread(buf, 1, sizeof(buf) - 1, f) : 0;
+    if (f) fclose(f);
+    T("file_content", n == 4 && strcmp(buf, "a\nb\n") == 0);
+    remove(path);
+    T("bad_path_fails", !WaveStats::appendLine("/nonexistent-dir/x.log", "a"));
+
+    printf("\n=== Wave stats tests: %d passed, %d failed ===\n", passed, failed);
+    return failed ? 1 : 0;
+}
