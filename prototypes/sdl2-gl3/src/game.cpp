@@ -1002,7 +1002,11 @@ void Game::checkCollisions() {
         if (!hit && it->fromPlayer) {
             for (auto& bot : bots) {
                 if (!bot.alive) continue;
-                if (distance(it->pos, bot.pos) < 1.5f) {
+                // Distance to the bot's hit capsule (vertical segment).
+                Vec3 c = botHitCenter(bot);
+                float hh = botHitHalfHeight(bot);
+                c.y = fmaxf(c.y - hh, fminf(c.y + hh, it->pos.y));
+                if (distance(it->pos, c) < 1.5f * botHitRadiusFactor(bot)) {
                     if (it->statBin >= 0) waveStats.hit(weaponStat(it->weapon), it->statBin);
                     bot.health -= it->damage * ModifierDamageScale(modifierState) * FusionPlayerDamageScale(currentFusion);
                     hitmarkerTimer = 0.25f;
@@ -1370,4 +1374,21 @@ void Game::applySceneOptions(bool look, float dx, float dy, int weaponNum, bool 
         currentWeapon = w[weaponNum - 1];
     }
     if (fire) holdFire = true;
+}
+
+Vec3 Game::botHitCenter(const Entity& b) const {
+    if (!md3Bots || !md3Bots->loaded()) return b.pos;
+    return Vec3(b.pos.x, botModelCenterY(b.pos.y, b.groundY, b.botType), b.pos.z);
+}
+
+float Game::botHitScale(const Entity& b) const {
+    return (md3Bots && md3Bots->loaded()) ? botModelScale(b.botType) : 1.0f;
+}
+
+float Game::botHitHalfHeight(const Entity& b) const {
+    return (md3Bots && md3Bots->loaded()) ? BOT_HIT_HALF_HEIGHT * botModelScale(b.botType) : 0.0f;
+}
+
+float Game::botHitRadiusFactor(const Entity& b) const {
+    return (md3Bots && md3Bots->loaded()) ? BOT_HIT_RADIUS_SCALE * botModelScale(b.botType) : 1.0f;
 }

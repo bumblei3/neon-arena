@@ -146,14 +146,18 @@ void fireGhost(Game& game) {
     float bestT = GhostRules::SNIPER_RANGE;
     for (auto& bot : game.bots) {
         if (!bot.alive) continue;
-        float radius = GhostRules::sniperHitRadius(bot.ghostMarked != 0);
-        float t = 0.0f;
-        if (GhostRules::rayHitsSphere(
-                muzzlePos.x, muzzlePos.y, muzzlePos.z,
-                dir.x, dir.y, dir.z,
-                bot.pos.x, bot.pos.y, bot.pos.z,
-                radius, GhostRules::SNIPER_RANGE, &t)) {
-            if (t < bestT) {
+        // Hit capsule around the drawn body (it used to be one sphere at
+        // the feet, so aiming at the body missed).
+        float radius = GhostRules::sniperHitRadius(bot.ghostMarked != 0) * game.botHitRadiusFactor(bot);
+        const Vec3 c = game.botHitCenter(bot);
+        const float hh = game.botHitHalfHeight(bot);
+        for (float off : {-hh, hh}) {
+            float t = 0.0f;
+            if (GhostRules::rayHitsSphere(
+                    muzzlePos.x, muzzlePos.y, muzzlePos.z,
+                    dir.x, dir.y, dir.z,
+                    c.x, c.y + off, c.z,
+                    radius, GhostRules::SNIPER_RANGE, &t) && t < bestT) {
                 bestT = t;
                 hit = &bot;
             }
@@ -240,7 +244,7 @@ void fireLightning(Game& game) {
         std::vector<int> killIdx;
         for (int i = 0; i < (int)targets.size() && i < game.lightningChainCount; i++) {
             Vec3 start = game.player.pos + forward * 0.5f;
-            Vec3 end = targets[i]->pos;
+            Vec3 end = game.botHitCenter(*targets[i]);  // arc to the body
             game.lightningArcs.push_back(LightningArc(start, end, lightningColor, 0.15f, 10));
             targets[i]->health -= ArenaWeapons::lightningDamage(game.lightningLevel) * ModifierDamageScale(game.modifierState) * FusionPlayerDamageScale(game.currentFusion);
             game.hitmarkerTimer = 0.25f;

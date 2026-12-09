@@ -408,6 +408,15 @@ private:
     // Distance from the player to the bot nearest the view direction
     // (smallest angle); -1 with no bot alive. Bins a shot for waveStats.
     float aimTargetDistance() const;
+    // Where shots hit a bot: the middle of the drawn MD3 body (scaled per
+    // bot type), or pos for the primitive fallback bots, which are drawn
+    // around pos. botHitScale scales hit radii the same way.
+    Vec3 botHitCenter(const Entity& b) const;
+    float botHitScale(const Entity& b) const;
+    // Half height of the hit capsule (0 for primitive bots: one sphere)
+    // and the factor on a weapon's hit radius that goes with it.
+    float botHitHalfHeight(const Entity& b) const;
+    float botHitRadiusFactor(const Entity& b) const;
     WeaponType currentWeapon = WeaponType::RAILGUN;
     bool adsHeld = false;
     bool shootRequested = false;

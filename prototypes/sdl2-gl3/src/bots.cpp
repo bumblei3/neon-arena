@@ -298,16 +298,13 @@ void renderSolidBots(Game& game) {
             // (Primitive fallback has no corpse — instant removal.)
             if (game.md3Bots && game.md3Bots->loaded() &&
                 bot.deathTimer < game.md3Bots->deathDuration(bot.deathKind)) {
-                float sizeMult = 1.0f;
-                if (bot.botType == 4) sizeMult = 2.5f;
-                if (bot.botType == 6) sizeMult = 1.2f;
+                float sizeMult = botModelScale(bot.botType);
                 float th = 1.5707963f - bot.yaw;
                 float ca = cosf(th), sa = sinf(th);
                 float sc = sizeMult * 0.038f;
-                // MD3 parts share a pelvis origin: feet sit ~26 Q3 units
-                // below it, so lift the model origin by that much
-                // (plus half the bot's hover bob) to ground the feet.
-                float originY = bot.groundY + 26.1f * sc + (bot.pos.y - bot.groundY - 0.5f) * 0.5f;
+                // MD3 parts share a pelvis origin: lift it so the feet
+                // land on the floor (game_math.h, same as the hit tests).
+                float originY = botModelOriginY(bot.pos.y, bot.groundY, bot.botType);
                 float m[16] = { ca * sc, 0, -sa * sc, 0,
                                 0, sc, 0, 0,
                                 sa * sc, 0, ca * sc, 0,
@@ -394,7 +391,7 @@ void renderSolidBots(Game& game) {
             // Parts share a pelvis origin (feet ~26 units below it):
             // lift the model origin so the feet land on the floor.
             float sc = sizeMult * 0.038f;
-            float originY = bot.groundY + 26.1f * sc + (bot.pos.y - bot.groundY - 0.5f) * 0.5f;
+            float originY = botModelOriginY(bot.pos.y, bot.groundY, bot.botType);
             float m[16] = { ca * sc, 0, -sa * sc, 0,
                             0, sc, 0, 0,
                             sa * sc, 0, ca * sc, 0,

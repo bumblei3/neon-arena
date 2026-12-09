@@ -109,3 +109,28 @@ inline void applyLook(float& yaw, float& pitch, float dx, float dy, float sens, 
     pitch += dy * sens * (invertY ? -1.0f : 1.0f);
     pitch = fmaxf(-1.2f, fminf(1.2f, pitch));
 }
+
+// MD3 bot model placement, shared by the renderer (bots.cpp) and the hit
+// tests (weapons.cpp, projectiles), so shots hit what is drawn.
+// Size per bot type: boss (4) 2.5x, detector (6) 1.2x.
+inline float botModelScale(int botType) {
+    return botType == 4 ? 2.5f : (botType == 6 ? 1.2f : 1.0f);
+}
+// Model origin height: MD3 parts share a pelvis origin ~26.1 Q3 units
+// above the feet (scale 0.038 game units per Q3 unit), plus half the
+// bot's hover bob (posY - groundY - 0.5).
+inline float botModelOriginY(float posY, float groundY, int botType) {
+    return groundY + 26.1f * 0.038f * botModelScale(botType) + (posY - groundY - 0.5f) * 0.5f;
+}
+// Middle of the drawn body (feet ~26 Q3 units below the origin, head
+// ~30 above, ~2.1 units tall at scale 1). The hit sphere sits here: it
+// used to sit at the bot's feet (pos), so aiming at the body missed.
+inline float botModelCenterY(float posY, float groundY, int botType) {
+    return botModelOriginY(posY, groundY, botType) + 0.074f * botModelScale(botType);
+}
+// The body is ~2.1 tall but ~0.8 wide: shots test a vertical capsule,
+// two spheres BOT_HIT_HALF_HEIGHT above and below the middle with
+// BOT_HIT_RADIUS_SCALE of the weapon's hit radius, so head and feet
+// count too without widening the sides.
+constexpr float BOT_HIT_HALF_HEIGHT = 0.5f;
+constexpr float BOT_HIT_RADIUS_SCALE = 0.75f;

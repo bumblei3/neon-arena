@@ -542,6 +542,14 @@
   before: 24/6/2). Arena barely depends on aim (lightning carries it),
   Ghost depends on it entirely. Not modelled: move speed upgrade, the
   modifiers' points scale.
+- [x] **Shots hit the drawn bot (2026-12-09)**: hit tests used a sphere at
+  bot.pos, which is the bot's feet, while the MD3 model stands ~2.1 tall
+  above it: aiming at the body missed the ghost sniper every time (a
+  real session: 0/10 hits, 7 of them at close range), and railgun/plasma
+  missed heads. Shots now test a vertical capsule around the drawn body
+  (game_math.h botModelCenterY, shared with the renderer); primitive
+  fallback bots keep the sphere at pos. Driven check: the same aimed
+  shot kills with the fix and misses without it. Tests in test_ghost.
 - [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
