@@ -510,6 +510,17 @@
   <= 0.08 ms/frame for 15 bots, graph build 20 ms - 1.5 s (islanddm).
   Tests: test_map_nav (graph, levels, routes round a wall, stairs vs.
   drop, sealed room, ledge choice, walkable, steering).
+- [x] **Look and feel fixes (2026-12-09)**: mouse pitch was inverted and
+  the weapon viewmodel hung sideways (both hidden by the old transposed
+  lookAt); Ghost aim assist pulled away from the target vertically;
+  lightning fired on RMB only although the help says LMB (and never on
+  the pad). Fixed; look input via applyLook() with tests in
+  test_movement.
+- [x] **Visual check (2026-12-09)**: tests/visual_check.py screenshots 11
+  fixed scenes under Xvfb (--arena/--look/--weapon/--fire scene options),
+  fails on blank frames, an inverted or dead mouse pitch and a dead
+  turn, and writes a contact sheet; runs in CI with the sheet as an
+  artifact. Verified that it fails with the old inverted pitch.
 - [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;

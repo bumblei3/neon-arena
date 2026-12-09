@@ -184,6 +184,7 @@ void PlayerSystem::update(Game& game, float dt) {
     if (game.shootRequested && game.currentWeapon == WeaponType::RAILGUN) {
         fireRailgun(game);
     }
+    if (game.holdFire) game.shootRequested = true;
     // Lightning fires on LMB / pad A like every weapon (the help says
     // "LMB fire"); RMB still works as before. It used to be RMB only.
     if ((game.shootRequested || game.shootLightning) && game.currentWeapon == WeaponType::LIGHTNING_GUN) {

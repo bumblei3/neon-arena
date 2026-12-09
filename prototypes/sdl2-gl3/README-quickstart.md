@@ -22,6 +22,18 @@ saved as `arena_map`/`map_neon` in `neon-prototype-options.cfg`.
 `--screenshot <file.png> [--screenshot-frame N]` saves frame N and
 quits; `NEON_NO_PVS=1` turns visibility culling off for comparisons.
 
+## Visual check
+
+    python3 tests/visual_check.py
+
+Screenshots fixed scenes under Xvfb (menus, each weapon firing, Ghost,
+looking down/up/right, oa_dm1 with and without the neon look), checks
+that none is blank and that mouse pitch is not inverted, and writes
+`build/visual-check/contact.png` to look over. Runs in CI too (artifact
+neonarena-prototype-visual-check). Scene options, usable by hand:
+`--arena` (Arena run on the flat arena, no menu), `--look <dx> <dy>`
+(turn like a mouse motion, dy > 0 = down), `--weapon 1..3`, `--fire`.
+
 ## Playtest stats
 
 Every wave appends one `WaveStats:` line to `neon-wave-stats.log` in

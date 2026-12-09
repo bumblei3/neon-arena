@@ -198,6 +198,10 @@ public:
     bool mapNeon = true;  // neon look for map textures (N on the MAP page)
     bool applyMapChoice();
     void openMapSelect();
+    // Scripted scenes (main.cpp --look/--weapon/--fire): turn the view
+    // like a mouse motion, pick an Arena weapon (1..3), hold the trigger.
+    // Only while a run is playing.
+    void applySceneOptions(bool look, float dx, float dy, int weaponNum, bool fire);
     void handleMapSelectKey(SDL_Event& event);
     void renderMapSelect();
     void renderLoading(const std::string& what);
@@ -406,6 +410,7 @@ private:
     WeaponType currentWeapon = WeaponType::RAILGUN;
     bool adsHeld = false;
     bool shootRequested = false;
+    bool holdFire = false;  // --fire: trigger held for scripted scenes
     bool shootLightning = false;
     float mouseX = 0, mouseY = 0;
     bool keys[SDL_SCANCODE_COUNT];

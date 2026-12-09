@@ -205,10 +205,25 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    bool ghost = false;
+    bool ghost = false, arenaRun = false, holdFire = false, haveLook = false;
+    float lookDx = 0.0f, lookDy = 0.0f;
+    int weaponNum = 0;
     const char* arenaMap = nullptr;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--ghost") == 0) ghost = true;
+        // Scripted scenes (tests/visual_check.sh): --arena starts an
+        // Arena run on the flat arena without the menu; --look dx dy
+        // turns the view like a mouse motion of dx/dy pixels (dy > 0 =
+        // down); --weapon 1..3 picks the Arena weapon; --fire holds the
+        // trigger.
+        else if (strcmp(argv[i], "--arena") == 0) arenaRun = true;
+        else if (strcmp(argv[i], "--look") == 0 && i + 2 < argc) {
+            lookDx = (float)atof(argv[++i]);
+            lookDy = (float)atof(argv[++i]);
+            haveLook = true;
+        }
+        else if (strcmp(argv[i], "--weapon") == 0 && i + 1 < argc) weaponNum = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--fire") == 0) holdFire = true;
         else if (strcmp(argv[i], "--arena-map") == 0 && i + 1 < argc) arenaMap = argv[++i];
         // --screenshot <file.png> [--screenshot-frame N]: save frame N
         // (default 120) as PNG and quit (look checks, docs).
@@ -238,6 +253,10 @@ int main(int argc, char* argv[]) {
             printf("  WASD move   Mouse look   LMB fire   SPACE jump   TAB next wave   ESC pause\n\n");
         }
     }
+    if (arenaRun && !ghost && !arenaMap) {
+        game.startNewRun(Loadout::ARENA);
+        printf("\n=== NEON ARENA — ARENA RUN ===\n");
+    }
     if (ghost) {
         game.startNewRun(Loadout::GHOST);
         printf("\n=== NEON ARENA — GHOST PROTOCOL ===\n");
@@ -256,6 +275,8 @@ int main(int argc, char* argv[]) {
         printf("  ESC - Quit\n");
         printf("  Launch with --ghost to skip the menu into Ghost kit\n\n");
     }
+
+    game.applySceneOptions(haveLook, lookDx, lookDy, weaponNum, holdFire);
 
     // Main loop
     game.run();

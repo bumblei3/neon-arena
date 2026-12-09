@@ -1361,3 +1361,14 @@ float Game::aimTargetDistance() const {
     }
     return bestDist;
 }
+
+void Game::applySceneOptions(bool look, float dx, float dy, int weaponNum, bool fire) {
+    if (state != GameState::PLAYING) return;
+    if (look) applyLook(player.yaw, player.pitch, dx, dy, mouseSensitivity, invertY);
+    if (loadout == Loadout::ARENA && weaponNum >= 1 && weaponNum <= 3) {
+        const WeaponType w[3] = {WeaponType::RAILGUN, WeaponType::LIGHTNING_GUN,
+                                 WeaponType::PLASMA_RIFLE};
+        currentWeapon = w[weaponNum - 1];
+    }
+    if (fire) holdFire = true;
+}
