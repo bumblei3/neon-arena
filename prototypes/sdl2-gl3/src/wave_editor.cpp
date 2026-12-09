@@ -23,42 +23,34 @@ const int WaveEditor::MODIFIER_COUNT = 9;
 
 // === Defaults ===
 
+// Seed an entry from the same formula the game spawns from when a wave is
+// not overridden. Entry multipliers are factors on top of the balanced
+// per-bot stats, so the neutral default is 1.0: editing one field of a
+// wave (e.g. botCount) must not also change its HP, speed or modifiers.
+static WaveEditor::WaveConfigEntry defaultEntry(int w) {
+    const WaveConfig cfg = ::generateWaveConfig(w);
+    WaveEditor::WaveConfigEntry e;
+    e.wave = w;
+    e.botCount = cfg.baseBotCount;
+    e.healthMultiplier = 1.0f;
+    e.speedMultiplier = 1.0f;
+    e.isBoss = cfg.isBossWave;
+    e.bossCount = cfg.bossCount;
+    e.minionCount = cfg.minionCount;
+    e.spawnRadius = 35;
+    e.spawnAngleOffset = 0;
+    e.spawnFromCenter = false;
+    e.pointsReward = w * 100;
+    e.upgradeReward = 1 + w / 3;
+    e.modifiers = static_cast<uint32_t>(cfg.modifiers);
+    return e;
+}
+
 void WaveEditor::loadDefaults() {
     entries.clear();
-    
     for (int w = 1; w <= global.totalWaves; w++) {
-        WaveConfigEntry e;
-        e.wave = w;
-        e.botCount = w + 1;
-        
-        if (w >= 10) e.botCount = 10 + (w - 10) * 2;
-        if (w >= 20) e.botCount = 20 + (w - 20);
-        
-        // Apply cap
+        WaveConfigEntry e = defaultEntry(w);
         if (e.botCount > global.maxBots) e.botCount = global.maxBots;
-        
-        e.healthMultiplier = 1.0f + w * 0.1f;
-        e.speedMultiplier = 1.0f + w * 0.05f;
-        e.isBoss = (w % global.bossEvery == 0);
-        e.bossCount = e.isBoss ? 1 : 0;
-        e.minionCount = e.isBoss ? (1 + w / 10) : 0;
-        e.spawnRadius = 35;
-        e.spawnAngleOffset = 0;
-        e.spawnFromCenter = false;
-        e.pointsReward = w * 100;
-        e.upgradeReward = 1 + w / 3;
-        
-        // Progressive modifiers
-        e.modifiers = 0;
-        if (w >= 3) e.modifiers |= 1;   // SPEED_BOOST
-        if (w >= 6) e.modifiers |= 2;   // SHIELD
-        if (w >= 9) e.modifiers |= 4;   // REGENERATION
-        if (w >= 12) e.modifiers |= 8;  // SPLITTER
-        if (w >= 15) e.modifiers |= 16; // FROST
-        if (w >= 18) e.modifiers |= 32; // FRENZY
-        if (w >= 21) e.modifiers |= 64; // VAMPIRE
-        if (w >= 24) e.modifiers |= 128; // TIMELAPSE
-        
         entries.push_back(e);
     }
 }
@@ -201,18 +193,8 @@ void WaveEditor::cmdAdd(int wave) {
         return;
     }
     
-    WaveConfigEntry e;
-    e.wave = wave;
-    e.botCount = wave + 1;
+    WaveConfigEntry e = defaultEntry(wave);
     if (e.botCount > global.maxBots) e.botCount = global.maxBots;
-    e.healthMultiplier = 1.0f + wave * 0.1f;
-    e.speedMultiplier = 1.0f + wave * 0.05f;
-    e.isBoss = (wave % global.bossEvery == 0);
-    e.bossCount = e.isBoss ? 1 : 0;
-    e.minionCount = e.isBoss ? (1 + wave / 10) : 0;
-    e.spawnRadius = 35;
-    e.pointsReward = wave * 100;
-    e.upgradeReward = 1 + wave / 3;
     e.overridden = true;
     
     entries.push_back(e);

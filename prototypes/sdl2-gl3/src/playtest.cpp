@@ -186,7 +186,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // waveCfg multipliers like every other sim type.
                 if (waveCfg.isBoss && i == 0) {
                     bot.type = 4;
-                    bot.health = (bossBot->baseHealth + bossBot->healthPerWave * wave) * waveCfg.healthMultiplier;
+                    bot.health = (bossBot->baseHealth + bossBot->healthPerWave * wave) * waveCfg.healthMultiplier * kBossHealthMult;
                     bot.moveSpeed = bossBot->moveSpeed * waveCfg.speedMultiplier;
                     bot.attackCooldown = bossBot->attackCooldown;
                     bot.attackRange = bossBot->attackRange;
@@ -254,7 +254,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             } else if (waveCfg.isBoss && i == 0) {
                 // Boss
                 bot.type = 4;
-                bot.health = (bossBot->baseHealth + bossBot->healthPerWave * wave) * waveCfg.healthMultiplier;
+                bot.health = (bossBot->baseHealth + bossBot->healthPerWave * wave) * waveCfg.healthMultiplier * kBossHealthMult;
                 bot.moveSpeed = bossBot->moveSpeed * waveCfg.speedMultiplier;
                 bot.attackCooldown = bossBot->attackCooldown;
                 bot.attackRange = bossBot->attackRange;

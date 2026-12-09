@@ -426,11 +426,26 @@
   intact. 20 waves --modifiers: 0 deaths / 264.1 s. Trade-off: waves
   1-20 are slightly easier (0 deaths instead of 1); a piecewise
   4-5%/wave after wave 20 was tested and only reached 46-47 waves at
-  15 deaths, so the global 6% is what buys the full 50. Residual
-  parity gaps: the runtime Boss still gets an extra *1.5 in
-  getBalancedBotStats() (the sim does not), and
-  generateWaveConfig::healthMultiplier is a separate editor/tooling
-  formula (still 5%/10%), not the default spawn path.
+  15 deaths, so the global 6% is what buys the full 50.
+
+  Sim/runtime parity closed (2026-12-09): the runtime Boss got an
+  extra *1.5 in getBalancedBotStats()/getBotMaxHealth() that the sim
+  never applied, so the 50-wave result held only in the sim. Now one
+  knob, kBossHealthMult in balancing.h, read by runtime, sim and the
+  startup report. Measured with the sim on the runtime value: 1.5 ->
+  wave 45 at 15 deaths (4 deaths at the wave-45 boss), 1.35 -> 43,
+  1.25 -> 47, 1.0 -> 50 (13 deaths / 1098.6 s; 48 at --max-deaths 10).
+  Set to 1.0: game bosses lose a third of their HP, sim numbers are
+  unchanged and now hold for the game. Ghost 20-wave stays 1 death.
+  generateWaveConfig::healthMultiplier (5%/10%, read only by tests)
+  now returns botHealthMultiplier(). Also fixed: WaveEditor defaults
+  carried 1+0.1w HP / 1+0.05w speed factors and their own bot-count
+  and modifier table, and configWithOverrides() applies a whole
+  entry once any field is edited — so "set 12 botCount 12" doubled
+  HP on top of the balanced stats and re-enabled SPLITTER. Entries
+  (in-game editor, neon-tools and cmdAdd) are now seeded from
+  generateWaveConfig() with neutral 1.0 factors; tests in
+  test_wave_editor.
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
 - [x] **Phase 3b — Help/credits screen** in the menu (controls for both
   loadouts in the framed panel; ESC/Return/Space back).

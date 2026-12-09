@@ -174,6 +174,34 @@ void testOverrideConfig() {
     WaveConfig cfg4 = WaveEditor::configWithOverrides(4);
     TEST("untouched_wave4_formula", cfg4.baseBotCount == generateWaveConfig(4).baseBotCount);
 
+    // Editing a single field must change only that field. Defaults used
+    // to carry 1+0.1w HP / 1+0.05w speed factors and their own modifier
+    // table, so "set 12 botCount 12" doubled HP on top of the balanced
+    // stats and turned SPLITTER back on.
+    WaveEditor::getEntries().clear();
+    WaveEditor::cmdGenerate(20);
+    WaveConfig formula12 = generateWaveConfig(12);
+    WaveEditor::cmdSet(12, "botCount", "12");
+    WaveConfig cfg12 = WaveEditor::configWithOverrides(12);
+    TEST("single_edit_botCount", cfg12.baseBotCount == 12);
+    TEST("single_edit_factors_neutral", cfg12.healthFactor == 1.0f && cfg12.speedFactor == 1.0f);
+    TEST("single_edit_modifiers_formula", cfg12.modifiers == formula12.modifiers);
+
+    WaveConfig formula10 = generateWaveConfig(10);
+    WaveEditor::cmdSet(10, "points", "500");
+    WaveConfig cfg10 = WaveEditor::configWithOverrides(10);
+    TEST("single_edit_boss_wave_shape",
+         cfg10.isBossWave == formula10.isBossWave &&
+         cfg10.bossCount == formula10.bossCount &&
+         cfg10.minionCount == formula10.minionCount &&
+         cfg10.baseBotCount == formula10.baseBotCount);
+
+    // cmdAdd overrides immediately, so it must also start neutral.
+    WaveEditor::cmdAdd(25);
+    WaveConfig cfg25 = WaveEditor::configWithOverrides(25);
+    TEST("add_factors_neutral", cfg25.healthFactor == 1.0f && cfg25.speedFactor == 1.0f);
+    TEST("add_modifiers_formula", cfg25.modifiers == generateWaveConfig(25).modifiers);
+
     WaveEditor::getEntries().clear();
 }
 

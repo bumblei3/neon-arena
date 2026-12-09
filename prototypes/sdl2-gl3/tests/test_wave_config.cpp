@@ -26,7 +26,7 @@ void testWaveConfig() {
         WAVE_TEST("wave_1_no_boss", !cfg.isBossWave);
         WAVE_TEST("wave_1_base_count", cfg.baseBotCount == 2);
         WAVE_TEST("wave_1_no_modifiers", cfg.modifiers == EnemyModifier::NONE);
-        WAVE_TEST("wave_1_health_mult", cfg.healthMultiplier == 1.05f);
+        WAVE_TEST("wave_1_health_mult", cfg.healthMultiplier == botHealthMultiplier(1));
     }
     
     // Test wave 2
@@ -51,7 +51,7 @@ void testWaveConfig() {
         WAVE_TEST("wave_5_one_boss", cfg.bossCount == 1);
         WAVE_TEST("wave_5_minions", cfg.minionCount == 2);
         WAVE_TEST("wave_5_no_modifiers", cfg.modifiers == EnemyModifier::NONE);
-        WAVE_TEST("wave_5_health_mult", cfg.healthMultiplier == 1.5f);
+        WAVE_TEST("wave_5_health_mult", cfg.healthMultiplier == botHealthMultiplier(5));
     }
     
     // Test wave 6
@@ -117,7 +117,7 @@ void testWaveConfig() {
         WaveConfig cfg = generateWaveConfig(25);
         WAVE_TEST("wave_25_is_boss", cfg.isBossWave);
         WAVE_TEST("wave_25_minions", cfg.minionCount == 6);
-        WAVE_TEST("wave_25_health_mult", cfg.healthMultiplier == 3.5f);
+        WAVE_TEST("wave_25_health_mult", cfg.healthMultiplier == botHealthMultiplier(25));
     }
     
     printf("\n[Wave Config Results] Passed: %d, Failed: %d\n", waveTestsPassed, waveTestsFailed);

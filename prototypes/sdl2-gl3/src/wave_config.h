@@ -4,6 +4,7 @@
 #include <string>
 #include <cstring>
 #include <cstdint>
+#include "balancing.h"
 
 // Hard cap for normal-wave drone counts. Past this the wave stays at the
 // cap instead of growing with the wave number (the mod does the same:
@@ -140,7 +141,7 @@ inline WaveConfig generateWaveConfig(int wave) {
         config.isBossWave = true;
         config.bossCount = 1;
         config.minionCount = 1 + wave / 5;
-        config.healthMultiplier = 1.0f + (wave * 0.1f);
+        config.healthMultiplier = botHealthMultiplier(wave);
         
         if (wave >= 10) {
             config.modifiers = static_cast<EnemyModifier>(EnemyModifier::SHIELD | EnemyModifier::REGENERATION);
@@ -155,7 +156,7 @@ inline WaveConfig generateWaveConfig(int wave) {
         config.baseBotCount = (wave + 1 > kMaxBotsPerWave)
                                  ? kMaxBotsPerWave
                                  : (wave + 1);
-        config.healthMultiplier = 1.0f + (wave * 0.05f);
+        config.healthMultiplier = botHealthMultiplier(wave);
         
         if (wave >= 3) {
             config.modifiers = EnemyModifier::SPEED_BOOST;

@@ -36,7 +36,7 @@ inline void getBalancedBotStats(int wave, int botType, float& outHealth, float& 
             outMoveSpeed = flanker->moveSpeed * speedMult;
             break;
         case 4: // Boss
-            outHealth = (boss->baseHealth + boss->healthPerWave * wave) * healthMult * 1.5f;
+            outHealth = (boss->baseHealth + boss->healthPerWave * wave) * healthMult * kBossHealthMult;
             outMoveSpeed = boss->moveSpeed * speedMult;
             break;
         case 5: // Stealth
@@ -109,7 +109,7 @@ inline void getBotMaxHealth(int wave, int botType, float& outMaxHealth) {
         case 1: outMaxHealth = (db.getBot("Shooter")->baseHealth + db.getBot("Shooter")->healthPerWave * wave) * healthMult; break;
         case 2: outMaxHealth = (db.getBot("Tank")->baseHealth + db.getBot("Tank")->healthPerWave * wave) * healthMult; break;
         case 3: outMaxHealth = (db.getBot("Flanker")->baseHealth + db.getBot("Flanker")->healthPerWave * wave) * healthMult; break;
-        case 4: outMaxHealth = (db.getBot("Boss")->baseHealth + db.getBot("Boss")->healthPerWave * wave) * healthMult * 1.5f; break;
+        case 4: outMaxHealth = (db.getBot("Boss")->baseHealth + db.getBot("Boss")->healthPerWave * wave) * healthMult * kBossHealthMult; break;
         case 5: outMaxHealth = (db.getBot("Flanker")->baseHealth * 0.6f + db.getBot("Flanker")->healthPerWave * wave * 0.8f) * healthMult; break;
         case 6: outMaxHealth = (db.getBot("Shooter")->baseHealth + db.getBot("Shooter")->healthPerWave * wave) * healthMult; break;
         default: outMaxHealth = 100.0f + wave * 10.0f;

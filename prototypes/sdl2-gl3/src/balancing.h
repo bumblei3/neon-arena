@@ -7,6 +7,13 @@
 // growth (tuned for the 50-wave goal; was 10%/wave in the runtime).
 inline float botHealthMultiplier(int wave) { return 1.0f + wave * 0.06f; }
 
+// Bosses get this on top of the shared curve. Runtime spawns
+// (bot_spawn_helpers.h) and the playtest sim both read it, so the sim's
+// boss waves see the same HP the game spawns. Was 1.5 in the runtime
+// only; with the sim on 1.5 the 50-wave run stalls at the wave-45 boss
+// (1.25 -> 47, 1.35 -> 43), 1.0 completes it (13 deaths).
+constexpr float kBossHealthMult = 1.0f;
+
 struct WeaponBalance {
     const char* name;
     float damage;

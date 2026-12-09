@@ -86,13 +86,15 @@ BalancingDB::BalanceReport BalancingDB::analyze() const {
     auto* bossBot = getBot("Boss");
     
     if (meleeBot) {
-        r.botHealthW1 = meleeBot->baseHealth + meleeBot->healthPerWave;
-        r.botHealthW10 = meleeBot->baseHealth + meleeBot->healthPerWave * 10.0f;
-        r.botHealthW20 = meleeBot->baseHealth + meleeBot->healthPerWave * 20.0f;
+        // Same formula as getBalancedBotStats(): per-wave growth times
+        // the shared HP curve.
+        r.botHealthW1 = (meleeBot->baseHealth + meleeBot->healthPerWave) * botHealthMultiplier(1);
+        r.botHealthW10 = (meleeBot->baseHealth + meleeBot->healthPerWave * 10.0f) * botHealthMultiplier(10);
+        r.botHealthW20 = (meleeBot->baseHealth + meleeBot->healthPerWave * 20.0f) * botHealthMultiplier(20);
     }
     if (bossBot) {
-        r.bossHealthW5 = (bossBot->baseHealth + bossBot->healthPerWave * 5.0f) * 1.5f;
-        r.bossHealthW10 = (bossBot->baseHealth + bossBot->healthPerWave * 10.0f) * 2.0f;
+        r.bossHealthW5 = (bossBot->baseHealth + bossBot->healthPerWave * 5.0f) * botHealthMultiplier(5) * kBossHealthMult;
+        r.bossHealthW10 = (bossBot->baseHealth + bossBot->healthPerWave * 10.0f) * botHealthMultiplier(10) * kBossHealthMult;
     }
     
     // Time to kill (using player DPS at wave 1)

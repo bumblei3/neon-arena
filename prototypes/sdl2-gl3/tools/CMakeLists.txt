@@ -12,7 +12,9 @@ add_executable(neon-tools
     src/wave_editor.cpp
     src/map_validator.cpp
 )
-target_include_directories(neon-tools PRIVATE src)
+# ../src for wave_config.h/balancing.h: editor defaults come from the
+# game's own wave formula (tools/src headers still win by order).
+target_include_directories(neon-tools PRIVATE src ../src)
 
 find_package(ZLIB REQUIRED)
 add_executable(neon-bsp-info src/bsp_info.cpp)
