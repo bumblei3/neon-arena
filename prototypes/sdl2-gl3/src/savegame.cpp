@@ -53,6 +53,11 @@ const std::string& SavegameManager::getLastError() { return lastError_; }
 void SavegameManager::clearError() { lastError_.clear(); }
 
 bool SavegameManager::save(const Game& game, const std::string& path) {
+    if (game.mapArena) {
+        // The format has no map name or map bodies yet: no saves on maps.
+        lastError_ = "Savegames are not supported in map mode";
+        return false;
+    }
     FILE* f = fopen(path.c_str(), "wb");
     if (!f) {
         lastError_ = "Cannot open file for writing: " + path;
@@ -200,6 +205,10 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
 }
 
 bool SavegameManager::load(Game& game, const std::string& path) {
+    if (game.mapArena) {
+        lastError_ = "Savegames are not supported in map mode";
+        return false;
+    }
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) {
         lastError_ = "Cannot open file for reading: " + path;

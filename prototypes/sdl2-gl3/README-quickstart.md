@@ -7,6 +7,13 @@ lab prototype, not the OpenArena mod (the product lives in ../../README.md).
 
     ./neon-arena            # menu: Start Arena / Start Ghost
     ./neon-arena --ghost    # skip the menu, Ghost loadout
+    ./neon-arena --arena-map oa_dm1          # waves on an OpenArena map
+    ./neon-arena --arena-map oa_dm1 --ghost  # same with the Ghost loadout
+
+`--arena-map` loads `maps/<name>.bsp` from the OpenArena pk3s
+(`/usr/share/games/openarena/baseoa` or `NEON_OA_BASE`). Map mode has
+no savegames yet, bots chase in a straight line (no pathfinding), and
+doors/lifts/jump pads are not simulated.
 
 Needs: SDL3, SDL3_mixer, GLEW, OpenGL 4.3 driver (Mesa is fine),
 PulseAudio for sound (falls back silently without it). For the tools

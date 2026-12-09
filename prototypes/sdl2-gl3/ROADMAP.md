@@ -472,6 +472,24 @@
   playtest log) before retuning the HP curve or the sniper lockouts.
   Tests: testAimAccuracy in test_playtest (hitChance shape, A=1 parity,
   reproducibility, lower accuracy is harder for Arena and Ghost).
+- [x] **Camera fix (2026-12-09)**: Mat4::lookAt had its rotation
+  transposed since the first commit: correct only at yaw 0/180, mirrored
+  and shifted otherwise (invisible near the arena origin, fatal on BSP
+  maps). Fixed; test_movement checks the camera against the facing.
+- [x] **Map mode, stage 1 (2026-12-09)**: `--arena-map <name>` plays the
+  waves on an OpenArena BSP map (src/map_arena.*): map drawn in the game
+  pipeline, box-vs-brush collision with gravity, stairs (18 Q units)
+  and player clip, player/bots at the map's spawn points, projectiles
+  and hitscan stop at walls, bots aim in 3D, fall-out respawns. Cover,
+  arena shrink and savegames are off in map mode. 12 OA maps load with
+  no body falling out; 15 bots cost <1 ms/frame on average.
+  Tests: test_map_arena (synthetic BSP: walls, steps, clip, traces,
+  spawns). Not yet: brush models (doors/lifts), coop player 2.
+- [ ] **Map mode, stage 2**: navmesh/pathfinding so bots route around
+  walls instead of chasing in a straight line.
+- [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
+- [ ] **Map mode, stage 4**: map choice in the menu, neon look for the
+  map textures (they are dark), visibility culling.
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
 - [x] **Phase 3b — Help/credits screen** in the menu (controls for both
   loadouts in the framed panel; ESC/Return/Space back).

@@ -25,6 +25,7 @@ int main(int argc, char* argv[]) {
     // --playtest [waves] --modifiers        model all implemented wave mods
     // --playtest [waves] --force-mod 0xNN  force a modifier mask (e.g. 0x40 VAMPIRE)
     // --playtest [waves] --accuracy A       aim accuracy 0..1 or percent (default 1 = perfect)
+    // --arena-map <name> [--ghost]         play the waves on an OpenArena map (e.g. oa_dm1)
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--playtest") == 0 || strcmp(argv[i], "--playtest-ghost") == 0) {
             SimLoadout loadout = SimLoadout::Arena;
@@ -205,8 +206,30 @@ int main(int argc, char* argv[]) {
     }
 
     bool ghost = false;
+    const char* arenaMap = nullptr;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--ghost") == 0) ghost = true;
+        else if (strcmp(argv[i], "--arena-map") == 0 && i + 1 < argc) arenaMap = argv[++i];
+    }
+    // --arena-map <name>: waves on maps/<name>.bsp from the OA pk3s,
+    // straight into a run (Arena kit, or Ghost with --ghost).
+    if (arenaMap) {
+        if (!game.loadMap(arenaMap)) {
+            fprintf(stderr, "Map '%s' could not be loaded (needs maps/%s.bsp in an OpenArena pk3, "
+                            "see NEON_OA_BASE)\n", arenaMap, arenaMap);
+            game.shutdown();
+            music.shutdown();
+            audio.shutdown();
+            SDL_GL_DestroyContext(ctx);
+            SDL_DestroyWindow(window);
+            SDL_Quit();
+            return 1;
+        }
+        if (!ghost) {
+            game.startNewRun(Loadout::ARENA);
+            printf("\n=== NEON ARENA — MAP %s ===\n", arenaMap);
+            printf("  WASD move   Mouse look   LMB fire   SPACE jump   TAB next wave   ESC pause\n\n");
+        }
     }
     if (ghost) {
         game.startNewRun(Loadout::GHOST);

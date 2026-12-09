@@ -47,7 +47,7 @@ setup_sdl() {
 setup_sdl
 
 # Build-Artefakte immer aufraeumen, auch wenn das Skript abbricht.
-TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest test_hud_space test_movement"
+TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest test_hud_space test_movement test_map_arena"
 cleanup() { rm -f $TEST_BINS; }
 trap cleanup EXIT
 
@@ -228,6 +228,15 @@ g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_world_bsp test_wor
 echo ""
 echo "=== Running World BSP Tests ==="
 ./test_world_bsp
+
+# --- Map arena (BSP collision/movement/spawns, synthetic map, no GL) ---
+echo ""
+echo "=== Building Map Arena Tests ==="
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_arena test_map_arena.cpp ../src/map_arena.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
+
+echo ""
+echo "=== Running Map Arena Tests ==="
+./test_map_arena
 
 # --- 12. Wave Editor Tests ---
 echo ""

@@ -184,6 +184,7 @@ const char* kFragSrc = R"(
     in float vDist;
     uniform sampler2D uDiffuse;
     uniform sampler2D uLightmap;
+    uniform int uLinearOut; // 1: game pipeline applies tonemap + gamma
     out vec4 frag;
     void main() {
         vec3 diff = texture(uDiffuse, vST).rgb;
@@ -192,7 +193,7 @@ const char* kFragSrc = R"(
         vec3 lightDir = normalize(vec3(0.45, 0.8, 0.35));
         float ndl = max(dot(n, lightDir), 0.0);
         vec3 col = diff * lm * (0.40 + 0.60 * ndl);
-        col = pow(col, vec3(1.0 / 2.2));
+        if (uLinearOut == 0) col = pow(col, vec3(1.0 / 2.2));
         vec3 fogColor = vec3(0.05, 0.02, 0.08);
         col = mix(col, fogColor, smoothstep(900.0, 3200.0, vDist));
         frag = vec4(col, 1.0);
@@ -416,16 +417,18 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
     for (uint32_t o = 0; o + 8 <= lumpLen[9]; o += 8)
         tmp.brushSides.push_back({rdi32(lumpPtr(9) + o)});
 
-    // Solid brushes (CONTENTS_SOLID = 1 in the shader record flags).
+    // Solid brushes (CONTENTS_SOLID = 1 in the shader record flags) and
+    // player clip (CONTENTS_PLAYERCLIP = 0x10000) for movement.
     uint32_t nBrush = lumpLen[8] / 12;
     for (uint32_t i = 0; i < nBrush; i++) {
         const unsigned char* b = lumpPtr(8) + (size_t)i * 12;
         int firstSide = rdi32(b + 0), numSides = rdi32(b + 4), shaderNum = rdi32(b + 8);
         if (shaderNum < 0 || shaderNum >= (int)tmp.shaderNames.size()) continue;
         int cflags = rdi32(lumpPtr(1) + (size_t)shaderNum * 72 + 68);
-        if (cflags & 1)
+        if (cflags & (1 | 0x10000))
             tmp.solidBrushes.push_back({firstSide, numSides,
-                                        i < brushModel.size() ? brushModel[i] : 0});
+                                        i < brushModel.size() ? brushModel[i] : 0,
+                                        (cflags & 1) == 0});
     }
 
     out = std::move(tmp);
@@ -517,13 +520,23 @@ unsigned int WorldBsp::textureForShader(int shaderNum) {
     return slot;
 }
 
+bool WorldBsp::readPk3Entry(const std::vector<std::string>& pk3Paths,
+                            const std::string& entry, std::vector<unsigned char>& out) {
+    return findEntry(pk3Paths, entry, out);
+}
+
 bool WorldBsp::load(const std::string& bspPath, const std::vector<std::string>& pk3Paths) {
-    shutdown();
     std::vector<unsigned char> bytes = readFileBytes(bspPath);
     if (bytes.empty()) {
         fprintf(stderr, "world_bsp: cannot read %s\n", bspPath.c_str());
         return false;
     }
+    return loadBytes(bytes, bspPath, pk3Paths);
+}
+
+bool WorldBsp::loadBytes(const std::vector<unsigned char>& bytes, const std::string& bspPath,
+                         const std::vector<std::string>& pk3Paths) {
+    shutdown();
     std::string error;
     if (!parse(bytes, data_, error)) {
         fprintf(stderr, "world_bsp: %s: %s\n", bspPath.c_str(), error.c_str());
@@ -553,6 +566,7 @@ bool WorldBsp::load(const std::string& bspPath, const std::vector<std::string>& 
     locView_ = glGetUniformLocation(prog, "uView");
     locModel_ = glGetUniformLocation(prog, "uModel");
     locCam_ = glGetUniformLocation(prog, "uCamPos");
+    locLinear_ = glGetUniformLocation(prog, "uLinearOut");
     glUseProgram(prog);
     glUniform1i(glGetUniformLocation(prog, "uDiffuse"), 0);
     glUniform1i(glGetUniformLocation(prog, "uLightmap"), 1);
@@ -637,6 +651,7 @@ void WorldBsp::draw(const float* proj, const float* view, const Vec3& camPosGL) 
     glUniformMatrix4fv(locProj_, 1, GL_FALSE, proj);
     glUniformMatrix4fv(locView_, 1, GL_FALSE, view);
     glUniform3f(locCam_, camPosGL.x, camPosGL.y, camPosGL.z);
+    glUniform1i(locLinear_, linearOutput_ ? 1 : 0);
     glBindVertexArray(vao_);
     int curModel = -1;
     float ident[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
@@ -664,6 +679,7 @@ void WorldBsp::draw(const float* proj, const float* view, const Vec3& camPosGL) 
                        (void*)(d.indexOffset * sizeof(uint32_t)));
     }
     glBindVertexArray(0);
+    glActiveTexture(GL_TEXTURE0); // callers' texture code assumes unit 0
 }
 
 bool WorldBsp::runExplore(const std::string& bspPath, const std::vector<std::string>& pk3Paths) {

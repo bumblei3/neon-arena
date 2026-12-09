@@ -87,6 +87,7 @@ void WaveSystem::spawnBossWave(Game& game, int wave_num, int boss_count, int min
         float lim = game.arenaSize * 0.9f;
         if (bot.pos.x > lim) bot.pos.x = lim; else if (bot.pos.x < -lim) bot.pos.x = -lim;
         if (bot.pos.z > lim) bot.pos.z = lim; else if (bot.pos.z < -lim) bot.pos.z = -lim;
+        if (game.mapArena) bot.pos = game.mapArena->botSpawn(game.player.pos, i);  // map spawn points
         bot.yaw = 0;
         bot.pitch = 0;
         bot.alive = true;
@@ -139,6 +140,7 @@ void WaveSystem::spawnNormalWave(Game& game, int wave_num, int bot_count) {
         float limB = game.arenaSize * 0.9f;
         if (bot.pos.x > limB) bot.pos.x = limB; else if (bot.pos.x < -limB) bot.pos.x = -limB;
         if (bot.pos.z > limB) bot.pos.z = limB; else if (bot.pos.z < -limB) bot.pos.z = -limB;
+        if (game.mapArena) bot.pos = game.mapArena->botSpawn(game.player.pos, i);  // map spawn points
         bot.yaw = 0;
         bot.pitch = 0;
         bot.alive = true;

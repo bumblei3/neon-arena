@@ -28,6 +28,7 @@
 #include "ghost_rules.h"
 #include "modifier.h"
 #include "config.h"
+#include "map_arena.h"
 #include <vector>
 #include <cmath>
 #include <cstdio>
@@ -63,6 +64,8 @@ struct Entity {
     float vx, vy, vz;
     int splitters = 0;
     float flashTimer = 0.0f; // >0: muzzle flash visible (MD3 bots)
+    float groundY = 0.0f;    // floor height under the bot (map mode; 0 flat)
+    MapBody body;            // map mode walking state (unused on the flat arena)
     float deathTimer = 0.0f; // seconds since death (MD3 corpse anim)
     int deathKind = 0;       // 0..2 death animation variant
     BotAI::BotState aiState;
@@ -170,6 +173,12 @@ public:
     void resolveCover(Vec3& pos, float radius, float feetY);
     // Segment vs cover AABBs: entry t of closest block hit, -1 none.
     float coverEntryT(const Vec3& org, const Vec3& seg, float tMax) const;
+    // Map mode (--arena-map): play the waves on an OpenArena BSP map.
+    // Null on the flat arena; every map-specific branch keys off it.
+    MapArena* mapArena = nullptr;
+    MapBody playerBody;
+    bool loadMap(const std::string& name);
+    void placePlayerOnMap();
     const char* tr(const char* en, const char* de) const { return german ? de : en; }
     void shutdown();
     void run();

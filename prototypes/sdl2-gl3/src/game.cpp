@@ -74,6 +74,11 @@ void Game::resolveCover(Vec3& pos, float radius, float feetY) {
 
 float Game::coverEntryT(const Vec3& org, const Vec3& seg, float tMax) const {
     float best = -1.0f;
+    if (mapArena) {
+        // Map walls stop hitscan and lightning like cover blocks do.
+        float f = mapArena->collision().trace(org, org + seg * tMax);
+        if (f < 1.0f) best = f * tMax;
+    }
     for (const auto& b : coverBlocks) {
         float tmin = 0.0f, tmax = tMax;
         bool ok = true;
@@ -96,6 +101,34 @@ float Game::coverEntryT(const Vec3& org, const Vec3& seg, float tMax) const {
         if (ok && (best < 0.0f || tmin < best)) best = tmin;
     }
     return best;
+}
+
+bool Game::loadMap(const std::string& name) {
+    MapArena* m = new MapArena();
+    if (!m->load(name, findOaPk3s())) {
+        delete m;
+        return false;
+    }
+    if (mapArena) { mapArena->shutdown(); delete mapArena; }
+    mapArena = m;
+    // The flat-arena clamps (player, bots, AI targets) use +-arenaSize;
+    // the map's extent makes them a no-op. Cover blocks stay off.
+    baseArenaSize = arenaSize = m->extent();
+    coverBlocks.clear();
+    placePlayerOnMap();
+    return true;
+}
+
+void Game::placePlayerOnMap() {
+    if (!mapArena) return;
+    float yaw = 0.0f;
+    playerBody = MapBody();
+    playerBody.feet = mapArena->playerSpawn(yaw);
+    player.pos = playerBody.feet + Vec3(0, playerHeight, 0);
+    player.yaw = yaw;
+    player.pitch = 0.0f;
+    playerVy = 0.0f;
+    playerGrounded = true;
 }
 
 void Game::loadOptions() {
@@ -272,6 +305,11 @@ bool Game::init(SDL_Window* window) {
 }
 
 void Game::shutdown() {
+    if (mapArena) {
+        mapArena->shutdown();
+        delete mapArena;
+        mapArena = nullptr;
+    }
     if (!renderer_ && !particleSystem && !spatialHash && !overclock && !echoSystem) return;
     CoopManager::shutdown();
     if (spatialHash) {
@@ -426,6 +464,7 @@ void Game::resetGame() {
     player.pos = Vec3(0, playerHeight, 0);
     playerVy = 0.0f;
     playerGrounded = true;
+    if (mapArena) placePlayerOnMap();
     waveComplete = true;
     waveBreak = 0;
     projectiles.clear();
@@ -543,7 +582,7 @@ void Game::updateGameplay(float dt) {
     }
     // Fusion arena shrink: walls close in over the wave (floor at 35% size)
     float shrinkRate = FusionArenaShrinkRate(currentFusion);
-    if (shrinkRate > 0.0f) {
+    if (shrinkRate > 0.0f && !mapArena) {  // a BSP map has no walls to move
         arenaSize = fmaxf(baseArenaSize * 0.35f, arenaSize - shrinkRate * dt);
     }
     if (hitmarkerTimer > 0.0f) hitmarkerTimer = fmaxf(0.0f, hitmarkerTimer - dt);
@@ -791,6 +830,16 @@ void Game::checkCollisions() {
     // Check projectile hits
     for (auto it = projectiles.begin(); it != projectiles.end(); ) {
         bool hit = false;
+
+        // Map walls stop projectiles (player and bot shots alike).
+        if (mapArena) {
+            float f = mapArena->collision().trace(it->prevPos, it->pos);
+            if (f < 1.0f) {
+                Vec3 entry = it->prevPos + (it->pos - it->prevPos) * f;
+                spawnExplosion(*this, entry, Vec3(1.0f, 0.5f, 0.2f), 12);
+                hit = true;
+            }
+        }
 
         // Cover blocks stop projectiles: segment (prevPos->pos) vs
         // block AABB slab test, sparks at the entry surface point.
@@ -1043,6 +1092,12 @@ void Game::renderParticles() {
 
 void Game::renderArena() {
     renderer_->drawSky(gameTime);
+    if (mapArena) {
+        // BSP map instead of the flat floor, walls and cover blocks.
+        mapArena->draw(renderer_->getProjection(), renderer_->getView(),
+                       renderer_->getViewPos());
+        return;
+    }
     renderer_->drawGround(gameTime, arenaSize);
 
     // Solid wall panels (dark gradient) so the arena reads as an enclosed

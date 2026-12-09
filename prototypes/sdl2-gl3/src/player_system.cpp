@@ -106,54 +106,81 @@ void PlayerSystem::update(Game& game, float dt) {
                       game.keys[SDL_SCANCODE_C];
     if (crouchHeld) speedMult *= CROUCH_SPEED_MULT;
 
-    if (moveX != 0 || moveZ != 0) {
-        Vec3 moveDir = Vec3(moveX, 0, moveZ).normalized();
-        game.player.pos.x += moveDir.x * game.playerSpeed * dt * speedMult;
-        game.player.pos.z += moveDir.z * game.playerSpeed * dt * speedMult;
-    }
-
-    // Jump/gravity: SPACE jumps while grounded (next wave is TAB / pad
-    // START since the SPACE double binding was removed). Pad EAST maps
-    // onto keys[SPACE], so it jumps too.
-    auto groundEyeFor = [&]() {
-        float eyeBase = crouchHeld ? CROUCH_HEIGHT : game.playerHeight;
-        float groundEye = eyeBase;
-        float feetY = game.player.pos.y - eyeBase;
-        for (const auto& b : game.coverBlocks) {
-            if (game.player.pos.x >= b.cx - b.hx && game.player.pos.x <= b.cx + b.hx &&
-                game.player.pos.z >= b.cz - b.hz && game.player.pos.z <= b.cz + b.hz &&
-                feetY >= b.h - 0.25f)
-                groundEye = fmaxf(groundEye, b.h + eyeBase);
+    if (game.mapArena) {
+        // Map mode: the BSP decides walls, floors, stairs and falls.
+        // External nudges to player.pos (knockback etc.) are folded into
+        // the move so they cannot push the player through a wall.
+        float dx = game.player.pos.x - game.playerBody.feet.x;
+        float dz = game.player.pos.z - game.playerBody.feet.z;
+        if (moveX != 0 || moveZ != 0) {
+            Vec3 moveDir = Vec3(moveX, 0, moveZ).normalized();
+            dx += moveDir.x * game.playerSpeed * dt * speedMult;
+            dz += moveDir.z * game.playerSpeed * dt * speedMult;
         }
-        return groundEye;
-    };
-    if (game.playerGrounded && game.keys[SDL_SCANCODE_SPACE] &&
-        !game.waveComplete && !game.showUpgradeMenu) {
-        game.playerVy = JUMP_VELOCITY;
-        game.playerGrounded = false;
-    }
-    if (!game.playerGrounded) {
-        game.playerVy -= PLAYER_GRAVITY * dt;
-        game.player.pos.y += game.playerVy * dt;
-        float groundY = groundEyeFor();
-        if (game.player.pos.y <= groundY) {
-            game.player.pos.y = groundY;
-            game.playerVy = 0.0f;
-            game.playerGrounded = true;
-        }
+        bool jump = game.keys[SDL_SCANCODE_SPACE] && !game.showUpgradeMenu;
+        game.mapArena->collision().move(game.playerBody, dx, dz, dt, jump,
+                                        JUMP_VELOCITY, PLAYER_GRAVITY);
+        if (game.playerBody.feet.y < game.mapArena->killY()) game.placePlayerOnMap();
+        const MapBody& b = game.playerBody;
+        float targetY = b.feet.y + (crouchHeld ? CROUCH_HEIGHT : game.playerHeight);
+        // Ease the eye up a stair step instead of popping; exact otherwise.
+        if (b.grounded && targetY > game.player.pos.y && targetY - game.player.pos.y < 0.7f)
+            game.player.pos.y += (targetY - game.player.pos.y) * fminf(1.0f, dt * 15.0f);
+        else
+            game.player.pos.y = targetY;
+        game.player.pos.x = b.feet.x;
+        game.player.pos.z = b.feet.z;
+        game.playerGrounded = b.grounded;
+        game.playerVy = b.vy;
     } else {
-        float groundY = groundEyeFor();
-        float blend = dt * 12.0f;
-        if (blend > 1.0f) blend = 1.0f;
-        game.player.pos.y += (groundY - game.player.pos.y) * blend;
-    }
+        if (moveX != 0 || moveZ != 0) {
+            Vec3 moveDir = Vec3(moveX, 0, moveZ).normalized();
+            game.player.pos.x += moveDir.x * game.playerSpeed * dt * speedMult;
+            game.player.pos.z += moveDir.z * game.playerSpeed * dt * speedMult;
+        }
 
-    if (game.player.pos.x < -game.arenaSize) game.player.pos.x = -game.arenaSize;
-    if (game.player.pos.x > game.arenaSize) game.player.pos.x = game.arenaSize;
-    if (game.player.pos.z < -game.arenaSize) game.player.pos.z = -game.arenaSize;
-    if (game.player.pos.z > game.arenaSize) game.player.pos.z = game.arenaSize;
-    game.resolveCover(game.player.pos, 0.6f,
-                      game.player.pos.y - (crouchHeld ? CROUCH_HEIGHT : game.playerHeight));
+        // Jump/gravity: SPACE jumps while grounded (next wave is TAB / pad
+        // START since the SPACE double binding was removed). Pad EAST maps
+        // onto keys[SPACE], so it jumps too.
+        auto groundEyeFor = [&]() {
+            float eyeBase = crouchHeld ? CROUCH_HEIGHT : game.playerHeight;
+            float groundEye = eyeBase;
+            float feetY = game.player.pos.y - eyeBase;
+            for (const auto& b : game.coverBlocks) {
+                if (game.player.pos.x >= b.cx - b.hx && game.player.pos.x <= b.cx + b.hx &&
+                    game.player.pos.z >= b.cz - b.hz && game.player.pos.z <= b.cz + b.hz &&
+                    feetY >= b.h - 0.25f)
+                    groundEye = fmaxf(groundEye, b.h + eyeBase);
+            }
+            return groundEye;
+        };
+        if (game.playerGrounded && game.keys[SDL_SCANCODE_SPACE] && !game.showUpgradeMenu) {
+            game.playerVy = JUMP_VELOCITY;
+            game.playerGrounded = false;
+        }
+        if (!game.playerGrounded) {
+            game.playerVy -= PLAYER_GRAVITY * dt;
+            game.player.pos.y += game.playerVy * dt;
+            float groundY = groundEyeFor();
+            if (game.player.pos.y <= groundY) {
+                game.player.pos.y = groundY;
+                game.playerVy = 0.0f;
+                game.playerGrounded = true;
+            }
+        } else {
+            float groundY = groundEyeFor();
+            float blend = dt * 12.0f;
+            if (blend > 1.0f) blend = 1.0f;
+            game.player.pos.y += (groundY - game.player.pos.y) * blend;
+        }
+
+        if (game.player.pos.x < -game.arenaSize) game.player.pos.x = -game.arenaSize;
+        if (game.player.pos.x > game.arenaSize) game.player.pos.x = game.arenaSize;
+        if (game.player.pos.z < -game.arenaSize) game.player.pos.z = -game.arenaSize;
+        if (game.player.pos.z > game.arenaSize) game.player.pos.z = game.arenaSize;
+        game.resolveCover(game.player.pos, 0.6f,
+                          game.player.pos.y - (crouchHeld ? CROUCH_HEIGHT : game.playerHeight));
+    }
 
     if (game.shootRequested && game.currentWeapon == WeaponType::RAILGUN) {
         fireRailgun(game);

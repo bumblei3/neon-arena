@@ -33,7 +33,9 @@ struct BspData {
     std::vector<Plane> planes;
     struct BrushSide { int planeNum; };
     std::vector<BrushSide> brushSides;
-    struct BrushSolid { int firstSide = 0, numSides = 0, modelIdx = 0; };
+    // playerClip: CONTENTS_PLAYERCLIP only (invisible walls that keep
+    // players off ledges); blocks movement but not shots.
+    struct BrushSolid { int firstSide = 0, numSides = 0, modelIdx = 0; bool playerClip = false; };
     std::vector<BrushSolid> solidBrushes;
     std::vector<std::array<float, 3>> modelOffsetsQ; // per submodel, entity origin
     std::vector<unsigned char> lightmapData;         // 128x128x3 pages concatenated
@@ -53,6 +55,16 @@ public:
     // Parse + GL upload (requires a current GL context).
     // pk3Paths are searched (in order) for diffuse textures.
     bool load(const std::string& bspPath, const std::vector<std::string>& pk3Paths);
+    // Same from BSP bytes already in memory (e.g. maps/<name>.bsp read
+    // out of a pk3); label is only used in log lines.
+    bool loadBytes(const std::vector<unsigned char>& bytes, const std::string& label,
+                   const std::vector<std::string>& pk3Paths);
+    // First pk3 (in order) holding `entry`, e.g. "maps/oa_dm1.bsp".
+    static bool readPk3Entry(const std::vector<std::string>& pk3Paths,
+                             const std::string& entry, std::vector<unsigned char>& out);
+    // Game pipeline (HDR scene buffer + tonemap/gamma composite): skip
+    // the viewer's own gamma so the map is not gamma-corrected twice.
+    void setLinearOutput(bool linear) { linearOutput_ = linear; }
     void shutdown();
     bool loaded() const { return loaded_; }
     const BspData& data() const { return data_; }
@@ -86,5 +98,6 @@ private:
     std::vector<unsigned int> lightmapTex_;
     std::vector<unsigned int> diffuseCache_; // per shaderNum, 0 = not yet
     std::vector<std::string> pk3Paths_;
-    int locProj_ = -1, locView_ = -1, locModel_ = -1, locCam_ = -1;
+    int locProj_ = -1, locView_ = -1, locModel_ = -1, locCam_ = -1, locLinear_ = -1;
+    bool linearOutput_ = false;
 };

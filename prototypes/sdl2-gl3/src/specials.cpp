@@ -155,6 +155,10 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
             Entity mini;
             float sAngle = (float)s / bot.splitters * 6.28318f;
             mini.pos = bot.pos + Vec3(cosf(sAngle) * 2.0f, 0.0f, sinf(sAngle) * 2.0f);
+            if (game.mapArena &&
+                game.mapArena->collision().trace(bot.pos + Vec3(0, 0.5f, 0),
+                                                 mini.pos + Vec3(0, 0.5f, 0)) < 1.0f)
+                mini.pos = bot.pos;  // offset would be behind a wall: split in place
             mini.alive = true;
             mini.type = 1;
             mini.botType = 0;
