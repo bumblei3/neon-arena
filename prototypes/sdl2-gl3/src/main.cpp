@@ -212,7 +212,7 @@ int main(int argc, char* argv[]) {
         game.startNewRun(Loadout::GHOST);
         printf("\n=== NEON ARENA — GHOST PROTOCOL ===\n");
         printf("  WASD move   Mouse look   LMB snipe   RMB ADS\n");
-        printf("  G scan   H EMP   N/I nuke   J cloak   SPACE next wave   ESC pause\n");
+        printf("  G scan   H EMP   N/I nuke   J cloak   TAB next wave   ESC pause\n");
         printf("  F9 record replay   F8 playback\n\n");
     } else {
         printf("\n=== NEON ARENA - OpenGL Prototype ===\n");
@@ -221,7 +221,7 @@ int main(int argc, char* argv[]) {
         printf("  WASD - Move\n");
         printf("  Mouse - Look around\n");
         printf("  Left Click - Shoot (Railgun)\n");
-        printf("  SPACE - Start next wave\n");
+        printf("  TAB - Start next wave\n");
         printf("  F9 - Record replay   F8 - Playback replay\n");
         printf("  ESC - Quit\n");
         printf("  Launch with --ghost to skip the menu into Ghost kit\n\n");

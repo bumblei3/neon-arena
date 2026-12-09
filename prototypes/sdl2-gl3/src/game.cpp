@@ -124,6 +124,8 @@ void Game::loadOptions() {
                 padLookScale = fmaxf(0.3f, fminf(3.0f, value));
             } else if (strcmp(key, "fov_scale") == 0) {
                 fovScale = fmaxf(0.8f, fminf(1.5f, value));
+            } else if (strcmp(key, "fullscreen") == 0) {
+                fullscreen = value > 0.5f;
             } else {
                 for (int i = 0; i < BIND_COUNT; i++) {
                     if (strcmp(key, BIND_KEYS[i]) == 0) {
@@ -138,6 +140,16 @@ void Game::loadOptions() {
     }
     CoopManager::getGamepad().deadzone = padDeadzone;
     applyAudioOptions();
+    if (fullscreen && window_) SDL_SetWindowFullscreen(window_, true);
+}
+
+void Game::setFullscreen(bool on) {
+    fullscreen = on;
+    // mode stays NULL: borderless fullscreen at desktop resolution (no
+    // mode switch). The size change arrives as WINDOW_PIXEL_SIZE_CHANGED
+    // and resizes the render targets in InputSystem::pollEvents.
+    if (window_) SDL_SetWindowFullscreen(window_, on);
+    saveOptions();
 }
 
 void Game::saveOptions() {
@@ -155,6 +167,7 @@ void Game::saveOptions() {
     for (int i = 0; i < BIND_COUNT; i++)
         fprintf(f, "%s %.0f\n", BIND_KEYS[i], (float)binds[i]);
     fprintf(f, "fov_scale %.2f\n", fovScale);
+    fprintf(f, "fullscreen %.0f\n", fullscreen ? 1.0f : 0.0f);
     fclose(f);
 }
 
@@ -183,6 +196,14 @@ bool Game::init(SDL_Window* window) {
     if (!renderer_->init(window, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)) {
         fprintf(stderr, "Failed to initialize renderer\n");
         return false;
+    }
+    {
+        // The compositor may hand out a different size (scaling, tiling,
+        // restored maximized state): match the buffers to the real one.
+        int pw = 0, ph = 0;
+        if (SDL_GetWindowSizeInPixels(window, &pw, &ph) && pw > 0 && ph > 0 &&
+            (pw != DEFAULT_WINDOW_WIDTH || ph != DEFAULT_WINDOW_HEIGHT))
+            renderer_->resize(pw, ph);
     }
 
     if (!text_.init()) {
@@ -290,11 +311,21 @@ void Game::setupArena() {
 }
 
 void Game::run() {
-    Uint64 lastTime = SDL_GetTicks();
+    // Pace frames to the display's refresh rate with ns timers. The old
+    // fixed 60 FPS cap measured in whole milliseconds made dt jump between
+    // 16 and 17 ms and, on a 144/200 Hz panel, showed frames for an uneven
+    // number of refreshes (judder). VSync still caps the swap.
+    float hz = (float)TARGET_FPS;
+    if (const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window_)))
+        if (mode->refresh_rate > 0.0f) hz = mode->refresh_rate;
+    hz = fmaxf(30.0f, fminf(240.0f, hz));
+    const Uint64 frameNs = (Uint64)(1e9 / hz);
+    printf("Frame pacing: %.1f Hz\n", hz);
+    Uint64 lastTime = SDL_GetTicksNS();
 
     while (running) {
-        Uint64 now = SDL_GetTicks();
-        float dt = (now - lastTime) / 1000.0f;
+        Uint64 now = SDL_GetTicksNS();
+        float dt = (float)((now - lastTime) / 1e9);
         lastTime = now;
 
         if (dt > 0.1f) dt = 0.1f; // Cap at 100ms
@@ -322,9 +353,9 @@ void Game::run() {
         }
         render();
 
-        Uint64 frameTime = SDL_GetTicks() - now;
-        if (frameTime < TARGET_FRAME_MS) {
-            SDL_Delay((Uint32)(TARGET_FRAME_MS - frameTime));
+        Uint64 frameTime = SDL_GetTicksNS() - now;
+        if (frameTime < frameNs) {
+            SDL_DelayPrecise(frameNs - frameTime);
         }
 
         gameTime += dt;
@@ -595,6 +626,9 @@ void Game::updateHudTimers(float dt) {
     if (hitFeedbackTimer > 0.0f) { hitFeedbackTimer -= dt; if (hitFeedbackTimer < 0.0f) hitFeedbackTimer = 0.0f; }
     if (waveAnnounceTimer > 0.0f) { waveAnnounceTimer -= dt; if (waveAnnounceTimer < 0.0f) waveAnnounceTimer = 0.0f; }
     if (fusionDisplayTimer > 0.0f) { fusionDisplayTimer -= dt; if (fusionDisplayTimer < 0.0f) fusionDisplayTimer = 0.0f; }
+    // Was a fixed -0.016 per rendered frame: at 200 FPS the 3 s popup
+    // vanished in under a second.
+    if (achievementPopupTimer > 0.0f) { achievementPopupTimer -= dt; if (achievementPopupTimer < 0.0f) achievementPopupTimer = 0.0f; }
 }
 
 void Game::updateAchievements() {
@@ -991,7 +1025,6 @@ void Game::render() {
         text_.drawTextCentered("ACHIEVEMENT UNLOCKED", popupY, 0.8f, popupColor);
         text_.drawTextCentered(achievementPopupText, popupY - 0.06f, 1.0f, popupColor);
         text_.drawTextCentered(achievementPopupDesc, popupY - 0.12f, 0.7f, popupColor * 0.7f);
-        achievementPopupTimer -= 0.016f;
     }
 
     PerfProfiler::endSection("render");

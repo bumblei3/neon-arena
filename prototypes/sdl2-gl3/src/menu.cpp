@@ -446,15 +446,19 @@ void Game::renderHelp() {
     renderer_->drawLineLoop(divider, 2, Vec3(0.0f, 0.5f, 0.55f));
 
     Vec3 headA(0.0f, 0.9f, 1.0f), headG(0.0f, 1.0f, 0.8f), bodyC(0.65f, 0.7f, 0.8f);
-    menuText_.drawTextCentered("ARENA", 0.175f, 0.7f, headA);
-    menuText_.drawTextCentered(tr("WASD/ARROWS MOVE - SHIFT SPRINT", "WASD/PFEILE LAUFEN - SHIFT SPRINTEN"), 0.105f, 0.55f, bodyC);
-    menuText_.drawTextCentered(tr("LMB FIRE - 1/2/3/WHEEL WEAPONS", "LMB FEUER - 1/2/3/MAUSRAD WAFFEN"), 0.04f, 0.55f, bodyC);
-    menuText_.drawTextCentered(tr("SPACE JUMP/NEXT - CTRL CROUCH", "LEERTASTE SPRUNG/WEITER - STRG DUCKEN"), -0.025f, 0.55f, bodyC);
+    // Rows 0.06 apart (was 0.065) to fit the TAB/F11 row; every body
+    // line measures < 0.88 NDC, the panel's inner width (the old German
+    // "LEERTASTE SPRUNG/WEITER" row ran past the frame at 0.97).
+    menuText_.drawTextCentered("ARENA", 0.18f, 0.7f, headA);
+    menuText_.drawTextCentered(tr("WASD/ARROWS MOVE - SHIFT SPRINT", "WASD/PFEILE LAUFEN - SHIFT SPRINTEN"), 0.12f, 0.55f, bodyC);
+    menuText_.drawTextCentered(tr("LMB FIRE - 1/2/3/WHEEL WEAPONS", "LMB FEUER - 1/2/3/MAUSRAD WAFFEN"), 0.06f, 0.55f, bodyC);
+    menuText_.drawTextCentered(tr("SPACE JUMP - CTRL CROUCH", "LEERTASTE SPRUNG - STRG DUCKEN"), 0.0f, 0.55f, bodyC);
+    menuText_.drawTextCentered(tr("TAB NEXT WAVE - F11 FULLSCREEN", "TAB NAECHSTE WELLE - F11 VOLLBILD"), -0.06f, 0.55f, bodyC);
 
-    menuText_.drawTextCentered("GHOST", -0.115f, 0.7f, headG);
-    menuText_.drawTextCentered(tr("G SCAN - H EMP - N NUKE", "G SCAN - H EMP - N ATOM"), -0.18f, 0.55f, bodyC);
-    menuText_.drawTextCentered(tr("J CLOAK - RMB ADS SCOPE", "J TARNUNG - RMB ZIELFERNROHR"), -0.245f, 0.55f, bodyC);
-    menuText_.drawTextCentered(tr("F9 RECORD - F8 REPLAY", "F9 AUFNEHMEN - F8 WIEDERGABE"), -0.31f, 0.55f, bodyC);
+    menuText_.drawTextCentered("GHOST", -0.14f, 0.7f, headG);
+    menuText_.drawTextCentered(tr("G SCAN - H EMP - N NUKE", "G SCAN - H EMP - N ATOM"), -0.20f, 0.55f, bodyC);
+    menuText_.drawTextCentered(tr("J CLOAK - RMB ADS SCOPE", "J TARNUNG - RMB ZIELFERNROHR"), -0.26f, 0.55f, bodyC);
+    menuText_.drawTextCentered(tr("F9 RECORD - F8 REPLAY", "F9 AUFNEHMEN - F8 WIEDERGABE"), -0.32f, 0.55f, bodyC);
 
     menuText_.drawTextCentered("NEONARENA PROTOTYPE - SDL3/GL3", -0.40f, 0.55f, Vec3(0.45f, 0.5f, 0.6f));
     menuText_.drawTextCentered(tr("ESC: BACK", "ESC: ZURUECK"), -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));

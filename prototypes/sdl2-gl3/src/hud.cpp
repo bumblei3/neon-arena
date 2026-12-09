@@ -357,7 +357,7 @@ void renderHUD(Game& game) {
     if (game.waveComplete && !game.gameOver) {
         Vec3 msgColor(0.0f, 1.0f, 0.5f);
         game.text_.drawTextCentered("WAVE CLEARED!", 0.05f, 1.5f, msgColor);
-        game.text_.drawTextCentered("SPACE: NEXT WAVE", -0.05f, 0.8f, Vec3(0.5f, 0.5f, 0.5f));
+        game.text_.drawTextCentered("TAB: NEXT WAVE", -0.05f, 0.8f, Vec3(0.5f, 0.5f, 0.5f));
     }
 
     // Game over message area
@@ -449,7 +449,9 @@ void handleUpgradeInput(Game& game, SDL_Event& event) {
         game.upgradeSelection++;
         if (game.upgradeSelection > 3) game.upgradeSelection = 0;
     }
-    if (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE) {
+    // TAB continues (was SPACE, which is also jump: hopping between
+    // waves skipped the shop and started the next wave).
+    if (event.key.key == SDLK_RETURN || event.key.key == SDLK_TAB) {
         if (event.key.key == SDLK_RETURN) {
             applyUpgrade(game, game.upgradeSelection);
         } else {
@@ -510,7 +512,7 @@ void renderUpgradeMenu(Game& game) {
     }
 
     // Controls
-    game.text_.drawTextCentered("UP/DOWN: SELECT  ENTER: BUY  SPACE: CONTINUE", -0.55f, 0.7f, Vec3(0.3f, 0.3f, 0.4f));
+    game.text_.drawTextCentered("UP/DOWN: SELECT  ENTER: BUY  TAB: NEXT WAVE", -0.55f, 0.7f, Vec3(0.3f, 0.3f, 0.4f));
 
     SDL_GL_SwapWindow(game.window_);
 }

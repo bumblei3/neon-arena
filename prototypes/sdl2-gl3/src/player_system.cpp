@@ -11,9 +11,12 @@
 #include <cmath>
 
 void PlayerSystem::update(Game& game, float dt) {
-    // Mouse look (was Game::handleMouse)
-    if (fabsf(game.mouseX) > 80.0f) game.mouseX = 0.0f;
-    if (fabsf(game.mouseY) > 80.0f) game.mouseY = 0.0f;
+    // Mouse look (was Game::handleMouse). mouseX/Y hold the whole frame's
+    // motion now, so a fast flick easily passes 80 counts; only drop
+    // absurd spikes (pointer warp when relative mode toggles).
+    const float kMouseSpike = 1000.0f;
+    if (fabsf(game.mouseX) > kMouseSpike) game.mouseX = 0.0f;
+    if (fabsf(game.mouseY) > kMouseSpike) game.mouseY = 0.0f;
     if (game.mouseX != 0 || game.mouseY != 0) {
         game.player.yaw += game.mouseX * game.mouseSensitivity;
         game.player.pitch -= game.mouseY * game.mouseSensitivity * (game.invertY ? -1.0f : 1.0f);
@@ -55,8 +58,11 @@ void PlayerSystem::update(Game& game, float dt) {
             float yawDiff = targetYaw - game.player.yaw;
             while (yawDiff > 3.14159f) yawDiff -= 6.28318f;
             while (yawDiff < -3.14159f) yawDiff += 6.28318f;
-            game.player.yaw += yawDiff * ASSIST;
-            game.player.pitch += (targetPitch - game.player.pitch) * ASSIST;
+            // ASSIST is the pull per 60 Hz frame; scale it by dt so the
+            // assist feels the same at any frame rate.
+            const float k = 1.0f - powf(1.0f - ASSIST, dt * 60.0f);
+            game.player.yaw += yawDiff * k;
+            game.player.pitch += (targetPitch - game.player.pitch) * k;
             game.player.pitch = fmaxf(-1.2f, fminf(1.2f, game.player.pitch));
         }
     }
@@ -101,10 +107,9 @@ void PlayerSystem::update(Game& game, float dt) {
         game.player.pos.z += moveDir.z * game.playerSpeed * dt * speedMult;
     }
 
-    // Jump/gravity: SPACE jumps while grounded. The other Space
-    // meanings (next wave at waveComplete, upgrade confirm) are
-    // event-driven in input_system and guarded out here. Pad EAST
-    // maps onto keys[SPACE], so it jumps too.
+    // Jump/gravity: SPACE jumps while grounded (next wave is TAB / pad
+    // START since the SPACE double binding was removed). Pad EAST maps
+    // onto keys[SPACE], so it jumps too.
     auto groundEyeFor = [&]() {
         float eyeBase = crouchHeld ? CROUCH_HEIGHT : game.playerHeight;
         float groundEye = eyeBase;

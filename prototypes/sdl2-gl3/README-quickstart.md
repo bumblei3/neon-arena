@@ -23,7 +23,7 @@ installer/).
 
 Arena:
 - WASD move, mouse aim, LMB fire, 1/2/3 weapons (Railgun/Lightning/Plasma)
-- SPACE next wave, ESC pause
+- SPACE jump, TAB next wave, ESC pause, F11 / Alt+Enter fullscreen
 
 Ghost (StarCraft-style kit):
 - G Scanner, H EMP, N/I Tac Nuke, J Cloak, RMB ADS scope

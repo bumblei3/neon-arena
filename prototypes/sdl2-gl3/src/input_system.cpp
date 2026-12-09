@@ -36,6 +36,21 @@ void InputSystem::pollEvents(Game& game) {
                 SavegameManager::save(game);
             }
             game.running = false;
+        } else if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
+            // Resizable window: without this the scene/bloom buffers stay
+            // 1280x720 while the window grows (image in one corner).
+            if (game.renderer_ && event.window.data1 > 0 && event.window.data2 > 0)
+                game.renderer_->resize(event.window.data1, event.window.data2);
+        } else if (event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN ||
+                   event.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN) {
+            // keep the flag in sync when the compositor toggles it
+            game.fullscreen = (event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN);
+        } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
+                   (event.key.key == SDLK_F11 ||
+                    (event.key.key == SDLK_RETURN && (event.key.mod & SDL_KMOD_ALT)))) {
+            // Fullscreen toggle in every state; Alt+Enter must not also
+            // reach the menus (Enter selects / buys).
+            game.setFullscreen(!game.fullscreen);
         } else if (event.type == SDL_EVENT_KEY_DOWN) {
             handleKeyDown(game, event);
         } else if (event.type == SDL_EVENT_KEY_UP) {
@@ -68,6 +83,12 @@ void InputSystem::pollEvents(Game& game) {
                 if (game.gamepad_) SDL_RumbleGamepad(game.gamepad_, 0x4000, 0x4000, 80);
             }
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) game.keys[SDL_SCANCODE_SPACE] = true;
+            // START = next wave (the pad had no way to skip the break)
+            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_START &&
+                game.state == GameState::PLAYING && game.waveComplete) {
+                game.showUpgradeMenu = false;
+                game.nextWave();
+            }
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_LEFT) cycleWeapon(game, -1);
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) cycleWeapon(game, 1);
         } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
@@ -121,8 +142,11 @@ void InputSystem::handleKeyUp(Game& game, SDL_Event& event) {
 
 void InputSystem::handleMouseMotion(Game& game, SDL_Event& event) {
     if (game.state != GameState::PLAYING) return;
-    game.mouseX = (float)event.motion.xrel;
-    game.mouseY = (float)event.motion.yrel;
+    // Accumulate: a 500-1000 Hz mouse sends several motion events per
+    // frame; assigning kept only the last one and dropped the rest.
+    // PlayerSystem::update consumes and clears the sum once per frame.
+    game.mouseX += event.motion.xrel;
+    game.mouseY += event.motion.yrel;
 }
 
 void InputSystem::handleMouseButton(Game& game, SDL_Event& event) {
@@ -186,7 +210,8 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
     }
     if (game.showUpgradeMenu) {
         handleUpgradeInput(game, event);
-    } else if (event.key.key == SDLK_SPACE && game.waveComplete) {
+    } else if (event.key.key == SDLK_TAB && game.waveComplete) {
+        // TAB, not SPACE: SPACE is jump (see handleUpgradeInput)
         game.nextWave();
     }
 

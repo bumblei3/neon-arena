@@ -161,6 +161,8 @@ public:
     bool init(SDL_Window* window);
     void loadOptions();
     void saveOptions();
+    // Borderless desktop fullscreen on/off; persists the choice.
+    void setFullscreen(bool on);
     void applyAudioOptions();
     void resetBinds();
     // Push a circle (pos.xz, radius) out of cover blocks whose top is
@@ -352,6 +354,7 @@ private:
     int padDeadzone = 8000;      // options menu: gamepad stick deadzone (raw units)
     float padLookScale = 1.0f;   // options menu: gamepad look multiplier
     float fovScale = 1.0f;       // options menu: 0.8..1.5x on HIP/ADS FOV
+    bool fullscreen = false;     // F11 / Alt+Enter, persisted as "fullscreen"
     float maxHealth = 100.0f;
     Loadout loadout = Loadout::ARENA;
     WeaponType currentWeapon = WeaponType::RAILGUN;

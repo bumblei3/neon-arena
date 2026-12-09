@@ -1,4 +1,5 @@
 // renderer.cpp - OpenGL 4.3+ Core Profile renderer with bloom
+#include "hud_space.h"
 #include "renderer.h"
 #include "perf_profiler.h"
 #include <cstdio>
@@ -335,6 +336,7 @@ static const char* compositeFragSrc = R"(
 bool Renderer::init(SDL_Window* window, int w, int h) {
     width_ = w;
     height_ = h;
+    setHudViewport(w, h);
 
     // Context is already created and GLEW initialized in main
     // Just set up GL state
@@ -568,6 +570,7 @@ void Renderer::setupBloom() {
 void Renderer::resize(int w, int h) {
     width_ = w;
     height_ = h;
+    setHudViewport(w, h);
     // Recreate framebuffers at new size
     glDeleteFramebuffers(1, &fbo);
     glDeleteTextures(1, &fboTexture);
@@ -597,7 +600,7 @@ void Renderer::beginOverlay() {
     glDisable(GL_DEPTH_TEST);
     glViewport(0, 0, width_, height_);
     view = Mat4(true);
-    projection = Mat4::ortho(-1.0f, 1.0f, -1.0f, 1.0f, -1.0f, 1.0f);
+    projection = hudOrtho();
 }
 
 void Renderer::endFrame() {
@@ -722,7 +725,7 @@ void Renderer::drawQuad(const Vertex* verts) {
     // Use line shader with triangle fan
     lineShader->use();
     Mat4 model(true);
-    Mat4 proj = Mat4::ortho(-1, 1, -1, 1, -1, 1);
+    Mat4 proj = hudOrtho();
     Mat4 view(true);
     lineShader->setMat4("proj", proj.ptr());
     lineShader->setMat4("view", view.ptr());
