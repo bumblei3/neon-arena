@@ -81,6 +81,33 @@ int main() {
     TEST("camera_looks_along_facing", camOk);
     TEST("camera_right_matches_d", rightOk2);
 
+    // Mouse look: down looks down, up looks up, right turns right (the
+    // vertical was inverted after the lookAt fix), invertY flips it.
+    // "Looks down" is checked on the view: a point straight ahead moves
+    // up on screen (+Y in view space).
+    {
+        float yaw = 0.4f, pitch = 0.0f;
+        Vec3 eye(3.0f, 1.7f, 8.0f);
+        Vec3 ahead = eye + viewForward(yaw, pitch) * 10.0f;
+        applyLook(yaw, pitch, 0.0f, 50.0f, 0.002f, false);
+        Mat4 v = Mat4::lookAt(eye, eye + viewForward(yaw, pitch), Vec3(0, 1, 0));
+        TEST("mouse_down_looks_down", viewForward(yaw, pitch).y < 0.0f && toView(v, ahead).y > 0.0f);
+        float yaw2 = 0.4f, pitch2 = 0.0f;
+        applyLook(yaw2, pitch2, 0.0f, -50.0f, 0.002f, false);
+        TEST("mouse_up_looks_up", viewForward(yaw2, pitch2).y > 0.0f);
+        float yaw3 = 0.4f, pitch3 = 0.0f;
+        applyLook(yaw3, pitch3, 0.0f, 50.0f, 0.002f, true);
+        TEST("invert_y_flips", viewForward(yaw3, pitch3).y > 0.0f);
+        float yaw4 = 0.4f, pitch4 = 0.0f;
+        Vec3 before = eye + viewForward(yaw4, pitch4) * 10.0f;
+        applyLook(yaw4, pitch4, 50.0f, 0.0f, 0.002f, false);
+        Mat4 v4 = Mat4::lookAt(eye, eye + viewForward(yaw4, pitch4), Vec3(0, 1, 0));
+        TEST("mouse_right_turns_right", toView(v4, before).x < 0.0f);  // old target slides left
+        float yaw5 = 0.0f, pitch5 = 0.0f;
+        applyLook(yaw5, pitch5, 0.0f, 1e6f, 0.002f, false);
+        TEST("pitch_clamped", near(pitch5, 1.2f));
+    }
+
     printf("\n=== Results: %d passed, %d failed ===\n", testsPassed, testsFailed);
     return testsFailed > 0 ? 1 : 0;
 }

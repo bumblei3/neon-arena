@@ -826,15 +826,19 @@ bool Md3Library::drawViewmodel(const float* proj, const float* view, const Vec3&
     Vec3 right = fwd.cross(Vec3(0, 1, 0)).normalized();
     Vec3 upv = right.cross(fwd);
     float bob = sinf(time * 7.0f) * 0.02f;
-    float fwdDist = 1.44f - kick * 0.19f;
-    float rightDist = 0.76f;
-    float upDist = -0.57f + bob + kick * 0.06f;
+    float fwdDist = 0.85f - kick * 0.12f;
+    float rightDist = 0.55f;
+    float upDist = -0.52f + bob + kick * 0.04f;
     Vec3 pos = camPos + fwd * fwdDist + right * rightDist + upv * upDist;
     const float sc = 0.038f; // Q3 units -> game units (same scale as bots)
+    // Model space is Q3 converted like the vertices (x, z, -y): local +x
+    // is the barrel (Q3 forward), +y up, +z Q3 right. Map them onto the
+    // view's forward / up / right. (This used to put +x on right, so the
+    // gun hung sideways across the screen, seen from its side.)
     float vm[16] = {
-        right.x * sc, right.y * sc, right.z * sc, 0,
+        fwd.x * sc, fwd.y * sc, fwd.z * sc, 0,
         upv.x * sc, upv.y * sc, upv.z * sc, 0,
-        -fwd.x * sc, -fwd.y * sc, -fwd.z * sc, 0,
+        right.x * sc, right.y * sc, right.z * sc, 0,
         pos.x, pos.y, pos.z, 1
     };
     glUseProgram(shaderProgram_);

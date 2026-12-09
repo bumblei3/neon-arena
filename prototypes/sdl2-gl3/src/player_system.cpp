@@ -18,9 +18,8 @@ void PlayerSystem::update(Game& game, float dt) {
     if (fabsf(game.mouseX) > kMouseSpike) game.mouseX = 0.0f;
     if (fabsf(game.mouseY) > kMouseSpike) game.mouseY = 0.0f;
     if (game.mouseX != 0 || game.mouseY != 0) {
-        game.player.yaw += game.mouseX * game.mouseSensitivity;
-        game.player.pitch -= game.mouseY * game.mouseSensitivity * (game.invertY ? -1.0f : 1.0f);
-        game.player.pitch = fmaxf(-1.2f, fminf(1.2f, game.player.pitch));
+        applyLook(game.player.yaw, game.player.pitch, game.mouseX, game.mouseY,
+                  game.mouseSensitivity, game.invertY);
     }
     game.mouseX = 0;
     game.mouseY = 0;
@@ -54,7 +53,7 @@ void PlayerSystem::update(Game& game, float dt) {
             float dy = target.y - game.player.pos.y;
             float dist = sqrtf(dx*dx + dz*dz);
             float targetYaw = atan2f(dx, -dz);
-            float targetPitch = atan2f(dy, dist);
+            float targetPitch = -atan2f(dy, dist);  // pitch > 0 looks down
             float yawDiff = targetYaw - game.player.yaw;
             while (yawDiff > 3.14159f) yawDiff -= 6.28318f;
             while (yawDiff < -3.14159f) yawDiff += 6.28318f;
@@ -91,7 +90,7 @@ void PlayerSystem::update(Game& game, float dt) {
             moveX += padX;
             moveZ += padZ;
             game.player.yaw += pad.rightStickX * PAD_LOOK_SPEED * game.padLookScale * dt;
-            game.player.pitch -= pad.rightStickY * PAD_LOOK_SPEED * game.padLookScale * dt * (game.invertY ? -1.0f : 1.0f);
+            game.player.pitch += pad.rightStickY * PAD_LOOK_SPEED * game.padLookScale * dt * (game.invertY ? -1.0f : 1.0f);
             game.player.pitch = fmaxf(-1.2f, fminf(1.2f, game.player.pitch));
         }
     }

@@ -94,3 +94,18 @@ inline void viewRelativeMove(float yaw, float inFwd, float inRight,
     outX = sinf(yaw) * inFwd + cosf(yaw) * inRight;
     outZ = -cosf(yaw) * inFwd + sinf(yaw) * inRight;
 }
+
+// View direction for yaw/pitch, as the camera, weapons and viewmodel use
+// it: pitch > 0 looks down.
+inline Vec3 viewForward(float yaw, float pitch) {
+    return Vec3(sinf(yaw) * cosf(pitch), -sinf(pitch), -cosf(yaw) * cosf(pitch));
+}
+
+// Mouse/stick look: dx, dy are the frame's motion (screen coordinates,
+// dy > 0 = down). Moving down looks down, right turns right; invertY
+// flips the vertical. Pitch is clamped to +-1.2 rad.
+inline void applyLook(float& yaw, float& pitch, float dx, float dy, float sens, bool invertY) {
+    yaw += dx * sens;
+    pitch += dy * sens * (invertY ? -1.0f : 1.0f);
+    pitch = fmaxf(-1.2f, fminf(1.2f, pitch));
+}
