@@ -7,12 +7,15 @@ cd "$(dirname "$0")"
 # --- SDL3 / SDL3_mixer ------------------------------------------------
 # CI builds both from source into a prefix and exports PKG_CONFIG_PATH
 # (see .github/workflows/prototype-gl3.yml). Locally the same prefix can
-# be pointed at with SDL3_PREFIX; if it is unset, a source build in
-# /tmp/sdl3root/usr is picked up when present.
+# be pointed at with SDL3_PREFIX; if it is unset, the prefix from
+# scripts/setup-sdl3-local.sh (~/.local/opt/neon-sdl3) is used, then a
+# legacy source build in /tmp/sdl3root/usr.
 SDL_CFLAGS=""; SDL_LIBS=""; SDL_MIXER_LIBS=""
 setup_sdl() {
     local prefix="${SDL3_PREFIX:-}"
-    if [ -z "$prefix" ] && [ -f /tmp/sdl3root/usr/lib/pkgconfig/sdl3-mixer.pc ]; then
+    if [ -z "$prefix" ] && [ -f "$HOME/.local/opt/neon-sdl3/lib/pkgconfig/sdl3-mixer.pc" ]; then
+        prefix="$HOME/.local/opt/neon-sdl3"
+    elif [ -z "$prefix" ] && [ -f /tmp/sdl3root/usr/lib/pkgconfig/sdl3-mixer.pc ]; then
         prefix=/tmp/sdl3root/usr
     fi
     local libdirs=""

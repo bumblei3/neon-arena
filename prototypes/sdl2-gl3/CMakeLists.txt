@@ -11,6 +11,15 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(-Wall -Wextra)
 endif()
 
+# Local SDL3 + SDL3_mixer prefix from scripts/setup-sdl3-local.sh. Distros
+# ship no SDL3_mixer package, so local builds use this prefix when it exists
+# (CI passes its own CMAKE_PREFIX_PATH; the directory does not exist there).
+set(NEON_SDL3_PREFIX "$ENV{HOME}/.local/opt/neon-sdl3" CACHE PATH
+    "SDL3/SDL3_mixer prefix from scripts/setup-sdl3-local.sh")
+if(NOT WIN32 AND EXISTS "${NEON_SDL3_PREFIX}/lib/cmake/SDL3")
+    list(PREPEND CMAKE_PREFIX_PATH "${NEON_SDL3_PREFIX}")
+endif()
+
 find_package(OpenGL REQUIRED)
 find_package(ZLIB REQUIRED)
 find_package(SDL3 REQUIRED)

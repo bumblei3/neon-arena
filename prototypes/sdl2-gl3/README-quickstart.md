@@ -39,11 +39,24 @@ Both:
 
 ## Build from source
 
-Linux:
+Linux: distros ship no SDL3_mixer package (and some no libsdl3-dev), so
+build both once into `~/.local/opt/neon-sdl3`, the same branches CI uses:
+
+    scripts/setup-sdl3-local.sh
+
+CMakeLists.txt, tools/CMakeLists.txt and tests/run_tests.sh pick that
+prefix up automatically, and the binary finds the libraries via RPATH
+(no LD_LIBRARY_PATH needed). Then:
 
     mkdir -p build && cd build
     cmake .. -DCMAKE_BUILD_TYPE=Release
     make -j$(nproc)
+
+An existing build dir configured against another SDL3 needs its cached
+paths dropped once: `cmake -S . -B build -U CMAKE_PREFIX_PATH -U 'SDL3*'`.
+
+Runs natively on Wayland and on X11 (the startup log prints
+`Video driver: wayland|x11`); `SDL_VIDEO_DRIVER=x11` is no longer needed.
 
 Tools (neon-tools, neon-bsp-info, neon-bsp-view), from the
 prototype folder:

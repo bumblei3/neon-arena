@@ -7,6 +7,15 @@ project(neon-arena-tools LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Local SDL3 + SDL3_mixer prefix from scripts/setup-sdl3-local.sh. Distros
+# ship no SDL3_mixer package, so local builds use this prefix when it exists
+# (CI passes its own CMAKE_PREFIX_PATH; the directory does not exist there).
+set(NEON_SDL3_PREFIX "$ENV{HOME}/.local/opt/neon-sdl3" CACHE PATH
+    "SDL3/SDL3_mixer prefix from scripts/setup-sdl3-local.sh")
+if(NOT WIN32 AND EXISTS "${NEON_SDL3_PREFIX}/lib/cmake/SDL3")
+    list(PREPEND CMAKE_PREFIX_PATH "${NEON_SDL3_PREFIX}")
+endif()
+
 add_executable(neon-tools
     src/main.cpp
     src/wave_editor.cpp
