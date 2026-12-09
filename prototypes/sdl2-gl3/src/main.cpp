@@ -166,6 +166,7 @@ int main(int argc, char* argv[]) {
     MusicGenerator music;
     if (!music.init()) {
         fprintf(stderr, "Music generator init failed\n");
+        audio.shutdown();
         SDL_GL_DestroyContext(ctx);
         SDL_DestroyWindow(window);
         SDL_Quit();
@@ -187,6 +188,8 @@ int main(int argc, char* argv[]) {
     Game game;
     if (!game.init(window)) {
         fprintf(stderr, "Failed to initialize game\n");
+        music.shutdown();
+        audio.shutdown();
         SDL_GL_DestroyContext(ctx);
         SDL_DestroyWindow(window);
         SDL_Quit();
@@ -227,6 +230,11 @@ int main(int argc, char* argv[]) {
     music.shutdown();
     AudioPolish::shutdown();
     game.shutdown();
+    // audio and music are stack objects: their destructors would run after
+    // SDL_Quit() below and call MIX_DestroyTrack on torn-down SDL state
+    // (heap corruption / abort on quit). Shut them down explicitly first;
+    // both shutdowns are idempotent, so the destructors become no-ops.
+    audio.shutdown();
     SDL_GL_DestroyContext(ctx);
     SDL_DestroyWindow(window);
     SDL_Quit();
