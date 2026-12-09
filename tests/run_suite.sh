@@ -37,6 +37,32 @@ require_isolated_homepath() {
     echo "refusing launch: fs_homepath would be the player install ($HOME/.openarena)" >&2
     exit 1
   fi
+  # an old suite version symlinked <homepath>/neonarena to the player's game
+  # dir, so tests wrote configs (and test 2 deleted records) there
+  if [ -e "$HOME/.openarena/neonarena" ] && \
+     [ "$(readlink -f "$hp/neonarena")" = "$(readlink -f "$HOME/.openarena/neonarena")" ]; then
+    echo "refusing launch: $hp/neonarena resolves to the player's game dir" >&2
+    exit 1
+  fi
+}
+# prepare_homepath <dir>: fresh isolated game dir that only links the
+# installed pk3s/QVMs from the player install (read-only use).
+prepare_homepath() {
+  local hp="$1" src="$HOME/.openarena/neonarena" f
+  # replace a stale symlinked game dir (see require_isolated_homepath);
+  # rm on the link removes only the link, never the player's files
+  [ -L "$hp/neonarena" ] && rm -f "$hp/neonarena"
+  mkdir -p "$hp/neonarena/vm"
+  if [ -d "$src" ]; then
+    for f in "$src"/*.pk3; do
+      [ -e "$f" ] && ln -sfn "$f" "$hp/neonarena/"
+    done
+    if [ -d "$src/vm" ]; then
+      for f in "$src/vm"/*.qvm; do
+        [ -e "$f" ] && ln -sfn "$f" "$hp/neonarena/vm/"
+      done
+    fi
+  fi
 }
 na_root() {
   require_isolated_homepath
@@ -184,18 +210,7 @@ EOF
 setup_isolated_homepath() {
   local t="$1"
   local hp="$HOME/.openarena-nwtest-serial/$t"
-  local src="$HOME/.openarena/neonarena"
-  mkdir -p "$hp/neonarena/vm"
-  if [ -d "$src" ]; then
-    for f in "$src"/*.pk3; do
-      [ -e "$f" ] && ln -sfn "$f" "$hp/neonarena/"
-    done
-    if [ -d "$src/vm" ]; then
-      for f in "$src/vm"/*.qvm; do
-        [ -e "$f" ] && ln -sfn "$f" "$hp/neonarena/vm/"
-      done
-    fi
-  fi
+  prepare_homepath "$hp"
   # tests that assert on files in the game dir (assert_7: neonwave_records.dat)
   # read via na_game, which follows TEST_HOMEPATH
   TEST_HOMEPATH="$hp"
@@ -204,8 +219,9 @@ setup_isolated_homepath() {
 
 # run_test <num> <name> <timeout> <cvar1> <cvar2> ...
 #
-# HYGIENE: the archived g_neonwave_* cvars are reset to their defaults (via
-# +exec of NW_RESET_CFG) BEFORE the per-test +set args, so a previous run's
+# HYGIENE: the archived g_neonwave_* cvars are reset to their defaults (by
+# writing NW_RESET_CFG as the test's q3config_server.cfg, which the server
+# execs BEFORE re-applying the per-test +set args), so a previous run's
 # leftovers in q3config_server.cfg (CVAR_ARCHIVE: daily=1 seed=12345,
 # seasonal=1, modifier=8, modifier2=12, autostart=1 ...) can never change the
 # wave setup.
@@ -222,6 +238,11 @@ run_test() {
     fi
     local _before_pass="${PASS:-0}" _before_fail="${FAIL:-0}"
     printf '%s' "TEST $num: $name ... "
+    # The reset IS the test's q3config_server.cfg: the dedicated server execs
+    # it before re-applying the command-line +set, so the defaults land first
+    # and the test's +set win. (+exec ran after every +set and would undo
+    # them; it also failed on the absolute /tmp path, so it never ran.)
+    NW_RESET_CFG="$(na_game)/q3config_server.cfg"
     write_nw_reset_cfg
     # --foreground keeps the server in this process group, so a killed suite
     # does not orphan ioq3ded. -k sends KILL if the server ignores TERM.
@@ -230,7 +251,6 @@ run_test() {
       +set fs_homepath "$TEST_HOMEPATH" \
       +set sv_maxclients 24 \
       +set fs_game neonarena +set g_gametype 14 \
-      +exec "$NW_RESET_CFG" \
       "$@" \
       +map oa_shine > "$log" 2>&1 || true
     eval "assert_$num \"$log\""
@@ -1722,30 +1742,18 @@ QUICK_TESTS="1 3 4 7 8 10 12 13 17 18 19 20 21 22 23 26 27 28 30 31 32 33 34 35 
     fi
     nslots="${PARALLEL_N:-4}"
     testlist="$SELECTED"
-    slot_pids=""
     slot_n=0
-    src="$HOME/.openarena/neonarena"
     for t in $testlist; do
+      # Refill the first slot that frees up (wait -n), not the oldest one:
+      # waiting on the oldest pid left slots idle while a long test ran.
       if [ "$slot_n" -ge "$nslots" ]; then
-        set -- $slot_pids
-        wait "$1" || true
-        shift
-        slot_pids="$*"
+        wait -n || true
         slot_n=$((slot_n-1))
       fi
       (
+        _t0=$SECONDS
         hp="$HOME/.openarena-nwtest/${t}"
-        mkdir -p "$hp/neonarena/vm"
-        if [ -d "$src" ]; then
-          for f in "$src"/*.pk3; do
-            [ -e "$f" ] && ln -sfn "$f" "$hp/neonarena/"
-          done
-          if [ -d "$src/vm" ]; then
-            for f in "$src/vm"/*.qvm; do
-              [ -e "$f" ] && ln -sfn "$f" "$hp/neonarena/vm/"
-            done
-          fi
-        fi
+        prepare_homepath "$hp"
         TEST_HOMEPATH="$hp"
         HOME_DIR="$(na_game)"
         LOGDIR="$LOGDIR/p${t}"
@@ -1753,26 +1761,32 @@ QUICK_TESTS="1 3 4 7 8 10 12 13 17 18 19 20 21 22 23 26 27 28 30 31 32 33 34 35 
         PASS=0
         FAIL=0
         FAILED_NAMES=""
-        port=$(( 27970 + $(echo "$t" | tr -cd '0-9') ))
+        # unique per test: 9 and 9b both mapped to 27979 before, and a
+        # taken port makes the engine slide onto its neighbours' ports
+        case "$t" in
+          *[!0-9]*) port=$(( 28470 + $(echo "$t" | tr -cd '0-9') )) ;;
+          *) port=$(( 27970 + t )) ;;
+        esac
         OA_EXTRA=( "${OA_EXTRA[@]}" +set net_port "$port" )
         dispatch_test "$t"
+        # wall time incl. flaky retries; read back below and by
+        # tests/balance_chunks.py (from the CI chunk logs)
+        echo "$((SECONDS - _t0))" > "$LOGDIR/dur"
         if [ "$FAIL" -gt 0 ]; then
           exit 1
         fi
         exit 0
       ) >"$LOGDIR/par-${t}.out" 2>&1 &
-      slot_pids="$slot_pids $!"
       slot_n=$((slot_n+1))
     done
-    for p in $slot_pids; do
-      wait "$p" || true
-    done
+    wait || true
     for t in $testlist; do
+      dur=$(cat "$LOGDIR/p${t}/dur" 2>/dev/null || echo "?")
       if grep -q "TEST ${t}:.*PASS" "$LOGDIR/par-${t}.out" 2>/dev/null; then
-        echo "TEST $t: PASS (parallel)"
+        echo "TEST $t: PASS (parallel, ${dur}s)"
         PASS=$((PASS+1))
       else
-        echo "TEST $t: FAIL (parallel, see $LOGDIR/par-${t}.out)"
+        echo "TEST $t: FAIL (parallel, ${dur}s, see $LOGDIR/par-${t}.out)"
         if [ -f "$LOGDIR/par-${t}.out" ]; then
           echo "----- par-${t}.out -----"
           cat "$LOGDIR/par-${t}.out"

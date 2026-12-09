@@ -14,7 +14,13 @@ Test-Hooks via `g_neonwave_*` Cvars.
   darf nicht kollidieren.
 - `--parallel N --test '…'` läuft **dieselben Asserts** wie `--test N`
   (isoliertes `fs_homepath` pro Slot). Kein Gamename-Smoke.
-- CI `build-mod` Chunks 0–5 nutzen diesen Parallel-Pfad; FAIL macht den Job rot.
+- CI `build-mod` Chunks 0–11 nutzen diesen Parallel-Pfad; FAIL macht den Job rot.
+- Freie Slots werden sofort nachbelegt (`wait -n`); jede Zeile zeigt die Laufzeit
+  (`TEST 42: PASS (parallel, 37s)`). Eigener Port pro Test, eigenes Spielverzeichnis
+  unter `~/.openarena-nwtest/<N>` (nie ein Symlink auf `~/.openarena/neonarena`).
+- Chunk-Aufteilung prüfen: `python3 tests/balance_chunks.py` (Messwerte in
+  `tests/test_durations.txt`, neu einlesen mit `--from <Suite-Logs>`, `--write`
+  schreibt `build-mod.yml`).
 
 ## Test-Katalog
 
