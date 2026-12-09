@@ -51,7 +51,7 @@ WaveBalance BalancingDB::getWave(int wave) const {
                                   : ((wave + 1 > kMaxBotsPerWave)
                                          ? kMaxBotsPerWave
                                          : (wave + 1));
-    cfg.healthMultiplier = 1.0f + wave * 0.06f;
+    cfg.healthMultiplier = botHealthMultiplier(wave);
     cfg.speedMultiplier = 1.0f + wave * 0.02f;
     cfg.bossCount = cfg.isBoss ? 1 : 0;
     cfg.minionCount = cfg.isBoss ? (1 + wave / 5) : 0;

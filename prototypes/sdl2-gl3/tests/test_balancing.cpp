@@ -1,4 +1,5 @@
 #include <cassert>
+#include <cmath>
 #include <cstdio>
 #include "../src/balancing.h"
 
@@ -11,6 +12,10 @@ int main() {
     assert(r.survivalScoreW10 > 0);
     assert(r.recommendedBotCap > 0);
     printf("[PASS] balancing_analyze_sane\n");
+    // Shared runtime/sim HP curve: 6%/wave, 4.0x at wave 50.
+    assert(std::abs(botHealthMultiplier(20) - 2.2f) < 1e-5f);
+    assert(std::abs(botHealthMultiplier(50) - 4.0f) < 1e-5f);
+    printf("[PASS] balancing_bot_health_curve_6pct\n");
     // weapon lookup
     assert(db.getWeapon("Railgun") != nullptr);
     assert(db.getWeapon("Nonexistent") == nullptr);
@@ -20,6 +25,6 @@ int main() {
     float d10 = db.getDifficulty(10);
     assert(d10 >= d1);
     printf("[PASS] balancing_difficulty_monotonic\n");
-    printf("=== Balancing Tests: 3 passed, 0 failed ===\n");
+    printf("=== Balancing Tests: 4 passed, 0 failed ===\n");
     return 0;
 }

@@ -15,7 +15,7 @@ inline void getBalancedBotStats(int wave, int botType, float& outHealth, float& 
     auto* flanker = db.getBot("Flanker");
     auto* boss = db.getBot("Boss");
 
-    float healthMult = 1.0f + wave * 0.1f;
+    float healthMult = botHealthMultiplier(wave);
     float speedMult = 1.0f + wave * 0.02f;
 
     switch (botType) {
@@ -102,7 +102,7 @@ inline void initBotAI(Entity& bot) {
 
 inline void getBotMaxHealth(int wave, int botType, float& outMaxHealth) {
     const BalancingDB& db = BalancingDB::get();
-    float healthMult = 1.0f + wave * 0.1f;
+    float healthMult = botHealthMultiplier(wave);
     
     switch (botType) {
         case 0: outMaxHealth = (db.getBot("Melee")->baseHealth + db.getBot("Melee")->healthPerWave * wave) * healthMult; break;

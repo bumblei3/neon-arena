@@ -413,18 +413,24 @@
   flag/fusion plus a forced-FRENZY integration (kite=false test hook)
   showing damage taken rises; full suite green.
 
-  HP curve / 50-wave goal (2026-12-09): BalancingDB::getWave's
-  healthMultiplier went from 1 + 0.1*wave to 1 + 0.06*wave for Arena.
-  That single knob moved the 50-wave wall: 50 waves with
-  --max-deaths 15 now complete (13 deaths / 904.2 s, final levels
-  10/10/10, health 15); with --max-deaths 10 the run reaches wave 48.
-  Before, 50 waves needed ~50 deaths (wave 49 at the 50-death cap).
-  The Ghost loadout keeps the old 10%/wave curve via a per-loadout
-  override in the sim, so its 20-wave baseline (1 death, 2 EMP / 2 nuke)
-  and special usage stay intact. 20 waves --modifiers: 0 deaths /
-  264.1 s. Trade-off: waves 1-20 are slightly easier (0 deaths instead
-  of 1); a piecewise 4-5%/wave after wave 20 was tested and only reached
-  46-47 waves at 15 deaths, so the global 6% is what buys the full 50.
+  HP curve / 50-wave goal (2026-12-09): the playtest sim used
+  1 + 0.06*wave, but the runtime spawned bots with 1 + 0.1*wave in
+  getBalancedBotStats()/getBotMaxHealth() — the tuning was sim-only.
+  Both now share botHealthMultiplier() (6%/wave) in balancing.h, so the
+  game and sim run the same curve. 50 waves with --max-deaths 15 now
+  complete (13 deaths / 904.2 s, final levels 10/10/10, health 15);
+  with --max-deaths 10 the run reaches wave 48. Before, 50 waves needed
+  ~50 deaths (wave 49 at the 50-death cap). The Ghost loadout keeps the
+  old 10%/wave curve via a per-loadout override in the sim, so its
+  20-wave baseline (1 death, 2 EMP / 2 nuke) and special usage stay
+  intact. 20 waves --modifiers: 0 deaths / 264.1 s. Trade-off: waves
+  1-20 are slightly easier (0 deaths instead of 1); a piecewise
+  4-5%/wave after wave 20 was tested and only reached 46-47 waves at
+  15 deaths, so the global 6% is what buys the full 50. Residual
+  parity gaps: the runtime Boss still gets an extra *1.5 in
+  getBalancedBotStats() (the sim does not), and
+  generateWaveConfig::healthMultiplier is a separate editor/tooling
+  formula (still 5%/10%), not the default spawn path.
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
 - [x] **Phase 3b — Help/credits screen** in the menu (controls for both
   loadouts in the framed panel; ESC/Return/Space back).

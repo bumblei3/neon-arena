@@ -3,6 +3,10 @@
 #include <vector>
 #include <cmath>
 
+// Shared bot HP curve: Arena and the playtest sim use the same 6%/wave
+// growth (tuned for the 50-wave goal; was 10%/wave in the runtime).
+inline float botHealthMultiplier(int wave) { return 1.0f + wave * 0.06f; }
+
 struct WeaponBalance {
     const char* name;
     float damage;
