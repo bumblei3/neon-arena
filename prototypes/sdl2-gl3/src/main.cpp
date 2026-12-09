@@ -20,21 +20,30 @@ int main(int argc, char* argv[]) {
     // Headless balance simulation (no SDL/GL needed):
     // --playtest [waves]                     Arena weapons + upgrades
     // --playtest [waves] --ghost             Ghost sniper sim
+    // --playtest [waves] --max-deaths N       run until N deaths (default 3)
+    // --playtest [waves] --modifiers        model SPLITTER/REGEN/SHIELD/SPEED
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--playtest") == 0 || strcmp(argv[i], "--playtest-ghost") == 0) {
             SimLoadout loadout = SimLoadout::Arena;
             int waves = 50;
+            int maxDeaths = 3;
+            bool modifiers = false;
             for (int j = 1; j < argc; j++) {
                 if (strcmp(argv[j], "--ghost") == 0 ||
                     strcmp(argv[j], "--playtest-ghost") == 0)
                     loadout = SimLoadout::Ghost;
-                else if (argv[j][0] >= '0' && argv[j][0] <= '9') {
+                else if (strcmp(argv[j], "--modifiers") == 0)
+                    modifiers = true;
+                else if (strcmp(argv[j], "--max-deaths") == 0 && j + 1 < argc) {
+                    maxDeaths = atoi(argv[++j]);
+                    if (maxDeaths < 1) maxDeaths = 1;
+                } else if (argv[j][0] >= '0' && argv[j][0] <= '9') {
                     int v = atoi(argv[j]);
                     if (v > 0) waves = v;
                 }
             }
             PlaytestSimulator::SimulationResult result =
-                PlaytestSimulator::run(waves, 1, loadout);
+                PlaytestSimulator::run(waves, 1, loadout, maxDeaths, modifiers);
             PlaytestSimulator::printReport(result);
             fflush(stdout);
             return 0;

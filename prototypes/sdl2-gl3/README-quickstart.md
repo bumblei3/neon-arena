@@ -60,6 +60,11 @@ Windows (MSVC, dependencies via the vcpkg manifest in this folder):
 Tests: `bash tests/run_tests.sh` from this prototype folder.
 Headless balance sim: `./neon-arena --playtest 20` (Arena) or
 `./neon-arena --playtest 20 --ghost` (Ghost sniper sim).
+`--max-deaths N` runs until N deaths instead of the default 3, so
+longer curves can be measured (`--playtest 50 --max-deaths 10`).
+`--modifiers` additionally models the implemented wave modifiers
+(SPLITTER, REGENERATION, SHIELD, SPEED_BOOST) — without it the sim
+is optimistic from wave 12 onward.
 
 ## Known limits
 

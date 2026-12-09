@@ -5,6 +5,11 @@
 #include <cstring>
 #include <cstdint>
 
+// Hard cap for normal-wave drone counts. Past this the wave stays at the
+// cap instead of growing with the wave number (the mod does the same:
+// its endless formula stops at 15 before the 8-default runtime cap).
+constexpr int kMaxBotsPerWave = 15;
+
 // Enemy modifiers that can be applied to waves (bit flags)
 enum EnemyModifier : uint32_t {
     NONE = 0,
@@ -144,7 +149,12 @@ inline WaveConfig generateWaveConfig(int wave) {
             config.modifiers = static_cast<EnemyModifier>(config.modifiers | EnemyModifier::SPEED_BOOST);
         }
     } else {
-        config.baseBotCount = wave + 1;
+        // Normal waves grow with the wave number, but stay capped: an
+        // uncapped curve (wave+1) hit 22 drones at wave 21 and became
+        // unwinnable; the mod caps late-game drones the same way.
+        config.baseBotCount = (wave + 1 > kMaxBotsPerWave)
+                                 ? kMaxBotsPerWave
+                                 : (wave + 1);
         config.healthMultiplier = 1.0f + (wave * 0.05f);
         
         if (wave >= 3) {
@@ -157,19 +167,28 @@ inline WaveConfig generateWaveConfig(int wave) {
             config.modifiers = static_cast<EnemyModifier>(EnemyModifier::SPEED_BOOST | EnemyModifier::SHIELD | EnemyModifier::REGENERATION);
         }
         if (wave >= 12) {
-            config.modifiers = static_cast<EnemyModifier>(EnemyModifier::SPEED_BOOST | EnemyModifier::SHIELD | EnemyModifier::REGENERATION | EnemyModifier::SPLITTER);
+            // SPLITTER stays out until the fusion waves: it doubles the
+            // spawn count and, measured with --modifiers, was the
+            // wall at wave 12-13.
+            config.modifiers = static_cast<EnemyModifier>(
+                EnemyModifier::SPEED_BOOST | EnemyModifier::SHIELD | EnemyModifier::REGENERATION);
         }
         if (wave >= 14) {
-            // SPEED+SHIELD+SPLITTER only — no fusion (avoids UNSTOPPABLE from SPEED+REGEN)
-            config.modifiers = static_cast<EnemyModifier>(EnemyModifier::SPEED_BOOST | EnemyModifier::SHIELD | EnemyModifier::SPLITTER);
+            // SPEED+SHIELD only — no fusion, no splitter
+            config.modifiers = static_cast<EnemyModifier>(EnemyModifier::SPEED_BOOST | EnemyModifier::SHIELD);
         }
         if (wave >= 16 && wave < 21) {
-            // All except FRENZY → ETERNAL_WINTER (FROST+TIMELAPSE) wins
-            config.modifiers = static_cast<EnemyModifier>(EnemyModifier::SPEED_BOOST | EnemyModifier::SHIELD | EnemyModifier::REGENERATION | EnemyModifier::SPLITTER | EnemyModifier::FROST | EnemyModifier::VAMPIRE | EnemyModifier::TIMELAPSE);
+            // ETERNAL_WINTER: FROST + TIMELAPSE. The earlier
+            // "all modifiers" bitfield applied every effect at once
+            // (SPLITTER/REGEN/SHIELD/...) and was the wave-16 wall;
+            // the fusion is the intended set.
+            config.modifiers = static_cast<EnemyModifier>(
+                EnemyModifier::FROST | EnemyModifier::TIMELAPSE);
         }
         if (wave >= 21) {
-            // All except FROST → BULLET_HELL (FRENZY+TIMELAPSE) wins
-            config.modifiers = static_cast<EnemyModifier>(EnemyModifier::SPEED_BOOST | EnemyModifier::SHIELD | EnemyModifier::REGENERATION | EnemyModifier::SPLITTER | EnemyModifier::FRENZY | EnemyModifier::VAMPIRE | EnemyModifier::TIMELAPSE);
+            // BULLET_HELL: FRENZY + TIMELAPSE.
+            config.modifiers = static_cast<EnemyModifier>(
+                EnemyModifier::FRENZY | EnemyModifier::TIMELAPSE);
         }
     }
     

@@ -43,7 +43,8 @@ public:
     };
 
     static SimulationResult run(int numWaves = 50, int startWave = 1,
-                                SimLoadout loadout = SimLoadout::Arena);
+                                SimLoadout loadout = SimLoadout::Arena,
+                                int maxDeaths = 3, bool modifiers = false);
     
     static void printReport(const SimulationResult& r);
     
@@ -59,6 +60,8 @@ private:
         float deathTime;
         bool alive;
         int type; // 0=melee, 1=shooter, 2=tank, 3=flanker, 4=boss, 5=stealth, 6=detector
+        int splitters = 0; // >0: spawn this many minis on death (SPLITTER)
+        float regenTimer = 0.0f; // >0: regeneration ticks down (REGENERATION)
         float maxHealth = 0;  // Ghost runs only (boss phase-3 cloak ignore)
         float stunTimer = 0;  // Ghost runs only (EMP)
     };

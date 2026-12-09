@@ -1,5 +1,6 @@
 #include "playtest.h"
 #include "ghost_rules.h"
+#include "wave_config.h"
 #include <cstdio>
 #include <cmath>
 #include <cstdlib>
@@ -8,7 +9,9 @@
 #include <vector>
 
 PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int startWave,
-                                                            SimLoadout loadout) {
+                                                            SimLoadout loadout,
+                                                            int maxDeaths,
+                                                            bool modifiers) {
     const bool ghost = (loadout == SimLoadout::Ghost);
     // Fixed seed: --playtest numbers must be reproducible run-to-run so
     // balance passes can attribute changes to the knob they turned.
@@ -25,6 +28,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     player.ghostEnergy = GhostRules::ENERGY_START;  // Ghost runs only; Arena ignores it
     float lastKnownX = 0.0f, lastKnownZ = 0.0f;      // Ghost cloak hunt target (see bot update)
     std::vector<SimBot> bots;
+    std::vector<SimBot> pendingSplitters;
     
     float gameTime = 0;
     float deathTimer = 0.0f; // revive delay accumulator (not static: per-run)
@@ -62,10 +66,39 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             int idx = (wave - 1) / 5;
             if (idx >= 0 && idx < 10) result.bossKills[idx]++;
         }
+        if (modifiers && b.splitters > 0) {
+            // SPLITTER: on death the game spawns `splitters` mini-bots
+            // (specials.cpp: 30 + wave*3 HP, 1.3x speed, splitters-1).
+            // Collect them and append after the fire loop so the
+            // iteration below cannot be invalidated.
+            for (int s = 0; s < b.splitters; s++) {
+                SimBot mini;
+                mini.type = 0;
+                mini.posX = b.posX + (s == 0 ? -2.0f : 2.0f);
+                mini.posZ = b.posZ;
+                mini.moveSpeed = b.moveSpeed * 1.3f;
+                mini.health = 30.0f + wave * 3.0f;
+                mini.maxHealth = mini.health;
+                mini.attackCooldown = meleeBot->attackCooldown;
+                mini.attackRange = meleeBot->attackRange;
+                mini.attackDamage = meleeBot->attackDamage;
+                mini.spawnTime = gameTime;
+                mini.alive = true;
+                mini.splitters = b.splitters - 1;
+                pendingSplitters.push_back(mini);
+            }
+        }
     };
 
-    while (wave <= numWaves && result.deaths < 3) {
+    while (wave <= numWaves && result.deaths < maxDeaths) {
         auto waveCfg = db.getWave(wave);
+        const EnemyModifier waveMods = modifiers ? generateWaveConfig(wave).modifiers
+                                                 : EnemyModifier::NONE;
+        const WaveFusion fusion = detectFusion(waveMods);
+        const float playerDmgScale = FusionPlayerDamageScale(fusion);
+        const float botSpeedScale = FusionBotSpeedScale(fusion);
+        const float playerSpeedScale = FusionPlayerSpeedScale(fusion);
+        const float shrinkRate = FusionArenaShrinkRate(fusion);
         int botsToSpawn = waveCfg.botCount;
         float waveStartTime = gameTime;
         const int waveKills = kills;
@@ -201,6 +234,16 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 bot.attackDamage = flankerBot->attackDamage;
             }
             
+            if (modifiers) {
+                if (waveMods & EnemyModifier::SPEED_BOOST) bot.moveSpeed *= 1.2f;
+                if (waveMods & EnemyModifier::SHIELD) {
+                    bot.health += 50.0f;
+                    bot.maxHealth = std::max(bot.maxHealth, bot.health);
+                }
+                if (waveMods & EnemyModifier::REGENERATION) bot.regenTimer = 1.0f;
+                if (waveMods & EnemyModifier::SPLITTER) bot.splitters = 2;
+            }
+            bot.moveSpeed *= botSpeedScale;
             bots.push_back(bot);
         }
         
@@ -208,10 +251,20 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         bool waveComplete = false;
         while (!waveComplete && gameTime - waveStartTime < 120.0f) {
             gameTime += dt;
+
+            // Fusion arena shrink: the play area (and the player's
+            // clamp radius) shrinks over the wave, as in game.cpp.
+            const float arenaShrink = shrinkRate * (gameTime - waveStartTime);
+            const float playerLimit = fmaxf(15.0f, 45.0f - arenaShrink);
             
             // Update bots
             for (auto& bot : bots) {
                 if (!bot.alive) continue;
+
+                if (bot.regenTimer > 0.0f) {
+                    bot.health += dt;
+                    bot.regenTimer -= dt;
+                }
 
                 // Move toward player. Ghost cloak: bots hunt the last-known
                 // position instead (GhostRules::huntPosition semantics);
@@ -314,10 +367,10 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     !(ghost && player.nukePaintTimer > 0.0f)) {
                     float awayX = (player.posX - target->posX) / nearestDist;
                     float awayZ = (player.posZ - target->posZ) / nearestDist;
-                    player.posX += awayX * 6.0f * dt;
-                    player.posZ += awayZ * 6.0f * dt;
+                    player.posX += awayX * 6.0f * playerSpeedScale * dt;
+                    player.posZ += awayZ * 6.0f * playerSpeedScale * dt;
                     float pr = sqrtf(player.posX * player.posX + player.posZ * player.posZ);
-                    if (pr > 45.0f) { player.posX *= 45.0f / pr; player.posZ *= 45.0f / pr; }
+                    if (pr > playerLimit) { player.posX *= playerLimit / pr; player.posZ *= playerLimit / pr; }
                 }
 
                 if (ghost) {
@@ -381,7 +434,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                                 if (!b.alive || !GhostRules::inNukeRadius(
                                         b.posX, b.posZ, player.nukeX, player.nukeZ))
                                     continue;
-                                float ndmg = GhostRules::nukeDamageFor(b.type == 4);
+                                float ndmg = GhostRules::nukeDamageFor(b.type == 4) * playerDmgScale;
                                 b.health -= ndmg;
                                 totalDamageDealt += ndmg;
                                 result.ghostDamageDealt += ndmg;
@@ -463,7 +516,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                         nearestDist < GhostRules::SNIPER_RANGE) {
                         bool ambush = player.cloakTimer > 0.0f || player.ambushTimer > 0.0f;
                         float dmg = GhostRules::sniperDamage(ambush) *
-                                    GhostRules::comboDamageMultiplier(player.comboCount);
+                                    GhostRules::comboDamageMultiplier(player.comboCount) *
+                                    playerDmgScale;
                         target->health -= dmg;
                         totalDamageDealt += dmg;
                         result.ghostDamageDealt += dmg;
@@ -484,7 +538,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // Fire railgun
                 player.railgunCooldown -= dt;
                 if (player.railgunCooldown <= 0.0f && target && nearestDist < 50.0f) {
-                    float dmg = railgun->damage * (1.0f + 0.15f * (result.railgunLevel - 1));
+                    float dmg = railgun->damage * (1.0f + 0.15f * (result.railgunLevel - 1)) * playerDmgScale;
                     target->health -= dmg;
                     totalDamageDealt += dmg;
                     player.railgunCooldown = 1.0f / railgun->fireRate;
@@ -494,7 +548,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // Fire lightning
                 player.lightningCooldown -= dt;
                 if (player.lightningCooldown <= 0.0f && target && target->alive && nearestDist < 15.0f) {
-                    float dmg = lightning->damage * (1.0f + 0.12f * (result.lightningLevel - 1));
+                    float dmg = lightning->damage * (1.0f + 0.12f * (result.lightningLevel - 1)) * playerDmgScale;
                     // Chain to nearby bots
                     int chains = 3;
                     SimBot* current = target;
@@ -524,7 +578,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // Fire plasma (projectile at nearest bot; no splash in the real game)
                 player.plasmaCooldown -= dt;
                 if (player.plasmaCooldown <= 0.0f && target && target->alive && nearestDist < 50.0f) {
-                    float dmg = plasma->damage * (1.0f + plasma->upgradeMult * (result.plasmaLevel - 1));
+                    float dmg = plasma->damage * (1.0f + plasma->upgradeMult * (result.plasmaLevel - 1)) * playerDmgScale;
                     target->health -= dmg;
                     totalDamageDealt += dmg;
                     result.plasmaDamageDealt += dmg;
@@ -532,6 +586,13 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     if (target->health <= 0) killBot(*target);
                 }
                 }  // Arena weapons (railgun/lightning/plasma)
+            }
+
+            // Splitter minis are collected during the fire loop and
+            // appended here, after iteration over `bots` is done.
+            if (!pendingSplitters.empty()) {
+                bots.insert(bots.end(), pendingSplitters.begin(), pendingSplitters.end());
+                pendingSplitters.clear();
             }
             
             // Check wave complete
@@ -544,7 +605,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             }
             
             // Revive after 3 seconds
-            if (!player.alive && result.deaths < 3) {
+            if (!player.alive && result.deaths < maxDeaths) {
                 deathTimer += dt;
                 if (deathTimer >= 3.0f) {
                     player.alive = true;
@@ -555,7 +616,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             }
         }
         
-        if (!player.alive && result.deaths >= 3) {
+        if (!player.alive && result.deaths >= maxDeaths) {
             break;
         }
         

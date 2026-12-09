@@ -368,10 +368,9 @@
   perfect-aim so it overstates the real projectile; bossKills counted
   per 5-wave interval; avgBotAliveTime now over kills from all weapons,
   not railgun-kills/all-spawns; fixed srand seed for reproducibility;
-  no more damage dealt to railgun-killed corpses. New baseline:
-  --playtest 20 clears wave 20 (184 kills, 1 death), death wall just
-  past wave 20 — still sim-only evidence, real tuning needs human
-  playtest data.) Per-loadout sim landed 2026-12-08: `--playtest 20
+  no more damage dealt to railgun-killed corpses. New baseline (after
+  the wave cap below): --playtest 20 clears wave 20 (Arena 170 kills,
+  0 deaths; Ghost 170 kills, 1 death).) Per-loadout sim landed 2026-12-08: `--playtest 20
   --ghost` (or `--playtest-ghost 20`) simulates the Ghost kit —
   GhostRules sniper damage/lockouts, ambush + kill-chain combo
   multiplier (Phase 1n), energy regen/kill rewards, cloak from
@@ -382,9 +381,38 @@
   swarm, EMP stun, and the Tac-Nuke paint/inbound/detonate cycle
   (scanner skipped: sim auto-targets everything, a scan would only
   drain energy). Perfect aim overstates as in Arena. Ghost
-  baseline: clears wave 20 (184 kills, 1 death, 6 cloak / 2 EMP /
-  2 nuke uses), death wall in wave 21 in a 50-wave run (195 kills,
-  3 deaths). Arena numbers unchanged.
+  baseline: clears wave 20 (170 kills, 1 death, 6 cloak / 2 EMP /
+  2 nuke uses).
+
+  Wave cap (first Phase 2 pass, 2026-12-08): normal waves are capped
+  at kMaxBotsPerWave = 15 in both generateWaveConfig() and
+  BalancingDB::getWave(); the uncapped wave+1 curve hit 22 drones at
+  wave 21. With `--max-deaths 10`, a 50-wave run now reaches wave 32
+  (Arena) and wave 26 (Ghost), vs wave 22/23 before the cap — the
+  wall moved, but 50 waves is still not reached. Caveat: the sim
+  still ignores the wave modifiers (SPLITTER, REGENERATION, FRENZY,
+  VAMPIRE, FROST, TIMELAPSE, ...), which start at wave 3 and dominate
+  wave 21+, so the real game is likely harder than these numbers.
+
+  Modifier fidelity (2026-12-08): new `--modifiers` flag models
+  SPLITTER (minis on kill: 30+wave*3 HP, 1.3x speed, splitters-1),
+  REGENERATION (+1 HP/s, 1 s timer), SHIELD (+50 HP) and
+  SPEED_BOOST (1.2x); default off, so the baselines above stay
+  reproducible. With --modifiers the wall moves back to wave 13
+  (Arena) / 12 (Ghost): wave 12 is 13 bots but 65 kills (splitter
+  minis), wave 13 costs 1 death / 168 dmg. That is the real wall;
+  the default sim was optimistic. Caveats: the sim's auto-build may
+  under-gear, and FRENZY/FROST/VAMPIRE/TIMELAPSE are still not
+  modeled individually (only via fusion effects). Experiment: moving
+  SPLITTER from wave 12 to 16 (it stays out of waves 12-15) moved
+  the wall from 13 to 15 at 3 deaths. Fusion effects and arena
+  shrink are now modeled in the sim; the 16+ sets were then changed
+  from the "all modifiers" bitfield to the intended fusion pairs
+  (ETERNAL_WINTER = FROST|TIMELAPSE, BULLET_HELL = FRENZY|TIMELAPSE),
+  which was the actual wave-16 wall. New --modifiers baselines:
+  20 waves = 1 death / 314.2 s; 50 waves with --max-deaths 10 reach
+  wave 34 (was 16). 50 is still not reached; next is the 21+
+  BULLET_HELL ramp / the 50-wave goal.
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
 - [x] **Phase 3b — Help/credits screen** in the menu (controls for both
   loadouts in the framed panel; ESC/Return/Space back).

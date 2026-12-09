@@ -1,4 +1,5 @@
 #include "balancing.h"
+#include "wave_config.h"
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
@@ -46,7 +47,10 @@ WaveBalance BalancingDB::getWave(int wave) const {
     WaveBalance cfg;
     cfg.wave = wave;
     cfg.isBoss = (wave % 5 == 0);
-    cfg.botCount = cfg.isBoss ? (1 + wave / 10) : (wave + 1);
+    cfg.botCount = cfg.isBoss ? (1 + wave / 10)
+                                  : ((wave + 1 > kMaxBotsPerWave)
+                                         ? kMaxBotsPerWave
+                                         : (wave + 1));
     cfg.healthMultiplier = 1.0f + wave * 0.1f;
     cfg.speedMultiplier = 1.0f + wave * 0.02f;
     cfg.bossCount = cfg.isBoss ? 1 : 0;
