@@ -7,10 +7,18 @@ on:
     paths-ignore:
       - '*.md'
       - '**/*.md'
+      # The SDL3 prototype has its own workflow (prototype-gl3.yml) and is
+      # not part of the mod build or its tests.
+      - 'prototypes/**'
+      - '.github/workflows/prototype-gl3.yml'
   pull_request:
     paths-ignore:
       - '*.md'
       - '**/*.md'
+      # The SDL3 prototype has its own workflow (prototype-gl3.yml) and is
+      # not part of the mod build or its tests.
+      - 'prototypes/**'
+      - '.github/workflows/prototype-gl3.yml'
   workflow_dispatch:
 
 permissions: read-all

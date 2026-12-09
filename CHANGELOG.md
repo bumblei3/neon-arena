@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- CI: engine-quake3e baut nur noch, wenn sich `patches/**` oder der Workflow ändern (plus Tags, wöchentlich und manuell) statt bei jedem Push — der Patch war seit September unverändert, trotzdem lief der Build (inkl. knapper macOS-Runner) bei jedem Commit, 34 von 100 Läufen wurden von der Concurrency abgebrochen. Quake3e ist auf einen festen Commit gepinnt (`QUAKE3E_REF`) statt `HEAD` zu klonen. build-installer nimmt die Engine-Run desselben Commits, sonst die letzte erfolgreiche auf main.
+- CI: build-mod überspringt reine Prototyp-Pushes (`prototypes/**`); der Prototyp hat seinen eigenen Workflow.
 - CI: apt-Steps in allen Workflows (build-mod, engine-quake3e, prototype-gl3, build-installer) mit Retry-Loop (3 Versuche, Backoff 15/30/45 s) und `Acquire::Retries=5` gehärtet — ein hängender Runner-apt-Step killte sonst den ganzen Build.
 - CI: Test-Matrix-Chunk 6 (32 Tests) in zwei Chunks 6/7 zu je 16 geteilt — halbiert die Laufzeit des critical-path-Chunks der Matrix.
 - CI: `test-full` läuft wöchentlich (Mo 03:00 UTC) statt täglich — `build-mod.yml` testet bereits bei jedem Push/PR in Chunks.

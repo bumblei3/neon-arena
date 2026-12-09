@@ -9,14 +9,29 @@ name: engine-quake3e
 # rejects mingw-w64 headers (FORCEINLINE/__CRT_INLINE → "nested function declared
 # extern") and header-sed workarounds then break libvorbis `static inline`.
 
+# The engine build only depends on the pinned upstream commit below, the
+# controller patch and this file, so it runs only when those change (and
+# on tags: GitHub does not evaluate path filters for tag pushes, so every
+# v* tag still gets its own engine run for release-assets.yml). The weekly
+# run keeps a fresh artifact within the 30-day retention window, because
+# build-installer.yml falls back to the latest successful main run when a
+# commit has no engine run of its own.
 on:
   push:
     branches: [main]
     tags: ['v*']
-    paths-ignore:
-      - '*.md'
-      - '**/*.md'
+    paths:
+      - 'patches/**'
+      - '.github/workflows/engine-quake3e.yml'
+  schedule:
+    - cron: '0 4 * * 1'
   workflow_dispatch:
+
+env:
+  # Pinned upstream commit: an unpinned HEAD clone made builds depend on
+  # whatever ec-/quake3e pushed last. Bump deliberately (and let this
+  # workflow prove the patch still applies).
+  QUAKE3E_REF: 93a40f91bac25ad3076515148d5b4161863fb068
 
 concurrency:
   group: engine-quake3e-${{ github.ref }}
@@ -76,8 +91,13 @@ jobs:
           brew install sdl2 vulkan-headers molten-vk
           echo "ARCH=universal" >> $GITHUB_ENV
 
-      - name: Clone Quake3e
-        run: git clone --depth 1 https://github.com/ec-/quake3e.git /tmp/quake3e
+      - name: Clone Quake3e (pinned)
+        run: |
+          git init -q /tmp/quake3e
+          git -C /tmp/quake3e remote add origin https://github.com/ec-/quake3e.git
+          git -C /tmp/quake3e fetch -q --depth 1 origin "$QUAKE3E_REF"
+          git -C /tmp/quake3e checkout -q FETCH_HEAD
+          git -C /tmp/quake3e log -1 --format='quake3e %H %cd'
 
       - name: Apply Controller Patch
         run: |

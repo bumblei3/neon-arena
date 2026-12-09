@@ -13,15 +13,25 @@ NeonArena mit Bloom zu spielen.
 
 ## Auslösung
 
-- **Push auf `main`**: baut die Engine für alle drei Plattformen. Die Archive liegen
-  30 Tage als CI-Artefakte (`neonarena-engine-linux`, `neonarena-engine-windows`,
-  `neonarena-engine-macos`).
+- **Push auf `main`**, aber nur wenn sich die Engine-Eingaben ändern:
+  `patches/**` oder der Workflow selbst. Andere Pushes (Mod, Prototyp, Doku)
+  bauen die Engine nicht neu, das Ergebnis wäre dasselbe.
+- **Tag-Push (`v*`)**: läuft immer. GitHub wertet Pfadfilter bei Tag-Pushes
+  nicht aus; `release-assets.yml` sucht die Engine-Artefakte per `head_sha`.
+- **Wöchentlich** (Mo 04:00 UTC): hält ein frisches Artefakt innerhalb der
+  30 Tage Aufbewahrung.
 - **Manueller Dispatch** (`workflow_dispatch`): gleicher Build.
 
-Ein Tag-Push startet diesen Workflow nicht. `on.push.branches: [main]` gilt nur
-für den Branch. Der Schritt „Release engine (tags only)“ prüft `github.ref` auf
-`refs/tags/`, läuft aber nie. v0.91 (2026-10-13) enthält deshalb keine
-Engine-Archive, nur `neonarena.pk3` und `neonarena-qvm.pk3`.
+Die Archive liegen 30 Tage als CI-Artefakte (`neonarena-engine-linux`,
+`neonarena-engine-windows`, `neonarena-engine-macos`). `build-installer.yml`
+nimmt die Engine-Run desselben Commits, falls es eine gibt, sonst die letzte
+erfolgreiche Engine-Run auf `main`.
+
+Quake3e ist auf einen festen Upstream-Commit gepinnt (`QUAKE3E_REF` im
+Workflow). Vorher wurde bei jedem Lauf der aktuelle `HEAD` geklont, ein
+Upstream-Push konnte den Build also ohne eigene Änderung brechen. Zum
+Aktualisieren `QUAKE3E_REF` bewusst hochsetzen; der Lauf prüft dann, ob der
+Controller-Patch noch passt.
 
 ## Plattformen und Builds
 
@@ -40,7 +50,7 @@ Engine-Archive, nur `neonarena.pk3` und `neonarena-qvm.pk3`.
    - Windows: `gcc-mingw-w64-x86-64` und `zip` auf `ubuntu-22.04`. Kein Chocolatey,
      kein separater SDL2-Tarball.
    - macOS: `sdl2`, `vulkan-headers`, `molten-vk` via Homebrew; `ARCH=universal`.
-3. **Quake3e-Clone** (shallow) von `https://github.com/ec-/quake3e` nach `/tmp/quake3e`.
+3. **Quake3e-Checkout** des gepinnten Commits `QUAKE3E_REF` (shallow fetch) von `https://github.com/ec-/quake3e` nach `/tmp/quake3e`.
 4. **Patches**: `patches/quake3e-controller.patch` per `git apply`, danach
    `BASEGAME` in `code/qcommon/q_shared.h` per Perl auf `"baseoa"`. Unter Windows
    zusätzlich zwei MinGW-Workarounds in `sdl_gamma.c` und `sdl_glimp.c`.
