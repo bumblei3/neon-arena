@@ -201,6 +201,15 @@ public:
     void openMapSelect();
     // --options: open the options page (screenshot checks).
     void openOptions() { state = GameState::OPTIONS; menuSelection = 0; }
+    // --upgrades (with --arena): the wave-clear upgrade shop, 3 points.
+    void openUpgradeShop() {
+        if (state != GameState::PLAYING) return;
+        bots.clear();
+        waveComplete = true;
+        waveBreak = 0;
+        showUpgradeMenu = true;
+        upgradePoints = 3;
+    }
     // Scripted scenes (main.cpp --look/--weapon/--fire): turn the view
     // like a mouse motion, pick an Arena weapon (1..3), hold the trigger.
     // Only while a run is playing.

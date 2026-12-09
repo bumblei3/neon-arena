@@ -555,6 +555,13 @@
   used as the offset). Toning it down was not enough for the
   playtester, so it is gone. The options page also got its value bars
   on their rows (they hung one row low) and ENTER on BACK now works.
+- [x] **HUD in the menu font (2026-12-09)**: score, wave, weapon,
+  hints, announcements, damage numbers, kill feed, achievement popup and
+  the upgrade shop now use the Orbitron atlas like the menus instead of
+  the blocky 5x7 bitmap font (still the fallback without the atlas).
+  Key-box letters are centred, the shop's levels are right-aligned (long
+  names ran into them) and --upgrades shows the shop for the visual
+  check.
 - [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;

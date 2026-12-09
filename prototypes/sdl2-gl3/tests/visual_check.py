@@ -36,6 +36,7 @@ SCENES = [
     ("menu", [], None, False),
     ("map_select", ["--map-select"], None, False),
     ("options", ["--options"], None, False),
+    ("upgrades", ["--arena", "--upgrades"], None, False),
     ("arena_railgun", ["--arena", "--weapon", "1"], None, False),
     ("arena_lightning_fire", ["--arena", "--weapon", "2", "--fire"], None, False),
     ("arena_plasma_fire", ["--arena", "--weapon", "3", "--fire"], None, False),

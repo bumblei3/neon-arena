@@ -209,6 +209,7 @@ int main(int argc, char* argv[]) {
     float lookDx = 0.0f, lookDy = 0.0f;
     int weaponNum = 0;
     const char* arenaMap = nullptr;
+    bool upgradeShop = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--ghost") == 0) ghost = true;
         // Scripted scenes (tests/visual_check.sh): --arena starts an
@@ -232,6 +233,7 @@ int main(int argc, char* argv[]) {
         // --map-select: open the menu on the map page (screenshot checks).
         else if (strcmp(argv[i], "--map-select") == 0) game.openMapSelect();
         else if (strcmp(argv[i], "--options") == 0) game.openOptions();
+        else if (strcmp(argv[i], "--upgrades") == 0) upgradeShop = true;
     }
     // --arena-map <name>: waves on maps/<name>.bsp from the OA pk3s,
     // straight into a run (Arena kit, or Ghost with --ghost).
@@ -278,6 +280,7 @@ int main(int argc, char* argv[]) {
     }
 
     game.applySceneOptions(haveLook, lookDx, lookDy, weaponNum, holdFire);
+    if (upgradeShop) game.openUpgradeShop();
 
     // Main loop
     game.run();

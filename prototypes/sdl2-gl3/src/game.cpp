@@ -1185,9 +1185,9 @@ void Game::render() {
         float alpha = fminf(1.0f, achievementPopupTimer / 0.5f);
         if (achievementPopupTimer > 2.5f) alpha = fminf(1.0f, (3.0f - achievementPopupTimer) / 0.5f);
         Vec3 popupColor = achievementPopupColor * alpha;
-        text_.drawTextCentered("ACHIEVEMENT UNLOCKED", popupY, 0.8f, popupColor);
-        text_.drawTextCentered(achievementPopupText, popupY - 0.06f, 1.0f, popupColor);
-        text_.drawTextCentered(achievementPopupDesc, popupY - 0.12f, 0.7f, popupColor * 0.7f);
+        menuText_.drawTextCentered("ACHIEVEMENT UNLOCKED", popupY, 0.8f, popupColor);
+        menuText_.drawTextCentered(achievementPopupText, popupY - 0.06f, 1.0f, popupColor);
+        menuText_.drawTextCentered(achievementPopupDesc, popupY - 0.12f, 0.7f, popupColor * 0.7f);
     }
 
     PerfProfiler::endSection("render");

@@ -445,24 +445,24 @@ void renderGhostEnergyBar(Game& game) {
 
     char buf[40];
     snprintf(buf, sizeof(buf), "ENERGY %.0f/%.0f", game.ghostEnergy, GhostRules::ENERGY_MAX);
-    game.text_.drawText(buf, x + barW + 0.03f, y + 0.004f, 0.55f, Vec3(0.0f, 1.0f, 0.8f));
+    game.menuText_.drawText(buf, x + barW + 0.03f, y + 0.004f, 0.55f, Vec3(0.0f, 1.0f, 0.8f));
 
     if (game.nukePaintTimer > 0.0f) {
         char nbuf[40];
         snprintf(nbuf, sizeof(nbuf), "DESIGNATING %.1f", game.nukePaintTimer);
-        game.text_.drawText(nbuf, x, y + 0.045f, 0.6f, Vec3(1.0f, 0.3f, 0.1f));
+        game.menuText_.drawText(nbuf, x, y + 0.045f, 0.6f, Vec3(1.0f, 0.3f, 0.1f));
     } else if (game.nukeInboundTimer > 0.0f) {
         char nbuf[40];
         snprintf(nbuf, sizeof(nbuf), "NUKE INBOUND %d", (int)ceilf(game.nukeInboundTimer));
-        game.text_.drawText(nbuf, x, y + 0.045f, 0.6f, Vec3(1.0f, 0.15f, 0.05f));
+        game.menuText_.drawText(nbuf, x, y + 0.045f, 0.6f, Vec3(1.0f, 0.15f, 0.05f));
     } else if (game.cloakTimer > 0.0f) {
         char cloakBuf[32];
         snprintf(cloakBuf, sizeof(cloakBuf), "CLOAKED %.1fs", game.cloakTimer);
-        game.text_.drawText(cloakBuf, x, y + 0.045f, 0.6f, Vec3(0.4f, 0.9f, 1.0f));
+        game.menuText_.drawText(cloakBuf, x, y + 0.045f, 0.6f, Vec3(0.4f, 0.9f, 1.0f));
     } else if (game.ghostAmbushActive) {
-        game.text_.drawText("AMBUSH", x, y + 0.045f, 0.6f, Vec3(1.0f, 0.5f, 0.2f));
+        game.menuText_.drawText("AMBUSH", x, y + 0.045f, 0.6f, Vec3(1.0f, 0.5f, 0.2f));
     } else if (game.detectorSwarmTimer > 0.0f) {
-        game.text_.drawText("DETECTED", x, y + 0.045f, 0.6f, Vec3(1.0f, 0.2f, 0.2f));
+        game.menuText_.drawText("DETECTED", x, y + 0.045f, 0.6f, Vec3(1.0f, 0.2f, 0.2f));
     }
 }
 
@@ -588,8 +588,10 @@ void renderSpecialsHUD(Game& game) {
             quad(x, y, x + boxSize, y + boxSize * ratio, Vec3(0.25f, 0.27f, 0.34f));
         }
 
-        float tw = game.text_.getTextWidth(boxes[i].key, 0.9f);
-        game.text_.drawText(boxes[i].key, x + boxSize * 0.5f - tw * 0.5f,
-                            y + 0.018f, 0.9f, Vec3(1.0f, 1.0f, 0.8f));
+        float tw = game.menuText_.getTextWidth(boxes[i].key, 0.9f);
+        // Orbitron at scale 0.9: caps run from 0.022 to 0.065 above y,
+        // so y = box middle - 0.0435 centres the letter in the box.
+        game.menuText_.drawText(boxes[i].key, x + boxSize * 0.5f - tw * 0.5f,
+                            y + boxSize * 0.5f - 0.0435f, 0.9f, Vec3(1.0f, 1.0f, 0.8f));
     }
 }
