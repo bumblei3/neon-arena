@@ -82,3 +82,13 @@ struct Mat4 {
         return result;
     }
 };
+
+// View-relative movement: input along the facing (inFwd, W = +1) and its
+// right vector (inRight, D = +1) turned into a world-space X/Z direction
+// (not normalized). Same basis as the camera: forward (sin yaw, -cos yaw),
+// right = forward x up = (cos yaw, sin yaw).
+inline void viewRelativeMove(float yaw, float inFwd, float inRight,
+                             float& outX, float& outZ) {
+    outX = sinf(yaw) * inFwd + cosf(yaw) * inRight;
+    outZ = -cosf(yaw) * inFwd + sinf(yaw) * inRight;
+}

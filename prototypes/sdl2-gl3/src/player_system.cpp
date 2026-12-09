@@ -67,11 +67,17 @@ void PlayerSystem::update(Game& game, float dt) {
         }
     }
 
+    // WASD is relative to the view: W along the facing, D along its
+    // right vector (same basis as the camera's lookAt and the pad below).
+    // It used to add the keys straight onto world X/Z, so W always ran
+    // toward -Z no matter where the player looked.
+    float inFwd = 0, inRight = 0;
+    if (game.keys[game.binds[Game::BIND_MOVE_FWD]] || game.keys[SDL_SCANCODE_UP]) inFwd += 1;
+    if (game.keys[game.binds[Game::BIND_MOVE_BACK]] || game.keys[SDL_SCANCODE_DOWN]) inFwd -= 1;
+    if (game.keys[game.binds[Game::BIND_MOVE_LEFT]] || game.keys[SDL_SCANCODE_LEFT]) inRight -= 1;
+    if (game.keys[game.binds[Game::BIND_MOVE_RIGHT]] || game.keys[SDL_SCANCODE_RIGHT]) inRight += 1;
     float moveX = 0, moveZ = 0;
-    if (game.keys[game.binds[Game::BIND_MOVE_FWD]] || game.keys[SDL_SCANCODE_UP]) moveZ -= 1;
-    if (game.keys[game.binds[Game::BIND_MOVE_BACK]] || game.keys[SDL_SCANCODE_DOWN]) moveZ += 1;
-    if (game.keys[game.binds[Game::BIND_MOVE_LEFT]] || game.keys[SDL_SCANCODE_LEFT]) moveX -= 1;
-    if (game.keys[game.binds[Game::BIND_MOVE_RIGHT]] || game.keys[SDL_SCANCODE_RIGHT]) moveX += 1;
+    viewRelativeMove(game.player.yaw, inFwd, inRight, moveX, moveZ);
 
     // Solo pad: left stick moves with the facing, right stick looks.
     // Coop keeps the pad on player 2.
@@ -79,12 +85,11 @@ void PlayerSystem::update(Game& game, float dt) {
         CoopManager::update(dt);
         const CoopManager::GamepadState& pad = CoopManager::getGamepad();
         if (pad.connected) {
-            float fwdX = sinf(game.player.yaw);
-            float fwdZ = -cosf(game.player.yaw);
-            float rightX = cosf(game.player.yaw);
-            float rightZ = sinf(game.player.yaw);
-            moveX += rightX * pad.leftStickX - fwdX * pad.leftStickY;
-            moveZ += rightZ * pad.leftStickX - fwdZ * pad.leftStickY;
+            // stick up is negative Y, i.e. forward
+            float padX = 0, padZ = 0;
+            viewRelativeMove(game.player.yaw, -pad.leftStickY, pad.leftStickX, padX, padZ);
+            moveX += padX;
+            moveZ += padZ;
             game.player.yaw += pad.rightStickX * PAD_LOOK_SPEED * game.padLookScale * dt;
             game.player.pitch -= pad.rightStickY * PAD_LOOK_SPEED * game.padLookScale * dt * (game.invertY ? -1.0f : 1.0f);
             game.player.pitch = fmaxf(-1.2f, fminf(1.2f, game.player.pitch));
