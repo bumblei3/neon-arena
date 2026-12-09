@@ -63,8 +63,12 @@ Headless balance sim: `./neon-arena --playtest 20` (Arena) or
 `--max-deaths N` runs until N deaths instead of the default 3, so
 longer curves can be measured (`--playtest 50 --max-deaths 10`).
 `--modifiers` additionally models the implemented wave modifiers
-(SPLITTER, REGENERATION, SHIELD, SPEED_BOOST) — without it the sim
-is optimistic from wave 12 onward.
+(SPEED_BOOST, SHIELD, REGENERATION, SPLITTER, FROST, FRENZY, VAMPIRE,
+TIMELAPSE — including their fusions) — without it the sim is
+optimistic from wave 12 onward. `--force-mod 0xNN` forces a modifier
+mask for every wave instead of using the curve (0x01 SPEED_BOOST,
+0x02 SHIELD, 0x04 REGENERATION, 0x08 SPLITTER, 0x10 FROST, 0x20 FRENZY,
+0x40 VAMPIRE, 0x80 TIMELAPSE) — useful for isolated balance tests.
 
 ## Known limits
 

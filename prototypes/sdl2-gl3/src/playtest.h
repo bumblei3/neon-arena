@@ -1,12 +1,32 @@
 // playtest.h - Headless playtest simulation
 #pragma once
 #include "balancing.h"
+#include "wave_config.h"
 #include <vector>
 
 enum class SimLoadout { Arena, Ghost };
 
+// Per-wave modifier effects consumed by the sim. Built from the
+// EnemyModifier flags plus the fusion they form. Standalone modifiers
+// (FROST/FRENZY/VAMPIRE/TIMELAPSE) get their documented effects here so
+// balance passes can use them outside the fusion waves.
+struct ModifierProfile {
+    float playerSpeedScale = 1.0f;
+    float botSpeedScale = 1.0f;
+    float playerDamageScale = 1.0f;
+    float botDamageScale = 1.0f;
+    float arenaShrinkRate = 0.0f;
+    float attackSpeedScale = 1.0f;   // <1 = attacks faster (FRENZY)
+    int vampireHealPerHit = 0;       // VAMPIRE: bots heal when hitting
+};
+
 class PlaytestSimulator {
 public:
+    // Per-wave modifier effects (see ModifierProfile). Fusion waves use
+    // their table values; standalone FROST/FRENZY/VAMPIRE/TIMELAPSE get
+    // their documented effects.
+    static ModifierProfile buildModifierProfile(EnemyModifier mods, WaveFusion fusion);
+
     struct SimulationResult {
         SimLoadout loadout = SimLoadout::Arena;
         int maxWaveReached;
@@ -42,10 +62,14 @@ public:
         std::vector<WaveStat> waves;  // one entry per simulated wave
     };
 
+    // kite=false disables the sim's auto-kiting policy (test hook: lets
+    // bots close in so modifier attack-speed effects are observable).
     static SimulationResult run(int numWaves = 50, int startWave = 1,
                                 SimLoadout loadout = SimLoadout::Arena,
-                                int maxDeaths = 3, bool modifiers = false);
-    
+                                int maxDeaths = 3, bool modifiers = false,
+                                EnemyModifier forcedMods = EnemyModifier::NONE,
+                                bool kite = true);
+
     static void printReport(const SimulationResult& r);
     
 private:
@@ -54,6 +78,7 @@ private:
         float posX, posZ;
         float moveSpeed;
         float attackCooldown;
+        float baseAttackCooldown = 1.0f;  // pre-FRENZY cooldown for attacks
         float attackRange;
         float attackDamage;
         float spawnTime;
@@ -62,7 +87,7 @@ private:
         int type; // 0=melee, 1=shooter, 2=tank, 3=flanker, 4=boss, 5=stealth, 6=detector
         int splitters = 0; // >0: spawn this many minis on death (SPLITTER)
         float regenTimer = 0.0f; // >0: regeneration ticks down (REGENERATION)
-        float maxHealth = 0;  // Ghost runs only (boss phase-3 cloak ignore)
+        float maxHealth = 0;  // capped health (VAMPIRE heal / boss phase-3 cloak)
         float stunTimer = 0;  // Ghost runs only (EMP)
     };
     

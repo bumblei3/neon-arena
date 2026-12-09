@@ -203,10 +203,102 @@ void testGhostSimulation() {
     PlaytestSimulator::printReport(ghost);
 }
 
+void testModifierProfiles() {
+    printf("\n=== Modifier Profiles ===\n");
+
+    auto none = PlaytestSimulator::buildModifierProfile(EnemyModifier::NONE,
+                                                        WaveFusion::NONE);
+    TEST("profile_none_neutral",
+         none.playerSpeedScale == 1.0f && none.botSpeedScale == 1.0f &&
+         none.playerDamageScale == 1.0f && none.botDamageScale == 1.0f &&
+         none.arenaShrinkRate == 0.0f && none.attackSpeedScale == 1.0f &&
+         none.vampireHealPerHit == 0);
+
+    auto frost = PlaytestSimulator::buildModifierProfile(EnemyModifier::FROST,
+                                                         WaveFusion::NONE);
+    TEST("profile_frost_slows_player", frost.playerSpeedScale == 0.7f);
+    TEST("profile_frost_only",
+         frost.attackSpeedScale == 1.0f && frost.vampireHealPerHit == 0 &&
+         frost.arenaShrinkRate == 0.0f && frost.botSpeedScale == 1.0f);
+
+    auto frenzy = PlaytestSimulator::buildModifierProfile(EnemyModifier::FRENZY,
+                                                          WaveFusion::NONE);
+    TEST("profile_frenzy_faster_attacks", frenzy.attackSpeedScale == 0.75f);
+    TEST("profile_frenzy_only",
+         frenzy.playerSpeedScale == 1.0f && frenzy.arenaShrinkRate == 0.0f &&
+         frenzy.vampireHealPerHit == 0);
+
+    auto vampire = PlaytestSimulator::buildModifierProfile(EnemyModifier::VAMPIRE,
+                                                           WaveFusion::NONE);
+    TEST("profile_vampire_heal", vampire.vampireHealPerHit == 2);
+    TEST("profile_vampire_only",
+         vampire.arenaShrinkRate == 0.0f && vampire.attackSpeedScale == 1.0f &&
+         vampire.playerSpeedScale == 1.0f);
+
+    auto timelapse = PlaytestSimulator::buildModifierProfile(EnemyModifier::TIMELAPSE,
+                                                             WaveFusion::NONE);
+    TEST("profile_timelapse_shrinks", timelapse.arenaShrinkRate == 0.3f);
+    TEST("profile_timelapse_only",
+         timelapse.playerSpeedScale == 1.0f && timelapse.attackSpeedScale == 1.0f &&
+         timelapse.vampireHealPerHit == 0);
+
+    auto bullet = PlaytestSimulator::buildModifierProfile(
+        static_cast<EnemyModifier>(EnemyModifier::FRENZY | EnemyModifier::TIMELAPSE),
+        WaveFusion::BULLET_HELL);
+    TEST("profile_bullet_hell",
+         bullet.attackSpeedScale == 0.75f && bullet.arenaShrinkRate == 0.5f &&
+         bullet.playerDamageScale == 1.5f);
+
+    auto eternal = PlaytestSimulator::buildModifierProfile(
+        static_cast<EnemyModifier>(EnemyModifier::FROST | EnemyModifier::TIMELAPSE),
+        WaveFusion::ETERNAL_WINTER);
+    TEST("profile_eternal_winter",
+         eternal.playerSpeedScale == 0.7f && eternal.arenaShrinkRate == 0.3f &&
+         eternal.attackSpeedScale == 1.0f);
+
+    // TIMESHIFT's fusion table has no shrink; the TIMELAPSE flag must
+    // still shrink the arena (0.3 u/s).
+    auto timeshift = PlaytestSimulator::buildModifierProfile(
+        static_cast<EnemyModifier>(EnemyModifier::SPEED_BOOST | EnemyModifier::TIMELAPSE),
+        WaveFusion::TIMESHIFT);
+    TEST("profile_timeshift_shrinks", timeshift.arenaShrinkRate == 0.3f);
+
+    auto blood = PlaytestSimulator::buildModifierProfile(
+        static_cast<EnemyModifier>(EnemyModifier::VAMPIRE | EnemyModifier::SPLITTER),
+        WaveFusion::BLOOD_MOON);
+    TEST("profile_blood_moon",
+         blood.vampireHealPerHit == 2 && blood.botSpeedScale == 1.3f &&
+         blood.botDamageScale == 1.2f);
+}
+
+void testModifierIntegration() {
+    printf("\n=== Modifier Integration ===\n");
+
+    // Forced FRENZY on top of the normal late-wave modifier set must raise
+    // the damage the player takes versus the same run without it (bots
+    // attack 25% faster). Comparing augmented sets keeps bot count/health
+    // identical so only the attack cadence differs.
+    const auto baseMods = static_cast<EnemyModifier>(
+        EnemyModifier::SPEED_BOOST | EnemyModifier::SHIELD |
+        EnemyModifier::REGENERATION);
+    const auto frenzyMods = static_cast<EnemyModifier>(baseMods | EnemyModifier::FRENZY);
+    auto base = PlaytestSimulator::run(20, 20, SimLoadout::Arena, 100, true, baseMods, false);
+    auto frenzy = PlaytestSimulator::run(20, 20, SimLoadout::Arena, 100, true, frenzyMods, false);
+    TEST("frenzy_raises_damage_taken", frenzy.totalDamageTaken > base.totalDamageTaken);
+    TEST("frenzy_deterministic",
+         [&] {
+             auto again = PlaytestSimulator::run(20, 20, SimLoadout::Arena, 100, true,
+                                                 frenzyMods, false);
+             return again.totalDamageTaken == frenzy.totalDamageTaken;
+         }());
+}
+
 int main() {
     testBalancingDB();
     testPlaytestSimulation();
     testGhostSimulation();
+    testModifierProfiles();
+    testModifierIntegration();
     
     printf("\n=== Results: %d passed, %d failed ===\n", testsPassed, testsFailed);
     return testsFailed > 0 ? 1 : 0;

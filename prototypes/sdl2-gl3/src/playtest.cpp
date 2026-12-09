@@ -8,10 +8,52 @@
 #include <algorithm>
 #include <vector>
 
+// Builds the per-wave effect profile from the raw modifier flags and
+// the fusion they form. Fusion waves use their table values; the four
+// modifiers whose effects are not in the table (FROST/FRENZY/VAMPIRE/
+// TIMELAPSE) are filled in here so standalone waves behave like the
+// documented wave_config semantics.
+ModifierProfile PlaytestSimulator::buildModifierProfile(EnemyModifier mods,
+                                                        WaveFusion fusion) {
+    ModifierProfile p;
+    p.botSpeedScale = FusionBotSpeedScale(fusion);
+    p.playerDamageScale = FusionPlayerDamageScale(fusion);
+    p.botDamageScale = FusionBotDamageScale(fusion);
+    p.playerSpeedScale = FusionPlayerSpeedScale(fusion);
+    p.arenaShrinkRate = FusionArenaShrinkRate(fusion);
+
+    const bool frost = (mods & EnemyModifier::FROST) != 0;
+    const bool frenzy = (mods & EnemyModifier::FRENZY) != 0;
+    const bool vampire = (mods & EnemyModifier::VAMPIRE) != 0;
+    const bool timelapse = (mods & EnemyModifier::TIMELAPSE) != 0;
+
+    // FROST: player slowed for the wave. Fusion waves carry it in their
+    // table (ETERNAL_WINTER/PERMAFROST/FRENZY_FROST); standalone FROST
+    // uses the baseline 0.7.
+    if (frost && fusion == WaveFusion::NONE)
+        p.playerSpeedScale = fminf(p.playerSpeedScale, 0.7f);
+    // TIMELAPSE: arena shrinks over the wave. TIMESHIFT's table leaves
+    // the shrink at 0 (it only describes the speed acceleration), so
+    // fall back to the standalone 0.3 u/s; BULLET_HELL's 0.5 stays.
+    if (timelapse)
+        p.arenaShrinkRate = fmaxf(p.arenaShrinkRate, 0.3f);
+    // FRENZY: bots attack faster (cooldown x0.75). The fusion table has
+    // no attack-speed entry, so every frenzy wave gets it.
+    if (frenzy)
+        p.attackSpeedScale = 0.75f;
+    // VAMPIRE: bots heal 2 HP when they hit the player (capped at max
+    // health). BLOOD_MOON/LEECH_SWARM include VAMPIRE and get it too.
+    if (vampire)
+        p.vampireHealPerHit = 2;
+    return p;
+}
+
 PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int startWave,
                                                             SimLoadout loadout,
                                                             int maxDeaths,
-                                                            bool modifiers) {
+                                                            bool modifiers,
+                                                            EnemyModifier forcedMods,
+                                                            bool kite) {
     const bool ghost = (loadout == SimLoadout::Ghost);
     // Fixed seed: --playtest numbers must be reproducible run-to-run so
     // balance passes can attribute changes to the knob they turned.
@@ -53,7 +95,12 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     
     int totalBotDeathTime = 0;
     int totalBotKillCount = 0;
-    
+
+    // Modifier spawns/splits are active when --modifiers is set or when a
+    // modifier profile is forced (tests/CLI).
+    const bool modsActive = modifiers || forcedMods != EnemyModifier::NONE;
+    float currentBotDamageScale = 1.0f;
+
     // Single kill path for railgun/lightning/plasma so kill accounting
     // (alive-time, boss intervals) cannot drift between weapons.
     auto killBot = [&](SimBot& b) {
@@ -66,7 +113,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             int idx = (wave - 1) / 5;
             if (idx >= 0 && idx < 10) result.bossKills[idx]++;
         }
-        if (modifiers && b.splitters > 0) {
+        if (modsActive && b.splitters > 0) {
             // SPLITTER: on death the game spawns `splitters` mini-bots
             // (specials.cpp: 30 + wave*3 HP, 1.3x speed, splitters-1).
             // Collect them and append after the fire loop so the
@@ -80,8 +127,9 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 mini.health = 30.0f + wave * 3.0f;
                 mini.maxHealth = mini.health;
                 mini.attackCooldown = meleeBot->attackCooldown;
+                mini.baseAttackCooldown = meleeBot->attackCooldown;
                 mini.attackRange = meleeBot->attackRange;
-                mini.attackDamage = meleeBot->attackDamage;
+                mini.attackDamage = meleeBot->attackDamage * currentBotDamageScale;
                 mini.spawnTime = gameTime;
                 mini.alive = true;
                 mini.splitters = b.splitters - 1;
@@ -92,13 +140,17 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
 
     while (wave <= numWaves && result.deaths < maxDeaths) {
         auto waveCfg = db.getWave(wave);
-        const EnemyModifier waveMods = modifiers ? generateWaveConfig(wave).modifiers
-                                                 : EnemyModifier::NONE;
+        const EnemyModifier waveMods = forcedMods != EnemyModifier::NONE
+                                          ? forcedMods
+                                          : (modifiers ? generateWaveConfig(wave).modifiers
+                                                       : EnemyModifier::NONE);
         const WaveFusion fusion = detectFusion(waveMods);
-        const float playerDmgScale = FusionPlayerDamageScale(fusion);
-        const float botSpeedScale = FusionBotSpeedScale(fusion);
-        const float playerSpeedScale = FusionPlayerSpeedScale(fusion);
-        const float shrinkRate = FusionArenaShrinkRate(fusion);
+        const ModifierProfile profile = buildModifierProfile(waveMods, fusion);
+        currentBotDamageScale = profile.botDamageScale;
+        const float playerDmgScale = profile.playerDamageScale;
+        const float botSpeedScale = profile.botSpeedScale;
+        const float playerSpeedScale = profile.playerSpeedScale;
+        const float shrinkRate = profile.arenaShrinkRate;
         int botsToSpawn = waveCfg.botCount;
         float waveStartTime = gameTime;
         const int waveKills = kills;
@@ -234,7 +286,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 bot.attackDamage = flankerBot->attackDamage;
             }
             
-            if (modifiers) {
+            if (waveMods != EnemyModifier::NONE) {
                 if (waveMods & EnemyModifier::SPEED_BOOST) bot.moveSpeed *= 1.2f;
                 if (waveMods & EnemyModifier::SHIELD) {
                     bot.health += 50.0f;
@@ -243,6 +295,9 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 if (waveMods & EnemyModifier::REGENERATION) bot.regenTimer = 1.0f;
                 if (waveMods & EnemyModifier::SPLITTER) bot.splitters = 2;
             }
+            bot.attackDamage *= profile.botDamageScale;
+            bot.maxHealth = std::max(bot.maxHealth, bot.health);
+            bot.baseAttackCooldown = bot.attackCooldown;
             bot.moveSpeed *= botSpeedScale;
             bots.push_back(bot);
         }
@@ -333,9 +388,17 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     if (bot.attackCooldown <= 0.0f) {
                         player.health -= bot.attackDamage;
                         totalDamageTaken += bot.attackDamage;
+                        if (profile.vampireHealPerHit > 0) {
+                            bot.health += profile.vampireHealPerHit;
+                            if (bot.health > bot.maxHealth) bot.health = bot.maxHealth;
+                        }
                         if (ghost && player.nukePaintTimer > 0.0f)
                             player.nukePaintTimer = 0.0f;  // notifyPlayerHit cancels paint
-                        bot.attackCooldown = bot.type == 4 ? 1.0f : 1.0f;
+                        // FRENZY: faster attack cycle (base cooldown x0.75).
+                        // Non-frenzy keeps the sim's fixed 1s cadence.
+                        bot.attackCooldown = (profile.attackSpeedScale < 1.0f)
+                            ? bot.baseAttackCooldown * profile.attackSpeedScale
+                            : 1.0f;
                         if (player.health <= 0) {
                             player.alive = false;
                             result.deaths++;
@@ -363,7 +426,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // Kite: back away from the nearest bot when it gets close
                 // (sim player is stationary otherwise; real players kite).
                 // Ghost nuke paint stands still instead (paint cancels on move).
-                if (target && nearestDist < 25.0f && nearestDist > 0.001f &&
+                if (kite && target && nearestDist < 25.0f && nearestDist > 0.001f &&
                     !(ghost && player.nukePaintTimer > 0.0f)) {
                     float awayX = (player.posX - target->posX) / nearestDist;
                     float awayZ = (player.posZ - target->posZ) / nearestDist;

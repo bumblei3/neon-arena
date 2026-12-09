@@ -77,7 +77,30 @@ void testWaveConfig() {
         WAVE_TEST("wave_12_speed", (cfg.modifiers & EnemyModifier::SPEED_BOOST) != 0);
         WAVE_TEST("wave_12_shield", (cfg.modifiers & EnemyModifier::SHIELD) != 0);
         WAVE_TEST("wave_12_regen", (cfg.modifiers & EnemyModifier::REGENERATION) != 0);
-        WAVE_TEST("wave_12_splitter", (cfg.modifiers & EnemyModifier::SPLITTER) != 0);
+        // SPLITTER moved out of wave 12 (it was the 12-13 wall); it now
+        // only appears in the fusion waves.
+        WAVE_TEST("wave_12_no_splitter", (cfg.modifiers & EnemyModifier::SPLITTER) == 0);
+    }
+
+    // Wave 16 starts ETERNAL_WINTER (FROST + TIMELAPSE); wave 21
+    // BULLET_HELL (FRENZY + TIMELAPSE). Both are fusion-only sets.
+    {
+        WaveConfig cfg = generateWaveConfig(16);
+        WAVE_TEST("wave_16_eternal_winter_frost",
+                 (cfg.modifiers & EnemyModifier::FROST) != 0);
+        WAVE_TEST("wave_16_eternal_winter_timelapse",
+                 (cfg.modifiers & EnemyModifier::TIMELAPSE) != 0);
+        WAVE_TEST("wave_16_no_splitter",
+                 (cfg.modifiers & EnemyModifier::SPLITTER) == 0);
+    }
+    {
+        WaveConfig cfg = generateWaveConfig(21);
+        WAVE_TEST("wave_21_bullet_hell_frenzy",
+                 (cfg.modifiers & EnemyModifier::FRENZY) != 0);
+        WAVE_TEST("wave_21_bullet_hell_timelapse",
+                 (cfg.modifiers & EnemyModifier::TIMELAPSE) != 0);
+        WAVE_TEST("wave_21_no_frost",
+                 (cfg.modifiers & EnemyModifier::FROST) == 0);
     }
     
     // Test wave 20

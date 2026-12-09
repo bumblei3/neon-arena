@@ -1,6 +1,6 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-08 (hitscan/lightning vs cover;
+> **Last updated:** 2026-12-09 (modifier fidelity in the sim;
 > cover blocks + projectile collision; sky dome)
 > **Status:** playable sketch only. The product is the OpenArena mod
 > (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
@@ -413,6 +413,21 @@
   20 waves = 1 death / 314.2 s; 50 waves with --max-deaths 10 reach
   wave 34 (was 16). 50 is still not reached; next is the 21+
   BULLET_HELL ramp / the 50-wave goal.
+
+  Modifier fidelity (2026-12-09): the sim now models all eight flags
+  individually, not only the fusion table — FROST slows the player
+  (0.7x), FRENZY speeds bot attacks (cooldown x0.75), VAMPIRE heals
+  bots 2 HP per hit (capped at max health), TIMELAPSE shrinks the
+  arena 0.3 u/s. Fusion waves keep their table values and add the
+  effects the table lacks: BULLET_HELL 0.5 u/s + 1.5x player damage,
+  ETERNAL_WINTER 0.7x/0.3, BLOOD_MOON bot 1.3x/1.2x + lifesteal,
+  LEECH_SWARM 1.1x; TIMESHIFT's table had shrink 0, so the TIMELAPSE
+  fallback now gives it 0.3. Wave curve: SPLITTER moved out of wave 12
+  (it was the 12-13 wall), 16-20 ETERNAL_WINTER, 21+ BULLET_HELL.
+  The 20-wave --modifiers baseline is unchanged (1 death / 175 dmg at
+  wave 20); the new effects only bite from wave 21. Tests: profile
+  table for every flag/fusion plus a forced-FRENZY integration (kite=false
+  test hook) showing damage taken rises; full suite green.
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
 - [x] **Phase 3b — Help/credits screen** in the menu (controls for both
   loadouts in the framed panel; ESC/Return/Space back).

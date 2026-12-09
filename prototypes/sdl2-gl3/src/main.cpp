@@ -21,20 +21,26 @@ int main(int argc, char* argv[]) {
     // --playtest [waves]                     Arena weapons + upgrades
     // --playtest [waves] --ghost             Ghost sniper sim
     // --playtest [waves] --max-deaths N       run until N deaths (default 3)
-    // --playtest [waves] --modifiers        model SPLITTER/REGEN/SHIELD/SPEED
+    // --playtest [waves] --modifiers        model all implemented wave mods
+    // --playtest [waves] --force-mod 0xNN  force a modifier mask (e.g. 0x40 VAMPIRE)
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--playtest") == 0 || strcmp(argv[i], "--playtest-ghost") == 0) {
             SimLoadout loadout = SimLoadout::Arena;
             int waves = 50;
             int maxDeaths = 3;
             bool modifiers = false;
+            bool haveForcedMods = false;
+            unsigned forcedMods = 0;
             for (int j = 1; j < argc; j++) {
                 if (strcmp(argv[j], "--ghost") == 0 ||
                     strcmp(argv[j], "--playtest-ghost") == 0)
                     loadout = SimLoadout::Ghost;
                 else if (strcmp(argv[j], "--modifiers") == 0)
                     modifiers = true;
-                else if (strcmp(argv[j], "--max-deaths") == 0 && j + 1 < argc) {
+                else if (strcmp(argv[j], "--force-mod") == 0 && j + 1 < argc) {
+                    forcedMods = strtoul(argv[++j], nullptr, 0);
+                    haveForcedMods = true;
+                } else if (strcmp(argv[j], "--max-deaths") == 0 && j + 1 < argc) {
                     maxDeaths = atoi(argv[++j]);
                     if (maxDeaths < 1) maxDeaths = 1;
                 } else if (argv[j][0] >= '0' && argv[j][0] <= '9') {
@@ -43,7 +49,9 @@ int main(int argc, char* argv[]) {
                 }
             }
             PlaytestSimulator::SimulationResult result =
-                PlaytestSimulator::run(waves, 1, loadout, maxDeaths, modifiers);
+                PlaytestSimulator::run(waves, 1, loadout, maxDeaths, modifiers,
+                    haveForcedMods ? static_cast<EnemyModifier>(forcedMods)
+                                   : EnemyModifier::NONE);
             PlaytestSimulator::printReport(result);
             fflush(stdout);
             return 0;
