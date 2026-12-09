@@ -11,9 +11,10 @@ lab prototype, not the OpenArena mod (the product lives in ../../README.md).
     ./neon-arena --arena-map oa_dm1 --ghost  # same with the Ghost loadout
 
 `--arena-map` loads `maps/<name>.bsp` from the OpenArena pk3s
-(`/usr/share/games/openarena/baseoa` or `NEON_OA_BASE`). Map mode has
-no savegames yet, bots chase in a straight line (no pathfinding), and
-doors/lifts/jump pads are not simulated.
+(`/usr/share/games/openarena/baseoa` or `NEON_OA_BASE`). Bots route
+around walls and up stairs (walk graph built on load). Map mode has no
+savegames yet, and doors/lifts/jump pads/teleporters are not simulated:
+areas behind them stay out of the bots' reach.
 
 Needs: SDL3, SDL3_mixer, GLEW, OpenGL 4.3 driver (Mesa is fine),
 PulseAudio for sound (falls back silently without it). For the tools

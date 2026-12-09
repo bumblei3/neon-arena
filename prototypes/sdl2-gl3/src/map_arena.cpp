@@ -50,15 +50,79 @@ void MapCollision::build(const BspData& data) {
         br.count = (int)planes_.size() - br.first;
         if (br.count > 0) brushes_.push_back(br);
     }
+
+    // Spatial grid (x/y in Q3 space).
+    cellStart_.clear(); cellBrushes_.clear(); wide_.clear();
+    gridW_ = gridH_ = 0;
+    auto finite = [](const Brush& b) {
+        return b.mins[0] > -kBig * 0.5f && b.maxs[0] < kBig * 0.5f &&
+               b.mins[1] > -kBig * 0.5f && b.maxs[1] < kBig * 0.5f;
+    };
+    float lo[2] = {kBig, kBig}, hi[2] = {-kBig, -kBig};
+    for (const auto& b : brushes_) {
+        if (!finite(b)) continue;
+        for (int a = 0; a < 2; a++) { lo[a] = std::min(lo[a], b.mins[a]); hi[a] = std::max(hi[a], b.maxs[a]); }
+    }
+    if (lo[0] <= hi[0]) {
+        gridMin_[0] = lo[0]; gridMin_[1] = lo[1];
+        gridW_ = std::max(1, (int)std::ceil((hi[0] - lo[0]) / kGridQ));
+        gridH_ = std::max(1, (int)std::ceil((hi[1] - lo[1]) / kGridQ));
+        std::vector<std::vector<int>> cells((size_t)gridW_ * gridH_);
+        for (size_t i = 0; i < brushes_.size(); i++) {
+            const Brush& b = brushes_[i];
+            if (!finite(b)) { wide_.push_back((int)i); continue; }
+            int x0 = std::clamp((int)std::floor((b.mins[0] - gridMin_[0]) / kGridQ), 0, gridW_ - 1);
+            int x1 = std::clamp((int)std::floor((b.maxs[0] - gridMin_[0]) / kGridQ), 0, gridW_ - 1);
+            int y0 = std::clamp((int)std::floor((b.mins[1] - gridMin_[1]) / kGridQ), 0, gridH_ - 1);
+            int y1 = std::clamp((int)std::floor((b.maxs[1] - gridMin_[1]) / kGridQ), 0, gridH_ - 1);
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++) cells[(size_t)y * gridW_ + x].push_back((int)i);
+        }
+        cellStart_.reserve(cells.size() + 1);
+        for (auto& c : cells) {
+            cellStart_.push_back((int)cellBrushes_.size());
+            cellBrushes_.insert(cellBrushes_.end(), c.begin(), c.end());
+        }
+        cellStart_.push_back((int)cellBrushes_.size());
+    } else {
+        for (size_t i = 0; i < brushes_.size(); i++) wide_.push_back((int)i);
+    }
+    stamp_.assign(brushes_.size(), 0u);
+    stampGen_ = 0;
+}
+
+template <class Fn>
+bool MapCollision::forEachNear(const float lo[2], const float hi[2], Fn&& fn) const {
+    if (gridW_ == 0) return false;
+    int x0 = std::clamp((int)std::floor((lo[0] - gridMin_[0]) / kGridQ), 0, gridW_ - 1);
+    int x1 = std::clamp((int)std::floor((hi[0] - gridMin_[0]) / kGridQ), 0, gridW_ - 1);
+    int y0 = std::clamp((int)std::floor((lo[1] - gridMin_[1]) / kGridQ), 0, gridH_ - 1);
+    int y1 = std::clamp((int)std::floor((hi[1] - gridMin_[1]) / kGridQ), 0, gridH_ - 1);
+    if ((long)(x1 - x0 + 1) * (y1 - y0 + 1) > 64) return false;  // long trace: scan all
+    if (++stampGen_ == 0) { std::fill(stamp_.begin(), stamp_.end(), 0u); stampGen_ = 1; }
+    for (int i : wide_) { stamp_[(size_t)i] = stampGen_; if (fn(brushes_[(size_t)i])) return true; }
+    for (int y = y0; y <= y1; y++) {
+        for (int x = x0; x <= x1; x++) {
+            int c = y * gridW_ + x;
+            for (int k = cellStart_[(size_t)c]; k < cellStart_[(size_t)c + 1]; k++) {
+                int bi = cellBrushes_[(size_t)k];
+                if (stamp_[(size_t)bi] == stampGen_) continue;
+                stamp_[(size_t)bi] = stampGen_;
+                if (fn(brushes_[(size_t)bi])) return true;
+            }
+        }
+    }
+    return true;
 }
 
 bool MapCollision::boxBlocked(const float c[3], const float h[3], bool includeClip) const {
-    for (const auto& b : brushes_) {
-        if (b.clip && !includeClip) continue;
+    bool hit = false;
+    auto test = [&](const Brush& b) {  // true: blocked (stops the scan)
+        if (b.clip && !includeClip) return false;
         if (c[0] + h[0] <= b.mins[0] || c[0] - h[0] >= b.maxs[0] ||
             c[1] + h[1] <= b.mins[1] || c[1] - h[1] >= b.maxs[1] ||
             c[2] + h[2] <= b.mins[2] || c[2] - h[2] >= b.maxs[2])
-            continue;
+            return false;
         bool separated = false;
         for (int i = b.first; i < b.first + b.count && !separated; i++) {
             const Plane& p = planes_[i];
@@ -67,9 +131,13 @@ bool MapCollision::boxBlocked(const float c[3], const float h[3], bool includeCl
             float dist = p.n[0] * c[0] + p.n[1] * c[1] + p.n[2] * c[2] - p.d - r;
             if (dist >= kContactEps) separated = true;
         }
-        if (!separated) return true;
-    }
-    return false;
+        if (!separated) hit = true;
+        return hit;
+    };
+    const float lo[2] = {c[0] - h[0], c[1] - h[1]}, hi[2] = {c[0] + h[0], c[1] + h[1]};
+    if (!forEachNear(lo, hi, test))
+        for (const auto& b : brushes_) if (test(b)) break;
+    return hit;
 }
 
 float MapCollision::traceQ(const float a[3], const float bq[3]) const {
@@ -79,12 +147,13 @@ float MapCollision::traceQ(const float a[3], const float bq[3]) const {
         smin[i] = std::min(a[i], bq[i]);
         smax[i] = std::max(a[i], bq[i]);
     }
-    for (const auto& b : brushes_) {
-        if (b.clip) continue;  // player clip lets shots through
+    bool inside = false;
+    auto test = [&](const Brush& b) {  // true: starts inside (stops the scan)
+        if (b.clip) return false;  // player clip lets shots through
         if (smax[0] < b.mins[0] || smin[0] > b.maxs[0] ||
             smax[1] < b.mins[1] || smin[1] > b.maxs[1] ||
             smax[2] < b.mins[2] || smin[2] > b.maxs[2])
-            continue;
+            return false;
         float enter = -1.0f, exit = 1.0f;
         bool startsOutside = false, miss = false;
         for (int i = b.first; i < b.first + b.count; i++) {
@@ -97,11 +166,14 @@ float MapCollision::traceQ(const float a[3], const float bq[3]) const {
             if (da > 0.0f) { startsOutside = true; enter = std::max(enter, f); }
             else exit = std::min(exit, f);
         }
-        if (miss) continue;
-        if (!startsOutside) return 0.0f;  // segment starts inside solid
+        if (miss) return false;
+        if (!startsOutside) { inside = true; return true; }  // starts inside solid
         if (enter <= exit && enter >= 0.0f) best = std::min(best, enter);
-    }
-    return best;
+        return false;
+    };
+    if (!forEachNear(smin, smax, test))
+        for (const auto& b : brushes_) if (test(b)) break;
+    return inside ? 0.0f : best;
 }
 
 float MapCollision::trace(const Vec3& a, const Vec3& b) const {
@@ -233,6 +305,7 @@ bool MapArena::initFromData(const BspData& data) {
     }
     extent_ = ext > 0.0f ? ext + 4.0f : 40.0f;
     minY_ = minY < kBig ? minY : -100.0f;
+    nav_.build(col_, spawns_, killY());
     return !spawns_.empty();
 }
 
@@ -252,14 +325,16 @@ bool MapArena::load(const std::string& name, const std::vector<std::string>& pk3
         return false;
     }
     name_ = name;
-    printf("map_arena: %s: %zu brushes, %zu spawns, extent %.1f\n", name.c_str(),
-           col_.brushCount(), spawns_.size(), extent_);
+    printf("map_arena: %s: %zu brushes, %zu spawns, extent %.1f, nav %d nodes / %d edges\n",
+           name.c_str(), col_.brushCount(), spawns_.size(), extent_, nav_.nodeCount(),
+           nav_.edgeCount());
     return true;
 }
 
 void MapArena::shutdown() {
     world_.shutdown();
     spawns_.clear();
+    nav_.clear();
     name_.clear();
 }
 

@@ -66,6 +66,7 @@ struct Entity {
     float flashTimer = 0.0f; // >0: muzzle flash visible (MD3 bots)
     float groundY = 0.0f;    // floor height under the bot (map mode; 0 flat)
     MapBody body;            // map mode walking state (unused on the flat arena)
+    NavAgent nav;            // map mode routing state (MapNav::steer)
     float deathTimer = 0.0f; // seconds since death (MD3 corpse anim)
     int deathKind = 0;       // 0..2 death animation variant
     BotAI::BotState aiState;

@@ -80,8 +80,23 @@ void updateBots(Game& game, float dt) {
         // Pathfinding: use waypoint if path is available
         float targetX = bot.aiState.targetX;
         float targetZ = bot.aiState.targetZ;
-        
-        if (!bot.aiState.path.empty()) {
+        float steerX = targetX, steerZ = targetZ;  // where to head this frame
+
+        if (game.mapArena) {
+            // The flat-arena path grid knows no walls: route on the map.
+            // A goal at the hunt position is the player, on the player's level.
+            float hx = targetX - hunt.x, hz = targetZ - hunt.z;
+            bool atPlayer = hx * hx + hz * hz < 1.5f * 1.5f;
+            float goalY = atPlayer ? game.playerBody.feet.y
+                                   : (bot.body.placed ? bot.body.feet.y : bot.pos.y);
+            float tx = targetX - bot.pos.x, tz = targetZ - bot.pos.z;
+            const Vec3 feet = bot.body.placed ? bot.body.feet : bot.pos;
+            Vec3 steer = game.mapArena->nav().steer(game.mapArena->collision(), bot.nav, feet,
+                                                    Vec3(targetX, goalY, targetZ),
+                                                    tx * tx + tz * tz > 0.5f * 0.5f, dt);
+            steerX = steer.x;
+            steerZ = steer.z;
+        } else if (!bot.aiState.path.empty()) {
             // Follow path waypoints
             auto& wp = bot.aiState.path[0];
             float wdx = wp.first - bot.pos.x;
@@ -92,20 +107,25 @@ void updateBots(Game& game, float dt) {
             }
             targetX = bot.aiState.path.empty() ? targetX : bot.aiState.path[0].first;
             targetZ = bot.aiState.path.empty() ? targetZ : bot.aiState.path[0].second;
+            steerX = targetX;
+            steerZ = targetZ;
         }
 
-        // Move towards target
+        // Move towards target: speed from the distance to the goal, heading
+        // from the steer point (a map waypoint may be just 1 unit ahead).
         float dx = targetX - bot.pos.x;
         float dz = targetZ - bot.pos.z;
         float dist = std::sqrt(dx * dx + dz * dz);
+        float sx = steerX - bot.pos.x, sz = steerZ - bot.pos.z;
+        float sdist = std::sqrt(sx * sx + sz * sz);
 
         float stepX = 0.0f, stepZ = 0.0f;
-        if (dist > 0.5f) {
+        if (dist > 0.5f && sdist > 1e-4f) {
             float speed = bot.moveSpeed;
             if (bot.aiState.state == BotAI::State::EVADE) speed *= 1.6f;
             else if (dist < 2.0f) speed *= 0.5f;
-            stepX = (dx / dist) * speed * dt;
-            stepZ = (dz / dist) * speed * dt;
+            stepX = (sx / sdist) * speed * dt;
+            stepZ = (sz / sdist) * speed * dt;
         }
         if (game.mapArena) {
             // Map mode: walk the BSP (walls, stairs, gravity). New bots

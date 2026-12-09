@@ -13,6 +13,8 @@
 #pragma once
 #include "game_math.h"
 #include "world_bsp.h"
+#include "map_nav.h"
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -74,6 +76,21 @@ private:
     std::vector<Plane> planes_;
     std::vector<Brush> brushes_;
 
+    // Uniform grid over the Q3 x/y plane (brush indices per cell), so a
+    // query only tests the brushes near it. Brushes without finite bounds
+    // go in wide_ and are always tested. stamp_ dedupes brushes spanning
+    // several cells (single-threaded use only).
+    static constexpr float kGridQ = 128.0f;
+    float gridMin_[2] = {0, 0};
+    int gridW_ = 0, gridH_ = 0;
+    std::vector<int> cellStart_, cellBrushes_, wide_;
+    mutable std::vector<uint32_t> stamp_;
+    mutable uint32_t stampGen_ = 0;
+    // Calls fn(brush) for each brush whose cells overlap [lo, hi] (x/y).
+    // Returns false (and calls nothing) when the range is too big to be
+    // worth it; the caller then scans all brushes.
+    template <class Fn> bool forEachNear(const float lo[2], const float hi[2], Fn&& fn) const;
+
     bool feetBlockedQ(const float feetQ[3]) const;
     // Move one axis in substeps; on contact, bisect to the touching
     // position and return true.
@@ -90,6 +107,8 @@ public:
 
     const std::string& name() const { return name_; }
     const MapCollision& collision() const { return col_; }
+    // Walkable graph for bot routing, built from the spawns on load.
+    const MapNav& nav() const { return nav_; }
     // Spawn feet positions (game units), settled on the floor.
     const std::vector<Vec3>& spawns() const { return spawns_; }
     // Half-size of an origin-centered square containing the map; used as
@@ -109,6 +128,7 @@ public:
 private:
     WorldBsp world_;
     MapCollision col_;
+    MapNav nav_;
     std::string name_;
     std::vector<Vec3> spawns_;
     float extent_ = 40.0f;

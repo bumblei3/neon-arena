@@ -485,8 +485,22 @@
   no body falling out; 15 bots cost <1 ms/frame on average.
   Tests: test_map_arena (synthetic BSP: walls, steps, clip, traces,
   spawns). Not yet: brush models (doors/lifts), coop player 2.
-- [ ] **Map mode, stage 2**: navmesh/pathfinding so bots route around
-  walls instead of chasing in a straight line.
+- [x] **Map mode, stage 2 (2026-12-09)**: bots route on the map
+  (src/map_nav.*). On load a walk graph is flood-filled from the spawns:
+  1-unit lattice, any number of floors per cell, every edge tested by
+  walking it with the bots' own collision (stairs, player clip, one-way
+  ledge drops). A* per bot, re-planned every ~0.5 s (2 s for unreachable
+  goals); straight at the goal only when it is near, on the same level,
+  with a body-wide clear corridor and floor all the way. Waypoints are
+  skipped only after a test walk with the real box; unreachable goals
+  (up a jump pad) give a partial path and the bot holds at its end; a
+  stuck watchdog forces a re-plan. MapCollision got a 128-unit brush
+  grid (graph build 6-40x faster, identical results).
+  Measured on 8 OA maps, bots walking from every spawn to every other:
+  697/716 walkable routes reached (straight chase: 215), steering
+  <= 0.08 ms/frame for 15 bots, graph build 20 ms - 1.5 s (islanddm).
+  Tests: test_map_nav (graph, levels, routes round a wall, stairs vs.
+  drop, sealed room, ledge choice, walkable, steering).
 - [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
 - [ ] **Map mode, stage 4**: map choice in the menu, neon look for the
   map textures (they are dark), visibility culling.
