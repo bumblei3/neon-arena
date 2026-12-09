@@ -108,7 +108,7 @@ def main(argv):
     if not binary.exists():
         print(f"visual_check: no binary at {binary} (build first)", file=sys.stderr)
         return 2
-    out_dir = Path(args.out)
+    out_dir = Path(args.out).resolve()  # the game runs in a temp dir: no relative paths
     out_dir.mkdir(parents=True, exist_ok=True)
     env = sdl_env()
     have_maps = oa_maps_available()
