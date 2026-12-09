@@ -5,6 +5,7 @@
 #include "world_bsp.h"
 #include "vendor/stb_image.h" // declarations only; texture.cpp provides the implementation
 #include <GL/glew.h>
+#include "gl_loader.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cctype>
@@ -694,9 +695,8 @@ bool WorldBsp::runExplore(const std::string& bspPath, const std::vector<std::str
         SDL_Quit();
         return false;
     }
-    glewExperimental = GL_TRUE;
-    if (glewInit() != GLEW_OK) {
-        fprintf(stderr, "world_bsp explore: glewInit failed\n");
+    if (!initGlLoader()) {
+        fprintf(stderr, "world_bsp explore: GL loader init failed\n");
         SDL_GL_DestroyContext(ctx);
         SDL_DestroyWindow(win);
         SDL_Quit();

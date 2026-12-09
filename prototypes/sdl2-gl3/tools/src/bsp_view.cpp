@@ -13,6 +13,7 @@
 // Walk mode uses brush collision + gravity/jump (stage 1a); fly is free.
 #include <SDL3/SDL.h>
 #include <GL/glew.h>
+#include "gl_loader.h"
 #include <zlib.h>
 #include <cstdio>
 #include <cstdlib>
@@ -982,8 +983,7 @@ int main(int argc, char* argv[]) {
     SDL_GLContext ctx = SDL_GL_CreateContext(win);
     if (!ctx) { fprintf(stderr, "gl context: %s\n", SDL_GetError()); return 1; }
     SDL_GL_MakeCurrent(win, ctx);
-    glewExperimental = GL_TRUE;
-    if (glewInit() != GLEW_OK) { fprintf(stderr, "glew init failed\n"); return 1; }
+    if (!initGlLoader()) return 1;
     glEnable(GL_DEPTH_TEST);
 
     // Geometry VBO (converted coords: Q3 (x,y,z) -> GL (x, z, -y))

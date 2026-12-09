@@ -1,6 +1,7 @@
 // main.cpp - SDL3 + OpenGL 4.3+ Core Profile Prototype
 #include <SDL3/SDL.h>
 #include <GL/glew.h>
+#include "gl_loader.h"
 #include <cstdio>
 #include <cstring>
 #include "game.h"
@@ -131,10 +132,8 @@ int main(int argc, char* argv[]) {
     // Make context current
     SDL_GL_MakeCurrent(window, ctx);
 
-    // Initialize GLEW
-    glewExperimental = GL_TRUE;
-    if (glewInit() != GLEW_OK) {
-        fprintf(stderr, "glewInit failed\n");
+    // Initialize GLEW (tolerates the GLX-less EGL context on Wayland)
+    if (!initGlLoader()) {
         SDL_GL_DestroyContext(ctx);
         SDL_DestroyWindow(window);
         SDL_Quit();
@@ -145,6 +144,7 @@ int main(int argc, char* argv[]) {
     printf("GLSL version: %s\n", (const char*)glGetString(GL_SHADING_LANGUAGE_VERSION));
     printf("Vendor: %s\n", (const char*)glGetString(GL_VENDOR));
     printf("Renderer: %s\n", (const char*)glGetString(GL_RENDERER));
+    printf("Video driver: %s\n", SDL_GetCurrentVideoDriver());
 
     // Enable VSync
     SDL_GL_SetSwapInterval(1);
