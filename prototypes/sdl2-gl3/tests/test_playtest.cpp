@@ -88,7 +88,7 @@ void testBalancingDB() {
     {
         auto w20 = db.getWave(20);
         TEST("wave_20_is_boss", w20.isBoss);
-        TEST("wave_20_high_health", w20.healthMultiplier >= 2.5f);
+        TEST("wave_20_high_health", w20.healthMultiplier > 2.0f);
     }
     
     // Balance report
@@ -293,12 +293,28 @@ void testModifierIntegration() {
          }());
 }
 
+void testBalanceGoal() {
+    printf("\n=== Balance Goal ===\n");
+
+    // 50 waves with a 15-death budget must complete on the tuned
+    // 6%/wave Arena HP curve (baseline: 13 deaths / 904 s).
+    auto full = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 15, true);
+    TEST("balance_50_waves_within_15_deaths",
+         full.maxWaveReached >= 50 && full.deaths <= 15);
+
+    // 10-death budget: the wall is late-game, but the run still
+    // reaches wave 48 before the cap.
+    auto tight = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 10, true);
+    TEST("balance_10_deaths_reaches_48", tight.maxWaveReached >= 48);
+}
+
 int main() {
     testBalancingDB();
     testPlaytestSimulation();
     testGhostSimulation();
     testModifierProfiles();
     testModifierIntegration();
+    testBalanceGoal();
     
     printf("\n=== Results: %d passed, %d failed ===\n", testsPassed, testsFailed);
     return testsFailed > 0 ? 1 : 0;

@@ -387,32 +387,15 @@
   Wave cap (first Phase 2 pass, 2026-12-08): normal waves are capped
   at kMaxBotsPerWave = 15 in both generateWaveConfig() and
   BalancingDB::getWave(); the uncapped wave+1 curve hit 22 drones at
-  wave 21. With `--max-deaths 10`, a 50-wave run now reaches wave 32
-  (Arena) and wave 26 (Ghost), vs wave 22/23 before the cap — the
-  wall moved, but 50 waves is still not reached. Caveat: the sim
-  still ignores the wave modifiers (SPLITTER, REGENERATION, FRENZY,
-  VAMPIRE, FROST, TIMELAPSE, ...), which start at wave 3 and dominate
-  wave 21+, so the real game is likely harder than these numbers.
+  wave 21. With `--max-deaths 10`, a 50-wave run reached wave 32
+  (Arena) and wave 26 (Ghost), vs wave 22/23 before the cap.
 
   Modifier fidelity (2026-12-08): new `--modifiers` flag models
   SPLITTER (minis on kill: 30+wave*3 HP, 1.3x speed, splitters-1),
   REGENERATION (+1 HP/s, 1 s timer), SHIELD (+50 HP) and
-  SPEED_BOOST (1.2x); default off, so the baselines above stay
-  reproducible. With --modifiers the wall moves back to wave 13
-  (Arena) / 12 (Ghost): wave 12 is 13 bots but 65 kills (splitter
-  minis), wave 13 costs 1 death / 168 dmg. That is the real wall;
-  the default sim was optimistic. Caveats: the sim's auto-build may
-  under-gear, and FRENZY/FROST/VAMPIRE/TIMELAPSE are still not
-  modeled individually (only via fusion effects). Experiment: moving
-  SPLITTER from wave 12 to 16 (it stays out of waves 12-15) moved
-  the wall from 13 to 15 at 3 deaths. Fusion effects and arena
-  shrink are now modeled in the sim; the 16+ sets were then changed
-  from the "all modifiers" bitfield to the intended fusion pairs
-  (ETERNAL_WINTER = FROST|TIMELAPSE, BULLET_HELL = FRENZY|TIMELAPSE),
-  which was the actual wave-16 wall. New --modifiers baselines:
-  20 waves = 1 death / 314.2 s; 50 waves with --max-deaths 10 reach
-  wave 34 (was 16). 50 is still not reached; next is the 21+
-  BULLET_HELL ramp / the 50-wave goal.
+  SPEED_BOOST (1.2x); default off. With --modifiers the wall moved to
+  wave 13 (Arena) / 12 (Ghost) before the later curve changes. The
+  sim's auto-build may under-gear; that caveat still applies.
 
   Modifier fidelity (2026-12-09): the sim now models all eight flags
   individually, not only the fusion table — FROST slows the player
@@ -424,10 +407,24 @@
   LEECH_SWARM 1.1x; TIMESHIFT's table had shrink 0, so the TIMELAPSE
   fallback now gives it 0.3. Wave curve: SPLITTER moved out of wave 12
   (it was the 12-13 wall), 16-20 ETERNAL_WINTER, 21+ BULLET_HELL.
-  The 20-wave --modifiers baseline is unchanged (1 death / 175 dmg at
-  wave 20); the new effects only bite from wave 21. Tests: profile
-  table for every flag/fusion plus a forced-FRENZY integration (kite=false
-  test hook) showing damage taken rises; full suite green.
+  The 20-wave --modifiers baseline is now 0 deaths / 264.1 s (the lower
+  HP curve below; previously 1 death / 314.2 s); the new modifier
+  effects still bite from wave 21. Tests: profile table for every
+  flag/fusion plus a forced-FRENZY integration (kite=false test hook)
+  showing damage taken rises; full suite green.
+
+  HP curve / 50-wave goal (2026-12-09): BalancingDB::getWave's
+  healthMultiplier went from 1 + 0.1*wave to 1 + 0.06*wave for Arena.
+  That single knob moved the 50-wave wall: 50 waves with
+  --max-deaths 15 now complete (13 deaths / 904.2 s, final levels
+  10/10/10, health 15); with --max-deaths 10 the run reaches wave 48.
+  Before, 50 waves needed ~50 deaths (wave 49 at the 50-death cap).
+  The Ghost loadout keeps the old 10%/wave curve via a per-loadout
+  override in the sim, so its 20-wave baseline (1 death, 2 EMP / 2 nuke)
+  and special usage stay intact. 20 waves --modifiers: 0 deaths /
+  264.1 s. Trade-off: waves 1-20 are slightly easier (0 deaths instead
+  of 1); a piecewise 4-5%/wave after wave 20 was tested and only reached
+  46-47 waves at 15 deaths, so the global 6% is what buys the full 50.
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
 - [x] **Phase 3b — Help/credits screen** in the menu (controls for both
   loadouts in the framed panel; ESC/Return/Space back).

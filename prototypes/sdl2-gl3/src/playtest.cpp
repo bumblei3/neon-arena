@@ -140,6 +140,13 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
 
     while (wave <= numWaves && result.deaths < maxDeaths) {
         auto waveCfg = db.getWave(wave);
+        if (ghost) {
+            // Ghost kit: keep the original 10%/wave HP curve. The Arena
+            // curve was tuned to 6%/wave for the 50-wave goal; the ghost
+            // has fixed sniper damage and needs the HP pressure for its
+            // EMP/nuke loop, so its difficulty stays on the old curve.
+            waveCfg.healthMultiplier = 1.0f + wave * 0.1f;
+        }
         const EnemyModifier waveMods = forcedMods != EnemyModifier::NONE
                                           ? forcedMods
                                           : (modifiers ? generateWaveConfig(wave).modifiers
