@@ -383,6 +383,12 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         game.saveOptions();
         game.updateMenuItems();
     }
+    // Fullscreen row: LEFT/RIGHT/ENTER toggle (setFullscreen persists it)
+    if (game.menuSelection == Game::OPT_FULLSCREEN &&
+        (event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT ||
+         event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE)) {
+        game.setFullscreen(!game.fullscreen);
+    }
     if (event.key.key == SDLK_UP) {
         game.menuSelection--;
         if (game.menuSelection < 0) game.menuSelection = Game::OPT_ROWS - 1;

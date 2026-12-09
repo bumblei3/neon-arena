@@ -341,17 +341,22 @@ void Game::renderOptions() {
     menuText_.drawText(tr("LANGUAGE: ", "SPRACHE: "), -0.40f, -0.33f, 1.0f, langColor);
     menuText_.drawText(german ? "DE" : "EN", valX(tr("LANGUAGE: ", "SPRACHE: ")), -0.33f, 1.0f, langColor);
 
+    // Fullscreen (same as F11 / Alt+Enter; borderless desktop fullscreen)
+    Vec3 fsColor = (menuSelection == OPT_FULLSCREEN) ? selColor : normColor;
+    menuText_.drawText(tr("FULLSCREEN: ", "VOLLBILD: "), -0.40f, -0.40f, 1.0f, fsColor);
+    menuText_.drawText(fullscreen ? tr("ON", "AN") : tr("OFF", "AUS"), valX(tr("FULLSCREEN: ", "VOLLBILD: ")), -0.40f, 1.0f, fsColor);
+
     // Key-bindings sub-page entry
     Vec3 kbColor = (menuSelection == OPT_BINDINGS) ? selColor : normColor;
-    menuText_.drawText(tr("KEY BINDINGS: ", "TASTEN: "), -0.40f, -0.40f, 1.0f, kbColor);
-    menuText_.drawText(">>", valX(tr("KEY BINDINGS: ", "TASTEN: ")), -0.40f, 1.0f, kbColor);
+    menuText_.drawText(tr("KEY BINDINGS: ", "TASTEN: "), -0.40f, -0.47f, 1.0f, kbColor);
+    menuText_.drawText(">>", valX(tr("KEY BINDINGS: ", "TASTEN: ")), -0.47f, 1.0f, kbColor);
 
     // Back
     Vec3 backColor = (menuSelection == OPT_BACK) ? selColor : normColor;
-    menuText_.drawTextCentered(tr("BACK", "ZURUECK"), -0.47f, 1.0f, backColor);
+    menuText_.drawTextCentered(tr("BACK", "ZURUECK"), -0.535f, 1.0f, backColor);
 
     // Controls (short enough to fit the panel)
-    menuText_.drawTextCentered(tr("LEFT/RIGHT: CHANGE    ESC: BACK", "LINKS/RECHTS: AENDERN  ESC: ZURUECK"), -0.545f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
+    menuText_.drawTextCentered(tr("LEFT/RIGHT: CHANGE    ESC: BACK", "LINKS/RECHTS: AENDERN  ESC: ZURUECK"), -0.58f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
 
     present();
 }

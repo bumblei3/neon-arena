@@ -571,6 +571,11 @@
   --max-deaths 3: Arena 39/34/34 -> 39/39/39 at accuracy 1.0/0.7/0.5;
   Ghost 23/7/2 -> 24/7/2 (Ghost dies inside a wave, not by attrition).
   The sim runs the flat arena, so the effect on maps needs playtests.
+- [x] **FULLSCREEN / VOLLBILD in the options (2026-12-10)**: fullscreen
+  already existed (F11, Alt+Enter, saved as "fullscreen") but only the
+  help text mentioned it. The options page now has a row for it
+  (LEFT/RIGHT/ENTER toggle, borderless desktop fullscreen). Xvfb has no
+  window manager, so the toggle itself is not checked headless.
 - [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;

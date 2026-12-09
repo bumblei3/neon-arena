@@ -407,7 +407,7 @@ private:
     float padLookScale = 1.0f;   // options menu: gamepad look multiplier
     float fovScale = 1.0f;       // options menu: 0.8..1.5x on HIP/ADS FOV
     // Options page rows after the fixed ones (0..9 sensitivity..language).
-    static constexpr int OPT_BINDINGS = 10, OPT_BACK = 11, OPT_ROWS = 12;
+    static constexpr int OPT_FULLSCREEN = 10, OPT_BINDINGS = 11, OPT_BACK = 12, OPT_ROWS = 13;
     bool fullscreen = false;     // F11 / Alt+Enter, persisted as "fullscreen"
     float maxHealth = 100.0f;
     Loadout loadout = Loadout::ARENA;
