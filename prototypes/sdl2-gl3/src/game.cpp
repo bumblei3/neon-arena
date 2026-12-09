@@ -654,7 +654,6 @@ void Game::update(float dt) {
     updateSpatialHash();
     checkCollisions();
     updateAudio(dt);
-    updateCamera(dt);
     updateHudTimers(dt);
     updateAchievements();
     updatePostProcessing(dt);
@@ -757,18 +756,6 @@ void Game::updateAudio(float dt) {
         AudioPolish::update(dt, aliveBots, wave, bossActive, arenaSize > ARENA_MAX_SIZE);
         if (g_music) g_music->setIntensity(AudioPolish::getIntensity());
     }
-}
-
-void Game::updateCamera(float dt) {
-    if (shakeAmount <= 0.0f) return;
-    shakeOffset.x = (rand() % 100 / 100.0f - 0.5f) * shakeAmount;
-    shakeOffset.z = (rand() % 100 / 100.0f - 0.5f) * shakeAmount;
-    shakeAmount -= shakeDecay * dt;
-    if (shakeAmount < 0.0f) {
-        shakeAmount = 0.0f;
-        shakeOffset = Vec3(0, 0, 0);
-    }
-    (void)dt;
 }
 
 void Game::updateHudTimers(float dt) {
@@ -1155,10 +1142,8 @@ void Game::render() {
         CoopManager::calculateSharedCamera(eye, center, fov,
             player.pos, player2.pos, arenaSize,
             (float)renderer_->getWidth() / renderer_->getHeight());
-        // Adjust for shake
-        eye = eye + Vec3(shakeOffset.x, shakeOffset.y, shakeOffset.z);
     } else {
-        eye = player.pos + shakeOffset;
+        eye = player.pos;
         center = eye + forward;
         fov = ((loadout == Loadout::GHOST && adsHeld)
             ? GhostRules::ADS_FOV

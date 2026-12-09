@@ -199,6 +199,8 @@ public:
     bool mapNeon = true;  // neon look for map textures (N on the MAP page)
     bool applyMapChoice();
     void openMapSelect();
+    // --options: open the options page (screenshot checks).
+    void openOptions() { state = GameState::OPTIONS; menuSelection = 0; }
     // Scripted scenes (main.cpp --look/--weapon/--fire): turn the view
     // like a mouse motion, pick an Arena weapon (1..3), hold the trigger.
     // Only while a run is playing.
@@ -331,7 +333,6 @@ private:
     void updateEchoSystem(float dt);
     void updateSpatialHash();
     void updateAudio(float dt);
-    void updateCamera(float dt);
     void updateHudTimers(float dt);
     void updateAchievements();
     void updatePostProcessing(float dt);
@@ -396,6 +397,8 @@ private:
     int padDeadzone = 8000;      // options menu: gamepad stick deadzone (raw units)
     float padLookScale = 1.0f;   // options menu: gamepad look multiplier
     float fovScale = 1.0f;       // options menu: 0.8..1.5x on HIP/ADS FOV
+    // Options page rows after the fixed ones (0..9 sensitivity..language).
+    static constexpr int OPT_BINDINGS = 10, OPT_BACK = 11, OPT_ROWS = 12;
     bool fullscreen = false;     // F11 / Alt+Enter, persisted as "fullscreen"
     float maxHealth = 100.0f;
     Loadout loadout = Loadout::ARENA;
@@ -577,9 +580,6 @@ private:
     RivalGhost rivalGhost;
 
     // === Camera ===
-    float shakeAmount = 0.0f;
-    float shakeDecay = 5.0f;
-    Vec3 shakeOffset;
 
     // === Subsystems ===
     Renderer* renderer_ = nullptr;

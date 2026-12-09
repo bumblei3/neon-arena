@@ -231,6 +231,7 @@ int main(int argc, char* argv[]) {
         else if (strcmp(argv[i], "--screenshot-frame") == 0 && i + 1 < argc) game.screenshotFrame = atoi(argv[++i]);
         // --map-select: open the menu on the map page (screenshot checks).
         else if (strcmp(argv[i], "--map-select") == 0) game.openMapSelect();
+        else if (strcmp(argv[i], "--options") == 0) game.openOptions();
     }
     // --arena-map <name>: waves on maps/<name>.bsp from the OA pk3s,
     // straight into a run (Arena kit, or Ghost with --ghost).

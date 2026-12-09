@@ -247,15 +247,17 @@ void Game::renderOptions() {
         return wx < 0.14f ? 0.14f : wx;
     };
 
-    // Sensitivity
+    // Sensitivity. Value bars sit at mid-glyph height (label y + 0.025;
+    // y is the text baseline): they used to hang 0.03 below it, on the
+    // next row.
     Vec3 sensColor = (menuSelection == 0) ? selColor : normColor;
     menuText_.drawText(tr("SENSITIVITY: ", "EMPINDLICHKEIT: "), -0.40f, 0.30f, 1.0f, sensColor);
     // Show value bar
     float sensPct = mouseSensitivity / 0.005f;
     float sensX = valX(tr("SENSITIVITY: ", "EMPINDLICHKEIT: "));
     Vertex sensBar[] = {
-        Vertex(Vec3(sensX, 0.27f, 0), sensColor),
-        Vertex(Vec3(sensX + sensPct * (0.40f - sensX), 0.27f, 0), sensColor),
+        Vertex(Vec3(sensX, 0.325f, 0), sensColor),
+        Vertex(Vec3(sensX + sensPct * (0.40f - sensX), 0.325f, 0), sensColor),
     };
     renderer_->drawLineLoop(sensBar, 2, sensColor);
 
@@ -265,8 +267,8 @@ void Game::renderOptions() {
     float bloomPct = bloomIntensity / 2.0f;
     float bloomX = valX("BLOOM: ");
     Vertex bloomBar[] = {
-        Vertex(Vec3(bloomX, 0.20f, 0), bloomColor),
-        Vertex(Vec3(bloomX + bloomPct * (0.40f - bloomX), 0.20f, 0), bloomColor),
+        Vertex(Vec3(bloomX, 0.255f, 0), bloomColor),
+        Vertex(Vec3(bloomX + bloomPct * (0.40f - bloomX), 0.255f, 0), bloomColor),
     };
     renderer_->drawLineLoop(bloomBar, 2, bloomColor);
 
@@ -275,8 +277,8 @@ void Game::renderOptions() {
     menuText_.drawText("SFX: ", -0.40f, 0.16f, 1.0f, sfxColor);
     float sfxX = valX("SFX: ");
     Vertex sfxBar[] = {
-        Vertex(Vec3(sfxX, 0.13f, 0), sfxColor),
-        Vertex(Vec3(sfxX + sfxVolume * (0.40f - sfxX), 0.13f, 0), sfxColor),
+        Vertex(Vec3(sfxX, 0.185f, 0), sfxColor),
+        Vertex(Vec3(sfxX + sfxVolume * (0.40f - sfxX), 0.185f, 0), sfxColor),
     };
     renderer_->drawLineLoop(sfxBar, 2, sfxColor);
 
@@ -285,8 +287,8 @@ void Game::renderOptions() {
     menuText_.drawText(tr("MUSIC: ", "MUSIK: "), -0.40f, 0.09f, 1.0f, musicColor);
     float musicX = valX(tr("MUSIC: ", "MUSIK: "));
     Vertex musicBar[] = {
-        Vertex(Vec3(musicX, 0.06f, 0), musicColor),
-        Vertex(Vec3(musicX + musicVolume * (0.40f - musicX), 0.06f, 0), musicColor),
+        Vertex(Vec3(musicX, 0.115f, 0), musicColor),
+        Vertex(Vec3(musicX + musicVolume * (0.40f - musicX), 0.115f, 0), musicColor),
     };
     renderer_->drawLineLoop(musicBar, 2, musicColor);
 
@@ -296,8 +298,8 @@ void Game::renderOptions() {
     float fovPct = (fovScale - 0.8f) / 0.7f;
     float fovX = valX("FOV: ");
     Vertex fovBar[] = {
-        Vertex(Vec3(fovX, -0.01f, 0), fovColor),
-        Vertex(Vec3(fovX + fovPct * (0.40f - fovX), -0.01f, 0), fovColor),
+        Vertex(Vec3(fovX, 0.045f, 0), fovColor),
+        Vertex(Vec3(fovX + fovPct * (0.40f - fovX), 0.045f, 0), fovColor),
     };
     renderer_->drawLineLoop(fovBar, 2, fovColor);
 
@@ -317,8 +319,8 @@ void Game::renderOptions() {
     float padDeadPct = (float)padDeadzone / 16000.0f;
     float padDeadX = valX(tr("PAD DEADZONE: ", "PAD TOTZONE: "));
     Vertex padDeadBar[] = {
-        Vertex(Vec3(padDeadX, -0.22f, 0), padDeadColor),
-        Vertex(Vec3(padDeadX + padDeadPct * (0.40f - padDeadX), -0.22f, 0), padDeadColor),
+        Vertex(Vec3(padDeadX, -0.165f, 0), padDeadColor),
+        Vertex(Vec3(padDeadX + padDeadPct * (0.40f - padDeadX), -0.165f, 0), padDeadColor),
     };
     renderer_->drawLineLoop(padDeadBar, 2, padDeadColor);
 
@@ -328,8 +330,8 @@ void Game::renderOptions() {
     float padLookPct = (padLookScale - 0.3f) / 2.7f;
     float padLookX = valX(tr("PAD LOOK: ", "PAD-BLICK: "));
     Vertex padLookBar[] = {
-        Vertex(Vec3(padLookX, -0.29f, 0), padLookColor),
-        Vertex(Vec3(padLookX + padLookPct * (0.40f - padLookX), -0.29f, 0), padLookColor),
+        Vertex(Vec3(padLookX, -0.235f, 0), padLookColor),
+        Vertex(Vec3(padLookX + padLookPct * (0.40f - padLookX), -0.235f, 0), padLookColor),
     };
     renderer_->drawLineLoop(padLookBar, 2, padLookColor);
 
@@ -340,12 +342,12 @@ void Game::renderOptions() {
     menuText_.drawText(german ? "DE" : "EN", valX(tr("LANGUAGE: ", "SPRACHE: ")), -0.33f, 1.0f, langColor);
 
     // Key-bindings sub-page entry
-    Vec3 kbColor = (menuSelection == 10) ? selColor : normColor;
+    Vec3 kbColor = (menuSelection == OPT_BINDINGS) ? selColor : normColor;
     menuText_.drawText(tr("KEY BINDINGS: ", "TASTEN: "), -0.40f, -0.40f, 1.0f, kbColor);
     menuText_.drawText(">>", valX(tr("KEY BINDINGS: ", "TASTEN: ")), -0.40f, 1.0f, kbColor);
 
     // Back
-    Vec3 backColor = (menuSelection == 11) ? selColor : normColor;
+    Vec3 backColor = (menuSelection == OPT_BACK) ? selColor : normColor;
     menuText_.drawTextCentered(tr("BACK", "ZURUECK"), -0.47f, 1.0f, backColor);
 
     // Controls (short enough to fit the panel)

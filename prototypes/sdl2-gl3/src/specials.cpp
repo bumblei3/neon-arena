@@ -85,7 +85,6 @@ void notifyPlayerHit(Game& game, float damage) {
     game.player.health -= damage;
     game.waveStats.damageTaken(damage);
     game.tookDamageThisWave = true;
-    game.shakeAmount = 3.0f;
     if (game.nukePaintTimer > 0.0f) cancelNukePaint(game);
     if (game.cloakTimer > 0.0f) breakCloak(game);
     if (game.renderer_) {
@@ -123,7 +122,6 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
 
     addDamageNumber(game, bot.pos, 50);
     spawnExplosion(game, bot.pos, Vec3(0.0f, 0.8f, 1.0f), 20);
-    game.shakeAmount = 2.0f + bot.botType * 1.0f;
 
     int dropChance = rand() % 100;
     if (dropChance < 30) {
@@ -253,7 +251,6 @@ void activateTacNuke(Game& game) {
 void detonateTacNuke(Game& game) {
     Vec3 epicenter(game.nukeX, 0.5f, game.nukeZ);
     spawnExplosion(game, epicenter, Vec3(1.0f, 0.25f, 0.05f), 80);
-    game.shakeAmount = 8.0f;
     game.nukeFlashTimer = 0.6f;
     if (game.renderer_) {
         game.renderer_->setHitFlash(1.0f);

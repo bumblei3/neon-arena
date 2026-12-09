@@ -550,6 +550,11 @@
   (game_math.h botModelCenterY, shared with the renderer); primitive
   fallback bots keep the sphere at pos. Driven check: the same aimed
   shot kills with the fix and misses without it. Tests in test_ghost.
+- [x] **Screen shake removed (2026-12-09)**: the camera jumped up to
+  +-4 units per frame on hits, kills and the nuke (the shake strength was
+  used as the offset). Toning it down was not enough for the
+  playtester, so it is gone. The options page also got its value bars
+  on their rows (they hung one row low) and ENTER on BACK now works.
 - [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
@@ -661,7 +666,7 @@
 - [x] Audio (SFX + dynamic music)
 
 ### Milestone 2: Juice & Feedback ✅ DONE
-- [x] Camera shake on hit
+- [x] Camera shake on hit (removed 2026-12-09, see above)
 - [x] Kill feed + damage numbers
 - [x] Power-ups (health, score, damage)
 - [x] Special abilities (nuclear, time slow, shield, **Scanner/EMP/Nuke**)

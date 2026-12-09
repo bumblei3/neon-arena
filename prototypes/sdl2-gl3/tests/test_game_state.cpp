@@ -1,4 +1,4 @@
-// Tests for game state features: splitter, camera shake, HUD timing
+// Tests for game state features: splitter, HUD timing
 #include <cstdio>
 #include <cassert>
 #include <cmath>
@@ -41,11 +41,6 @@ struct GameState {
     int killStreak = 0;
     int lastKillTime = 0;
 
-    // Camera shake
-    float shakeAmount = 0.0f;
-    float shakeDecay = 5.0f;
-    Vec3 shakeOffset;
-
     void addScore(int points) {
         comboCount++; multiplierTimer = multiplierDecay;
         if (comboCount >= 10) scoreMultiplier = 5;
@@ -61,24 +56,16 @@ struct GameState {
         }
         if (hitFeedbackTimer > 0) { hitFeedbackTimer -= dt; if (hitFeedbackTimer < 0.0f) hitFeedbackTimer = 0.0f; }
         if (waveAnnounceTimer > 0) { waveAnnounceTimer -= dt; if (waveAnnounceTimer < 0.0f) waveAnnounceTimer = 0.0f; }
-
-        // Shake decay
-        if (shakeAmount > 0) {
-            shakeAmount -= shakeDecay * dt;
-            if (shakeAmount < 0) { shakeAmount = 0; shakeOffset = Vec3(0, 0, 0); }
-        }
     }
 
     void onBotKill(bool isBoss = false) {
         kills++;
         killStreak++;
         addScore(isBoss ? 50 : 10);
-        shakeAmount = isBoss ? 4.0f : 2.0f + botType * 1.0f;
     }
 
     void onPlayerHit() {
         player.health -= 20;
-        shakeAmount = 3.0f;
         hitFeedbackTimer = 0.3f;
     }
 
@@ -162,39 +149,6 @@ void testGameState() {
         GS_TEST("splitter_three_spawns", g.bots.size() == 3);
         GS_TEST("splitter_depth_two", g.bots[0].splitters == 2);
         GS_TEST("splitter_depth_one", g.bots[2].splitters == 2);
-    }
-
-    // --- Camera Shake Tests ---
-    {
-        GameState g;
-        g.onBotKill(false);
-        GS_TEST("kill_triggers_shake", g.shakeAmount > 0);
-    }
-
-    {
-        GameState g;
-        g.onBotKill(true);
-        GS_TEST("boss_kill_stronger_shake", g.shakeAmount >= 4.0f);
-    }
-
-    {
-        GameState g;
-        g.onPlayerHit();
-        GS_TEST("player_hit_strong_shake", g.shakeAmount == 3.0f);
-    }
-
-    {
-        GameState g;
-        g.shakeAmount = 5.0f;
-        g.update(0.1f);
-        GS_TEST("shake_decays", g.shakeAmount < 5.0f);
-    }
-
-    {
-        GameState g;
-        g.shakeAmount = 0.5f;
-        g.update(1.0f);
-        GS_TEST("shake_never_negative", g.shakeAmount == 0.0f);
     }
 
     // --- Kill Streak Tests ---

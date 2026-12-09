@@ -259,7 +259,7 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         }
         if (event.key.key == SDLK_ESCAPE) {
             game.bindingPage = false;
-            game.menuSelection = 10;
+            game.menuSelection = Game::OPT_BINDINGS;
             return;
         }
         if (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE) {
@@ -281,7 +281,13 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         game.state = GameState::MENU;
     }
     // Enter the key-bindings sub-page from its options row
-    if (game.menuSelection == 10 &&
+    // Enter on BACK leaves like ESC (it did nothing).
+    if (game.menuSelection == Game::OPT_BACK &&
+        (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE)) {
+        game.state = GameState::MENU;
+        return;
+    }
+    if (game.menuSelection == Game::OPT_BINDINGS &&
         (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE || event.key.key == SDLK_RIGHT)) {
         game.bindingPage = true;
         game.bindingSelection = 0;
@@ -379,10 +385,10 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
     }
     if (event.key.key == SDLK_UP) {
         game.menuSelection--;
-        if (game.menuSelection < 0) game.menuSelection = 11;
+        if (game.menuSelection < 0) game.menuSelection = Game::OPT_ROWS - 1;
     }
     if (event.key.key == SDLK_DOWN) {
         game.menuSelection++;
-        if (game.menuSelection > 11) game.menuSelection = 0;
+        if (game.menuSelection >= Game::OPT_ROWS) game.menuSelection = 0;
     }
 }

@@ -98,7 +98,7 @@ echo ""
 echo "=== Running Movement Tests ==="
 ./test_movement
 
-# --- 3. Game State Feature Tests (splitter, shake, HUD) ---
+# --- 3. Game State Feature Tests (splitter, HUD) ---
 echo ""
 echo "=== Building Game State Tests ==="
 g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_game_state test_game_state.cpp
