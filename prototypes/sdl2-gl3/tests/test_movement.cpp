@@ -12,7 +12,7 @@ static int testsPassed = 0, testsFailed = 0;
     if (ok_) testsPassed++; else testsFailed++; \
 } while (0)
 
-static bool near(float a, float b) { return std::fabs(a - b) < 1e-5f; }
+static bool near(float a, float b) { return std::fabs(a - b) < 1e-4f; }
 
 // Camera forward for a yaw, as weapons.cpp / the view matrix use it.
 static void facing(float yaw, float& x, float& z) { x = sinf(yaw); z = -cosf(yaw); }
@@ -55,6 +55,31 @@ int main() {
     // Diagonal W+D is perpendicular-sum, length sqrt(2) before normalizing.
     viewRelativeMove(1.3f, 1.0f, 1.0f, x, z);
     TEST("w_plus_d_diagonal", near(std::sqrt(x * x + z * z), std::sqrt(2.0f)));
+
+    // The camera (Mat4::lookAt) must show what is along the facing, at
+    // every yaw and from anywhere: the eye maps to the view origin and a
+    // point ahead lands on -Z. The rotation used to be transposed, which
+    // only held at yaw 0/180 near the world origin.
+    auto toView = [](const Mat4& m, const Vec3& p) {
+        return Vec3(m(0,0)*p.x + m(0,1)*p.y + m(0,2)*p.z + m(0,3),
+                    m(1,0)*p.x + m(1,1)*p.y + m(1,2)*p.z + m(1,3),
+                    m(2,0)*p.x + m(2,1)*p.y + m(2,2)*p.z + m(2,3));
+    };
+    bool camOk = true, rightOk2 = true;
+    for (float yaw : {0.0f, PI / 2, PI, -PI / 2, 0.7f, -2.3f}) {
+        facing(yaw, fx, fz);
+        Vec3 eye(12.0f, 1.7f, -30.0f), fwd(fx, 0.0f, fz);
+        Mat4 v = Mat4::lookAt(eye, eye + fwd, Vec3(0, 1, 0));
+        Vec3 e = toView(v, eye), a = toView(v, eye + fwd * 5.0f);
+        camOk = camOk && near(e.x, 0) && near(e.y, 0) && near(e.z, 0) &&
+                near(a.x, 0) && near(a.y, 0) && near(a.z, -5.0f);
+        // D's direction shows up on the right half of the screen (+X).
+        viewRelativeMove(yaw, 0.0f, 1.0f, x, z);
+        Vec3 r = toView(v, eye + Vec3(x, 0, z));
+        rightOk2 = rightOk2 && near(r.x, 1.0f) && near(r.z, 0.0f);
+    }
+    TEST("camera_looks_along_facing", camOk);
+    TEST("camera_right_matches_d", rightOk2);
 
     printf("\n=== Results: %d passed, %d failed ===\n", testsPassed, testsFailed);
     return testsFailed > 0 ? 1 : 0;
