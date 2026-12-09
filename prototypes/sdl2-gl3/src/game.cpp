@@ -1024,6 +1024,10 @@ void Game::checkCollisions() {
 
 
 void Game::nextWave() {
+    // The shop closes with the break. When the break timed out instead
+    // of TAB, the (hidden) menu stayed up all wave: TAB skipped the live
+    // wave, SPACE could not jump and Enter bought upgrades mid-fight.
+    showUpgradeMenu = false;
     waveSystem.nextWave(*this);
 
     // Detect wave fusion (same config the spawner used, editor overrides included)
