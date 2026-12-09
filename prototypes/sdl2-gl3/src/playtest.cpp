@@ -755,6 +755,9 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             ws.damageTaken = totalDamageTaken - waveDamageTaken;
             result.waves.push_back(ws);
         }
+        // Health floor on wave clear, as in the game (arena_weapons.h).
+        if (player.alive) player.health = ArenaWeapons::healthAfterWaveClear(player.health, player.maxHealth);
+
         // Upgrade points and shop as in the game (arena_weapons.h): the
         // modifiers' points scale is not modelled.
         const int reward = ArenaWeapons::upgradePointsForWave(wave);

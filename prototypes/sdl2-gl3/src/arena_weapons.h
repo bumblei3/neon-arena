@@ -48,6 +48,16 @@ inline int upgradePointsForWave(int wave) {
     return (1 + wave / 3) + (wave % 5 == 0 ? 3 : 0);
 }
 
+// Clearing a wave tops health up to at least half of max health (never
+// lowers it). Health did not refill between waves at all: playtests on
+// OA maps died in wave 2 (60 damage in wave 1, the last 40 in wave 2).
+constexpr float WAVE_CLEAR_HEALTH_FLOOR = 0.5f;
+
+inline float healthAfterWaveClear(float health, float maxHealth) {
+    const float floor = maxHealth * WAVE_CLEAR_HEALTH_FLOOR;
+    return health < floor ? floor : health;
+}
+
 enum class Weapon { Railgun, Lightning, Plasma };
 
 // What a player holding one weapon at a time uses (the sim's policy):

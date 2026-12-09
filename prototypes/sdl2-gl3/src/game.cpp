@@ -817,6 +817,11 @@ void Game::checkWaveComplete() {
 
     waveComplete = true;
     finishWaveStats("cleared");
+    // Top health up to half (arena_weapons.h); a downed coop partner is
+    // revived by its own rules, not here.
+    if (player.health > 0) player.health = ArenaWeapons::healthAfterWaveClear(player.health, maxHealth);
+    if (coopActive && player2.health > 0)
+        player2.health = ArenaWeapons::healthAfterWaveClear(player2.health, maxHealth);
     waveBreak = 0;
     killStreak = 0;
     if (echoSystem) echoSystem->stopRecording();

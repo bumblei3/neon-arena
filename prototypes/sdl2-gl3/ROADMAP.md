@@ -562,6 +562,15 @@
   Key-box letters are centred, the shop's levels are right-aligned (long
   names ran into them) and --upgrades shows the shop for the visual
   check.
+- [x] **Health floor on wave clear (2026-12-10)**: clearing a wave tops
+  health up to at least 50 % of max (never lowers it). Health did not
+  refill between waves at all; playtests on OA maps died in wave 2 (60
+  damage in wave 1, the last 40 in wave 2). Shared rule in
+  arena_weapons.h (healthAfterWaveClear), used by the game (both coop
+  players while alive) and the sim. Sim, --playtest 50 --modifiers
+  --max-deaths 3: Arena 39/34/34 -> 39/39/39 at accuracy 1.0/0.7/0.5;
+  Ghost 23/7/2 -> 24/7/2 (Ghost dies inside a wave, not by attrition).
+  The sim runs the flat arena, so the effect on maps needs playtests.
 - [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
