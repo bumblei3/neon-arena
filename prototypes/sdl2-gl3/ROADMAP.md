@@ -1,12 +1,48 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-09 (modifier fidelity in the sim;
-> cover blocks + projectile collision; sky dome)
-> **Status:** playable sketch only. The product is the OpenArena mod
-> (`oa-gamecode`, `g_ghost.c`, `scripts/start-quake3e.sh --ghost`).
-> See `docs/GHOST_REFERENCE.md` in the repo root for the live kit.
->
-> Prototype Ghost numbers below are **not** the OA source of truth.
+> **Last updated:** 2026-12-11 (overview below; latest entries under
+> "Map mode, stage 3/4" in the Playable-State Plan)
+> **Status:** since 2026-12-10 NeonArena development happens in this
+> prototype; the OpenArena mod (`oa-gamecode`, `g_ghost.c`,
+> `scripts/start-quake3e.sh --ghost`) has stayed at v0.91.
+> `docs/GHOST_REFERENCE.md` in the repo root describes the mod's kit;
+> the prototype's Ghost numbers differ.
+
+## At a glance
+
+**Plays today**
+- Arena and Ghost loadouts, endless waves with modifiers, fusions,
+  bosses (four phases), upgrade shop, savegame, achievements, tutorial.
+- Flat neon arena, or any of the 85 OpenArena maps (MAP in the main
+  menu, `--arena-map NAME`): BSP rendering with textures, Q3 movement
+  and collision, bots routing on a nav graph (walk, drop, leap, jump
+  pad, teleporter, lift edges; unstick hop), jump pads, teleporters,
+  pickups, doors / lifts / buttons, water / slime / lava (swimming,
+  drowning, underwater view), help finding the last bots of a wave.
+
+**Open, by value**
+1. Wave difficulty on maps: real runs from before the melee fix (PR
+   #17) are not usable; refit `--realistic` to new real runs (Arena and
+   Ghost), then retune.
+2. Bots pressing buttons (they wait at button doors).
+3. Movers still static: bobbing platforms, trains, rotating parts.
+4. Stuck spots left in the sim: a nook beside pul1duel-oa's pad; the sim
+   player wedged on ps9ctf and oa_dm2.
+5. Phase 2 balance pass and milestones 4-6 below.
+
+**Run and check**
+- Play: `build-sdl3/neon-arena [--arena-map oa_dm7] [--ghost]`.
+- Sim: `--playtest 15 --realistic --arena-map MAP [--ghost]`, with
+  `NEON_SIM_SEED=n` for other seeds and `NEON_SIM_DEBUG=1` for the
+  stuck bots of each timed-out wave (`TIMEOUT` lines).
+- Real runs: one `WaveStats:` line per wave in
+  `~/.local/share/neon-arena/neon-wave-stats.log` (damage split into
+  melee / shot / other); `tools/wave_stats.py` reads it.
+- Frame spikes: `NEON_SPIKES=1` logs frames over 40 ms.
+- Tests: `cd tests && ./run_tests.sh` ("=== ALL TESTS PASSED ===").
+- Headless: xvfb-run with `SDL_VIDEO_DRIVER=x11`, `WAYLAND_DISPLAY`
+  unset, `NEON_DATA_DIR` pointing elsewhere so tests do not touch the
+  user's options, scores and log.
 
 ---
 
