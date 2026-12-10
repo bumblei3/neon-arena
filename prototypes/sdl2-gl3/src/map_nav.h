@@ -33,6 +33,7 @@ struct NavAgent {
     bool onGraph = false;      // the last plan started from a graph node
     bool partial = false;      // the last plan could not reach the goal
     float skipT = 0.0f;        // seconds until the next skip-ahead test walk
+    float strandedT = 0.0f;    // seconds on a floor off the graph (MapNav::stranded)
 };
 
 class MapNav {
@@ -94,6 +95,18 @@ public:
     // kDirectMax away, three body-wide sight lines, floor under every step.
     static bool directOk(const MapCollision& col, const Vec3& from, const Vec3& to);
     static constexpr float kDirectMax = 12.0f;
+
+    // A body standing on a floor the graph does not cover (a pit deeper
+    // than kMaxDrop, say) cannot route anywhere and, with no jump pads,
+    // never gets out: am_galmevish's centre pit kept bots for good, so the
+    // wave never ended. True once that lasted kStrandedTime; the caller
+    // then puts the bot back in at a far spawn, as after falling out.
+    static constexpr float kStrandedTime = 3.0f;
+    bool stranded(NavAgent& a, const Vec3& feet, bool grounded, float dt) const {
+        if (grounded && nearestNode(feet) < 0) a.strandedT += dt;
+        else a.strandedT = 0.0f;
+        return a.strandedT >= kStrandedTime;
+    }
 
     static int cellOf(float v) { return (int)std::floor(v / kCell); }
     static float cellCenter(int i) { return ((float)i + 0.5f) * kCell; }

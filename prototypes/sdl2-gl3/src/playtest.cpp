@@ -2,6 +2,7 @@
 #include "arena_weapons.h"
 #include "ghost_rules.h"
 #include "wave_config.h"
+#include "sim_map.h"
 #include <cstdio>
 #include <cmath>
 #include <cstdlib>
@@ -64,7 +65,9 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                                                             bool modifiers,
                                                             EnemyModifier forcedMods,
                                                             bool kite,
-                                                            float accuracy) {
+                                                            float accuracy,
+                                                            const SimMap* map,
+                                                            float reaction) {
     const bool ghost = (loadout == SimLoadout::Ghost);
     accuracy = std::clamp(accuracy, 0.0f, 1.0f);
     // Fixed seed: --playtest numbers must be reproducible run-to-run so
@@ -73,6 +76,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     SimulationResult result = {};
     result.loadout = loadout;
     result.accuracy = accuracy;
+    reaction = std::max(0.0f, reaction);
+    result.reaction = reaction;
     // Aim rolls use their own fixed-seed RNG: the spawn sequence (rand())
     // stays identical across accuracies, and accuracy 1 never rolls, so
     // the perfect-aim numbers are unchanged.
@@ -99,10 +104,34 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     float lastKnownX = 0.0f, lastKnownZ = 0.0f;      // Ghost cloak hunt target (see bot update)
     std::vector<SimBot> bots;
     std::vector<SimBot> pendingSplitters;
+    // Target acquisition (--reaction): bots are only ever appended to
+    // `bots`, so an index names the same bot for the whole run.
+    constexpr size_t kNoAim = static_cast<size_t>(-1);
+    size_t aimIdx = kNoAim;
+    float aimTimer = 0.0f;
     
     float gameTime = 0;
     float deathTimer = 0.0f; // revive delay accumulator (not static: per-run)
     float dt = 1.0f / 60.0f; // 60 FPS simulation
+
+    // Map runs (sim_map.h): the player starts on a spawn point and walks
+    // the map with collision; sight lines decide who can shoot whom.
+    // Without a map every bot is visible and nothing blocks a shot, so the
+    // flat-arena numbers are unchanged.
+    MapBody playerBody;
+    NavAgent playerNav;  // map runs: the player hunts bots it cannot see
+    if (map) {
+        result.mapName = map->name();
+        playerBody.feet = map->playerStart() + Vec3(0, 0.5f, 0);
+        map->walkPlayer(playerBody, 0.0f, 0.0f, dt);  // settle on the floor
+        player.posX = playerBody.feet.x;
+        player.posZ = playerBody.feet.z;
+    }
+    auto canSee = [&](const SimBot& b) {
+        if (!map) return true;
+        return map->clearLine(Vec3(player.posX, playerBody.feet.y + SIM_PLAYER_EYE, player.posZ),
+                              Vec3(b.posX, b.body.feet.y + SIM_BOT_CENTER, b.posZ));
+    };
     int wave = startWave;
     int upgradePoints = 0;
     int kills = 0;
@@ -149,6 +178,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 mini.type = 0;
                 mini.posX = b.posX + (s == 0 ? -2.0f : 2.0f);
                 mini.posZ = b.posZ;
+                mini.body.feet = Vec3(mini.posX, b.body.feet.y + 0.5f, mini.posZ);  // map runs
                 mini.moveSpeed = b.moveSpeed * 1.3f;
                 mini.health = 30.0f + wave * 3.0f;
                 mini.maxHealth = mini.health;
@@ -197,6 +227,12 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             float radius = 50.0f;
             bot.posX = cosf(angle) * radius;
             bot.posZ = sinf(angle) * radius;
+            if (map) {  // the game's map spawns: farthest from the player
+                Vec3 s = map->botStart(playerBody.feet, i);
+                bot.posX = s.x;
+                bot.posZ = s.z;
+                bot.body.feet = s + Vec3(0, 0.5f, 0);
+            }
             bot.alive = true;
             bot.spawnTime = gameTime;
             
@@ -392,7 +428,15 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 float playerDist = std::sqrt((player.posX - bot.posX) * (player.posX - bot.posX) +
                                              (player.posZ - bot.posZ) * (player.posZ - bot.posZ));
 
-                if (dist > 0.1f) {
+                if (map) {
+                    // Along the map's walkable graph, on the player's
+                    // floor (evading a nuke: on the bot's own floor).
+                    const bool evading = ghost && player.nukeInboundTimer > 0.0f;
+                    const float goalY = evading ? bot.body.feet.y : playerBody.feet.y;
+                    map->walkBot(bot.body, bot.nav, Vec3(moveX, goalY, moveZ), moveSpeed, dt);
+                    bot.posX = bot.body.feet.x;
+                    bot.posZ = bot.body.feet.z;
+                } else if (dist > 0.1f) {
                     bot.posX += (dx / dist) * moveSpeed * dt;
                     bot.posZ += (dz / dist) * moveSpeed * dt;
                 }
@@ -416,7 +460,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // needs the bot at both its hunt target and the real
                 // player, so cloaking still protects a player who moved
                 // away, but not one standing at the last-known spot.
-                if (player.alive && dist < bot.attackRange && playerDist < bot.attackRange) {
+                if (player.alive && dist < bot.attackRange && playerDist < bot.attackRange &&
+                    canSee(bot)) {  // map walls stop bot shots too
                     bot.attackCooldown -= dt;
                     if (bot.attackCooldown <= 0.0f) {
                         player.health -= bot.attackDamage;
@@ -442,31 +487,81 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             
             // Player fires (auto-target nearest bot)
             if (player.alive) {
-                // Find nearest bot
+                // Nearest bot the player can see (target) and nearest bot
+                // at all (threat, kited from). Same bot without a map.
                 SimBot* target = nullptr;
                 float nearestDist = 999.0f;
+                SimBot* threat = nullptr;
+                float threatDist = 999.0f;
                 for (auto& bot : bots) {
                     if (!bot.alive) continue;
                     float dx = player.posX - bot.posX;
                     float dz = player.posZ - bot.posZ;
                     float dist = std::sqrt(dx * dx + dz * dz);
-                    if (dist < nearestDist) {
+                    if (dist < threatDist) {
+                        threatDist = dist;
+                        threat = &bot;
+                    }
+                    if (dist < nearestDist && canSee(bot)) {
                         nearestDist = dist;
                         target = &bot;
                     }
                 }
-                
+
+                // Reaction time: a player stays on the bot they are aiming
+                // at while it is alive and in sight, and a new target (or
+                // one that comes back into sight) costs `reaction` seconds
+                // of finding and lining it up before the first shot.
+                // reaction 0 keeps the instant nearest-bot aim (and the
+                // old numbers) unchanged.
+                if (reaction > 0.0f) {
+                    if (aimIdx != kNoAim && aimIdx < bots.size() &&
+                        bots[aimIdx].alive && canSee(bots[aimIdx])) {
+                        target = &bots[aimIdx];
+                        nearestDist = std::sqrt(
+                            (player.posX - target->posX) * (player.posX - target->posX) +
+                            (player.posZ - target->posZ) * (player.posZ - target->posZ));
+                    }
+                    const size_t tIdx = target ? static_cast<size_t>(target - &bots[0]) : kNoAim;
+                    if (tIdx != aimIdx) {
+                        aimIdx = tIdx;
+                        aimTimer = target ? reaction : 0.0f;
+                        if (target) result.targetAcquisitions++;
+                    } else if (aimTimer > 0.0f) {
+                        aimTimer -= dt;
+                    }
+                }
+                const bool aimed = aimTimer <= 0.0f;
+
                 // Kite: back away from the nearest bot when it gets close
                 // (sim player is stationary otherwise; real players kite).
                 // Ghost nuke paint stands still instead (paint cancels on move).
-                if (kite && target && nearestDist < 25.0f && nearestDist > 0.001f &&
+                if (kite && threat && threatDist < 25.0f && threatDist > 0.001f &&
                     !(ghost && player.nukePaintTimer > 0.0f)) {
-                    float awayX = (player.posX - target->posX) / nearestDist;
-                    float awayZ = (player.posZ - target->posZ) / nearestDist;
-                    player.posX += awayX * 6.0f * playerSpeedScale * dt;
-                    player.posZ += awayZ * 6.0f * playerSpeedScale * dt;
-                    float pr = sqrtf(player.posX * player.posX + player.posZ * player.posZ);
-                    if (pr > playerLimit) { player.posX *= playerLimit / pr; player.posZ *= playerLimit / pr; }
+                    float awayX = (player.posX - threat->posX) / threatDist;
+                    float awayZ = (player.posZ - threat->posZ) / threatDist;
+                    if (map) {
+                        // Backing away on a map slides along walls and
+                        // ends in corners: no open ground to kite on.
+                        map->walkPlayer(playerBody, awayX * 6.0f * playerSpeedScale * dt,
+                                        awayZ * 6.0f * playerSpeedScale * dt, dt);
+                        player.posX = playerBody.feet.x;
+                        player.posZ = playerBody.feet.z;
+                    } else {
+                        player.posX += awayX * 6.0f * playerSpeedScale * dt;
+                        player.posZ += awayZ * 6.0f * playerSpeedScale * dt;
+                        float pr = sqrtf(player.posX * player.posX + player.posZ * player.posZ);
+                        if (pr > playerLimit) { player.posX *= playerLimit / pr; player.posZ *= playerLimit / pr; }
+                    }
+                } else if (map && !target && threat && !(ghost && player.nukePaintTimer > 0.0f)) {
+                    // No bot in sight: go and find the nearest one along the
+                    // map's graph, as a player would (bots stuck on a ledge
+                    // or lost in a side room otherwise end the wave by the
+                    // 120 s timeout).
+                    map->walkBot(playerBody, playerNav, threat->body.feet,
+                                 6.0f * playerSpeedScale, dt);
+                    player.posX = playerBody.feet.x;
+                    player.posZ = playerBody.feet.z;
                 }
 
                 if (ghost) {
@@ -608,7 +703,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     // Fire Ghost Sniper (hitscan; hit chance from --accuracy,
                     // a miss still breaks cloak and costs the miss lockout)
                     player.ghostCooldown -= dt;
-                    if (player.ghostCooldown <= 0.0f && target && target->alive &&
+                    if (aimed && player.ghostCooldown <= 0.0f && target && target->alive &&
                         nearestDist < GhostRules::SNIPER_RANGE) {
                         bool ambush = player.cloakTimer > 0.0f || player.ambushTimer > 0.0f;
                         if (player.cloakTimer > 0.0f) {  // breakCloak on shot
@@ -650,7 +745,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // Fire railgun
                 player.railgunCooldown -= dt;
                 if (held == ArenaWeapons::Weapon::Railgun &&
-                    player.railgunCooldown <= 0.0f && target && nearestDist < 50.0f) {
+                    aimed && player.railgunCooldown <= 0.0f && target && nearestDist < 50.0f) {
                     player.railgunCooldown = ArenaWeapons::RAIL_COOLDOWN;
                     if (shotHits(nearestDist)) {
                         float dmg = ArenaWeapons::railDamage(result.railgunLevel) * playerDmgScale;
@@ -668,14 +763,14 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 player.lightningCooldown -= dt;
                 const float lgRange = ArenaWeapons::lightningRange(result.lightningLevel);
                 if (held == ArenaWeapons::Weapon::Lightning &&
-                    player.lightningCooldown <= 0.0f && target && target->alive && nearestDist < lgRange) {
+                    aimed && player.lightningCooldown <= 0.0f && target && target->alive && nearestDist < lgRange) {
                     float dmg = ArenaWeapons::lightningDamage(result.lightningLevel) * playerDmgScale;
                     std::vector<std::pair<float, SimBot*>> inRange;
                     for (auto& bot : bots) {
                         if (!bot.alive) continue;
                         float ddx = bot.posX - player.posX, ddz = bot.posZ - player.posZ;
                         float d = std::sqrt(ddx * ddx + ddz * ddz);
-                        if (d < lgRange) inRange.push_back({d, &bot});
+                        if (d < lgRange && canSee(bot)) inRange.push_back({d, &bot});
                     }
                     std::sort(inRange.begin(), inRange.end(),
                               [](const auto& a, const auto& b) { return a.first < b.first; });
@@ -698,7 +793,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // upgrade in the real game)
                 player.plasmaCooldown -= dt;
                 if (held == ArenaWeapons::Weapon::Plasma &&
-                    player.plasmaCooldown <= 0.0f && target && target->alive && nearestDist < 50.0f) {
+                    aimed && player.plasmaCooldown <= 0.0f && target && target->alive && nearestDist < 50.0f) {
                     player.plasmaCooldown = ArenaWeapons::PLASMA_COOLDOWN;
                     if (shotHits(nearestDist)) {
                         float dmg = ArenaWeapons::PLASMA_DAMAGE * playerDmgScale;
@@ -741,6 +836,18 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         
         if (!player.alive && result.deaths >= maxDeaths) {
             break;
+        }
+        // Out of time with bots left (on a map: stuck or unreachable).
+        // The wave still counts as cleared, as before; the count says how
+        // often that happened.
+        if (!waveComplete) result.waveTimeouts++;
+        if (!waveComplete && std::getenv("NEON_SIM_DEBUG")) {  // TEMP DEBUG
+            fprintf(stderr, "TIMEOUT wave %d player (%.1f %.1f %.1f) alive=%d partial=%d\n", wave,
+                    player.posX, playerBody.feet.y, player.posZ, (int)player.alive, (int)playerNav.partial);
+            for (auto& b : bots) if (b.alive)
+                fprintf(stderr, "  bot type %d hp %.0f at (%.1f %.1f %.1f) placed=%d grounded=%d see=%d partial=%d stun=%.1f\n",
+                        b.type, b.health, b.posX, b.body.feet.y, b.posZ, (int)b.body.placed,
+                        (int)b.body.grounded, (int)canSee(b), (int)b.nav.partial, b.stunTimer);
         }
         
         // Wave complete
@@ -822,6 +929,9 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
     printf("   PLAYTEST SIMULATION REPORT\n");
     printf("=========================================\n");
     printf("Loadout:             %s\n", r.loadout == SimLoadout::Ghost ? "Ghost" : "Arena");
+    printf("Map:                 %s\n", r.mapName.empty() ? "flat arena" : r.mapName.c_str());
+    if (r.waveTimeouts > 0)
+        printf("Wave Timeouts:       %d (120 s with bots left, counted as cleared)\n", r.waveTimeouts);
     printf("Max Wave Reached:    %d\n", r.maxWaveReached);
     printf("Total Kills:         %d\n", r.totalKills);
     printf("Deaths:              %d\n", r.deaths);
@@ -848,6 +958,9 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
         printf("Accuracy:            %.0f%% base, %d/%d shots hit (%.1f%%)\n",
                r.accuracy * 100.0f, r.shotsHit, r.shotsFired,
                100.0f * r.shotsHit / r.shotsFired);
+    if (r.reaction > 0.0f)
+        printf("Reaction:            %.2f s per new target, %d acquisitions\n",
+               r.reaction, r.targetAcquisitions);
     printf("DPS Efficiency:      %.1f%%\n", r.dpsEfficiency * 100.0f);
     printf("Avg Bot Alive Time:  %.2f seconds\n", r.avgBotAliveTime);
     int bossKills = 0;

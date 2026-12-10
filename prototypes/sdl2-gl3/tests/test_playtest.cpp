@@ -159,7 +159,7 @@ void testPlaytestSimulation() {
     // death), so waves after the first death completed instantly with no
     // kills/time and 20w/50w reports were identical. Invariant now:
     // every death below the 3-death cap is followed by a revive.
-    auto result50 = PlaytestSimulator::run(50);
+    auto result50 = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 3);  // revives need >1 life
     TEST("sim_revives_after_death",
          result50.revives == (result50.deaths == 3 ? 2 : result50.deaths));
     
@@ -201,7 +201,7 @@ void testGhostSimulation() {
          ghostAgain.ghostDamageDealt >= ghost.ghostDamageDealt - 0.001f &&
          ghostAgain.ghostDamageDealt <= ghost.ghostDamageDealt + 0.001f);
 
-    auto ghost50 = PlaytestSimulator::run(50, 1, SimLoadout::Ghost);
+    auto ghost50 = PlaytestSimulator::run(50, 1, SimLoadout::Ghost, 3);  // revives need >1 life
     TEST("ghost_revives_after_death",
          ghost50.revives == (ghost50.deaths == 3 ? 2 : ghost50.deaths));
 
@@ -375,6 +375,45 @@ void testAimAccuracy() {
          ghostHalf.shotsHit < ghostHalf.shotsFired && ghostHalf.maxWaveReached < 20);
 }
 
+void testReactionTime() {
+    printf("\n=== Reaction Time (--reaction) ===\n");
+    // 0 is the old instant aim: same numbers as a run without the argument.
+    auto base = PlaytestSimulator::run(20, 1, SimLoadout::Arena, 3, false,
+                                       EnemyModifier::NONE, true, 0.6f);
+    auto zero = PlaytestSimulator::run(20, 1, SimLoadout::Arena, 3, false,
+                                       EnemyModifier::NONE, true, 0.6f, nullptr, 0.0f);
+    TEST("reaction_0_matches_default",
+         zero.maxWaveReached == base.maxWaveReached && zero.totalKills == base.totalKills &&
+         zero.shotsFired == base.shotsFired && zero.targetAcquisitions == 0);
+
+    auto slow = PlaytestSimulator::run(20, 1, SimLoadout::Arena, 3, false,
+                                       EnemyModifier::NONE, true, 0.6f, nullptr, 2.0f);
+    TEST("reaction_recorded", slow.reaction == 2.0f);
+    // Each wave lines up at least one target (one lightning chain can
+    // kill several bots, so kills may outnumber acquisitions).
+    TEST("reaction_acquires_targets", slow.targetAcquisitions >= slow.maxWaveReached);
+    TEST("reaction_is_harder",
+         slow.maxWaveReached < base.maxWaveReached ||
+         (slow.maxWaveReached == base.maxWaveReached &&
+          slow.totalDamageTaken > base.totalDamageTaken &&
+          slow.gameTimeSeconds > base.gameTimeSeconds));
+    auto slowAgain = PlaytestSimulator::run(20, 1, SimLoadout::Arena, 3, false,
+                                            EnemyModifier::NONE, true, 0.6f, nullptr, 2.0f);
+    TEST("reaction_deterministic",
+         slowAgain.maxWaveReached == slow.maxWaveReached &&
+         slowAgain.totalKills == slow.totalKills &&
+         slowAgain.targetAcquisitions == slow.targetAcquisitions);
+
+    auto ghostSlow = PlaytestSimulator::run(20, 1, SimLoadout::Ghost, 3, false,
+                                            EnemyModifier::NONE, true, 0.6f, nullptr, 2.0f);
+    auto ghostBase = PlaytestSimulator::run(20, 1, SimLoadout::Ghost, 3, false,
+                                            EnemyModifier::NONE, true, 0.6f);
+    TEST("reaction_slows_ghost",
+         ghostSlow.targetAcquisitions > 0 &&
+         (ghostSlow.maxWaveReached < ghostBase.maxWaveReached ||
+          ghostSlow.gameTimeSeconds > ghostBase.gameTimeSeconds));
+}
+
 void testArenaWeapons() {
     printf("\n=== Arena Weapons (shared game/sim numbers) ===\n");
     TEST("lightning_level1", ArenaWeapons::lightningDamage(1) == 25.0f &&
@@ -419,6 +458,7 @@ int main() {
     testModifierIntegration();
     testBalanceGoal();
     testAimAccuracy();
+    testReactionTime();
     
     printf("\n=== Results: %d passed, %d failed ===\n", testsPassed, testsFailed);
     return testsFailed > 0 ? 1 : 0;

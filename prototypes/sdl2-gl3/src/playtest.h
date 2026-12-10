@@ -2,9 +2,12 @@
 #pragma once
 #include "balancing.h"
 #include "wave_config.h"
+#include "map_arena.h"  // MapBody, NavAgent (header-only use)
+#include <string>
 #include <vector>
 
 enum class SimLoadout { Arena, Ghost };
+class SimMap;
 
 // Per-wave modifier effects consumed by the sim. Built from the
 // EnemyModifier flags plus the fusion they form. Standalone modifiers
@@ -66,8 +69,12 @@ public:
         int ghostEmpUses;        // EMP activations (Ghost runs only)
         int ghostNukeUses;       // nuke activations (Ghost runs only; paint may be cancelled)
         float accuracy = 1.0f;   // base aim accuracy the run used (--accuracy)
+        float reaction = 0.0f;   // seconds to acquire a new target (--reaction)
+        int targetAcquisitions = 0;  // new targets lined up (reaction > 0 only)
         int shotsFired = 0;      // railgun/lightning/plasma/sniper trigger pulls
         int shotsHit = 0;        // of those, shots that landed
+        std::string mapName;     // --arena-map: the OA map the run played; empty = flat arena
+        int waveTimeouts = 0;    // waves ended by the 120 s limit with bots left (stuck on a map)
         struct WaveStat {
             int wave = 0;
             int bots = 0;
@@ -83,11 +90,19 @@ public:
     // bots close in so modifier attack-speed effects are observable).
     // accuracy < 1 makes shots miss (see hitChance); misses draw from a
     // separate RNG so the spawn sequence is the same at every accuracy.
+    // map: play on an OA map (sim_map.h): bots walk the map's graph,
+    // walls block sight, shots and the player's kiting. nullptr: the
+    // flat arena.
+    // reaction > 0: each new target costs that many seconds before the
+    // first shot, and the player sticks to a target while it is alive and
+    // in sight (see --reaction). 0 = instant nearest-bot aim.
     static SimulationResult run(int numWaves = 50, int startWave = 1,
                                 SimLoadout loadout = SimLoadout::Arena,
-                                int maxDeaths = 3, bool modifiers = false,
+                                int maxDeaths = 1, bool modifiers = false,
                                 EnemyModifier forcedMods = EnemyModifier::NONE,
-                                bool kite = true, float accuracy = 1.0f);
+                                bool kite = true, float accuracy = 1.0f,
+                                const SimMap* map = nullptr,
+                                float reaction = 0.0f);
 
     static void printReport(const SimulationResult& r);
     
@@ -108,6 +123,8 @@ private:
         float regenTimer = 0.0f; // >0: regeneration ticks down (REGENERATION)
         float maxHealth = 0;  // capped health (VAMPIRE heal / boss phase-3 cloak)
         float stunTimer = 0;  // Ghost runs only (EMP)
+        MapBody body;         // map runs only: feet, gravity
+        NavAgent nav;         // map runs only: path along the walkable graph
     };
     
     struct SimPlayer {

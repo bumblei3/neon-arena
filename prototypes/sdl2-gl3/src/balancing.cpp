@@ -25,11 +25,15 @@ void BalancingDB::initWeapons() {
 
 void BalancingDB::initBots() {
     bots = {
+    // Range/DPS/CD are read only by the --playtest sim; the game hardcodes
+    // its attacks in bots.cpp (updateBots) + BotAI::shouldAttack. Keep these
+    // in step with it: melee types hit for 10 within 4u (flanker's AI gate
+    // 3.5u) once per 1s; shooters fire a 15-damage bolt every 2s within 20u.
     // Name,     BaseHP, HP/Wave, Spd,  Range, DPS,  CD,   Weight
-        {"Melee",    70.0f,  7.0f,  3.5f,  2.0f, 12.0f, 1.0f, 0.35f},
-        {"Shooter",  55.0f,  6.0f,  2.5f, 15.0f, 10.0f, 1.5f, 0.25f},
-        {"Tank",    280.0f, 20.0f,  1.5f,  2.5f, 18.0f, 1.0f, 0.15f},
-        {"Flanker",  40.0f,  4.0f,  5.0f,  2.0f, 10.0f, 0.8f, 0.20f},
+        {"Melee",    70.0f,  7.0f,  3.5f,  4.0f, 10.0f, 1.0f, 0.35f},
+        {"Shooter",  55.0f,  6.0f,  2.5f, 20.0f, 15.0f, 2.0f, 0.25f},
+        {"Tank",    280.0f, 20.0f,  1.5f,  4.0f, 10.0f, 1.0f, 0.15f},
+        {"Flanker",  40.0f,  4.0f,  5.0f,  3.5f, 10.0f, 1.0f, 0.20f},
         {"Boss",    750.0f, 55.0f,  2.0f, 20.0f, 25.0f, 1.0f, 0.05f},
     };
 }

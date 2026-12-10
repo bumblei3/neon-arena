@@ -136,8 +136,10 @@ void updateBots(Game& game, float dt) {
             float ez = bot.body.placed ? bot.pos.z - bot.body.feet.z : 0.0f;
             game.mapArena->collision().move(bot.body, stepX + ex, stepZ + ez, dt, false,
                                             JUMP_VELOCITY, PLAYER_GRAVITY);
-            if (bot.body.feet.y < game.mapArena->killY()) {
-                bot.body = MapBody();  // fell out: back in at a far spawn
+            if (bot.body.feet.y < game.mapArena->killY() ||
+                game.mapArena->nav().stranded(bot.nav, bot.body.feet, bot.body.grounded, dt)) {
+                bot.nav = NavAgent();
+                bot.body = MapBody();  // fell out or stranded: back in at a far spawn
                 bot.body.feet = game.mapArena->botSpawn(game.player.pos, rand() % 8) + Vec3(0, 0.5f, 0);
             }
             bot.pos.x = bot.body.feet.x;
