@@ -749,7 +749,7 @@ void Game::updateTutorial(float dt) {
     const Tutorial::Step before = tutorial.step;
     const bool wasCleared = tutorial.cleared > 0.0f;
     spawnTutorialBot(tutorial.update(f, dt));
-    if (tutorial.step != before)
+    if (tutorial.step != before && !tutorial.done())  // Done is "complete", not step 8/7
         printf("Tutorial: step %d/%d\n", tutorial.number(), Tutorial::STEP_COUNT);
     if (!wasCleared && tutorial.cleared > 0.0f && g_audio) g_audio->playPowerUp();  // step done
     if (tutorial.done() && before != Tutorial::Step::Done) printf("Tutorial: complete\n");
