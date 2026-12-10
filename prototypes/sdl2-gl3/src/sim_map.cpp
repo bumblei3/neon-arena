@@ -61,6 +61,7 @@ public:
             stepZ = sz / sdist * s * dt;
         }
         col.move(body, stepX, stepZ, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+        if (arena_.teleport(body)) nav = NavAgent();  // as bots.cpp: re-plan from the exit
         if (body.feet.y < arena_.killY() ||
             arena_.nav().stranded(nav, body.feet, body.grounded, dt)) {  // as bots.cpp
             body = MapBody();
@@ -73,6 +74,7 @@ public:
     // pit off the graph, like a bot, so a run cannot hang there.
     void walkPlayer(MapBody& body, float dx, float dz, float dt) const override {
         arena_.collision().move(body, dx, dz, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+        arena_.teleport(body);
         if (body.feet.y < arena_.killY() ||
             arena_.nav().stranded(playerStrand_, body.feet, body.grounded, dt)) {
             playerStrand_ = NavAgent();

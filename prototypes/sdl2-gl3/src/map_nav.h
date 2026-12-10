@@ -19,6 +19,36 @@
 class MapCollision;
 struct MapBody;
 
+// A teleporter on the map, game units: the trigger box and where a body
+// touching it comes out (feet on the floor, facing destYaw; forward =
+// (sin yaw, -cos yaw) as everywhere in the game).
+struct MapTeleporter {
+    Vec3 lo, hi;
+    Vec3 dest;
+    float destYaw = 0.0f;
+};
+
+// Body box in game units (MapCollision: 15 u half width, 56 u tall).
+constexpr float kTeleBodyHalf = 15.0f / 32.0f;
+constexpr float kTeleBodyHeight = 56.0f / 32.0f;
+
+// Index of the teleporter whose trigger the body standing at `feet`
+// touches, or -1. margin widens the body sideways (the nav graph uses
+// half a cell: triggers are often thin slabs in front of a wall that no
+// cell center reaches).
+inline int teleporterAt(const std::vector<MapTeleporter>& tps, const Vec3& feet,
+                        float margin = 0.0f) {
+    const float h = kTeleBodyHalf + margin;
+    for (size_t i = 0; i < tps.size(); i++) {
+        const MapTeleporter& t = tps[i];
+        if (feet.x + h < t.lo.x || feet.x - h > t.hi.x) continue;
+        if (feet.z + h < t.lo.z || feet.z - h > t.hi.z) continue;
+        if (feet.y + kTeleBodyHeight < t.lo.y || feet.y > t.hi.y) continue;
+        return (int)i;
+    }
+    return -1;
+}
+
 // Per-bot routing state for MapNav::steer.
 struct NavAgent {
     std::vector<Vec3> path;    // waypoints (feet positions)
@@ -46,12 +76,17 @@ public:
         Vec3 feet;
         int firstEdge = 0, edgeCount = 0;
         int nextInCell = -1;  // other floors of the same cell
+        bool portal = false;  // at a teleporter: one edge, to its exit; feet x/z
+                              // moved to the trigger's center so a bot walks in
     };
 
     // Flood fill from the seeds (feet positions). Returns the node count;
     // stops growing at maxNodes (huge maps), the graph stays usable.
+    // Teleporters: walking into a trigger is an edge to the exit (via a
+    // portal node inside the trigger, so a path leads the bot into it),
+    // and the fill goes on from the exit.
     int build(const MapCollision& col, const std::vector<Vec3>& seeds, float killY,
-              int maxNodes = 80000);
+              int maxNodes = 80000, const std::vector<MapTeleporter>* teleporters = nullptr);
     void clear();
 
     int nodeCount() const { return (int)nodes_.size(); }

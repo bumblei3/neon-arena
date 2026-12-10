@@ -38,6 +38,16 @@ struct BspData {
     struct BrushSolid { int firstSide = 0, numSides = 0, modelIdx = 0; bool playerClip = false; };
     std::vector<BrushSolid> solidBrushes;
     std::vector<std::array<float, 3>> modelOffsetsQ; // per submodel, entity origin
+    // trigger_teleport volumes (their brush model's bounds, plus the
+    // entity origin) and where each sends you: the origin and "angle" of
+    // the entity whose targetname matches the trigger's target
+    // (misc_teleporter_dest, target_position, ...). Q3 coords.
+    struct Teleporter {
+        float minsQ[3], maxsQ[3];
+        float destQ[3];
+        float destYawDeg = 0.0f;
+    };
+    std::vector<Teleporter> teleporters;
     std::vector<unsigned char> lightmapData;         // 128x128x3 pages concatenated
     int lightmapCount = 0;
 

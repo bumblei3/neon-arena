@@ -72,6 +72,107 @@ static bool connected(const Vec3& start, const std::vector<Vec3>& path) {
     return true;
 }
 
+// Two halves split by a full wall (no gap): only the west half has a
+// spawn. A teleporter in the west half sends you to the east half.
+// Q3: arena x/y -640..640, wall x 0..32 the whole way; trigger x
+// -300..-260, y -20..20, z 0..64; exit (320, 0, 64) facing west (180).
+static BspData makeSplitMap(bool withTeleporter) {
+    BspData d;
+    addBox(d, -640, -640, -64, 640, 640, 0);       // floor
+    addBox(d, -672, -672, 0, 672, -640, 256);      // south wall
+    addBox(d, -672, 640, 0, 672, 672, 256);        // north wall
+    addBox(d, -672, -640, 0, -640, 640, 256);      // west wall
+    addBox(d, 640, -640, 0, 672, 640, 256);        // east wall
+    addBox(d, 0, -640, 0, 32, 640, 256);           // full divider
+    d.spawnPointsQ.push_back({{-480, 0, 40}});     // west only
+    if (withTeleporter) {
+        BspData::Teleporter tp;
+        const float mins[3] = {-300, -20, 0}, maxs[3] = {-260, 20, 64}, dest[3] = {320, 0, 64};
+        for (int a = 0; a < 3; a++) { tp.minsQ[a] = mins[a]; tp.maxsQ[a] = maxs[a]; tp.destQ[a] = dest[a]; }
+        tp.destYawDeg = 180.0f;
+        d.teleporters.push_back(tp);
+    }
+    const float vq[2][3] = {{-672, -672, 0}, {672, 672, 0}};
+    for (auto& v : vq) {
+        float row[10] = {v[0], v[2], -v[1], 0, 1, 0, 0, 0, 0, 0};
+        d.verts.insert(d.verts.end(), row, row + 10);
+    }
+    return d;
+}
+
+static void testTeleporters() {
+    printf("\n[Teleporters]\n");
+    const float PI = 3.14159265f;
+    // Q3 angle 0 = +x (east) = game yaw pi/2 (forward (1, 0)); 90 = +y
+    // (north) = game -z = yaw 0; 180 = west = yaw -pi/2.
+    T("yaw_east", std::fabs(MapArena::yawFromQ3Angle(0.0f) - PI / 2) < 1e-4f);
+    T("yaw_north", std::fabs(MapArena::yawFromQ3Angle(90.0f)) < 1e-4f);
+    T("yaw_west", std::fabs(MapArena::yawFromQ3Angle(180.0f) + PI / 2) < 1e-4f);
+
+    MapArena plain;
+    plain.initFromData(makeSplitMap(false));
+    const Vec3 eastPoint = q(320, 0, 0);
+    T("no_teleporter_east_unreachable", plain.nav().nearestNode(eastPoint) < 0);
+
+    MapArena arena;
+    T("init_with_teleporter", arena.initFromData(makeSplitMap(true)));
+    T("teleporter_loaded", arena.teleporters().size() == 1);
+    if (arena.teleporters().size() != 1) return;
+    const MapTeleporter& tp = arena.teleporters()[0];
+    // Exit settled on the floor (Q3 z 64 - 24 -> drops to z 0).
+    T("exit_on_floor", std::fabs(qX(tp.dest) - 320.0f) < 0.5f && std::fabs(tp.dest.y) < 0.05f);
+    T("exit_yaw", std::fabs(tp.destYaw + PI / 2) < 1e-4f);
+    // The fill went through the teleporter: the east half is on the graph.
+    const int eastNode = arena.nav().nearestNode(eastPoint);
+    T("east_half_reached_through_teleporter", eastNode >= 0 &&
+                                               arena.nav().nodeCount() > plain.nav().nodeCount());
+    int portals = 0;
+    for (int n = 0; n < arena.nav().nodeCount(); n++) {
+        const auto& nd = arena.nav().node(n);
+        if (nd.portal) portals += (nd.edgeCount == 1) ? 1 : 0;
+    }
+    T("portal_nodes_with_one_exit_edge", portals > 0);
+    const int westNode = arena.nav().nearestNode(q(-480, 0, 0));
+    std::vector<Vec3> path;
+    T("path_west_to_east", westNode >= 0 && eastNode >= 0 &&
+                           arena.nav().findPath(westNode, eastNode, path) && !path.empty());
+
+    // teleport(): a body touching the trigger comes out at the exit.
+    MapBody b;
+    b.feet = q(-280, 0, 0);
+    b.placed = true;
+    b.vy = -3.0f;
+    float yaw = 0.0f;
+    T("teleport_moves_body", arena.teleport(b, &yaw) && std::fabs(qX(b.feet) - 320.0f) < 0.5f &&
+                             b.vy == 0.0f && std::fabs(yaw + PI / 2) < 1e-4f);
+    MapBody away;
+    away.feet = q(-480, 0, 0);
+    away.placed = true;
+    T("no_teleport_away_from_trigger", !arena.teleport(away));
+
+    // A bot walking the graph from the west spawn to the east half uses it
+    // (steer + move + teleport, as bots.cpp does).
+    MapBody bot;
+    bot.feet = arena.nav().node(westNode).feet;
+    bot.placed = true;
+    bot.grounded = true;
+    NavAgent ag;
+    const Vec3 goal = arena.nav().node(eastNode).feet;
+    bool teleported = false, arrived = false;
+    const float dt = 1.0f / 60.0f;
+    for (int f = 0; f < 60 * 30 && !arrived; f++) {
+        Vec3 s = arena.nav().steer(arena.collision(), ag, bot.feet, goal, true, dt);
+        float sx = s.x - bot.feet.x, sz = s.z - bot.feet.z, sd = std::sqrt(sx * sx + sz * sz);
+        float dx = 0, dz = 0;
+        if (sd > 1e-4f) { dx = sx / sd * 3.5f * dt; dz = sz / sd * 3.5f * dt; }
+        arena.collision().move(bot, dx, dz, dt, false, 9.0f, 25.0f);
+        if (arena.teleport(bot)) { teleported = true; ag = NavAgent(); }
+        float ex = bot.feet.x - goal.x, ez = bot.feet.z - goal.z;
+        arrived = std::sqrt(ex * ex + ez * ez) < 1.0f;
+    }
+    T("bot_walks_through_teleporter", teleported && arrived);
+}
+
 int main() {
     printf("\n=== Map Nav Tests ===\n");
     BspData data = makeMap();
@@ -189,6 +290,8 @@ int main() {
     T("search_is_repeatable", again.size() == path.size());
     nav.findPath(east, room, again);
     T("partial_search_is_repeatable", again.size() == part.size());
+
+    testTeleporters();
 
     printf("\n=== Results: %d passed, %d failed ===\n", passed, failed);
     return failed > 0 ? 1 : 0;

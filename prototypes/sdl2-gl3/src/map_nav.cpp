@@ -38,7 +38,7 @@ int MapNav::findInCell(int ix, int iz, float y, float tol) const {
 }
 
 int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float killY,
-                  int maxNodes) {
+                  int maxNodes, const std::vector<MapTeleporter>* teleporters) {
     clear();
     std::vector<std::vector<Edge>> adj;
     std::deque<int> open;
@@ -60,10 +60,10 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
         return idx;
     };
 
-    // Seeds: the free cell center nearest to each spawn, in sight of it.
-    for (const Vec3& s : seeds) {
+    // The free cell center nearest to `s`, in sight of it (-1: none).
+    auto addNear = [&](const Vec3& s) -> int {
         int sx = cellOf(s.x), sz = cellOf(s.z);
-        int bestIdx = -1;
+        bool found = false;
         float bestD = 1e9f;
         Vec3 best;
         for (int ox = -1; ox <= 1; ox++) {
@@ -71,18 +71,23 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
                 Vec3 f(cellCenter(sx + ox), s.y + 0.5f, cellCenter(sz + oz));
                 if (!col.settle(f, 2.0f) || col.bodyBlocked(f)) continue;
                 if (col.trace(s + Vec3(0, 1.0f, 0), f + Vec3(0, 1.0f, 0)) < 1.0f) continue;
+                if (teleporters && teleporterAt(*teleporters, f, kCell * 0.5f) >= 0) continue;
                 float d = (f.x - s.x) * (f.x - s.x) + (f.z - s.z) * (f.z - s.z);
-                if (d < bestD) { bestD = d; best = f; bestIdx = 0; }
+                if (d < bestD) { bestD = d; best = f; found = true; }
             }
         }
-        if (bestIdx >= 0) addNode(best);
-    }
+        return found ? addNode(best) : -1;
+    };
+
+    // Seeds: one node next to each spawn.
+    for (const Vec3& s : seeds) addNear(s);
 
     static const int kDirs[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1},
                                     {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
     while (!open.empty()) {
         int a = open.front();
         open.pop_front();
+        if (nodes_[(size_t)a].portal) continue;  // its only edge leads to the exit
         const Vec3 from = nodes_[(size_t)a].feet;
         for (const auto& d : kDirs) {
             float dx = (float)d[0] * kCell, dz = (float)d[1] * kCell;
@@ -107,8 +112,20 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
             } else if (land.y > from.y + 0.05f) {
                 cost += (land.y - from.y) * 0.5f;  // climbing is a bit slower
             }
+            const int tp = teleporters ? teleporterAt(*teleporters, land, kCell * 0.5f) : -1;
+            const size_t before = nodes_.size();
             int to = addNode(land);
             if (to < 0 || to == a) continue;
+            if (tp >= 0 && nodes_.size() > before) {
+                // New node inside a trigger: a portal whose one edge is
+                // the jump to the exit; the fill carries on from there.
+                nodes_[(size_t)to].portal = true;
+                const MapTeleporter& t = (*teleporters)[(size_t)tp];
+                nodes_[(size_t)to].feet.x = (t.lo.x + t.hi.x) * 0.5f;  // walk into it
+                nodes_[(size_t)to].feet.z = (t.lo.z + t.hi.z) * 0.5f;
+                int exitNode = addNear((*teleporters)[(size_t)tp].dest);
+                if (exitNode >= 0 && exitNode != to) adj[(size_t)to].push_back({exitNode, 0.5f});
+            }
             adj[(size_t)a].push_back({to, cost});
         }
     }
@@ -134,6 +151,7 @@ int MapNav::nearestNode(const Vec3& pos, float maxDy, int rings) const {
                 auto it = cells_.find(key(cx + ox, cz + oz));
                 if (it == cells_.end()) continue;
                 for (int n = it->second; n >= 0; n = nodes_[(size_t)n].nextInCell) {
+                    if (nodes_[(size_t)n].portal) continue;  // only reached by walking into it
                     const Vec3& f = nodes_[(size_t)n].feet;
                     float dy = f.y - pos.y;
                     if (std::fabs(dy) > maxDy) continue;

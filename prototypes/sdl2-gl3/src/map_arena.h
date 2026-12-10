@@ -112,6 +112,15 @@ public:
     const MapNav& nav() const { return nav_; }
     // Spawn feet positions (game units), settled on the floor.
     const std::vector<Vec3>& spawns() const { return spawns_; }
+    // Teleporters with an exit that has a floor (game units).
+    const std::vector<MapTeleporter>& teleporters() const { return teleporters_; }
+    // A body touching a teleporter trigger comes out at its exit: feet
+    // moved, falling stopped. True if it was teleported; yawOut (if not
+    // null) gets the exit's facing. Callers reset bot routing then.
+    bool teleport(MapBody& body, float* yawOut = nullptr) const;
+    // Game yaw (forward = (sin, -cos)) of a Q3 "angle" (degrees, 0 = +x,
+    // counter-clockwise toward +y).
+    static float yawFromQ3Angle(float deg);
     // Half-size of an origin-centered square containing the map; used as
     // arenaSize so the flat-arena clamps never cut into the map.
     float extent() const { return extent_; }
@@ -139,6 +148,7 @@ private:
     MapNav nav_;
     std::string name_;
     std::vector<Vec3> spawns_;
+    std::vector<MapTeleporter> teleporters_;
     float extent_ = 40.0f;
     float minY_ = -100.0f;
 };

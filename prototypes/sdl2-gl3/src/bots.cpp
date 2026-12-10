@@ -136,6 +136,7 @@ void updateBots(Game& game, float dt) {
             float ez = bot.body.placed ? bot.pos.z - bot.body.feet.z : 0.0f;
             game.mapArena->collision().move(bot.body, stepX + ex, stepZ + ez, dt, false,
                                             JUMP_VELOCITY, PLAYER_GRAVITY);
+            if (game.mapArena->teleport(bot.body)) bot.nav = NavAgent();  // re-plan from the exit
             if (bot.body.feet.y < game.mapArena->killY() ||
                 game.mapArena->nav().stranded(bot.nav, bot.body.feet, bot.body.grounded, dt)) {
                 bot.nav = NavAgent();
