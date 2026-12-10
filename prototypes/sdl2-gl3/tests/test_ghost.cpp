@@ -29,7 +29,7 @@ int main() {
         GhostRules::ENERGY_START >= GhostRules::CLOAK_COST);
 
     printf("\n[Ghost Sniper]\n");
-    T("miss_lockout_is_4s", GhostRules::sniperLockout(false, false) == 4.0f);
+    T("miss_lockout_is_1_5s", GhostRules::sniperLockout(false, false) == 1.5f);
     T("hit_lockout_shorter", GhostRules::sniperLockout(true, false) == 1.5f);
     T("kill_lockout_shortest", GhostRules::sniperLockout(true, true) == 0.8f);
     T("ambush_doubles_damage",

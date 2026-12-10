@@ -37,7 +37,7 @@ constexpr float SNIPER_DAMAGE = 200.0f;
 constexpr float SNIPER_RANGE = 120.0f;
 constexpr float SNIPER_HIT_RADIUS = 0.85f;
 constexpr float SNIPER_MARKED_RADIUS = 1.35f;
-constexpr float SNIPER_MISS_LOCKOUT = 4.0f;
+constexpr float SNIPER_MISS_LOCKOUT = 1.5f;  // was 4.0: sim Ghost reached wave 7 / 2 at 70 % / 50 % accuracy, 11 / 8 with 1.5
 constexpr float SNIPER_HIT_LOCKOUT = 1.5f;
 constexpr float SNIPER_KILL_LOCKOUT = 0.8f;
 

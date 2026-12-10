@@ -28,7 +28,7 @@
 | Coop | coop.cpp/h | ✅ Active | Shared screen, player2, revive |
 | WaveConfig | wave_config.h | ✅ Active | Data definitions |
 | WaveEditor | wave_editor.cpp/h | ✅ Active | F10 console inspector; cmdSet/cmdAdd/JSON-marked entries override the spawned wave via configWithOverrides() (counts, boss, modifiers, health/speed factors on top of balanced stats); waves.json auto-loaded at startup |
-| **Ghost Sniper** | **weapons.cpp/h** | ✅ **Active** | Hitscan 200 dmg, ADS, miss 4s / hit 1.5s / kill 0.8s, marked aim-assist |
+| **Ghost Sniper** | **weapons.cpp/h** | ✅ **Active** | Hitscan 200 dmg, ADS, miss 1.5s / hit 1.5s / kill 0.8s, marked aim-assist |
 | **Ghost Specials** | **specials.cpp/h** | ✅ **Active** | Scanner, EMP stun, **Tac Nuke**, Cloak; energy-guarded |
 | **Detector Bots** | **bots.cpp/h** | ✅ **Active** | Type 6 from wave 8 — red cone reveals cloak, swarm call |
 | **Stealth Bots** | **bots.cpp/h** | ✅ **Active** | Type 5 — hidden on minimap until scanned, erratic hover |
@@ -451,7 +451,7 @@
   `--accuracy A` (0..1 or percent, default 1) gives each railgun/
   plasma/sniper shot a hit chance of A at <= 15 u, falling linearly to
   0.6*A at 50 u; the lightning beam is held on target and forgives half
-  the miss chance. A sniper miss still breaks cloak and costs the 4 s
+  the miss chance. A sniper miss still breaks cloak and costs the 1.5 s
   miss lockout. Misses roll on a separate fixed-seed RNG, so spawns
   are identical at every accuracy and A=1 reproduces the old numbers
   exactly (report gains an "Accuracy" line with shots hit/fired).
@@ -576,6 +576,15 @@
   help text mentioned it. The options page now has a row for it
   (LEFT/RIGHT/ENTER toggle, borderless desktop fullscreen). Xvfb has no
   window manager, so the toggle itself is not checked headless.
+- [x] **Ghost miss lockout 4 s -> 1.5 s (2026-12-10)**: after a miss the
+  sniper was locked for 4 s, and Ghost died inside waves at moderate
+  aim. Sim, --playtest 50 --modifiers --max-deaths 3, waves reached at
+  accuracy 1.0 / 0.7 / 0.5: 24 / 7 / 2 -> 24 / 11 / 8. One knob at a
+  time: +50 % sniper damage 24 / 7 / 2, Arena HP curve 24 / 8 / 2, so the
+  lockout is the lever. Single runs; 1.0-3.0 s jump around (2 s: 8 / 10,
+  3 s: 9 / 2). Ghost stops at wave 24 even at 100 % aim (late-game
+  damage, separate). On OA maps playtests also show few shots and 100
+  damage in ~20 s from close bots, which the flat-arena sim does not model.
 - [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
@@ -747,7 +756,7 @@ Pick **Start Ghost** in the prototype menu (separate loadout from Arena).
 ### Weapons
 | Weapon | Damage | Cooldown | Notes |
 |--------|--------|----------|-------|
-| Ghost Sniper | 200 (400 ambush) | miss 4s / hit 1.5s / kill 0.8s | Hitscan, RMB ADS, marked targets have wider hit radius |
+| Ghost Sniper | 200 (400 ambush) | miss 1.5s / hit 1.5s / kill 0.8s | Hitscan, RMB ADS, marked targets have wider hit radius |
 
 ### Specials (Ghost kit)
 | Special | Cost | Cooldown | Effect |
