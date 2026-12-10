@@ -162,13 +162,21 @@ void updateBots(Game& game, float dt) {
             }
             const bool flying = bot.body.launched;  // jump pad / leap: no steering in the air
             if (flying) stepX = stepZ = 0.0f;
+            if (bot.body.waterLevel >= 2) {  // swimming: half speed (Q3)
+                stepX *= MapCollision::kSwimScale;
+                stepZ *= MapCollision::kSwimScale;
+            }
             game.mapArena->collision().move(bot.body, stepX + ex, stepZ + ez, dt, false,
                                             JUMP_VELOCITY, PLAYER_GRAVITY);
             if (game.mapArena->teleport(bot.body)) bot.nav = NavAgent();  // re-plan from the exit
             if (game.mapArena->jumpPad(bot.body, true) || (flying && !bot.body.launched))
                 bot.nav = NavAgent();  // launched / landed: re-plan from there
-            if (bot.body.feet.y < game.mapArena->killY() ||
-                game.mapArena->nav().stranded(bot.nav, bot.body.feet, bot.body.grounded, dt)) {
+            // Lava and slime: put back at once (the graph keeps off them);
+            // swimming under a ledge with no graph near counts as stranded.
+            const bool harmful = bot.body.liquid == MapCollision::kLava || bot.body.liquid == MapCollision::kSlime;
+            if (bot.body.feet.y < game.mapArena->killY() || harmful ||
+                game.mapArena->nav().stranded(bot.nav, bot.body.feet,
+                                              bot.body.grounded || bot.body.waterLevel >= 2, dt)) {
                 bot.nav = NavAgent();
                 bot.body = MapBody();  // fell out or stranded: back in at a far spawn
                 bot.body.feet = game.mapArena->botSpawn(game.player.pos, rand() % 8) + Vec3(0, 0.5f, 0);

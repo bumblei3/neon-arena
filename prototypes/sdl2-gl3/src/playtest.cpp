@@ -129,6 +129,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     // Without a map every bot is visible and nothing blocks a shot, so the
     // flat-arena numbers are unchanged.
     MapBody playerBody;
+    float liquidHurtT = 0.0f;  // seconds to the next lava/slime hurt
     NavAgent playerNav;  // map runs: the player hunts bots it cannot see
     if (map) {
         result.mapName = map->name();
@@ -618,6 +619,26 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     map->walkPlayer(playerBody, 0.0f, 0.0f, dt);
                     player.posX = playerBody.feet.x;
                     player.posZ = playerBody.feet.z;
+                }
+
+                // Lava and slime hurt once a second, as in the game.
+                if (map && (playerBody.liquid == MapCollision::kLava || playerBody.liquid == MapCollision::kSlime)) {
+                    liquidHurtT -= dt;
+                    if (liquidHurtT <= 0.0f) {
+                        const float hurt = (playerBody.liquid == MapCollision::kLava ? 30.0f : 10.0f) *
+                                           (float)playerBody.waterLevel;
+                        const float hit = MapItems::absorb(armor, hurt);
+                        result.armorAbsorbed += hurt - hit;
+                        player.health -= hit;
+                        totalDamageTaken += hit;
+                        liquidHurtT = 1.0f;
+                        if (player.health <= 0.0f && player.alive) {
+                            player.alive = false;
+                            result.deaths++;
+                        }
+                    }
+                } else {
+                    liquidHurtT = 0.0f;
                 }
 
                 // Pickups under the player (as updateMapItems; the sim has

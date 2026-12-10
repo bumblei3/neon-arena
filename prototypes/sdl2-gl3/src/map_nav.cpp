@@ -114,6 +114,7 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
     // railing). The leap is then re-flown aimed at the landing cell's
     // center, as steer() aims it, and kept only if that lands there too.
     auto tryLeaps = [&](int a, const Vec3& from, float ux, float uz) {
+        if (col.waterLevel(from) > 0) return;  // no jumping out of a liquid
         for (float speed : kLeapSpeeds) {
             MapBody b;
             b.feet = from;
@@ -139,6 +140,7 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
             const float rise = c.y - from.y;
             if (!(rise > 0.6f || (hd >= 1.9f && rise > -0.6f))) continue;
             if (teleporters && teleporterAt(*teleporters, c, kCell * 0.5f) >= 0) continue;
+            if (col.waterLevel(c) > 0) continue;  // swims are walked, not leapt into
             // Aim at c: speed = distance / aim time. A body rising against a
             // ledge's face loses ground, so the first aim (the flight time)
             // can fall short: re-aim a few times, scaled by how far it got.
@@ -215,11 +217,16 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
             float cost = len;
             if (!b.grounded) {
                 // Walked off a ledge: a one-way drop if there is a floor.
-                if (!col.settle(land, kMaxDrop) || land.y < killY) continue;
+                // A pool deep enough to swim in floats the body.
+                if (!col.settle(land, kMaxDrop, true) || land.y < killY) continue;
                 cost += 0.5f;
             } else if (land.y > from.y + 0.05f) {
                 cost += (land.y - from.y) * 0.5f;  // climbing is a bit slower
             }
+            // Lava and slime hurt: off the graph (a bot that ends up in
+            // them is put back at a spawn). Swimming is at half speed.
+            if (col.harmfulLiquid(land)) continue;
+            if (col.waterLevel(land) >= 2 || col.waterLevel(from) >= 2) cost += len / MapCollision::kSwimScale - len;
             int tp = teleporters ? teleporterAt(*teleporters, land, kCell * 0.5f) : -1;
             if (tp >= 0 && land.y < (*teleporters)[(size_t)tp].minFeetY) tp = -1;  // below a raised pad
             const size_t before = nodes_.size();

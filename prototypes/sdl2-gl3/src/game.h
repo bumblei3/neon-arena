@@ -193,6 +193,7 @@ public:
     // Null on the flat arena; every map-specific branch keys off it.
     MapArena* mapArena = nullptr;
     MapBody playerBody;
+    float liquidHurtT = 0.0f;  // map mode: seconds to the next lava/slime hurt
     bool loadMap(const std::string& name);
     void unloadMap();   // back to the flat arena
     void placePlayerOnMap();
@@ -209,6 +210,9 @@ public:
     // Same for map mover n (door, lift, button): from beside it, facing
     // it, or standing on top of it.
     bool viewMapMover(int n, bool onIt);
+    // --view-liquid N / --swim-liquid N: camera on dry ground looking at
+    // liquid brush N's surface, or the player floating in it.
+    bool viewMapLiquid(int n, bool inIt);
     // Map choice from the menu's MAP page ("" = flat arena), persisted as
     // arena_map in the options file. applyMapChoice loads/unloads so the
     // world matches it before a run starts; false (and back to the flat

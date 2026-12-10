@@ -65,6 +65,41 @@ void MapCollision::build(const BspData& data) {
         }
     }
 
+    // Liquids: world brushes only (none of the 85 OA maps moves one).
+    liquids_.clear();
+    liquidKind_.clear();
+    for (const auto& lb : data.liquidBrushes) {
+        if (lb.modelIdx != 0) continue;
+        Brush br;
+        br.first = (int)planes_.size();
+        for (int a = 0; a < 3; a++) { br.mins[a] = -kBig; br.maxs[a] = kBig; }
+        for (int s = lb.firstSide; s < lb.firstSide + lb.numSides; s++) {
+            if (s < 0 || (size_t)s >= data.brushSides.size()) continue;
+            int pn = data.brushSides[s].planeNum;
+            uint32_t pi = pn >= 0 ? (uint32_t)pn : (uint32_t)(-pn);
+            if (pi >= data.planes.size()) continue;
+            Plane p;
+            const auto& src = data.planes[pi];
+            float sign = pn < 0 ? -1.0f : 1.0f;
+            for (int a = 0; a < 3; a++) p.n[a] = src.n[a] * sign;
+            p.d = src.d * sign;
+            planes_.push_back(p);
+            for (int a = 0; a < 3; a++) {
+                if (std::fabs(std::fabs(p.n[a]) - 1.0f) >= 1e-4f) continue;
+                if (p.n[a] > 0) br.maxs[a] = std::min(br.maxs[a], p.d);
+                else br.mins[a] = std::max(br.mins[a], -p.d);
+            }
+        }
+        br.count = (int)planes_.size() - br.first;
+        if (br.count <= 0 || br.mins[2] < -kBig * 0.5f || br.maxs[2] > kBig * 0.5f) continue;
+        for (int a = 0; a < 3; a++) {
+            liqLo_[a] = liquids_.empty() ? br.mins[a] : std::min(liqLo_[a], br.mins[a]);
+            liqHi_[a] = liquids_.empty() ? br.maxs[a] : std::max(liqHi_[a], br.maxs[a]);
+        }
+        liquids_.push_back(br);
+        liquidKind_.push_back(lb.contents);
+    }
+
     // Spatial grid (x/y in Q3 space).
     cellStart_.clear(); cellBrushes_.clear(); wide_.clear();
     gridW_ = gridH_ = 0;
@@ -320,15 +355,87 @@ bool MapCollision::slideAxisQ(float f[3], int axis, float delta) const {
     return false;
 }
 
-bool MapCollision::settle(Vec3& feet, float maxDrop) const {
+bool MapCollision::settle(Vec3& feet, float maxDrop, bool floatOnLiquid) const {
     float f[3];
     mapGameToQ(feet, f);
     for (int i = 0; i < 16 && feetBlockedQ(f); i++) f[2] += 4.0f;  // out of solid
     if (feetBlockedQ(f)) return false;
     float probe[3] = {f[0], f[1], f[2]};
-    if (!slideAxisQ(probe, 2, -maxDrop * MAP_Q_PER_UNIT)) return false;  // no floor
+    const bool floor = slideAxisQ(probe, 2, -maxDrop * MAP_Q_PER_UNIT);
+    float top = 0.0f;
+    const float lowest = floor ? probe[2] : f[2] - maxDrop * MAP_Q_PER_UNIT;
+    if (floatOnLiquid &&
+        floatSurfaceQ(f[0], f[1], lowest + kFloatDepthQ + 0.01f, f[2] + kFloatDepthQ + 0.5f, top)) {
+        feet = mapQToGame(f[0], f[1], std::min(f[2], top - kFloatDepthQ));
+        return true;
+    }
+    if (!floor) return false;  // no floor
     feet = mapQToGame(probe[0], probe[1], probe[2]);
     return true;
+}
+
+bool MapCollision::pointInBrush(const Brush& b, const float p[3]) const {
+    for (int a = 0; a < 3; a++)
+        if (p[a] < b.mins[a] || p[a] > b.maxs[a]) return false;
+    for (int i = b.first; i < b.first + b.count; i++) {
+        const Plane& pl = planes_[(size_t)i];
+        if (pl.n[0] * p[0] + pl.n[1] * p[1] + pl.n[2] * p[2] - pl.d > 0.0f) return false;
+    }
+    return true;
+}
+
+int MapCollision::liquidAtQ(const float p[3]) const {
+    if (liquids_.empty()) return 0;
+    for (int a = 0; a < 3; a++)
+        if (p[a] < liqLo_[a] || p[a] > liqHi_[a]) return 0;
+    int kind = 0;
+    for (size_t i = 0; i < liquids_.size(); i++)
+        if (pointInBrush(liquids_[i], p)) {
+            const int k = liquidKind_[i];
+            if (k == kLava || (k == kSlime && kind != kLava) || kind == 0) kind = k;
+        }
+    return kind;
+}
+
+bool MapCollision::floatSurfaceQ(float x, float y, float zLo, float zHi, float& top) const {
+    if (liquids_.empty() || x < liqLo_[0] || x > liqHi_[0] || y < liqLo_[1] || y > liqHi_[1] ||
+        zHi < liqLo_[2] || zLo > liqHi_[2] + 1.0f)
+        return false;
+    bool found = false;
+    for (const Brush& b : liquids_) {
+        const float t = b.maxs[2];
+        if (t < zLo || t > zHi || (found && t <= top)) continue;
+        const float under[3] = {x, y, t - 1.0f};
+        if (!pointInBrush(b, under)) continue;
+        const float above[3] = {x, y, t + 1.0f};
+        if (liquidAtQ(above)) continue;  // not the surface: more liquid on top
+        const float deep[3] = {x, y, t - kFloatDepthQ + 1.0f};
+        if (!liquidAtQ(deep)) continue;  // too shallow to float in
+        top = t;
+        found = true;
+    }
+    return found;
+}
+
+int MapCollision::waterLevel(const Vec3& feet, int* kind) const {
+    if (kind) *kind = 0;
+    if (liquids_.empty()) return 0;
+    float f[3];
+    mapGameToQ(feet, f);
+    const float p1[3] = {f[0], f[1], f[2] + 1.0f};
+    const int k = liquidAtQ(p1);
+    if (!k) return 0;
+    if (kind) *kind = k;
+    const float p2[3] = {f[0], f[1], f[2] + 25.0f};
+    if (!liquidAtQ(p2)) return 1;
+    const float p3[3] = {f[0], f[1], f[2] + 50.0f};
+    return liquidAtQ(p3) ? 3 : 2;
+}
+
+bool MapCollision::harmfulLiquid(const Vec3& feet) const {
+    int k = 0;
+    waterLevel(feet, &k);
+    return k == kLava || k == kSlime;
 }
 
 void MapCollision::move(MapBody& b, float dx, float dz, float dt, bool jump,
@@ -362,8 +469,16 @@ void MapCollision::move(MapBody& b, float dx, float dz, float dt, bool jump,
         // full step's lift was refused, so small moves stuck where a ramp
         // runs under one (oa_dm3) while the graph's coarser test walk got
         // through.
+        // Floating, the edge of a pool is climbed out over (Q3's water
+        // jump, here as a step).
+        // (A body set down at a float height, as the nav graph's test
+        // walks do, floats too.)
+        float ft = 0.0f;
+        const bool floats = b.floating ||
+                            (b.swimUp && !liquids_.empty() &&
+                             floatSurfaceQ(f[0], f[1], f[2] + kFloatDepthQ - 0.5f, f[2] + kFloatDepthQ + 0.5f, ft));
         float s[3] = {f[0], f[1], f[2]};
-        slideAxisQ(s, 2, kStepQ);
+        slideAxisQ(s, 2, floats ? kWaterClimbQ : kStepQ);
         const float lift = s[2] - f[2];
         if (lift > 0.5f) {
             slideAxisQ(s, 0, dxQ);
@@ -377,26 +492,66 @@ void MapCollision::move(MapBody& b, float dx, float dz, float dt, bool jump,
     f[0] = a[0]; f[1] = a[1]; f[2] = a[2];
 
     // Vertical
-    if (jump && b.grounded) {
+    if (jump && b.grounded && !b.floating) {
         b.vy = jumpVelocity;
         b.grounded = false;
     }
     if (b.grounded) {
         // Stay on the floor walking down stairs/slopes; walked off a
-        // ledge when there is no floor within one step.
+        // ledge when there is no floor within one step. Swimming up, a
+        // liquid's float height is a floor too (above a deeper one).
         float probe[3] = {f[0], f[1], f[2]};
-        if (slideAxisQ(probe, 2, -kStepQ)) {
+        const bool floor = slideAxisQ(probe, 2, -kStepQ);
+        float top = 0.0f;
+        const bool flo = b.swimUp && !b.launched && !liquids_.empty() &&
+                         floatSurfaceQ(f[0], f[1], (floor ? probe[2] : f[2] - kStepQ) + kFloatDepthQ + 0.01f,
+                                       f[2] + kFloatDepthQ + 0.5f, top);
+        if (flo) {
+            f[2] = top - kFloatDepthQ;
+            b.vy = 0.0f;
+            b.floating = true;
+        } else if (floor) {
             f[2] = probe[2];
             b.vy = 0.0f;
+            b.floating = false;
         } else {
             b.grounded = false;
+            b.floating = false;
         }
     }
     if (!b.grounded) {
-        b.vy -= gravity * dt;
+        b.floating = false;
+        const float z0 = f[2];
+        int level = 0;
+        if (!liquids_.empty()) {
+            level = waterLevel(mapQToGame(f[0], f[1], f[2]));
+            if (level >= 2 && b.launched && b.vy < 0.0f) {  // a flight ends in the water
+                b.launched = false;
+                b.vx = b.vz = 0.0f;
+            }
+        }
+        if (level >= 2 && !b.launched) {
+            // Swimming (Q3 PM_WaterMove): no gravity, toward swim-up or
+            // sinking speed.
+            const float target = (b.swimUp ? kSwimUpQ : kSinkQ) / MAP_Q_PER_UNIT;
+            b.vy += (target - b.vy) * std::min(1.0f, kWaterAccel * dt);
+        } else {
+            b.vy -= gravity * dt;
+        }
         if (slideAxisQ(f, 2, b.vy * dt * MAP_Q_PER_UNIT)) {
             if (b.vy < 0.0f) b.grounded = true;
             b.vy = 0.0f;  // landed or bumped the ceiling
+        }
+        // Swimming up: passing the float height (rising to it or falling
+        // onto it) stops there.
+        float top = 0.0f;
+        if (b.swimUp && !b.launched && !b.grounded && !liquids_.empty() &&
+            floatSurfaceQ(f[0], f[1], std::min(z0, f[2]) + kFloatDepthQ - 0.5f,
+                          std::max(z0, f[2]) + kFloatDepthQ + 0.5f, top)) {
+            f[2] = top - kFloatDepthQ;
+            b.vy = 0.0f;
+            b.grounded = true;
+            b.floating = true;
         }
     }
     if (b.grounded) {  // on the floor: a pad flight is over
@@ -404,6 +559,8 @@ void MapCollision::move(MapBody& b, float dx, float dz, float dt, bool jump,
         b.vx = b.vz = 0.0f;
     }
     b.feet = mapQToGame(f[0], f[1], f[2]);
+    b.waterLevel = liquids_.empty() ? 0 : waterLevel(b.feet, &b.liquid);
+    if (!b.waterLevel) b.liquid = 0;
 }
 
 // ---------------------------------------------------------------------------

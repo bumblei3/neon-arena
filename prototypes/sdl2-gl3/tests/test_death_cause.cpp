@@ -33,9 +33,11 @@ int main() {
     TEST("name_de", eq(causeName(HitCause::Melee, true), "NAHKAMPF-BOT"));
     TEST("name_nuke_de", eq(causeName(HitCause::Nuke, true), "EIGENE NUKE"));
     TEST("name_unknown", eq(causeName(HitCause::Unknown, false), "UNKNOWN"));
+    TEST("name_lava", eq(causeName(HitCause::Lava, true), "LAVA"));
+    TEST("name_slime_de", eq(causeName(HitCause::Slime, true), "SCHLEIM"));
     // Menu font is ASCII upper case: no umlauts, no lower case.
     bool ascii = true;
-    for (int c = 0; c <= (int)HitCause::Nuke; c++)
+    for (int c = 0; c <= (int)HitCause::Slime; c++)
         for (bool de : {false, true})
             for (const char* p = causeName((HitCause)c, de); *p; p++)
                 if ((unsigned char)*p > 127 || (*p >= 'a' && *p <= 'z')) ascii = false;

@@ -78,11 +78,16 @@ public:
         }
         const bool flying = body.launched;  // as bots.cpp: no steering in a pad flight or leap
         if (flying) stepX = stepZ = 0.0f;
+        if (body.waterLevel >= 2) {  // as bots.cpp: swimming at half speed
+            stepX *= MapCollision::kSwimScale;
+            stepZ *= MapCollision::kSwimScale;
+        }
         col.move(body, stepX, stepZ, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
         if (arena_.teleport(body)) nav = NavAgent();  // as bots.cpp: re-plan from the exit
         if (arena_.jumpPad(body, true) || (flying && !body.launched)) nav = NavAgent();
-        if (body.feet.y < arena_.killY() ||
-            arena_.nav().stranded(nav, body.feet, body.grounded, dt)) {  // as bots.cpp
+        const bool harmful = body.liquid == MapCollision::kLava || body.liquid == MapCollision::kSlime;
+        if (body.feet.y < arena_.killY() || harmful ||  // as bots.cpp
+            arena_.nav().stranded(nav, body.feet, body.grounded || body.waterLevel >= 2, dt)) {
             body = MapBody();
             body.feet = arena_.botSpawn(goal, std::rand() % 8) + Vec3(0, 0.5f, 0);
             nav = NavAgent();
@@ -92,6 +97,10 @@ public:
     // The sim's player is put back at a spawn after falling out or into a
     // pit off the graph, like a bot, so a run cannot hang there.
     void walkPlayer(MapBody& body, float dx, float dz, float dt) const override {
+        if (body.waterLevel >= 2) {  // swimming at half speed
+            dx *= MapCollision::kSwimScale;
+            dz *= MapCollision::kSwimScale;
+        }
         arena_.collision().move(body, dx, dz, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
         arena_.teleport(body);
         // A pad flight lands where a bot's would (a straight-up pad onto
@@ -99,7 +108,7 @@ public:
         // control and bounced on oa_minia's pad for good.
         arena_.jumpPad(body, true);
         if (body.feet.y < arena_.killY() ||
-            arena_.nav().stranded(playerStrand_, body.feet, body.grounded, dt)) {
+            arena_.nav().stranded(playerStrand_, body.feet, body.grounded || body.waterLevel >= 2, dt)) {
             playerStrand_ = NavAgent();
             body = MapBody();
             body.feet = playerStart() + Vec3(0, 0.5f, 0);

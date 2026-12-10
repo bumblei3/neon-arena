@@ -721,11 +721,45 @@
     0-2 (255 runs), before -> after: wave timeouts 837 -> 302, runs with
     a timeout 123 -> 56, maps with one 56 -> 31, summed clean waves
     2009 -> 2546. Lifts 41/41 and doors 17/17 still pass. Left: water,
-    lava and slime are pits (45 maps have liquids; oa_dm7's lower floor
-    is a pool), bots fall off narrow catwalks (pxlfan, suspended).
+    lava and slime were pits (see the next entry), bots fall off narrow
+    catwalks (pxlfan, suspended).
     Tests: test_map_nav (leaps, ledge drop, vertical and ledgeless
     pads, portal cells, low-ceiling step), test_playtest
     (sim_no_timeouts_flat).
+  - [x] **Water, lava and slime (2026-12-10)**: 45 of the 85 OA maps
+    have liquid brushes (contents water 32, slime 16, lava 8); they were
+    pits, so bots walked the bottom of oa_dm7's pool and never got out.
+    Now (`MapCollision` liquids, Q3's water level 0-3 from points 1, 25
+    and 50 above the feet):
+    - Swimming (Q3 PM_WaterMove): waist deep or more, no gravity; the
+      jump key swims up (160 u/s), without it a body sinks (60 u/s);
+      half speed (pm_swimScale). Swimming up ends floating 36 u under
+      the surface, which counts as a floor; floating at a pool's edge a
+      body climbs out up to 56 u (Q3's water jump as a step). A body on
+      the bottom walks there (underwater stairs and tunnels, oa_bases5).
+    - Lava hurts 30, slime 10 per water level once a second (Q3), the
+      game-over panel names it; the sim player takes it too.
+    - Nav graph: a drop into a pool lands at the float height, swim
+      edges cost double, no nodes in lava or slime (no leaps from or
+      into liquids). Bots always swim up; one in lava or slime is put
+      back at a spawn, one stuck under a ledge in the water off the
+      graph counts as stranded.
+    - Look: liquid surfaces drawn after the solid ones, blended, without
+      depth writes: see-through cyan water, green slime, glowing lava,
+      with drifting ripple bands. Scene options --view-liquid N /
+      --swim-liquid N.
+    Measured as above (85 maps x seeds 0-2), before -> after: wave
+    timeouts 302 -> 194, maps with one 31 -> 26, summed clean waves
+    2546 -> 2680; pxlfan 40 -> 1, oa_dm7 22 -> 4, am_mckinleyish2 25 ->
+    0, ce1m7 21 -> 0. More on dm4ish, am_lavaarena, oa_dm2 and
+    islandctf: runs there get further; the stuck bots sit at stair
+    spots that the old code fails on too. Graph build times unchanged.
+    Not modelled: drowning, swimming down (dive) and free 3D swimming
+    for bots (they float or walk the bottom), underwater view tint,
+    liquid sounds, liquids in brush models.
+    Tests: test_map_nav (liquid levels, swim up / sink / float / climb
+    out, walking the bottom, float nodes, none in lava, a bot swimming
+    across), test_death_cause (lava, slime).
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails
