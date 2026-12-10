@@ -9,6 +9,9 @@
 #include "audio_polish.h"
 #include "music_generator.h"
 #include "playtest.h"
+#include "sim_map.h"
+#include <memory>
+#include <string>
 #include "md3.h"
 #include "world_bsp.h"
 #include <cstdlib>
@@ -21,20 +24,36 @@ int main(int argc, char* argv[]) {
     // Headless balance simulation (no SDL/GL needed):
     // --playtest [waves]                     Arena weapons + upgrades
     // --playtest [waves] --ghost             Ghost sniper sim
-    // --playtest [waves] --max-deaths N       run until N deaths (default 3)
+    // --playtest [waves] --max-deaths N       run until N deaths (default 1, like the game: one death ends a solo run)
     // --playtest [waves] --modifiers        model all implemented wave mods
     // --playtest [waves] --force-mod 0xNN  force a modifier mask (e.g. 0x40 VAMPIRE)
     // --playtest [waves] --accuracy A       aim accuracy 0..1 or percent (default 1 = perfect)
     // --arena-map <name> [--ghost]         play the waves on an OpenArena map (e.g. oa_dm1)
+    // --playtest [waves] --arena-map <name>  run the sim on that map (walls, sight lines, bot paths)
+    // --playtest [waves] --reaction S       seconds to line up each new target (default 0 = instant)
+    // --playtest [waves] --kite-speed V     u/s the player backs away from close bots (default 6)
+    // --playtest [waves] --realistic        a real player, fitted to the 2026-12-10 wave-stats:
+    //                                       --accuracy 60 --reaction 2 --kite-speed 1
+    //                                       (flags given as well override it)
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--playtest") == 0 || strcmp(argv[i], "--playtest-ghost") == 0) {
             SimLoadout loadout = SimLoadout::Arena;
             int waves = 50;
-            int maxDeaths = 3;
+            int maxDeaths = 1;
             bool modifiers = false;
             bool haveForcedMods = false;
             unsigned forcedMods = 0;
             float accuracy = 1.0f;
+            std::string simMapName;
+            float reaction = 0.0f;
+            float kiteSpeed = 6.0f;
+            for (int j = 1; j < argc; j++) {
+                if (strcmp(argv[j], "--realistic") == 0) {
+                    accuracy = 0.6f;
+                    reaction = 2.0f;
+                    kiteSpeed = 1.0f;
+                }
+            }
             for (int j = 1; j < argc; j++) {
                 if (strcmp(argv[j], "--ghost") == 0 ||
                     strcmp(argv[j], "--playtest-ghost") == 0)
@@ -49,6 +68,16 @@ int main(int argc, char* argv[]) {
                     if (accuracy > 1.0f) accuracy /= 100.0f;  // "50" means 50%
                     if (accuracy < 0.05f) accuracy = 0.05f;
                     if (accuracy > 1.0f) accuracy = 1.0f;
+                } else if (strcmp(argv[j], "--reaction") == 0 && j + 1 < argc) {
+                    reaction = static_cast<float>(atof(argv[++j]));
+                    if (reaction < 0.0f) reaction = 0.0f;
+                    if (reaction > 10.0f) reaction = 10.0f;
+                } else if (strcmp(argv[j], "--kite-speed") == 0 && j + 1 < argc) {
+                    kiteSpeed = static_cast<float>(atof(argv[++j]));
+                    if (kiteSpeed < 0.0f) kiteSpeed = 0.0f;
+                    if (kiteSpeed > 20.0f) kiteSpeed = 20.0f;
+                } else if (strcmp(argv[j], "--arena-map") == 0 && j + 1 < argc) {
+                    simMapName = argv[++j];
                 } else if (strcmp(argv[j], "--max-deaths") == 0 && j + 1 < argc) {
                     maxDeaths = atoi(argv[++j]);
                     if (maxDeaths < 1) maxDeaths = 1;
@@ -57,11 +86,20 @@ int main(int argc, char* argv[]) {
                     if (v > 0) waves = v;
                 }
             }
+            std::unique_ptr<SimMap> simMap;
+            if (!simMapName.empty()) {
+                std::string err;
+                simMap = loadSimMap(simMapName, err);
+                if (!simMap) {
+                    fprintf(stderr, "--playtest --arena-map %s: %s\n", simMapName.c_str(), err.c_str());
+                    return 1;
+                }
+            }
             PlaytestSimulator::SimulationResult result =
                 PlaytestSimulator::run(waves, 1, loadout, maxDeaths, modifiers,
                     haveForcedMods ? static_cast<EnemyModifier>(forcedMods)
                                    : EnemyModifier::NONE,
-                    true, accuracy);
+                    true, accuracy, simMap.get(), reaction, kiteSpeed);
             PlaytestSimulator::printReport(result);
             fflush(stdout);
             return 0;
