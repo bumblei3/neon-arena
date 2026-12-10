@@ -27,7 +27,14 @@ public:
     void shot(Weapon w, int bin);
     void hit(Weapon w, int bin);
     void kill() { if (active_) kills_++; }
-    void damageTaken(float d) { if (active_ && d > 0.0f) damage_ += d; }
+    // Damage by kind, logged as dmg_melee/dmg_shot/dmg_other when some was
+    // taken: where real play loses health the sim may not.
+    enum DamageKind { MELEE, SHOT, OTHER, NUM_DAMAGE_KINDS };
+    void damageTaken(float d, DamageKind k = OTHER) {
+        if (!active_ || d <= 0.0f) return;
+        damage_ += d;
+        if (k >= 0 && k < NUM_DAMAGE_KINDS) byKind_[k] += d;
+    }
     void down() { if (active_) downs_++; }  // a player went down (death, coop down)
 
     // Ends the wave and returns its log line (without the trailing
@@ -48,6 +55,7 @@ private:
     float time_ = 0.0f;
     int kills_ = 0, downs_ = 0;
     float damage_ = 0.0f;
+    float byKind_[NUM_DAMAGE_KINDS] = {};
     int shots_[NUM_WEAPONS][NUM_BINS] = {};
     int hits_[NUM_WEAPONS][NUM_BINS] = {};
 };

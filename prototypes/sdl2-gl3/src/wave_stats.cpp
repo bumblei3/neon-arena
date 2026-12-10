@@ -36,6 +36,11 @@ std::string WaveStats::end(const char* result) {
              wave_, result, loadout_.c_str(), map_.c_str(), time_, kills_, downs_, damage_);
     std::string line = buf;
     if (resumed_) line += " resumed=1";
+    if (damage_ > 0.0f) {
+        snprintf(buf, sizeof(buf), " dmg_melee=%.0f dmg_shot=%.0f dmg_other=%.0f", byKind_[MELEE], byKind_[SHOT],
+                 byKind_[OTHER]);
+        line += buf;
+    }
     // Per weapon: shots and hits per band near,mid,far; weapons never
     // fired this wave are left out.
     for (int w = 0; w < NUM_WEAPONS; w++) {

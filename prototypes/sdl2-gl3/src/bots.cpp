@@ -265,7 +265,17 @@ void updateBots(Game& game, float dt) {
                 float realDist = std::sqrt(
                     (game.player.pos.x - bot.pos.x) * (game.player.pos.x - bot.pos.x) +
                     (game.player.pos.z - bot.pos.z) * (game.player.pos.z - bot.pos.z));
-                if (realDist < 4.0f) {
+                // On a map a strike also needs the player on about the
+                // same level and nothing solid between: bots under a floor
+                // or behind a wall hit through it otherwise (the sim's
+                // canSee rule).
+                bool reach = realDist < 4.0f;
+                if (reach && game.mapArena) {
+                    const float dy = game.playerBody.feet.y - bot.groundY;
+                    reach = std::fabs(dy) < 1.5f &&
+                            game.mapArena->collision().trace(game.player.pos, Vec3(bot.pos.x, bot.groundY + 1.0f, bot.pos.z)) >= 1.0f;
+                }
+                if (reach) {
                     notifyPlayerHit(game, 10.0f * FusionBotDamageScale(game.currentFusion) *
                                               EarlyWaveBotDamageScale(game.wave), &bot.pos,
                                     DeathCause::causeForBotType(bot.botType));

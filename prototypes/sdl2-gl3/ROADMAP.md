@@ -784,6 +784,17 @@
     islanddm 2.7 -> 21.7; the one frame left over 40 ms is the first
     (~55 ms, first GL use). NEON_SPIKES=1 logs every frame over 40 ms
     split into update, render and texture loads.
+  - [x] **Map balance, step 1: melee through floors (2026-12-10)**: real
+    Arena runs on maps die in waves 1-3 (oa_dm7: 100 damage in wave 1,
+    160 in wave 3; aggressor 60 + 40) where `--realistic` sims reach
+    waves 5-15 and take 0-8 in wave 1. One cause found: in the game a
+    melee bot struck whenever it was within 4 units horizontally, with
+    no height or wall check, so on a map it hit through floors, ceilings
+    and walls (the sim's bots need `canSee`). Now, on a map, a strike
+    also needs the player within 1.5 units of the bot's level and a
+    clear line between them. WaveStats lines now split the damage taken
+    into dmg_melee / dmg_shot / dmg_other, so the next real runs show
+    where health goes before wave numbers are retuned.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails
