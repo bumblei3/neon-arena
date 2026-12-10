@@ -15,9 +15,23 @@ So the near-band hit rate of the aimed weapons estimates A directly,
 and the far/near ratio checks the assumed falloff (model: 0.6).
 
 Usage: wave_stats.py [log] [--loadout arena|ghost] [--map NAME]
+
+Default log: $NEON_DATA_DIR, else ~/.local/share/neon-arena/ (where the
+game writes it, src/user_paths.h), else the working directory.
 """
 import argparse
+import os
 import sys
+from pathlib import Path
+
+
+def default_log():
+    name = "neon-wave-stats.log"
+    if os.environ.get("NEON_DATA_DIR"):
+        return str(Path(os.environ["NEON_DATA_DIR"], name))
+    xdg = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local/share")
+    user = Path(xdg, "neon-arena", name)
+    return str(user) if user.exists() else name
 
 FALLOFF_MIN = 0.6           # PlaytestSimulator::kAimFalloffMin
 MIN_SHOTS = 30              # below this, a rate is only a hint
@@ -51,7 +65,7 @@ def pct(h, s):
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("log", nargs="?", default="neon-wave-stats.log")
+    ap.add_argument("log", nargs="?", default=default_log())
     ap.add_argument("--loadout", choices=("arena", "ghost"))
     ap.add_argument("--map")
     args = ap.parse_args(argv)

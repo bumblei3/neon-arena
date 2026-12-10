@@ -37,12 +37,12 @@ neonarena-prototype-visual-check). Scene options, usable by hand:
 ## Playtest stats
 
 Every wave appends one `WaveStats:` line to `neon-wave-stats.log` in
-the working directory: result (cleared/failed/quit/skipped), time,
+the data directory (see below): result (cleared/failed/quit/skipped), time,
 kills, downs, damage taken, and per weapon the shots and hits in three
 distance bands (near <= 15, mid <= 50, far) to the bot nearest the
 crosshair. Summarize it and get an `--accuracy` value for the sim:
 
-    python3 tools/wave_stats.py neon-wave-stats.log --loadout ghost
+    python3 tools/wave_stats.py --loadout ghost
 
 
 Needs: SDL3, SDL3_mixer, GLEW, OpenGL 4.3 driver (Mesa is fine),
@@ -70,8 +70,12 @@ Both:
 - F1 performance overlay, F10 wave-editor inspector
 - Music adapts to the fight: layer intensity follows alive bots/boss,
   reverb widens in large arenas, boss waves play the BOSS scene
-- Options (sensitivity, bloom, SFX/music volumes) persist in
-  neon-prototype-options.cfg next to the binary. A waves.json next to the binary overrides wave
+- Options, savegame, highscore, replay and the wave stats log live in
+  the per-user data directory: `~/.local/share/neon-arena/` on Linux,
+  `neon-arena` in `%APPDATA%` on Windows; `NEON_DATA_DIR` overrides it.
+  Files from older versions in the working directory are copied there
+  on first start (the old ones stay). A waves.json in the working
+  directory overrides wave
   composition (written by the neon-tools wave editor).
 
 ## Build from source

@@ -1,5 +1,6 @@
 // game.cpp - Game logic implementation with wave survival gameplay
 #include "game.h"
+#include "user_paths.h"
 #include "config.h"
 #include "weapons.h"
 #include "bots.h"
@@ -226,7 +227,7 @@ void Game::placePlayerOnMap() {
 }
 
 void Game::loadOptions() {
-    FILE* f = fopen("neon-prototype-options.cfg", "r");
+    FILE* f = fopen(UserPaths::file("neon-prototype-options.cfg").c_str(), "r");
     if (f) {
         // Line-based: fscanf("%s %f") stopped at the first non-number
         // value, and arena_map holds a map name.
@@ -289,7 +290,7 @@ void Game::setFullscreen(bool on) {
 }
 
 void Game::saveOptions() {
-    FILE* f = fopen("neon-prototype-options.cfg", "w");
+    FILE* f = fopen(UserPaths::file("neon-prototype-options.cfg").c_str(), "w");
     if (!f) return;
     fprintf(f, "sensitivity %.5f\n", mouseSensitivity);
     fprintf(f, "bloom %.2f\n", bloomIntensity);
@@ -1336,8 +1337,9 @@ void Game::finishWaveStats(const char* result) {
     std::string line = waveStats.end(result);
     if (line.empty()) return;
     printf("%s\n", line.c_str());
-    if (!WaveStats::appendLine("neon-wave-stats.log", line))
-        fprintf(stderr, "wave stats: cannot write neon-wave-stats.log\n");
+    const std::string statsPath = UserPaths::file("neon-wave-stats.log");
+    if (!WaveStats::appendLine(statsPath, line))
+        fprintf(stderr, "wave stats: cannot write %s\n", statsPath.c_str());
 }
 
 float Game::aimTargetDistance() const {

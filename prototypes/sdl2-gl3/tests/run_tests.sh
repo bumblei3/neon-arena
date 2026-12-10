@@ -47,7 +47,7 @@ setup_sdl() {
 setup_sdl
 
 # Build-Artefakte immer aufraeumen, auch wenn das Skript abbricht.
-TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest test_hud_space test_movement test_map_arena test_map_nav test_wave_stats"
+TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest test_hud_space test_movement test_map_arena test_map_nav test_wave_stats test_user_paths"
 cleanup() { rm -f $TEST_BINS; }
 trap cleanup EXIT
 
@@ -255,6 +255,16 @@ g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_wave_stats test_wave_stats.cpp
 echo ""
 echo "=== Running Wave Stats Tests ==="
 ./test_wave_stats
+
+# --- User paths (options/savegame location; SDL pref path) ---
+echo ""
+echo "=== Building User Paths Tests ==="
+g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_user_paths test_user_paths.cpp $SDL_LIBS
+
+echo ""
+echo "=== Running User Paths Tests ==="
+./test_user_paths env
+./test_user_paths pref
 
 # --- 12. Wave Editor Tests ---
 echo ""

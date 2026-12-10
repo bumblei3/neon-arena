@@ -1,4 +1,6 @@
 #pragma once
+
+#include "user_paths.h"
 // savegame.h - Spielstand speichern und laden
 #include <string>
 
@@ -11,16 +13,16 @@ constexpr const char* SAVEGAME_MAGIC = "NEONARENA";
 class SavegameManager {
 public:
     // Prüft ob ein Savegame existiert
-    static bool exists(const std::string& path = "savegame.dat");
+    static bool exists(const std::string& path = UserPaths::file("savegame.dat"));
 
     // Speichert den aktuellen Spielstand
-    static bool save(const Game& game, const std::string& path = "savegame.dat");
+    static bool save(const Game& game, const std::string& path = UserPaths::file("savegame.dat"));
 
     // Lädt einen Spielstand
-    static bool load(Game& game, const std::string& path = "savegame.dat");
+    static bool load(Game& game, const std::string& path = UserPaths::file("savegame.dat"));
 
     // Löscht das Savegame
-    static bool remove(const std::string& path = "savegame.dat");
+    static bool remove(const std::string& path = UserPaths::file("savegame.dat"));
 
     // Letzte Fehlermeldung
     static const std::string& getLastError();

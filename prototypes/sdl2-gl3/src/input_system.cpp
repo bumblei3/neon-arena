@@ -11,6 +11,7 @@
 #include "weapons.h"
 #include "savegame.h"
 #include "replay_recorder.h"
+#include "user_paths.h"
 #include "wave_editor.h"
 #include <cstdio>
 
@@ -184,7 +185,7 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
             ReplayRecorder::stopPlayback();
         } else if (ReplayRecorder::isRecording()) {
             ReplayRecorder::stop();
-            if (ReplayRecorder::saveToFile("replay.nrp")) {
+            if (ReplayRecorder::saveToFile(UserPaths::file("replay.nrp").c_str())) {
                 printf("Replay saved: %d events (replay.nrp)\n", ReplayRecorder::getEventCount());
             }
         } else {
@@ -198,7 +199,7 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
             // Fresh session (nothing recorded yet): fall back to the
             // replay saved by F9 in a previous session.
             if (ReplayRecorder::getEventCount() == 0 &&
-                ReplayRecorder::loadFromFile("replay.nrp")) {
+                ReplayRecorder::loadFromFile(UserPaths::file("replay.nrp").c_str())) {
                 printf("Replay loaded: %d events (replay.nrp)\n", ReplayRecorder::getEventCount());
             }
             if (ReplayRecorder::getEventCount() > 0) {

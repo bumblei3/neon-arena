@@ -1,5 +1,6 @@
 // score.cpp - Score system implementation for neon arena prototype
 #include "score.h"
+#include "user_paths.h"
 #include <algorithm>
 #include <cstdio>
 
@@ -36,7 +37,7 @@ void addScore(Game& game, int points) {
 }
 
 void saveHighScore(Game& game) {
-    FILE* f = fopen("highscore.dat", "w");
+    FILE* f = fopen(UserPaths::file("highscore.dat").c_str(), "w");
     if (f) {
         fprintf(f, "%d", game.highScore);
         fclose(f);
@@ -44,7 +45,7 @@ void saveHighScore(Game& game) {
 }
 
 void loadHighScore(Game& game) {
-    FILE* f = fopen("highscore.dat", "r");
+    FILE* f = fopen(UserPaths::file("highscore.dat").c_str(), "r");
     if (f) {
         if (fscanf(f, "%d", &game.highScore) != 1) {
             game.highScore = 0;

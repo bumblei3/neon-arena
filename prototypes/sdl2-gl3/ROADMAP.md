@@ -585,6 +585,14 @@
   3 s: 9 / 2). Ghost stops at wave 24 even at 100 % aim (late-game
   damage, separate). On OA maps playtests also show few shots and 100
   damage in ~20 s from close bots, which the flat-arena sim does not model.
+- [x] **Per-user data directory (2026-12-10)**: options, savegame,
+  highscore, replay and the wave stats log lived in the working
+  directory, so starting the game from another folder lost them. They
+  now go to SDL's pref path (~/.local/share/neon-arena/ on Linux),
+  NEON_DATA_DIR overrides it (visual check, tests). An existing file in
+  the working directory is copied over on first use and kept.
+  src/user_paths.h, tests/test_user_paths.cpp; tools/wave_stats.py reads
+  the new location by default.
 - [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;

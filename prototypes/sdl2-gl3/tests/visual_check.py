@@ -75,6 +75,9 @@ def run_scene(binary, name, args, cfg, out_dir, env):
     with tempfile.TemporaryDirectory(prefix="neon-vc-") as run_dir:
         if cfg:
             Path(run_dir, "neon-prototype-options.cfg").write_text("\n".join(cfg) + "\n")
+        # Options, savegame and stats go to the run dir, never the
+        # player's ~/.local/share/neon-arena/ (src/user_paths.h).
+        env = {**env, "NEON_DATA_DIR": run_dir}
         cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", str(binary), *args,
                "--screenshot", str(png), "--screenshot-frame", str(FRAME)]
         try:
