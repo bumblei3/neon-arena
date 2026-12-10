@@ -219,6 +219,7 @@ const char* kFragSrc = R"(
     uniform int uLinearOut; // 1: game pipeline applies tonemap + gamma
     uniform float uNeon;    // 0: textures as shipped, 1: neon look
     uniform float uTime;
+    uniform int uLiquid;    // 0 solid, 1 water, 2 slime, 3 lava
     out vec4 frag;
     void main() {
         vec3 diff = texture(uDiffuse, vST).rgb;
@@ -253,10 +254,29 @@ const char* kFragSrc = R"(
             surf += lineCol * line * fade * pulse * 1.8;
             col = mix(col, surf, uNeon);
         }
+        float alpha = 1.0;
+        if (uLiquid > 0) {
+            // Liquids: a see-through tint (lava nearly opaque and glowing)
+            // with drifting bright ripple bands, so a pool never reads as
+            // floor.
+            vec3 base = uLiquid == 3 ? vec3(1.5, 0.40, 0.06)
+                      : uLiquid == 2 ? vec3(0.30, 0.95, 0.10) : vec3(0.04, 0.35, 0.65);
+            vec3 band = uLiquid == 3 ? vec3(2.2, 1.1, 0.25)
+                      : uLiquid == 2 ? vec3(0.7, 2.0, 0.3) : vec3(0.25, 1.4, 2.0);
+            vec2 p = vWorld.xz / 48.0;
+            float w = sin(p.x * 2.1 + uTime * 0.9) + sin(p.y * 1.7 - uTime * 0.7) +
+                      0.5 * sin((p.x - p.y) * 3.3 + uTime * 1.6);
+            float r = abs(fract(w * 0.75) - 0.5) * 2.0;
+            float rw = max(fwidth(w * 0.75) * 2.0, 0.02);
+            float ripple = smoothstep(1.0 - rw * 2.0, 1.0, r);
+            float fade = 1.0 - smoothstep(400.0, 1600.0, vDist);
+            col = mix(diff * lm, base, 0.8) + band * ripple * 0.7 * fade;
+            alpha = uLiquid == 3 ? 0.95 : uLiquid == 2 ? 0.8 : 0.55;
+        }
         if (uLinearOut == 0) col = pow(col, vec3(1.0 / 2.2));
         vec3 fogColor = vec3(0.05, 0.02, 0.08);
         col = mix(col, fogColor, smoothstep(900.0, 3200.0, vDist));
-        frag = vec4(col, 1.0);
+        frag = vec4(col, alpha);
     }
 )";
 
@@ -317,6 +337,7 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
     for (uint32_t o = 0; o + 72 <= lumpLen[1]; o += 72) {
         const char* nm = (const char*)lumpPtr(1) + o;
         tmp.shaderNames.emplace_back(nm, strnlen(nm, 64));
+        tmp.shaderContents.push_back(rdi32(lumpPtr(1) + o + 68));
     }
 
     // Entities: spawn points (priority pick), all info_player* points,
@@ -587,6 +608,10 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
             tmp.solidBrushes.push_back({firstSide, numSides,
                                         i < brushModel.size() ? brushModel[i] : 0,
                                         (cflags & 1) == 0});
+        else if (cflags & (8 | 16 | 32))
+            tmp.liquidBrushes.push_back({firstSide, numSides,
+                                         i < brushModel.size() ? brushModel[i] : 0,
+                                         (cflags & 8) ? 8 : (cflags & 16) ? 16 : 32});
     }
 
     // Visibility: nodes (lump 3, 36 B), leafs (lump 4, 48 B), leaf
@@ -844,6 +869,7 @@ bool WorldBsp::loadBytes(const std::vector<unsigned char>& bytes, const std::str
     locLinear_ = glGetUniformLocation(prog, "uLinearOut");
     locNeon_ = glGetUniformLocation(prog, "uNeon");
     locTime_ = glGetUniformLocation(prog, "uTime");
+    locLiquid_ = glGetUniformLocation(prog, "uLiquid");
     glUseProgram(prog);
     glUniform1i(glGetUniformLocation(prog, "uDiffuse"), 0);
     glUniform1i(glGetUniformLocation(prog, "uLightmap"), 1);
@@ -949,10 +975,29 @@ void WorldBsp::draw(const float* proj, const float* view, const Vec3& camPosGL) 
     if (noPvs) visMask_.assign(data_.draws.size(), 1);
     else markVisibleDraws(data_, camQ, clip, visMask_);
     lastDrawn_ = 0;
+    // Liquid kind per draw: 0 solid, 1 water, 2 slime, 3 lava.
+    auto liquidOf = [&](const BspDraw& d) {
+        if (d.shaderNum < 0 || (size_t)d.shaderNum >= data_.shaderContents.size()) return 0;
+        const int c = data_.shaderContents[(size_t)d.shaderNum];
+        return (c & 8) ? 3 : (c & 16) ? 2 : (c & 32) ? 1 : 0;
+    };
+    // Pass 0: solid surfaces; pass 1: liquids, blended over them without
+    // depth writes.
+    const GLboolean blendWas = glIsEnabled(GL_BLEND);
+    glUniform1i(locLiquid_, 0);
+    for (int pass = 0; pass < 2; pass++) {
+    if (pass == 1) {
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+    }
     for (size_t di = 0; di < data_.draws.size(); di++) {
         if (!visMask_[di]) continue;
-        lastDrawn_++;
         const auto& d = data_.draws[di];
+        const int liq = liquidOf(d);
+        if ((liq > 0) != (pass == 1)) continue;
+        if (pass == 1) glUniform1i(locLiquid_, liq);
+        lastDrawn_++;
         if (d.modelIdx > 0 && (size_t)d.modelIdx < hiddenModels_.size() &&
             hiddenModels_[(size_t)d.modelIdx]) continue;
         if (d.modelIdx != curModel) {
@@ -977,6 +1022,10 @@ void WorldBsp::draw(const float* proj, const float* view, const Vec3& camPosGL) 
         glDrawElements(GL_TRIANGLES, (GLsizei)d.indexCount, GL_UNSIGNED_INT,
                        (void*)(d.indexOffset * sizeof(uint32_t)));
     }
+    }
+    glDepthMask(GL_TRUE);
+    if (!blendWas) glDisable(GL_BLEND);
+    glUniform1i(locLiquid_, 0);
     glBindVertexArray(0);
     glActiveTexture(GL_TEXTURE0); // callers' texture code assumes unit 0
 }

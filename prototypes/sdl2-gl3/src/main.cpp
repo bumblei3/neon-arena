@@ -251,6 +251,8 @@ int main(int argc, char* argv[]) {
     int tutorialStep = 0;
     int viewMover = -1;     // --view-mover N / --ride-mover N
     bool rideMover = false;
+    int viewLiquid = -1;    // --view-liquid N / --swim-liquid N
+    bool swimLiquid = false;
     int viewItem = -1;      // --view-item N / --take-item N (map mode screenshots)
     bool takeItem = false;  // --tutorial (1) / --tutorial-step N: start the tutorial there
     float lookDx = 0.0f, lookDy = 0.0f;
@@ -275,6 +277,12 @@ int main(int argc, char* argv[]) {
         else if ((strcmp(argv[i], "--view-mover") == 0 || strcmp(argv[i], "--ride-mover") == 0) && i + 1 < argc) {
             rideMover = strcmp(argv[i], "--ride-mover") == 0;
             viewMover = atoi(argv[++i]);
+        }
+        // --view-liquid N / --swim-liquid N: look at liquid brush N from
+        // beside it, or float in it.
+        else if ((strcmp(argv[i], "--view-liquid") == 0 || strcmp(argv[i], "--swim-liquid") == 0) && i + 1 < argc) {
+            swimLiquid = strcmp(argv[i], "--swim-liquid") == 0;
+            viewLiquid = atoi(argv[++i]);
         }
         else if (strcmp(argv[i], "--tutorial-step") == 0 && i + 1 < argc) tutorialStep = atoi(argv[++i]);
         else if (strcmp(argv[i], "--look") == 0 && i + 2 < argc) {
@@ -346,6 +354,8 @@ int main(int argc, char* argv[]) {
         fprintf(stderr, "--view-item %d: no such map item or no view of it\n", viewItem);
     if (viewMover >= 0 && !game.viewMapMover(viewMover, rideMover))
         fprintf(stderr, "--view-mover %d: no such map mover or no view of it\n", viewMover);
+    if (viewLiquid >= 0 && !game.viewMapLiquid(viewLiquid, swimLiquid))
+        fprintf(stderr, "--view-liquid %d: no such map liquid or no view of it\n", viewLiquid);
     game.applySceneOptions(haveLook, lookDx, lookDy, weaponNum, holdFire);
     if (upgradeShop) game.openUpgradeShop();
 

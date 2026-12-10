@@ -23,6 +23,7 @@ struct BspDraw {
 
 struct BspData {
     std::vector<std::string> shaderNames;
+    std::vector<int> shaderContents;  // per shader: Q3 content flags
     std::vector<BspDraw> draws;
     std::vector<float> verts;      // 10 floats/vert, GL-converted
     std::vector<uint32_t> indices; // expanded (patches tessellated)
@@ -38,6 +39,11 @@ struct BspData {
     // players off ledges); blocks movement but not shots.
     struct BrushSolid { int firstSide = 0, numSides = 0, modelIdx = 0; bool playerClip = false; };
     std::vector<BrushSolid> solidBrushes;
+    // Liquid brushes: contents CONTENTS_LAVA 8, CONTENTS_SLIME 16 or
+    // CONTENTS_WATER 32 (the shader's content flags; the first one set,
+    // in that order, is kept).
+    struct BrushLiquid { int firstSide = 0, numSides = 0, modelIdx = 0; int contents = 0; };
+    std::vector<BrushLiquid> liquidBrushes;
     std::vector<std::array<float, 3>> modelOffsetsQ; // per submodel, entity origin
     // trigger_teleport volumes (their brush model's bounds, plus the
     // entity origin) and where each sends you: the origin and "angle" of
@@ -196,7 +202,7 @@ private:
     std::vector<unsigned int> diffuseCache_; // per shaderNum, 0 = not yet
     std::vector<std::string> pk3Paths_;
     int locProj_ = -1, locView_ = -1, locModel_ = -1, locCam_ = -1, locLinear_ = -1;
-    int locNeon_ = -1, locTime_ = -1;
+    int locNeon_ = -1, locTime_ = -1, locLiquid_ = -1;
     float neon_ = 0.0f, time_ = 0.0f;
     bool linearOutput_ = false;
     std::vector<unsigned char> visMask_;

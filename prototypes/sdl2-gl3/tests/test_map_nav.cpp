@@ -201,6 +201,107 @@ static void testLowCeilingStep() {
     }
 }
 
+static void addLiquid(BspData& d, float x0, float y0, float z0, float x1, float y1, float z1, int contents) {
+    addBox(d, x0, y0, z0, x1, y1, z1);
+    BspData::BrushSolid b = d.solidBrushes.back();
+    d.solidBrushes.pop_back();
+    d.liquidBrushes.push_back({b.firstSide, b.numSides, 0, contents});
+}
+
+// West and east floors (top 0) split by a water trench x -128..128 the
+// whole length (bottom -160, surface -16: a floating body's feet are 52
+// under the lip); a lava pit x -512..-384, y -128..128 in the west floor.
+static BspData makeLiquidMap() {
+    BspData d;
+    addBox(d, -672, -672, -64, 672, -640, 256);  // south wall
+    addBox(d, -672, 640, -64, 672, 672, 256);    // north wall
+    addBox(d, -672, -640, -64, -640, 640, 256);  // west wall
+    addBox(d, 640, -640, -64, 672, 640, 256);    // east wall
+    addBox(d, -640, -640, -224, 640, 640, -160);  // trench and pit bottom
+    addBox(d, 128, -640, -160, 640, 640, 0);       // east floor
+    addBox(d, -384, -640, -160, -128, 640, 0);     // west floor east of the pit
+    addBox(d, -640, -640, -160, -512, 640, 0);     // west floor west of it
+    addBox(d, -512, -640, -160, -384, -128, 0);    // south of the pit
+    addBox(d, -512, 128, -160, -384, 640, 0);      // north of it
+    addLiquid(d, -128, -640, -160, 128, 640, -16, MapCollision::kWater);
+    addLiquid(d, -512, -128, -160, -384, 128, -16, MapCollision::kLava);
+    d.spawnPointsQ.push_back({{-256, -320, 40}});  // west
+    d.spawnPointsQ.push_back({{384, -320, 40}});   // east
+    const float vq[2][3] = {{-672, -672, -224}, {672, 672, 256}};
+    for (auto& v : vq) {
+        float row[10] = {v[0], v[2], -v[1], 0, 1, 0, 0, 0, 0, 0};
+        d.verts.insert(d.verts.end(), row, row + 10);
+    }
+    return d;
+}
+
+static void testLiquids() {
+    printf("\n[Liquids]\n");
+    MapArena arena;
+    T("liquid_map_loaded", arena.initFromData(makeLiquidMap()));
+    const MapCollision& col = arena.collision();
+    const MapNav& nav = arena.nav();
+    T("liquid_brushes_loaded", col.liquidCount() == 2);
+    int kind = -1;
+    T("dry_floor_level_0", col.waterLevel(q(256, 0, 0), &kind) == 0 && kind == 0);
+    T("trench_bottom_level_3", col.waterLevel(q(0, 0, -160), &kind) == 3 && kind == MapCollision::kWater);
+    T("float_height_level_2", col.waterLevel(q(0, 0, -52)) == 2);
+    T("lava_kind", col.waterLevel(q(-448, 0, -160), &kind) == 3 && kind == MapCollision::kLava &&
+                   col.harmfulLiquid(q(-448, 0, -160)));
+
+    // Swimming: off the floor, up to the float height; not swimming up
+    // (the player without the jump key), down again. On the bottom a body
+    // walks (underwater stairs and tunnels).
+    MapBody bottom;
+    bottom.feet = q(0, 0, -160);
+    bottom.placed = true;
+    bottom.grounded = true;
+    for (int i = 0; i < 60; i++) col.move(bottom, 0, 0, 1.0f / 60.0f, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+    T("walks_on_the_bottom", bottom.grounded && !bottom.floating && std::fabs(bottom.feet.y * 32.0f + 160.0f) < 0.5f);
+    MapBody b;
+    b.feet = q(0, 0, -120);
+    b.placed = true;
+    for (int i = 0; i < 60 * 3; i++) col.move(b, 0, 0, 1.0f / 60.0f, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+    T("swims_up_to_float_height", b.floating && b.grounded && std::fabs(b.feet.y * 32.0f + 52.0f) < 0.5f);
+    b.swimUp = false;
+    for (int i = 0; i < 60 * 5; i++) col.move(b, 0, 0, 1.0f / 60.0f, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+    T("sinks_without_swim_up", !b.floating && b.grounded && std::fabs(b.feet.y * 32.0f + 160.0f) < 0.5f);
+    // Falling in from the lip: caught at the float height.
+    MapBody fall;
+    fall.feet = q(0, 0, 64);
+    fall.placed = true;
+    for (int i = 0; i < 60 * 3; i++) col.move(fall, 0, 0, 1.0f / 60.0f, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+    T("falls_in_and_floats", fall.floating && std::fabs(fall.feet.y * 32.0f + 52.0f) < 0.5f);
+    // Floating against the trench wall: climbs out onto the east floor.
+    MapBody out = fall;
+    for (int i = 0; i < 60 * 4; i++) col.move(out, 3.0f / 60.0f, 0, 1.0f / 60.0f, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+    T("climbs_out_of_the_water", !out.floating && out.grounded && qX(out.feet) > 140.0f &&
+                                 std::fabs(out.feet.y) < 0.05f);
+    // A dry body (not swimming up) at the wall stays in.
+    MapBody stay = fall;
+    stay.swimUp = false;
+    stay.floating = false;
+    for (int i = 0; i < 60; i++) col.move(stay, 3.0f / 60.0f, 0, 1.0f / 60.0f, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+    T("no_climb_out_while_sinking", qX(stay.feet) < 128.0f);
+
+    // Graph: float nodes over the trench, none in the lava, east reached.
+    const int swim = nav.nearestNode(q(0, 0, -52), 0.5f, 0);
+    T("float_node_in_the_trench", swim >= 0 && std::fabs(nav.node(swim).feet.y * 32.0f + 52.0f) < 0.5f);
+    bool lavaNode = false;
+    for (int n = 0; n < nav.nodeCount(); n++) lavaNode |= col.harmfulLiquid(nav.node(n).feet);
+    T("no_node_in_lava", !lavaNode);
+    const int west = nav.nearestNode(q(-256, -320, 0)), east = nav.nearestNode(q(384, -320, 0));
+    std::vector<Vec3> path;
+    T("east_reached_across_the_water", west >= 0 && east >= 0 && nav.findPath(west, east, path));
+    MapBody bot;
+    bot.feet = nav.node(west).feet;
+    bot.placed = true;
+    bot.grounded = true;
+    bool launched = false;
+    T("bot_swims_across_and_climbs_out", east >= 0 && botWalk(arena, bot, nav.node(east).feet, launched) &&
+                                         std::fabs(bot.feet.y) < 0.05f);
+}
+
 static void testLeaps() {
     printf("\n[Leaps]\n");
     BspData d = makeLeapMap();
@@ -640,6 +741,7 @@ int main() {
     testJumpPads();
     testLeaps();
     testLowCeilingStep();
+    testLiquids();
     testItems();
 
     printf("\n=== Results: %d passed, %d failed ===\n", passed, failed);

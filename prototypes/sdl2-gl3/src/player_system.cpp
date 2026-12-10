@@ -8,6 +8,7 @@
 #include "weapons.h"
 #include "coop.h"
 #include "game_math.h"
+#include "specials.h"
 #include <cmath>
 
 void PlayerSystem::update(Game& game, float dt) {
@@ -111,12 +112,15 @@ void PlayerSystem::update(Game& game, float dt) {
         // the move so they cannot push the player through a wall.
         float dx = game.player.pos.x - game.playerBody.feet.x;
         float dz = game.player.pos.z - game.playerBody.feet.z;
+        // Swimming (waist deep or more): half speed, as Q3.
+        const float swim = game.playerBody.waterLevel >= 2 ? MapCollision::kSwimScale : 1.0f;
         if (moveX != 0 || moveZ != 0) {
             Vec3 moveDir = Vec3(moveX, 0, moveZ).normalized();
-            dx += moveDir.x * game.playerSpeed * dt * speedMult;
-            dz += moveDir.z * game.playerSpeed * dt * speedMult;
+            dx += moveDir.x * game.playerSpeed * dt * speedMult * swim;
+            dz += moveDir.z * game.playerSpeed * dt * speedMult * swim;
         }
         bool jump = game.keys[SDL_SCANCODE_SPACE] && !game.showUpgradeMenu;
+        game.playerBody.swimUp = jump;  // in a liquid: jump swims up, else it sinks
         game.mapArena->collision().move(game.playerBody, dx, dz, dt, jump,
                                         JUMP_VELOCITY, PLAYER_GRAVITY);
         if (game.playerBody.feet.y < game.mapArena->killY()) game.placePlayerOnMap();
@@ -126,6 +130,20 @@ void PlayerSystem::update(Game& game, float dt) {
             game.player.pos.y = game.playerBody.feet.y + game.playerHeight;  // no eye easing
         }
         game.mapArena->jumpPad(game.playerBody);  // launch; the flight runs in move()
+        // Lava and slime hurt once a second while in them (Q3: 30 / 10
+        // per water level).
+        const int liq = game.playerBody.liquid;
+        if (liq == MapCollision::kLava || liq == MapCollision::kSlime) {
+            game.liquidHurtT -= dt;
+            if (game.liquidHurtT <= 0.0f) {
+                const bool lava = liq == MapCollision::kLava;
+                notifyPlayerHit(game, (lava ? 30.0f : 10.0f) * (float)game.playerBody.waterLevel, nullptr,
+                                lava ? DeathCause::HitCause::Lava : DeathCause::HitCause::Slime);
+                game.liquidHurtT = 1.0f;
+            }
+        } else {
+            game.liquidHurtT = 0.0f;
+        }
         const MapBody& b = game.playerBody;
         float targetY = b.feet.y + (crouchHeld ? CROUCH_HEIGHT : game.playerHeight);
         // Ease the eye up a stair step instead of popping; exact otherwise.

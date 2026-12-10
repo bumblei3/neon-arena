@@ -42,6 +42,19 @@ struct MapBody {
     // body lands; the caller's own move counts only kAirControl of it.
     bool launched = false;
     float vx = 0.0f, vz = 0.0f;
+    // Liquids (MapCollision::move sets these): Q3's water level (0 dry,
+    // 1 feet, 2 waist, 3 head under) and the liquid at the feet
+    // (MapCollision::kLava / kSlime / kWater, 0 none).
+    int waterLevel = 0;
+    int liquid = 0;
+    // In a liquid: swim up (the player's jump key; bots and the nav graph
+    // always) or sink slowly. Swimming up ends floating at the surface
+    // (kFloatDepthQ under it), which counts as grounded: a floor to walk
+    // on, at kSwimScale of the speed (the callers scale their steps). A
+    // body on the bottom walks there (underwater tunnels and stairs, as
+    // the nav graph's walks); only one off the floor swims.
+    bool swimUp = true;
+    bool floating = false;
 };
 
 class MapCollision {
@@ -87,7 +100,31 @@ public:
               float jumpVelocity, float gravity) const;
     // Put `feet` on the floor below (raising it out of solid first, up to
     // 2 units). False if no floor within maxDrop.
-    bool settle(Vec3& feet, float maxDrop = 16.0f) const;
+    // floatOnLiquid: a liquid on the way down deep enough to float in
+    // stops it at the float height (a swimming body's floor).
+    bool settle(Vec3& feet, float maxDrop = 16.0f, bool floatOnLiquid = false) const;
+
+    // Liquids (world brushes) -----------------------------------------
+    static constexpr int kLava = 8, kSlime = 16, kWater = 32;
+    static constexpr float kFloatDepthQ = 36.0f;   // feet under the surface when floating
+    static constexpr float kWaterClimbQ = 56.0f;   // climb out over a pool's edge (Q3 water jump)
+    static constexpr float kSwimScale = 0.5f;      // Q3 pm_swimScale
+    static constexpr float kSwimUpQ = 160.0f;      // Q3 units/s up (swim speed)
+    static constexpr float kSinkQ = -60.0f;        // Q3 units/s, no input
+    static constexpr float kWaterAccel = 4.0f;     // 1/s toward those speeds
+    size_t liquidCount() const { return liquids_.size(); }
+    // Liquid brush i's bounds (Q3 space) and contents.
+    void liquidBoundsQ(size_t i, float lo[3], float hi[3], int& kind) const {
+        for (int a = 0; a < 3; a++) { lo[a] = liquids_[i].mins[a]; hi[a] = liquids_[i].maxs[a]; }
+        kind = liquidKind_[i];
+    }
+    // Liquid contents at a point (Q3 space), 0 when dry.
+    int liquidAtQ(const float pQ[3]) const;
+    // Q3's water level of a body with its feet at `feet` (points 1, 25
+    // and 50 Q3 units above them); kind: the liquid at the feet.
+    int waterLevel(const Vec3& feet, int* kind = nullptr) const;
+    // Lava or slime at the feet (the nav graph keeps off).
+    bool harmfulLiquid(const Vec3& feet) const;
 
     static constexpr float kHalfWidthQ = 15.0f;
     static constexpr float kHeightQ = 56.0f;
@@ -112,6 +149,13 @@ private:
         bool active = false, navOpen = false;
     };
     std::vector<Model> models_;
+    std::vector<Brush> liquids_;   // planes in planes_
+    std::vector<int> liquidKind_;
+    float liqLo_[3] = {0, 0, 0}, liqHi_[3] = {0, 0, 0};
+    bool pointInBrush(const Brush& b, const float p[3]) const;
+    // Highest liquid surface over (x, y) within [zLo, zHi] with at least
+    // kFloatDepthQ of liquid under it; false if none.
+    bool floatSurfaceQ(float x, float y, float zLo, float zHi, float& top) const;
     bool navView_ = false;
     bool modelUsable(const Model& m) const { return m.active && !(navView_ && m.navOpen); }
     // Box vs one brush (box center already in the brush's frame).

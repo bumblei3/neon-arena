@@ -256,6 +256,45 @@ bool Game::viewMapItem(int n, bool onIt) {
     return true;
 }
 
+bool Game::viewMapLiquid(int n, bool inIt) {
+    if (!mapArena) return false;
+    const MapCollision& col = mapArena->collision();
+    if (n < 0 || (size_t)n >= col.liquidCount()) return false;
+    float lo[3], hi[3];
+    int kind = 0;
+    col.liquidBoundsQ((size_t)n, lo, hi, kind);
+    const Vec3 at = mapQToGame((lo[0] + hi[0]) * 0.5f, (lo[1] + hi[1]) * 0.5f, hi[2]);
+    Vec3 feet;
+    bool found = false;
+    if (inIt) {
+        feet = at + Vec3(0, 0.5f, 0);
+        found = col.settle(feet, (hi[2] - lo[2]) / MAP_Q_PER_UNIT + 1.0f, true) && !col.bodyBlocked(feet);
+    }
+    for (int r = 3; r <= 12 && !inIt && !found; r += 3) {
+        for (int d = 0; d < 16 && !found; d++) {
+            const float a = (float)d / 16.0f * 6.2831853f;
+            Vec3 f = at + Vec3(cosf(a) * (float)r, 2.0f, sinf(a) * (float)r);
+            if (!col.settle(f, 4.0f) || col.bodyBlocked(f) || col.waterLevel(f) > 0) continue;
+            if (col.trace(f + Vec3(0, playerHeight, 0), at + Vec3(0, 0.1f, 0)) < 1.0f) continue;
+            feet = f;
+            found = true;
+        }
+    }
+    if (!found) return false;
+    playerBody = MapBody();
+    playerBody.feet = feet;
+    playerBody.placed = true;
+    playerBody.grounded = true;
+    playerBody.floating = inIt;
+    player.pos = feet + Vec3(0, playerHeight, 0);
+    if (!inIt) {
+        const float dx = at.x - feet.x, dz = at.z - feet.z;
+        player.yaw = atan2f(dx, -dz);
+        player.pitch = 0.35f;
+    }
+    return true;
+}
+
 bool Game::viewMapMover(int n, bool onIt) {
     if (!mapArena) return false;
     const auto& ms = mapArena->movers().movers();
