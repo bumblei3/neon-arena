@@ -24,7 +24,7 @@ void MenuSystem::updateItems(Game& game) {
     add(MA_ARENA, hasSave ? game.tr("New Arena", "Neue Arena") : game.tr("Start Arena", "Arena starten"));
     add(MA_GHOST, hasSave ? game.tr("New Ghost", "Neuer Ghost") : game.tr("Start Ghost", "Ghost starten"));
     add(MA_MAP, std::string(game.tr("Map: ", "Karte: ")) + mapChoiceLabel(game.chosenMap, game.german));
-    add(MA_OPTIONS, game.tr("Sensitivity", "Optionen"));
+    add(MA_OPTIONS, game.tr("Options", "Optionen"));
     add(MA_HELP, game.tr("Help", "Hilfe"));
     add(MA_QUIT, game.tr("Quit", "Beenden"));
     if (game.menuSelection >= (int)game.menuItems.size()) game.menuSelection = 0;
