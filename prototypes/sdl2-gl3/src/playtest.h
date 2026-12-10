@@ -71,6 +71,7 @@ public:
         float accuracy = 1.0f;   // base aim accuracy the run used (--accuracy)
         float reaction = 0.0f;   // seconds to acquire a new target (--reaction)
         int targetAcquisitions = 0;  // new targets lined up (reaction > 0 only)
+        float kiteSpeed = 6.0f;  // u/s the player backs away from a close bot (--kite-speed)
         int shotsFired = 0;      // railgun/lightning/plasma/sniper trigger pulls
         int shotsHit = 0;        // of those, shots that landed
         std::string mapName;     // --arena-map: the OA map the run played; empty = flat arena
@@ -82,8 +83,9 @@ public:
             float seconds = 0.0f;
             int deaths = 0;
             float damageTaken = 0.0f;
+            bool failed = false;  // the run ended in this wave (last entry only)
         };
-        std::vector<WaveStat> waves;  // one entry per simulated wave
+        std::vector<WaveStat> waves;  // one entry per simulated wave, incl. the fatal one
     };
 
     // kite=false disables the sim's auto-kiting policy (test hook: lets
@@ -96,13 +98,18 @@ public:
     // reaction > 0: each new target costs that many seconds before the
     // first shot, and the player sticks to a target while it is alive and
     // in sight (see --reaction). 0 = instant nearest-bot aim.
+    // kiteSpeed: how fast the player backs away from the nearest bot
+    // within 25u (--kite-speed). 6 is the old perfect kiting (faster than
+    // melee bots, so they never close in); real players turn, aim and
+    // strafe, so they give ground much slower than they could run.
     static SimulationResult run(int numWaves = 50, int startWave = 1,
                                 SimLoadout loadout = SimLoadout::Arena,
                                 int maxDeaths = 1, bool modifiers = false,
                                 EnemyModifier forcedMods = EnemyModifier::NONE,
                                 bool kite = true, float accuracy = 1.0f,
                                 const SimMap* map = nullptr,
-                                float reaction = 0.0f);
+                                float reaction = 0.0f,
+                                float kiteSpeed = 6.0f);
 
     static void printReport(const SimulationResult& r);
     

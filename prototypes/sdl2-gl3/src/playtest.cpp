@@ -67,7 +67,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                                                             bool kite,
                                                             float accuracy,
                                                             const SimMap* map,
-                                                            float reaction) {
+                                                            float reaction,
+                                                            float kiteSpeed) {
     const bool ghost = (loadout == SimLoadout::Ghost);
     accuracy = std::clamp(accuracy, 0.0f, 1.0f);
     // Fixed seed: --playtest numbers must be reproducible run-to-run so
@@ -78,6 +79,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     result.accuracy = accuracy;
     reaction = std::max(0.0f, reaction);
     result.reaction = reaction;
+    kiteSpeed = std::max(0.0f, kiteSpeed);
+    result.kiteSpeed = kiteSpeed;
     // Aim rolls use their own fixed-seed RNG: the spawn sequence (rand())
     // stays identical across accuracies, and accuracy 1 never rolls, so
     // the perfect-aim numbers are unchanged.
@@ -543,13 +546,13 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     if (map) {
                         // Backing away on a map slides along walls and
                         // ends in corners: no open ground to kite on.
-                        map->walkPlayer(playerBody, awayX * 6.0f * playerSpeedScale * dt,
-                                        awayZ * 6.0f * playerSpeedScale * dt, dt);
+                        map->walkPlayer(playerBody, awayX * kiteSpeed * playerSpeedScale * dt,
+                                        awayZ * kiteSpeed * playerSpeedScale * dt, dt);
                         player.posX = playerBody.feet.x;
                         player.posZ = playerBody.feet.z;
                     } else {
-                        player.posX += awayX * 6.0f * playerSpeedScale * dt;
-                        player.posZ += awayZ * 6.0f * playerSpeedScale * dt;
+                        player.posX += awayX * kiteSpeed * playerSpeedScale * dt;
+                        player.posZ += awayZ * kiteSpeed * playerSpeedScale * dt;
                         float pr = sqrtf(player.posX * player.posX + player.posZ * player.posZ);
                         if (pr > playerLimit) { player.posX *= playerLimit / pr; player.posZ *= playerLimit / pr; }
                     }
@@ -822,6 +825,10 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 }
             }
             
+            // The run's last death ends the wave there (no clock running
+            // on to the 120 s limit with nobody left to play it).
+            if (!player.alive && result.deaths >= maxDeaths) break;
+
             // Revive after 3 seconds
             if (!player.alive && result.deaths < maxDeaths) {
                 deathTimer += dt;
@@ -834,7 +841,19 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             }
         }
         
+        auto recordWave = [&](bool failed) {
+            PlaytestSimulator::SimulationResult::WaveStat ws;
+            ws.wave = wave;
+            ws.bots = botsToSpawn;
+            ws.kills = kills - waveKills;
+            ws.seconds = gameTime - waveStartTime;
+            ws.deaths = result.deaths - waveDeaths;
+            ws.damageTaken = totalDamageTaken - waveDamageTaken;
+            ws.failed = failed;
+            result.waves.push_back(ws);
+        };
         if (!player.alive && result.deaths >= maxDeaths) {
+            recordWave(true);  // the wave the run ended in, like WaveStats result=failed
             break;
         }
         // Out of time with bots left (on a map: stuck or unreachable).
@@ -852,16 +871,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         
         // Wave complete
         result.maxWaveReached = wave;
-        {
-            PlaytestSimulator::SimulationResult::WaveStat ws;
-            ws.wave = wave;
-            ws.bots = botsToSpawn;
-            ws.kills = kills - waveKills;
-            ws.seconds = gameTime - waveStartTime;
-            ws.deaths = result.deaths - waveDeaths;
-            ws.damageTaken = totalDamageTaken - waveDamageTaken;
-            result.waves.push_back(ws);
-        }
+        recordWave(false);
         // Health floor on wave clear, as in the game (arena_weapons.h).
         if (player.alive) player.health = ArenaWeapons::healthAfterWaveClear(player.health, player.maxHealth);
 
@@ -958,6 +968,8 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
         printf("Accuracy:            %.0f%% base, %d/%d shots hit (%.1f%%)\n",
                r.accuracy * 100.0f, r.shotsHit, r.shotsFired,
                100.0f * r.shotsHit / r.shotsFired);
+    if (r.kiteSpeed != 6.0f)
+        printf("Kite Speed:          %.1f u/s backing away (default 6.0)\n", r.kiteSpeed);
     if (r.reaction > 0.0f)
         printf("Reaction:            %.2f s per new target, %d acquisitions\n",
                r.reaction, r.targetAcquisitions);
@@ -975,8 +987,9 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
         printf("Per-wave:  wave  bots  kills  time    deaths  dmgTaken\n");
         printf("          -----  ----  -----  -----  ------  --------\n");
         for (const auto& w : r.waves) {
-            printf("            %4d  %5d  %5d  %5.1fs  %6d  %7.0f\n",
-                   w.wave, w.bots, w.kills, w.seconds, w.deaths, w.damageTaken);
+            printf("            %4d  %5d  %5d  %5.1fs  %6d  %7.0f%s\n",
+                   w.wave, w.bots, w.kills, w.seconds, w.deaths, w.damageTaken,
+                   w.failed ? "  FAILED" : "");
         }
         printf("\n");
     }

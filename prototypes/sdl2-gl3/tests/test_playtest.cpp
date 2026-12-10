@@ -1,4 +1,5 @@
 // playtest_tests.cpp - Balancing analysis and playtest simulation
+#include <algorithm>
 #include <cstdio>
 #include <cassert>
 #include "../src/balancing.h"
@@ -414,6 +415,42 @@ void testReactionTime() {
           ghostSlow.gameTimeSeconds > ghostBase.gameTimeSeconds));
 }
 
+void testKiteSpeedAndFatalWave() {
+    printf("\n=== Kite Speed (--kite-speed) + fatal wave in the report ===\n");
+    auto base = PlaytestSimulator::run(20, 1, SimLoadout::Arena, 3, false,
+                                       EnemyModifier::NONE, true, 0.6f, nullptr, 2.0f);
+    auto six = PlaytestSimulator::run(20, 1, SimLoadout::Arena, 3, false,
+                                      EnemyModifier::NONE, true, 0.6f, nullptr, 2.0f, 6.0f);
+    TEST("kite_6_matches_default",
+         six.maxWaveReached == base.maxWaveReached && six.totalKills == base.totalKills &&
+         six.totalDamageTaken == base.totalDamageTaken && six.kiteSpeed == 6.0f);
+
+    // Standing still lets the melee bots close in: more damage per wave.
+    auto still = PlaytestSimulator::run(20, 1, SimLoadout::Arena, 3, false,
+                                        EnemyModifier::NONE, true, 0.6f, nullptr, 2.0f, 0.0f);
+    auto perWave = [](const PlaytestSimulator::SimulationResult& r) {
+        return r.totalDamageTaken / std::max(1, (int)r.waves.size());
+    };
+    TEST("kite_0_takes_more_damage", perWave(still) > perWave(base));
+    auto stillAgain = PlaytestSimulator::run(20, 1, SimLoadout::Arena, 3, false,
+                                             EnemyModifier::NONE, true, 0.6f, nullptr, 2.0f, 0.0f);
+    TEST("kite_deterministic",
+         stillAgain.maxWaveReached == still.maxWaveReached &&
+         stillAgain.totalDamageTaken == still.totalDamageTaken);
+
+    // A run that ends in a death lists that wave too, marked failed;
+    // every earlier entry is a cleared wave.
+    auto dies = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 1, false,
+                                       EnemyModifier::NONE, true, 0.6f, nullptr, 2.0f, 0.0f);
+    bool earlierCleared = true;
+    for (size_t i = 0; i + 1 < dies.waves.size(); i++)
+        if (dies.waves[i].failed) earlierCleared = false;
+    TEST("fatal_wave_recorded",
+         dies.deaths == 1 && !dies.waves.empty() && dies.waves.back().failed &&
+         dies.waves.back().wave == dies.maxWaveReached + 1 &&
+         (int)dies.waves.size() == dies.maxWaveReached + 1 && earlierCleared);
+}
+
 void testArenaWeapons() {
     printf("\n=== Arena Weapons (shared game/sim numbers) ===\n");
     TEST("lightning_level1", ArenaWeapons::lightningDamage(1) == 25.0f &&
@@ -459,6 +496,7 @@ int main() {
     testBalanceGoal();
     testAimAccuracy();
     testReactionTime();
+    testKiteSpeedAndFatalWave();
     
     printf("\n=== Results: %d passed, %d failed ===\n", testsPassed, testsFailed);
     return testsFailed > 0 ? 1 : 0;

@@ -31,6 +31,10 @@ int main(int argc, char* argv[]) {
     // --arena-map <name> [--ghost]         play the waves on an OpenArena map (e.g. oa_dm1)
     // --playtest [waves] --arena-map <name>  run the sim on that map (walls, sight lines, bot paths)
     // --playtest [waves] --reaction S       seconds to line up each new target (default 0 = instant)
+    // --playtest [waves] --kite-speed V     u/s the player backs away from close bots (default 6)
+    // --playtest [waves] --realistic        a real player, fitted to the 2026-12-10 wave-stats:
+    //                                       --accuracy 60 --reaction 2 --kite-speed 1
+    //                                       (flags given as well override it)
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--playtest") == 0 || strcmp(argv[i], "--playtest-ghost") == 0) {
             SimLoadout loadout = SimLoadout::Arena;
@@ -42,6 +46,14 @@ int main(int argc, char* argv[]) {
             float accuracy = 1.0f;
             std::string simMapName;
             float reaction = 0.0f;
+            float kiteSpeed = 6.0f;
+            for (int j = 1; j < argc; j++) {
+                if (strcmp(argv[j], "--realistic") == 0) {
+                    accuracy = 0.6f;
+                    reaction = 2.0f;
+                    kiteSpeed = 1.0f;
+                }
+            }
             for (int j = 1; j < argc; j++) {
                 if (strcmp(argv[j], "--ghost") == 0 ||
                     strcmp(argv[j], "--playtest-ghost") == 0)
@@ -60,6 +72,10 @@ int main(int argc, char* argv[]) {
                     reaction = static_cast<float>(atof(argv[++j]));
                     if (reaction < 0.0f) reaction = 0.0f;
                     if (reaction > 10.0f) reaction = 10.0f;
+                } else if (strcmp(argv[j], "--kite-speed") == 0 && j + 1 < argc) {
+                    kiteSpeed = static_cast<float>(atof(argv[++j]));
+                    if (kiteSpeed < 0.0f) kiteSpeed = 0.0f;
+                    if (kiteSpeed > 20.0f) kiteSpeed = 20.0f;
                 } else if (strcmp(argv[j], "--arena-map") == 0 && j + 1 < argc) {
                     simMapName = argv[++j];
                 } else if (strcmp(argv[j], "--max-deaths") == 0 && j + 1 < argc) {
@@ -83,7 +99,7 @@ int main(int argc, char* argv[]) {
                 PlaytestSimulator::run(waves, 1, loadout, maxDeaths, modifiers,
                     haveForcedMods ? static_cast<EnemyModifier>(forcedMods)
                                    : EnemyModifier::NONE,
-                    true, accuracy, simMap.get(), reaction);
+                    true, accuracy, simMap.get(), reaction, kiteSpeed);
             PlaytestSimulator::printReport(result);
             fflush(stdout);
             return 0;
