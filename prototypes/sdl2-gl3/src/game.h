@@ -561,6 +561,7 @@ private:
     bool showPerfOverlay = false; // F1 toggle (perf_profiler HUD)
     float hitmarkerTimer = 0.0f;  // crosshair hit feedback (hud.cpp)
     HitDirection::Set hitDirs;    // where damage came from (hud.cpp arcs)
+    float lastBotsT = 0.0f;       // seconds with at most LastBots::kMaxLeft bots left (last_bots.h)
     DeathCause::LastHit lastHit;  // the most recent hit (game-over panel)
     float waveStartHealth = 0.0f; // health the player entered the current wave with
     // Tutorial (main menu): no waves, no death, no savegame, no stats.
