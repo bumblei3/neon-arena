@@ -23,6 +23,7 @@ void MenuSystem::updateItems(Game& game) {
     if (hasSave) add(MA_CONTINUE, game.tr("Continue", "Weiterspielen"));
     add(MA_ARENA, hasSave ? game.tr("New Arena", "Neue Arena") : game.tr("Start Arena", "Arena starten"));
     add(MA_GHOST, hasSave ? game.tr("New Ghost", "Neuer Ghost") : game.tr("Start Ghost", "Ghost starten"));
+    add(MA_TUTORIAL, game.tr("Tutorial", "Tutorial"));
     add(MA_MAP, std::string(game.tr("Map: ", "Karte: ")) + mapChoiceLabel(game.chosenMap, game.german));
     add(MA_OPTIONS, game.tr("Options", "Optionen"));
     add(MA_HELP, game.tr("Help", "Hilfe"));
@@ -67,6 +68,9 @@ void MenuSystem::handleInput(Game& game, SDL_Event& event) {
             game.startNewRun(kit);
             break;
         }
+        case MA_TUTORIAL:
+            game.startTutorial();  // flat arena; a savegame is left alone
+            break;
         case MA_MAP:
             game.openMapSelect();
             break;

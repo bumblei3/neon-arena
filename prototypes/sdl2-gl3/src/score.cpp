@@ -31,7 +31,7 @@ void addScore(Game& game, int points) {
         game.scoreMultiplier = 2;
     }
     game.score += points * ModifierPointsScale(game.modifierState) * game.scoreMultiplier;
-    if (game.score > game.highScore) {
+    if (game.score > game.highScore && !game.tutorialActive) {  // tutorial points do not count
         game.highScore = game.score;
     }
 }

@@ -17,6 +17,7 @@
 void activateNuclearBlast(Game& game) {
     if (game.loadout != Loadout::ARENA) return;
     if (game.nuclearBlastCooldown > 0.0f) return;
+    game.specialsUsed++;
 
     // Unified kill path (kills/score/combo/splitters/achievements
     // all count, as with every other weapon). Snapshot the count:
@@ -33,6 +34,7 @@ void activateNuclearBlast(Game& game) {
 void activateTimeSlow(Game& game) {
     if (game.loadout != Loadout::ARENA) return;
     if (game.timeSlowCooldown > 0.0f) return;
+    game.specialsUsed++;
 
     game.timeSlowTimer = 3.0f;
     game.timeSlowCooldown = game.timeSlowMaxCooldown;
@@ -41,6 +43,7 @@ void activateTimeSlow(Game& game) {
 void activateShield(Game& game) {
     if (game.loadout != Loadout::ARENA) return;
     if (game.shieldCooldown > 0.0f) return;
+    game.specialsUsed++;
 
     game.shieldTimer = 5.0f;
     game.hasShield = true;
@@ -111,6 +114,8 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
     bot.deathTimer = 0.0f;
     bot.deathKind = rand() % 3;
     game.kills++;
+    if (weapon == WeaponType::RAILGUN) game.railKillsTotal++;
+    else if (weapon == WeaponType::LIGHTNING_GUN) game.lightningKillsTotal++;
     game.waveStats.kill();
     game.killStreak++;
     addScore(game, 10);

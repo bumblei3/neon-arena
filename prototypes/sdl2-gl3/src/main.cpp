@@ -206,6 +206,7 @@ int main(int argc, char* argv[]) {
     }
 
     bool ghost = false, arenaRun = false, holdFire = false, haveLook = false;
+    int tutorialStep = 0;  // --tutorial (1) / --tutorial-step N: start the tutorial there
     float lookDx = 0.0f, lookDy = 0.0f;
     int weaponNum = 0;
     const char* arenaMap = nullptr;
@@ -218,6 +219,8 @@ int main(int argc, char* argv[]) {
         // down); --weapon 1..3 picks the Arena weapon; --fire holds the
         // trigger.
         else if (strcmp(argv[i], "--arena") == 0) arenaRun = true;
+        else if (strcmp(argv[i], "--tutorial") == 0) tutorialStep = 1;
+        else if (strcmp(argv[i], "--tutorial-step") == 0 && i + 1 < argc) tutorialStep = atoi(argv[++i]);
         else if (strcmp(argv[i], "--look") == 0 && i + 2 < argc) {
             lookDx = (float)atof(argv[++i]);
             lookDy = (float)atof(argv[++i]);
@@ -256,7 +259,11 @@ int main(int argc, char* argv[]) {
             printf("  WASD move   Mouse look   LMB fire   SPACE jump   TAB next wave   ESC pause\n\n");
         }
     }
-    if (arenaRun && !ghost && !arenaMap) {
+    if (tutorialStep > 0 && !ghost) {
+        game.startTutorial();
+        if (tutorialStep > 1) game.tutorialSkipTo(tutorialStep);
+        printf("\n=== NEON ARENA — TUTORIAL ===\n");
+    } else if (arenaRun && !ghost && !arenaMap) {
         game.startNewRun(Loadout::ARENA);
         printf("\n=== NEON ARENA — ARENA RUN ===\n");
     }
