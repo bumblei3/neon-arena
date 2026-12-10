@@ -219,7 +219,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                                                        : EnemyModifier::NONE);
         const WaveFusion fusion = detectFusion(waveMods);
         const ModifierProfile profile = buildModifierProfile(waveMods, fusion);
-        currentBotDamageScale = profile.botDamageScale;
+        // Same early-wave ramp as the game (bots.cpp, game.cpp).
+        currentBotDamageScale = profile.botDamageScale * EarlyWaveBotDamageScale(wave);
         const float playerDmgScale = profile.playerDamageScale;
         const float botSpeedScale = profile.botSpeedScale;
         const float playerSpeedScale = profile.playerSpeedScale;
@@ -374,7 +375,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 if (waveMods & EnemyModifier::REGENERATION) bot.regenTimer = 1.0f;
                 if (waveMods & EnemyModifier::SPLITTER) bot.splitters = 2;
             }
-            bot.attackDamage *= profile.botDamageScale;
+            bot.attackDamage *= currentBotDamageScale;
             bot.maxHealth = std::max(bot.maxHealth, bot.health);
             bot.baseAttackCooldown = bot.attackCooldown;
             bot.moveSpeed *= botSpeedScale;

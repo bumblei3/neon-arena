@@ -115,6 +115,18 @@ inline float FusionPlayerSpeedScale(WaveFusion f) { return getFusionEffect(f)->p
 inline float FusionPlayerDamageScale(WaveFusion f) { return getFusionEffect(f)->playerDamageMult; }
 inline float FusionBotSpeedScale(WaveFusion f) { return getFusionEffect(f)->botSpeedMult; }
 inline float FusionBotDamageScale(WaveFusion f) { return getFusionEffect(f)->botDamageMult; }
+
+// Bot damage ramp for the first waves: 50 % in wave 1, +10 % per wave,
+// full damage from wave 6 on. Real runs (2026-12-10 wave-stats) mostly
+// ended in waves 2-3 after 60-100 damage from one or two bots; the ramp
+// gives a new player time to learn the map before hits count fully.
+// Applies to bot melee and bot shots, in the game and in the sim; not to
+// the player's own nuke.
+inline float EarlyWaveBotDamageScale(int wave) {
+    if (wave < 1) wave = 1;
+    if (wave >= 6) return 1.0f;
+    return 0.5f + 0.1f * (float)(wave - 1);
+}
 inline float FusionArenaShrinkRate(WaveFusion f) { return getFusionEffect(f)->arenaShrinkRate; }
 inline int FusionBonusPoints(WaveFusion f) { return getFusionEffect(f)->bonusPoints; }
 

@@ -1,4 +1,5 @@
 // WaveConfig tests - standalone tests for wave generation
+#include <cmath>
 #include <cstdio>
 #include <cassert>
 #include <cstring>
@@ -200,10 +201,26 @@ void testWaveFusions() {
     printf("\n[Fusion Test Results] Passed: %d, Failed: %d\n", waveTestsPassed, waveTestsFailed);
 }
 
+void testEarlyWaveBotDamage() {
+    printf("\n=== Early-Wave Bot Damage Tests ===\n");
+    auto near = [](float a, float b) { return std::fabs(a - b) < 1e-5f; };
+    WAVE_TEST("early_damage_wave1_half", near(EarlyWaveBotDamageScale(1), 0.5f));
+    WAVE_TEST("early_damage_wave3", near(EarlyWaveBotDamageScale(3), 0.7f));
+    WAVE_TEST("early_damage_wave5", near(EarlyWaveBotDamageScale(5), 0.9f));
+    WAVE_TEST("early_damage_full_from_wave6",
+        EarlyWaveBotDamageScale(6) == 1.0f && EarlyWaveBotDamageScale(50) == 1.0f);
+    WAVE_TEST("early_damage_wave0_clamped", near(EarlyWaveBotDamageScale(0), 0.5f));
+    bool rising = true;
+    for (int w = 1; w < 10; w++)
+        if (EarlyWaveBotDamageScale(w + 1) < EarlyWaveBotDamageScale(w)) rising = false;
+    WAVE_TEST("early_damage_never_drops", rising);
+}
+
 int main() {
     printf("=== Wave Config Test Suite ===\n");
     testWaveConfig();
     testWaveFusions();
+    testEarlyWaveBotDamage();
     printf("\n=== Test Suite Complete ===\n");
     
     return 0;

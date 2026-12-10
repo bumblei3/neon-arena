@@ -4,6 +4,7 @@ Makefile
 cmake_install.cmake
 neon-arena
 build-release/
+build-sdl3/
 dist/
 savegame.dat
 highscore.dat
