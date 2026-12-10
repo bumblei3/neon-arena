@@ -51,6 +51,7 @@ int main() {
     T("line_weapon", has(line, " sniper_shots=2,0,1 sniper_hits=1,0,0"));
     T("unfired_weapons_left_out", !has(line, "rail_") && !has(line, "lg_") && !has(line, "plasma_"));
     T("not_resumed", !has(line, "resumed"));
+    T("damage_by_kind", has(line, " dmg_melee=0 dmg_shot=0 dmg_other=12"));
     T("inactive_after_end", !w.active() && w.end("cleared").empty());
 
     printf("\n[Begin Resets]\n");
@@ -59,7 +60,17 @@ int main() {
     line = w.end("quit");
     T("flat_map_name", has(line, "wave=4 result=quit loadout=arena map=flat time=0.0 kills=0 downs=0 dmg_taken=0"));
     T("resumed_flag", has(line, " resumed=1"));
+    T("no_kinds_without_damage", !has(line, "dmg_melee"));
     T("previous_counts_gone", !has(line, "sniper_") && has(line, " lg_shots=0,1,0 lg_hits=0,0,0"));
+
+    printf("\n[Damage Kinds]\n");
+    w.begin(1, "arena", "oa_dm7");
+    w.damageTaken(10.0f, WaveStats::MELEE);
+    w.damageTaken(7.0f, WaveStats::SHOT);
+    w.damageTaken(30.0f, WaveStats::OTHER);
+    w.damageTaken(5.0f, WaveStats::MELEE);
+    line = w.end("failed");
+    T("kinds_add_up", has(line, " dmg_taken=52 dmg_melee=15 dmg_shot=7 dmg_other=30"));
 
     printf("\n[Log File]\n");
     const char* path = "test_wave_stats.log";

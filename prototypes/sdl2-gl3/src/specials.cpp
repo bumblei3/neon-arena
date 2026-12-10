@@ -100,7 +100,13 @@ void notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::Hit
                 game.player.pos.x, game.player.pos.z, game.player.yaw, from->x, from->z);
         }
     }
-    game.waveStats.damageTaken(damage);
+    {
+        using HC = DeathCause::HitCause;
+        WaveStats::DamageKind k = WaveStats::OTHER;
+        if (cause == HC::Melee || cause == HC::Tank || cause == HC::Flanker || cause == HC::Stealth) k = WaveStats::MELEE;
+        else if (cause == HC::Shooter || cause == HC::Detector || cause == HC::Boss) k = WaveStats::SHOT;
+        game.waveStats.damageTaken(damage, k);
+    }
     game.tookDamageThisWave = true;
     if (game.nukePaintTimer > 0.0f) cancelNukePaint(game);
     if (game.cloakTimer > 0.0f) breakCloak(game);
