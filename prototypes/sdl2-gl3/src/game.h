@@ -193,6 +193,12 @@ public:
     bool loadMap(const std::string& name);
     void unloadMap();   // back to the flat arena
     void placePlayerOnMap();
+    // Scale on the player's weapon damage: wave modifiers, the fusion,
+    // and the DMG BOOST drop (config.h).
+    float playerDamageScale() const {
+        return ModifierDamageScale(modifierState) * FusionPlayerDamageScale(currentFusion) *
+               damageBoostScale(damageBoostTimer);
+    }
     // Scene options --view-item N / --take-item N (screenshots): the
     // player a few units from map item N looking at it, or on it. False
     // if there is no such item or no free spot with a view of it.

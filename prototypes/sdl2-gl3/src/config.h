@@ -77,6 +77,11 @@ constexpr int SPEED_MAX_LEVEL = 5;
 
 // --- Power-Up Drop Rate ---
 constexpr int POWERUP_DROP_CHANCE = 30; // percent
+// DMG BOOST drop: weapon damage x DAMAGE_BOOST_MULT while it runs (it
+// only counted down before, 2026-12-10).
+constexpr float DAMAGE_BOOST_MULT = 1.5f;
+constexpr float DAMAGE_BOOST_DURATION = 10.0f;
+inline float damageBoostScale(float boostTimer) { return boostTimer > 0.0f ? DAMAGE_BOOST_MULT : 1.0f; }
 
 // --- Bot Balance ---
 constexpr float BOT_BASE_SPEED = 3.0f;

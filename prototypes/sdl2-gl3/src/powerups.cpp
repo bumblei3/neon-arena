@@ -67,7 +67,7 @@ void collectPowerUp(Game& game, int index) {
             addScore(game, 500);
             break;
         case 2:  // Damage boost
-            game.damageBoostTimer = 10.0f;
+            game.damageBoostTimer = DAMAGE_BOOST_DURATION;
             break;
     }
     if (g_audio) g_audio->playPowerUp();
