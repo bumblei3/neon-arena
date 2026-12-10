@@ -804,6 +804,22 @@
     hit arcs), and after 20 s they stop retreating, flanking or idling
     and hunt the player (a nuke still makes them evade). Tests:
     test_last_bots (timer, stages, a wave).
+  - [x] **Bots on jump pads (2026-12-10)**: two pad loops from the
+    sim's stuck list. kaos: a bot touching the pad at the foot of a ledge
+    on its edge rose into the ledge's underside and dropped back onto
+    the pad, for good; a bot whose column up to the landing height is
+    blocked is now launched from the trigger's center when that column
+    is clear. czest1tourney: the two tower-top pads' flights each fall
+    through the other's trigger, tossing bots to and fro; a bot in a pad
+    flight no longer touches pads (it comes down where the nav edge was
+    proven; players still do, as in Q3). Measured (85 maps x 3 seeds):
+    summed clean waves 2749 -> 2806, timeouts 143 -> 142; ps9ctf 15 -> 9,
+    czest1tourney 11 -> 7, kaos2 9 -> 2, oa_dm7 4 -> 0. pul1duel-oa
+    11 -> 25 is the same pre-existing spot (a nook beside its pad with no
+    walkable way to a graph node), hit more as runs got further. Left:
+    that nook, ps9ctf and oa_dm2 (the sim player wedged where bots
+    neither reach nor see it). Tests: test_map_nav (bot falling through
+    a trigger, launch from the center under an overhang).
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails

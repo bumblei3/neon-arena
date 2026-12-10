@@ -114,6 +114,8 @@ static BspData makePadMap(int kind) {
         mins[2] = 48; maxs[2] = 64;
     } else if (kind == 2) {
         mins[2] = -8; maxs[2] = -4;
+    } else if (kind == 3) {
+        addBox(d, -172, -28, 64, -100, 28, 80);  // a low slab over the trigger's east edge
     }
     const float target[3] = {0, 0, 400};
     for (int a = 0; a < 3; a++) { jp.minsQ[a] = mins[a]; jp.maxsQ[a] = maxs[a]; jp.targetQ[a] = target[a]; }
@@ -448,6 +450,17 @@ static void testJumpPads() {
     float lx = b.feet.x - p.land.x, lz = b.feet.z - p.land.z;
     T("edge_launch_lands_at_landing_spot", !b.launched && b.grounded && std::sqrt(lx * lx + lz * lz) < 0.6f);
 
+    // Falling through a trigger in a pad's flight: a player is thrown
+    // on (Q3), a bot comes down where its edge was proven (czest1tourney).
+    MapBody fall;
+    fall.feet = q(-180, 0, 8);
+    fall.placed = true;
+    fall.launched = true;
+    fall.vy = -5.0f;
+    MapBody fallBot = fall;
+    T("player_falling_through_is_thrown", arena.jumpPad(fall));
+    T("bot_falling_through_is_not", !arena.jumpPad(fallBot, true) && fallBot.vy == -5.0f);
+
     // A bot walking from the west spawn to the east half takes the pad.
     MapBody bot;
     bot.feet = arena.nav().node(arena.nav().nearestNode(q(-480, 0, 0))).feet;
@@ -462,6 +475,23 @@ static void testJumpPads() {
     raised.initFromData(makePadMap(1));
     T("raised_pad_loaded", raised.jumpPads().size() == 1);
     T("raised_pad_not_walked_onto", raised.nav().nearestNode(eastPoint) < 0);
+
+    // A bot touching the trigger under an overhang (kaos) is launched
+    // from the center, where the column is clear; a player is not moved.
+    MapArena over;
+    over.initFromData(makePadMap(3));
+    MapBody ob;
+    ob.feet = q(-163, 0, 0);
+    ob.placed = true;
+    ob.grounded = true;
+    MapBody op = ob;
+    T("bot_under_overhang_launched_from_center", over.jumpPad(ob, true) && std::fabs(qX(ob.feet) + 180.0f) < 0.5f);
+    T("player_under_overhang_not_moved", over.jumpPad(op) && std::fabs(qX(op.feet) + 163.0f) < 0.01f);
+    MapBody clear;
+    clear.feet = q(-163, 0, 0);
+    clear.placed = true;
+    clear.grounded = true;
+    T("bot_without_overhang_not_moved", arena.jumpPad(clear, true) && std::fabs(qX(clear.feet) + 163.0f) < 0.01f);
 
     // A thin trigger just under the floor still launches a body on it.
     MapArena sunken;

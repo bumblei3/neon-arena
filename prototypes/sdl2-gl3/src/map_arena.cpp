@@ -972,8 +972,30 @@ bool MapArena::jumpPad(MapBody& body, bool bot) const {
     const int i = jumpPadAt(jumpPads_, body.feet);
     if (i < 0) return false;
     if (body.launched && body.vy > 0.0f) return false;  // still rising from it
+    // A bot in a pad's flight comes down where the nav graph's edge was
+    // proven, which flew past other triggers: falling through one would
+    // throw it on (czest1tourney: the two tower-top pads, each flight
+    // dropping through the other's trigger, tossed bots to and fro).
+    if (bot && body.launched) return false;
     const MapJumpPad& p = jumpPads_[(size_t)i];
     if (bot && p.botWalksOver) return false;
+    if (bot) {
+        // A bot that touched the trigger at an edge under an overhang
+        // rises into it and drops back onto the pad, again and again
+        // (kaos: the pad at the foot of the ledge it throws you onto). Launch it from the trigger's center, as the nav graph's
+        // edge was proven, when its own column is blocked and the
+        // center's is clear and in reach.
+        const Vec3 c((p.lo.x + p.hi.x) * 0.5f, body.feet.y, (p.lo.z + p.hi.z) * 0.5f);
+        // Up to a little over the landing: the climb the flight needs.
+        const Vec3 head(0.0f, 1.7f, 0.0f), up(0.0f, std::max(1.0f, p.botLand.y - body.feet.y + 0.5f), 0.0f);
+        const float ox = c.x - body.feet.x, oz = c.z - body.feet.z;
+        if (ox * ox + oz * oz > 0.25f * 0.25f && col_.trace(body.feet + head, body.feet + head + up) < 1.0f &&
+            col_.trace(c + head, c + head + up) >= 1.0f &&
+            col_.trace(body.feet + Vec3(0.0f, 1.0f, 0.0f), c + Vec3(0.0f, 1.0f, 0.0f)) >= 1.0f) {
+            body.feet.x = c.x;
+            body.feet.z = c.z;
+        }
+    }
     // Q3 uses the velocity aimed from the trigger's center wherever the
     // body touches it, so a body at the edge comes down off to the side
     // of the ledge. Here the climb is Q3's, but the sideways speed is
