@@ -38,6 +38,7 @@ J/LB cloak · H/RB emp · K/X lockdown · N/Y nuke · M/RS scan · L/Back next k
 | G10 | Cyan-Shell uncloaked (Modell + Waffe); `ghost-binds.cfg` |
 | G11 | Multiscan: `multiscan` Command, 30 Energy, 3 s CD, 500 u Radius, Cloak-Reveal + 2 s Damage-Bonus |
 | G12 | Loadouts: Infiltrator / Saboteur / Spectre (`loadout`, `g_ghost_loadout`) |
+| G13 | Playtest-Daten: `GhostStats:`-Zeile pro Welle in `games.log`, `tools/ghost-stats.py` (Test 127); Fix: Multiscan-Damage-Bonus wirkte nie |
 
 ## Lücken vs StarCraft Ghost
 
@@ -61,6 +62,7 @@ Zahlen: [GHOST_REFERENCE](GHOST_REFERENCE.md#loadouts-v12).
 ## Nächste Slices (Reihenfolge)
 
 Playtest, dann **eine** Balance-Zahl. Keine neuen Tasten.
+Seit G13 mit Daten: nach einer Runde pro Kit `python3 tools/ghost-stats.py`.
 
 ### G6 — Snipe Hit-Confirm im Scope ✅
 

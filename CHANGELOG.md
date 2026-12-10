@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `tests/balance_chunks.py` + `tests/test_durations.txt`: simuliert die CI-Chunks (4 Slots) mit gemessenen Laufzeiten und kann sie neu verteilen; jede Parallel-Zeile der Suite meldet die Laufzeit des Tests.
+- Ghost G13 Playtest-Daten: pro Wellenende eine `GhostStats:`-Zeile je menschlichem Ghost in `games.log` (Kit, Wellenzeit, Kills/Tode, Rail-Treffer, Ambush, Cloak-Uptime, Energie Schnitt/Minimum/Cap, Einsätze und Energie je Fähigkeit, Lockdown-Treffer/Fehlschüsse, EMP-Stuns, Detector-Reveals, Cloak-Bruchgründe) plus `GhostWave:`-Kopf; `tools/ghost-stats.py` wertet pro Kit aus (`--waves`, `--json`, `--selftest`). Test 127 (`g_ghost_statstest`) pinnt die Zeile.
+
+### Fixed
+- Testsuite: der Parallel-Runner wartete immer auf den ältesten laufenden Test statt den ersten freien Slot nachzubelegen — ein 240-s-Test am Chunk-Anfang blockierte das Nachstarten. Mit `wait -n` sinkt der langsamste build-mod-Chunk von 391 s auf 240 s Testzeit (~2,5 min pro CI-Lauf).
+- Testsuite: der CVar-Reset vor jedem Test lief nie (`+exec` mit absolutem `/tmp`-Pfad → `couldn't exec`) und hätte als `+exec` die `+set` des Tests überschrieben (die Engine wendet `+set` vor, `+exec` nach den Configs an). Die Reset-Werte werden jetzt als `q3config_server.cfg` des Tests geschrieben, die vor dem erneuten Anwenden der `+set` geladen wird.
+- Testsuite: alte Symlinks aus einer früheren Suite-Version ließen lokal 10 Tests im echten `~/.openarena/neonarena` laufen (Configs, Logs; Test 2 löschte dort `neonwave_records.dat`). Der Runner ersetzt solche Links und verweigert den Start, wenn das Test-Spielverzeichnis auf das echte zeigt.
+- Testsuite: Test 9 und 9b bekamen denselben Server-Port; die Engine wich auf Nachbarports aus, parallel liefen dann Tests gegeneinander.
+- Ghost Multiscan: der 2-s-Damage-Bonus (+60 % Rail) wirkte nie — er wurde vor dem Basisschaden auf einer uninitialisierten Variable gerechnet und dann überschrieben. Toter Zoom-Bonus (`ghostSnipe`, nie gesetzt) entfernt.
+- Ghost-Logzeilen `EMP cast` und `nuke detonated` endeten mit einem wörtlichen `\n` statt Zeilenumbruch.
+- `GHOST_LOADOUT_ANALYSIS.md`: Multiscan stand auch bei Infiltrator/Saboteur (im Code Spectre-only), Nuke-Kosten 80 statt 85.
+
 ### Changed
 - CI: engine-quake3e baut nur noch, wenn sich `patches/**` oder der Workflow ändern (plus Tags, wöchentlich und manuell) statt bei jedem Push — der Patch war seit September unverändert, trotzdem lief der Build (inkl. knapper macOS-Runner) bei jedem Commit, 34 von 100 Läufen wurden von der Concurrency abgebrochen. Quake3e ist auf einen festen Commit gepinnt (`QUAKE3E_REF`) statt `HEAD` zu klonen. build-installer nimmt die Engine-Run desselben Commits, sonst die letzte erfolgreiche auf main.
 - CI: build-mod überspringt reine Prototyp-Pushes (`prototypes/**`); der Prototyp hat seinen eigenen Workflow.
