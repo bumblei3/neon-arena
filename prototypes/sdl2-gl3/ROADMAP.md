@@ -795,6 +795,15 @@
     clear line between them. WaveStats lines now split the damage taken
     into dmg_melee / dmg_shot / dmg_other, so the next real runs show
     where health goes before wave numbers are retuned.
+  - [x] **Last bots of a wave (2026-12-10)**: a playtest on oa_dm7 spent
+    68 s of wave 3 searching for the one bot left: at low health BotAI
+    retreats 12 units away from the player, and defensive bots keep
+    their distance. `last_bots.h`: once a bot of the wave has died and at
+    most 2 are left, after 8 s a pulsing cyan arrowhead on a ring round
+    the crosshair points at each one (turning with the player like the
+    hit arcs), and after 20 s they stop retreating, flanking or idling
+    and hunt the player (a nuke still makes them evade). Tests:
+    test_last_bots (timer, stages, a wave).
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails

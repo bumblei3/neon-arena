@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include "last_bots.h"
 
 // getBalancedBotStats / applyBotModifiers / initBotAI / getBotMaxHealth live
 // in bot_spawn_helpers.h so wave_system.cpp can share them.
@@ -81,6 +82,14 @@ void updateBots(Game& game, float dt) {
 
         if (bot.aiState.state == BotAI::State::STUNNED) {
             continue;
+        }
+        // Last bots of a long wave: no more running or hiding, come for
+        // the player (last_bots.h). A nuke still makes them evade.
+        if (LastBots::forceHunt(game.lastBotsT) && bot.aiState.state != BotAI::State::EVADE &&
+            bot.aiState.state != BotAI::State::ATTACK) {
+            bot.aiState.state = BotAI::State::HUNT;
+            bot.aiState.targetX = hunt.x;
+            bot.aiState.targetZ = hunt.z;
         }
 
         // Pathfinding: use waypoint if path is available

@@ -10,6 +10,7 @@
 #include "specials.h"
 #include "hud.h"
 #include "perf_profiler.h"
+#include "last_bots.h"
 #include "map_validator.h"
 #include "wave_editor.h"
 #include "balancing.h"
@@ -943,6 +944,11 @@ void Game::updateGameplay(float dt) {
     }
     if (hitmarkerTimer > 0.0f) hitmarkerTimer = fmaxf(0.0f, hitmarkerTimer - dt);
     hitDirs.update(dt);
+    {
+        int alive = 0;
+        for (const auto& b : bots) alive += b.alive ? 1 : 0;
+        lastBotsT = LastBots::advance(lastBotsT, waveStats.active(), alive, (int)bots.size(), dt);
+    }
     viewmodelKick = fmaxf(0.0f, viewmodelKick - dt * 6.0f);
     updateKillFeed(dt, *this);
     updateDamageNumbers(dt, *this);

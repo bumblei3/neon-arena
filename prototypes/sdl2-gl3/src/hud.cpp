@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
+#include "last_bots.h"
 
 void renderMinimap(Game& game) {
     // Square minimap, top-right. NDC x and y map to different pixel
@@ -183,6 +184,25 @@ void renderHUD(Game& game) {
                 };
                 game.renderer_->drawQuad(seg);
             }
+        }
+    }
+
+    // Last bots of a wave (last_bots.h): a pulsing cyan arrowhead on a
+    // ring outside the hit arcs points at each one left, turning with
+    // the player like the hit arcs.
+    if (LastBots::showArrows(game.lastBotsT)) {
+        const float xScale = 9.0f / 16.0f, ring = 0.40f, len = 0.06f, half = 0.18f;
+        const float pulse = 0.65f + 0.35f * sinf(game.gameTime * 6.0f);
+        const Vec3 col = Vec3(0.2f, 0.95f, 1.0f) * pulse;
+        for (const auto& bot : game.bots) {
+            if (!bot.alive) continue;
+            const float a = HitDirection::screenAngle(game.player.pos.x, game.player.pos.z,
+                                                      game.player.yaw, bot.pos.x, bot.pos.z);
+            auto at = [&](float ang, float r) { return Vec3(sinf(ang) * r * xScale, cosf(ang) * r, -0.02f); };
+            const float rb = ring / cosf(half) * 0.98f;
+            Vertex tip[] = {Vertex(at(a, ring + len), col), Vertex(at(a - half * 0.5f, rb), col),
+                            Vertex(at(a, ring + len * 0.35f), col), Vertex(at(a + half * 0.5f, rb), col)};
+            game.renderer_->drawQuad(tip);
         }
     }
 
