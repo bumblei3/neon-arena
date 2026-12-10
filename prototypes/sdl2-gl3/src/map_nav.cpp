@@ -414,6 +414,7 @@ Vec3 MapNav::steer(const MapCollision& col, NavAgent& a, const Vec3& feet, const
     // Stuck watchdog: barely moved for a second while trying to.
     a.stuckT += dt;
     if (a.forcePath > 0.0f) a.forcePath -= dt;
+    if (a.hopT > 0.0f) a.hopT -= dt;
     if (a.stuckT >= 1.0f) {
         float mx = feet.x - a.stuckPos.x, mz = feet.z - a.stuckPos.z;
         if (wantsToMove && mx * mx + mz * mz < 0.3f * 0.3f) {
@@ -577,7 +578,23 @@ Vec3 MapNav::steer(const MapCollision& col, NavAgent& a, const Vec3& feet, const
         if (wx * wx + wz * wz <= 0.35f * 0.35f && std::fabs(w.y - feet.y) <= 0.8f) a.intoPortal = true;
         if (a.intoPortal) return nodes_[(size_t)a.portal[a.idx]].into;
     }
-    if (a.idx < a.path.size()) return a.path[a.idx];
+    if (a.idx < a.path.size()) {
+        // Stuck below a waypoint a little higher up (a stair step proven
+        // from its cell center, the bot a few units lower beside it:
+        // dm4ish, am_lavaarena): hop toward it, as Q3 bots jump when
+        // stuck. At most one hop a second and a half.
+        const Vec3& w = a.path[a.idx];
+        const float hx = w.x - feet.x, hz = w.z - feet.z;
+        const float hd = std::sqrt(hx * hx + hz * hz), dy = w.y - feet.y;
+        if (leap && a.stuckCount > 0 && a.hopT <= 0.0f && dy > 0.25f && dy < 1.3f && hd > 0.05f &&
+            hd < 1.6f) {
+            leap->go = true;
+            leap->vx = hx / kHopTime;
+            leap->vz = hz / kHopTime;
+            a.hopT = 1.5f;
+        }
+        return w;
+    }
     // Path used up. A partial plan ends at the reachable point closest to
     // the goal (it is up a jump pad, say): hold there rather than walk off
     // an edge. A full plan ends at the goal's node: the last bit straight.

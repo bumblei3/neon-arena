@@ -95,6 +95,7 @@ struct NavAgent {
     Vec3 stuckPos;             // position at the last watchdog tick
     float forcePath = 0.0f;    // >0: no straight-line shortcut (was stuck)
     int stuckCount = 0;        // watchdog ticks in a row that found it stuck
+    float hopT = 0.0f;         // seconds until the next unstick hop may start
     float directT = 0.0f;      // seconds until the shortcut is re-checked
     bool direct = false;       // cached shortcut decision
     bool onGraph = false;      // the last plan started from a graph node
@@ -177,7 +178,10 @@ public:
     // at 10). Flights longer than kLeapMaxTime are not leaps.
     static constexpr float kLeapSpeeds[2] = {3.5f, 7.0f};
     static constexpr float kLeapMaxTime = 1.5f;
-    static constexpr float kLeapCost = 1.5f;  // on top of the distance: walking wins when it can
+    static constexpr float kLeapCost = 1.5f;
+    // Unstick hop: across in about this long (a jump comes back down to a
+    // step's height after ~0.6 s).
+    static constexpr float kHopTime = 0.6f;  // on top of the distance: walking wins when it can
     static void startLeap(MapBody& b, const NavLeap& l);
     int leapEdgeCount() const { return leapEdges_; }
 

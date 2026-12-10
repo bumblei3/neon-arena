@@ -760,6 +760,18 @@
     Tests: test_map_nav (liquid levels, swim up / sink / float / climb
     out, walking the bottom, float nodes, none in lava, a bot swimming
     across), test_death_cause (lava, slime).
+  - [x] **Unstick hop (2026-12-10)**: the most common stuck spot left
+    was a stair step proven from its cell center (17 u up) with the bot
+    a few units lower beside it, so the step was over the 18 u step
+    height (dm4ish, am_lavaarena, dm6ish). As Q3 bots jump when stuck:
+    a bot the watchdog finds stuck below its next waypoint, 0.25-1.3
+    units higher and under 1.6 away, hops toward it (`kHopTime` 0.6 s
+    across, at most once per 1.5 s), through the leap path in
+    bots.cpp / SimMap. Measured as above: wave timeouts 194 -> 143,
+    maps with one 26 -> 22, summed clean waves 2680 -> 2749; dm4ish
+    30 -> 0, am_lavaarena 16 -> 0, dm6ish 12 -> 0, others within
+    +-3 (noise). Tests: test_map_nav (hop when stuck below a step, not
+    twice in a row, not when moving, level or far).
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails

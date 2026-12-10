@@ -302,6 +302,52 @@ static void testLiquids() {
                                          std::fabs(bot.feet.y) < 0.05f);
 }
 
+// Unstick hop: a bot the watchdog found stuck below its next waypoint,
+// a little higher and near (a step proven from the cell center, the bot
+// a few units lower beside it), is given a hop toward it; not when it is
+// not stuck, the waypoint is level or far, and not twice in a row.
+static void testUnstickHop(const MapArena& arena) {
+    printf("\n[Unstick hop]\n");
+    const MapNav& nav = arena.nav();
+    const Vec3 feet = q(-320, -320, 0);
+    const Vec3 goal = q(-320, 320, 0);
+    auto stuckAgent = [&](const Vec3& w, int stuck) {
+        NavAgent a;
+        a.path = {w};
+        a.leap = {0.0f};
+        a.portal = {-1};
+        a.goal = goal;
+        a.repath = 10.0f;
+        a.directT = 10.0f;
+        a.stuckT = 0.0f;
+        a.stuckPos = feet;
+        a.stuckCount = stuck;
+        return a;
+    };
+    const float dt = 1.0f / 60.0f;
+    const Vec3 up = feet + Vec3(0.0f, 0.55f, 1.0f);
+    NavAgent a = stuckAgent(up, 1);
+    NavLeap lp;
+    nav.steer(arena.collision(), a, feet, goal, true, dt, &lp);
+    T("stuck_below_a_step_hops", lp.go && std::fabs(lp.vz - 1.0f / MapNav::kHopTime) < 0.01f &&
+                                 std::fabs(lp.vx) < 0.01f);
+    NavLeap again;
+    nav.steer(arena.collision(), a, feet, goal, true, dt, &again);
+    T("no_second_hop_right_away", !again.go);
+    NavAgent moving = stuckAgent(up, 0);
+    NavLeap m;
+    nav.steer(arena.collision(), moving, feet, goal, true, dt, &m);
+    T("no_hop_when_not_stuck", !m.go);
+    NavAgent level = stuckAgent(feet + Vec3(0.0f, 0.0f, 1.0f), 1);
+    NavLeap l;
+    nav.steer(arena.collision(), level, feet, goal, true, dt, &l);
+    T("no_hop_to_a_level_waypoint", !l.go);
+    NavAgent far = stuckAgent(feet + Vec3(0.0f, 0.55f, 3.0f), 1);
+    NavLeap f;
+    nav.steer(arena.collision(), far, feet, goal, true, dt, &f);
+    T("no_hop_to_a_far_waypoint", !f.go);
+}
+
 static void testLeaps() {
     printf("\n[Leaps]\n");
     BspData d = makeLeapMap();
@@ -742,6 +788,7 @@ int main() {
     testLeaps();
     testLowCeilingStep();
     testLiquids();
+    testUnstickHop(arena);
     testItems();
 
     printf("\n=== Results: %d passed, %d failed ===\n", passed, failed);
