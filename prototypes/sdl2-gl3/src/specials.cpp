@@ -83,8 +83,8 @@ void notifyPlayerHit(Game& game, float damage) {
     // MOD_SHIELD: brief invulnerability at wave start
     if (game.modifierState.shieldActive) return;
     game.player.health -= damage;
+    game.waveStats.damageTaken(damage);
     game.tookDamageThisWave = true;
-    game.shakeAmount = 3.0f;
     if (game.nukePaintTimer > 0.0f) cancelNukePaint(game);
     if (game.cloakTimer > 0.0f) breakCloak(game);
     if (game.renderer_) {
@@ -98,6 +98,7 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
     bot.deathTimer = 0.0f;
     bot.deathKind = rand() % 3;
     game.kills++;
+    game.waveStats.kill();
     game.killStreak++;
     addScore(game, 10);
     game.hitmarkerTimer = 0.35f; // kill: slightly longer hitmarker
@@ -121,7 +122,6 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
 
     addDamageNumber(game, bot.pos, 50);
     spawnExplosion(game, bot.pos, Vec3(0.0f, 0.8f, 1.0f), 20);
-    game.shakeAmount = 2.0f + bot.botType * 1.0f;
 
     int dropChance = rand() % 100;
     if (dropChance < 30) {
@@ -155,6 +155,10 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
             Entity mini;
             float sAngle = (float)s / bot.splitters * 6.28318f;
             mini.pos = bot.pos + Vec3(cosf(sAngle) * 2.0f, 0.0f, sinf(sAngle) * 2.0f);
+            if (game.mapArena &&
+                game.mapArena->collision().trace(bot.pos + Vec3(0, 0.5f, 0),
+                                                 mini.pos + Vec3(0, 0.5f, 0)) < 1.0f)
+                mini.pos = bot.pos;  // offset would be behind a wall: split in place
             mini.alive = true;
             mini.type = 1;
             mini.botType = 0;
@@ -247,7 +251,6 @@ void activateTacNuke(Game& game) {
 void detonateTacNuke(Game& game) {
     Vec3 epicenter(game.nukeX, 0.5f, game.nukeZ);
     spawnExplosion(game, epicenter, Vec3(1.0f, 0.25f, 0.05f), 80);
-    game.shakeAmount = 8.0f;
     game.nukeFlashTimer = 0.6f;
     if (game.renderer_) {
         game.renderer_->setHitFlash(1.0f);
@@ -442,24 +445,24 @@ void renderGhostEnergyBar(Game& game) {
 
     char buf[40];
     snprintf(buf, sizeof(buf), "ENERGY %.0f/%.0f", game.ghostEnergy, GhostRules::ENERGY_MAX);
-    game.text_.drawText(buf, x + barW + 0.03f, y + 0.004f, 0.55f, Vec3(0.0f, 1.0f, 0.8f));
+    game.menuText_.drawText(buf, x + barW + 0.03f, y + 0.004f, 0.55f, Vec3(0.0f, 1.0f, 0.8f));
 
     if (game.nukePaintTimer > 0.0f) {
         char nbuf[40];
         snprintf(nbuf, sizeof(nbuf), "DESIGNATING %.1f", game.nukePaintTimer);
-        game.text_.drawText(nbuf, x, y + 0.045f, 0.6f, Vec3(1.0f, 0.3f, 0.1f));
+        game.menuText_.drawText(nbuf, x, y + 0.045f, 0.6f, Vec3(1.0f, 0.3f, 0.1f));
     } else if (game.nukeInboundTimer > 0.0f) {
         char nbuf[40];
         snprintf(nbuf, sizeof(nbuf), "NUKE INBOUND %d", (int)ceilf(game.nukeInboundTimer));
-        game.text_.drawText(nbuf, x, y + 0.045f, 0.6f, Vec3(1.0f, 0.15f, 0.05f));
+        game.menuText_.drawText(nbuf, x, y + 0.045f, 0.6f, Vec3(1.0f, 0.15f, 0.05f));
     } else if (game.cloakTimer > 0.0f) {
         char cloakBuf[32];
         snprintf(cloakBuf, sizeof(cloakBuf), "CLOAKED %.1fs", game.cloakTimer);
-        game.text_.drawText(cloakBuf, x, y + 0.045f, 0.6f, Vec3(0.4f, 0.9f, 1.0f));
+        game.menuText_.drawText(cloakBuf, x, y + 0.045f, 0.6f, Vec3(0.4f, 0.9f, 1.0f));
     } else if (game.ghostAmbushActive) {
-        game.text_.drawText("AMBUSH", x, y + 0.045f, 0.6f, Vec3(1.0f, 0.5f, 0.2f));
+        game.menuText_.drawText("AMBUSH", x, y + 0.045f, 0.6f, Vec3(1.0f, 0.5f, 0.2f));
     } else if (game.detectorSwarmTimer > 0.0f) {
-        game.text_.drawText("DETECTED", x, y + 0.045f, 0.6f, Vec3(1.0f, 0.2f, 0.2f));
+        game.menuText_.drawText("DETECTED", x, y + 0.045f, 0.6f, Vec3(1.0f, 0.2f, 0.2f));
     }
 }
 
@@ -585,8 +588,10 @@ void renderSpecialsHUD(Game& game) {
             quad(x, y, x + boxSize, y + boxSize * ratio, Vec3(0.25f, 0.27f, 0.34f));
         }
 
-        float tw = game.text_.getTextWidth(boxes[i].key, 0.9f);
-        game.text_.drawText(boxes[i].key, x + boxSize * 0.5f - tw * 0.5f,
-                            y + 0.018f, 0.9f, Vec3(1.0f, 1.0f, 0.8f));
+        float tw = game.menuText_.getTextWidth(boxes[i].key, 0.9f);
+        // Orbitron at scale 0.9: caps run from 0.022 to 0.065 above y,
+        // so y = box middle - 0.0435 centres the letter in the box.
+        game.menuText_.drawText(boxes[i].key, x + boxSize * 0.5f - tw * 0.5f,
+                            y + boxSize * 0.5f - 0.0435f, 0.9f, Vec3(1.0f, 1.0f, 0.8f));
     }
 }

@@ -7,6 +7,43 @@ lab prototype, not the OpenArena mod (the product lives in ../../README.md).
 
     ./neon-arena            # menu: Start Arena / Start Ghost
     ./neon-arena --ghost    # skip the menu, Ghost loadout
+    ./neon-arena --arena-map oa_dm1          # waves on an OpenArena map
+    ./neon-arena --arena-map oa_dm1 --ghost  # same with the Ghost loadout
+
+`--arena-map` loads `maps/<name>.bsp` from the OpenArena pk3s
+(`/usr/share/games/openarena/baseoa` or `NEON_OA_BASE`). Bots route
+around walls and up stairs (walk graph built on load). Map mode has no
+savegames yet, and doors/lifts/jump pads/teleporters are not simulated:
+areas behind them stay out of the bots' reach.
+
+The main menu's MAP entry picks the map without the command line
+(flat arena or any OA map; N toggles the neon look). The choice is
+saved as `arena_map`/`map_neon` in `neon-prototype-options.cfg`.
+`--screenshot <file.png> [--screenshot-frame N]` saves frame N and
+quits; `NEON_NO_PVS=1` turns visibility culling off for comparisons.
+
+## Visual check
+
+    python3 tests/visual_check.py
+
+Screenshots fixed scenes under Xvfb (menus, each weapon firing, Ghost,
+looking down/up/right, oa_dm1 with and without the neon look), checks
+that none is blank and that mouse pitch is not inverted, and writes
+`build/visual-check/contact.png` to look over. Runs in CI too (artifact
+neonarena-prototype-visual-check). Scene options, usable by hand:
+`--arena` (Arena run on the flat arena, no menu), `--look <dx> <dy>`
+(turn like a mouse motion, dy > 0 = down), `--weapon 1..3`, `--fire`.
+
+## Playtest stats
+
+Every wave appends one `WaveStats:` line to `neon-wave-stats.log` in
+the data directory (see below): result (cleared/failed/quit/skipped), time,
+kills, downs, damage taken, and per weapon the shots and hits in three
+distance bands (near <= 15, mid <= 50, far) to the bot nearest the
+crosshair. Summarize it and get an `--accuracy` value for the sim:
+
+    python3 tools/wave_stats.py --loadout ghost
+
 
 Needs: SDL3, SDL3_mixer, GLEW, OpenGL 4.3 driver (Mesa is fine),
 PulseAudio for sound (falls back silently without it). For the tools
@@ -23,7 +60,7 @@ installer/).
 
 Arena:
 - WASD move, mouse aim, LMB fire, 1/2/3 weapons (Railgun/Lightning/Plasma)
-- SPACE next wave, ESC pause
+- SPACE jump, TAB next wave, ESC pause, F11 / Alt+Enter fullscreen
 
 Ghost (StarCraft-style kit):
 - G Scanner, H EMP, N/I Tac Nuke, J Cloak, RMB ADS scope
@@ -33,8 +70,12 @@ Both:
 - F1 performance overlay, F10 wave-editor inspector
 - Music adapts to the fight: layer intensity follows alive bots/boss,
   reverb widens in large arenas, boss waves play the BOSS scene
-- Options (sensitivity, bloom, SFX/music volumes) persist in
-  neon-prototype-options.cfg next to the binary. A waves.json next to the binary overrides wave
+- Options, savegame, highscore, replay and the wave stats log live in
+  the per-user data directory: `~/.local/share/neon-arena/` on Linux,
+  `neon-arena` in `%APPDATA%` on Windows; `NEON_DATA_DIR` overrides it.
+  Files from older versions in the working directory are copied there
+  on first start (the old ones stay). A waves.json in the working
+  directory overrides wave
   composition (written by the neon-tools wave editor).
 
 ## Build from source

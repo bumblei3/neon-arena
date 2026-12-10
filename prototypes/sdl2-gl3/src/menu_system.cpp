@@ -5,22 +5,29 @@
 #include "game.h"
 #include "savegame.h"
 
+std::string mapChoiceLabel(const std::string& map, bool german) {
+    if (map.empty()) return german ? "NEON-ARENA" : "NEON ARENA";
+    std::string up = map;
+    for (auto& c : up) c = (char)toupper((unsigned char)c);
+    return up;
+}
+
 void MenuSystem::updateItems(Game& game) {
     game.menuItems.clear();
-    if (SavegameManager::exists()) {
-        game.menuItems.push_back(game.tr("Continue", "Weiterspielen"));
-        game.menuItems.push_back(game.tr("New Arena", "Neue Arena"));
-        game.menuItems.push_back(game.tr("New Ghost", "Neuer Ghost"));
-        game.menuItems.push_back(game.tr("Sensitivity", "Optionen"));
-        game.menuItems.push_back(game.tr("Help", "Hilfe"));
-        game.menuItems.push_back(game.tr("Quit", "Beenden"));
-    } else {
-        game.menuItems.push_back(game.tr("Start Arena", "Arena starten"));
-        game.menuItems.push_back(game.tr("Start Ghost", "Ghost starten"));
-        game.menuItems.push_back(game.tr("Sensitivity", "Optionen"));
-        game.menuItems.push_back(game.tr("Help", "Hilfe"));
-        game.menuItems.push_back(game.tr("Quit", "Beenden"));
-    }
+    game.menuActions.clear();
+    auto add = [&](int action, const std::string& label) {
+        game.menuActions.push_back(action);
+        game.menuItems.push_back(label);
+    };
+    const bool hasSave = SavegameManager::exists();
+    if (hasSave) add(MA_CONTINUE, game.tr("Continue", "Weiterspielen"));
+    add(MA_ARENA, hasSave ? game.tr("New Arena", "Neue Arena") : game.tr("Start Arena", "Arena starten"));
+    add(MA_GHOST, hasSave ? game.tr("New Ghost", "Neuer Ghost") : game.tr("Start Ghost", "Ghost starten"));
+    add(MA_MAP, std::string(game.tr("Map: ", "Karte: ")) + mapChoiceLabel(game.chosenMap, game.german));
+    add(MA_OPTIONS, game.tr("Options", "Optionen"));
+    add(MA_HELP, game.tr("Help", "Hilfe"));
+    add(MA_QUIT, game.tr("Quit", "Beenden"));
+    if (game.menuSelection >= (int)game.menuItems.size()) game.menuSelection = 0;
 }
 
 void MenuSystem::handleInput(Game& game, SDL_Event& event) {
@@ -34,15 +41,12 @@ void MenuSystem::handleInput(Game& game, SDL_Event& event) {
         if (g_audio) g_audio->playMenuClick();
     } else if (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE) {
         if (g_audio) g_audio->playMenuClick();
-        bool hasSave = SavegameManager::exists();
-        int continueIdx = hasSave ? 0 : -1;
-        int arenaIdx = hasSave ? 1 : 0;
-        int ghostIdx = hasSave ? 2 : 1;
-        int optionsIdx = hasSave ? 3 : 2;
-        int helpIdx = hasSave ? 4 : 3;
-        int quitIdx = hasSave ? 5 : 4;
-
-        if (game.menuSelection == continueIdx && continueIdx >= 0) {
+        if (game.menuSelection < 0 || game.menuSelection >= (int)game.menuActions.size()) return;
+        const bool hasSave = SavegameManager::exists();
+        switch (game.menuActions[(size_t)game.menuSelection]) {
+        case MA_CONTINUE:
+            // Savegames are flat-arena only (map mode does not save).
+            game.unloadMap();
             if (SavegameManager::load(game)) {
                 game.loadout = (game.currentWeapon == WeaponType::GHOST_SNIPER)
                     ? Loadout::GHOST : Loadout::ARENA;
@@ -50,21 +54,34 @@ void MenuSystem::handleInput(Game& game, SDL_Event& event) {
                 game.state = GameState::PLAYING;
                 SDL_SetWindowRelativeMouseMode(game.window_, true);
             }
-        } else if (game.menuSelection == arenaIdx) {
+            break;
+        case MA_ARENA:
+        case MA_GHOST: {
+            const Loadout kit = game.menuActions[(size_t)game.menuSelection] == MA_GHOST
+                                    ? Loadout::GHOST : Loadout::ARENA;
+            if (!game.applyMapChoice()) {  // map failed: stay in the menu
+                game.updateMenuItems();
+                break;
+            }
             if (hasSave) SavegameManager::remove();
-            game.startNewRun(Loadout::ARENA);
-        } else if (game.menuSelection == ghostIdx) {
-            if (hasSave) SavegameManager::remove();
-            game.startNewRun(Loadout::GHOST);
-        } else if (game.menuSelection == optionsIdx) {
+            game.startNewRun(kit);
+            break;
+        }
+        case MA_MAP:
+            game.openMapSelect();
+            break;
+        case MA_OPTIONS:
             game.state = GameState::OPTIONS;
             game.menuSelection = 0; // always enter options on the first row
             game.bindingPage = false;
             game.bindingCapture = -1;
-        } else if (game.menuSelection == helpIdx) {
+            break;
+        case MA_HELP:
             game.state = GameState::HELP;
-        } else if (game.menuSelection == quitIdx) {
+            break;
+        case MA_QUIT:
             game.running = false;
+            break;
         }
     }
 }

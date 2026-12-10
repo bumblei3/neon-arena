@@ -24,6 +24,8 @@ int main(int argc, char* argv[]) {
     // --playtest [waves] --max-deaths N       run until N deaths (default 3)
     // --playtest [waves] --modifiers        model all implemented wave mods
     // --playtest [waves] --force-mod 0xNN  force a modifier mask (e.g. 0x40 VAMPIRE)
+    // --playtest [waves] --accuracy A       aim accuracy 0..1 or percent (default 1 = perfect)
+    // --arena-map <name> [--ghost]         play the waves on an OpenArena map (e.g. oa_dm1)
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--playtest") == 0 || strcmp(argv[i], "--playtest-ghost") == 0) {
             SimLoadout loadout = SimLoadout::Arena;
@@ -32,6 +34,7 @@ int main(int argc, char* argv[]) {
             bool modifiers = false;
             bool haveForcedMods = false;
             unsigned forcedMods = 0;
+            float accuracy = 1.0f;
             for (int j = 1; j < argc; j++) {
                 if (strcmp(argv[j], "--ghost") == 0 ||
                     strcmp(argv[j], "--playtest-ghost") == 0)
@@ -41,6 +44,11 @@ int main(int argc, char* argv[]) {
                 else if (strcmp(argv[j], "--force-mod") == 0 && j + 1 < argc) {
                     forcedMods = strtoul(argv[++j], nullptr, 0);
                     haveForcedMods = true;
+                } else if (strcmp(argv[j], "--accuracy") == 0 && j + 1 < argc) {
+                    accuracy = static_cast<float>(atof(argv[++j]));
+                    if (accuracy > 1.0f) accuracy /= 100.0f;  // "50" means 50%
+                    if (accuracy < 0.05f) accuracy = 0.05f;
+                    if (accuracy > 1.0f) accuracy = 1.0f;
                 } else if (strcmp(argv[j], "--max-deaths") == 0 && j + 1 < argc) {
                     maxDeaths = atoi(argv[++j]);
                     if (maxDeaths < 1) maxDeaths = 1;
@@ -52,7 +60,8 @@ int main(int argc, char* argv[]) {
             PlaytestSimulator::SimulationResult result =
                 PlaytestSimulator::run(waves, 1, loadout, maxDeaths, modifiers,
                     haveForcedMods ? static_cast<EnemyModifier>(forcedMods)
-                                   : EnemyModifier::NONE);
+                                   : EnemyModifier::NONE,
+                    true, accuracy);
             PlaytestSimulator::printReport(result);
             fflush(stdout);
             return 0;
@@ -196,15 +205,66 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    bool ghost = false;
+    bool ghost = false, arenaRun = false, holdFire = false, haveLook = false;
+    float lookDx = 0.0f, lookDy = 0.0f;
+    int weaponNum = 0;
+    const char* arenaMap = nullptr;
+    bool upgradeShop = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--ghost") == 0) ghost = true;
+        // Scripted scenes (tests/visual_check.sh): --arena starts an
+        // Arena run on the flat arena without the menu; --look dx dy
+        // turns the view like a mouse motion of dx/dy pixels (dy > 0 =
+        // down); --weapon 1..3 picks the Arena weapon; --fire holds the
+        // trigger.
+        else if (strcmp(argv[i], "--arena") == 0) arenaRun = true;
+        else if (strcmp(argv[i], "--look") == 0 && i + 2 < argc) {
+            lookDx = (float)atof(argv[++i]);
+            lookDy = (float)atof(argv[++i]);
+            haveLook = true;
+        }
+        else if (strcmp(argv[i], "--weapon") == 0 && i + 1 < argc) weaponNum = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--fire") == 0) holdFire = true;
+        else if (strcmp(argv[i], "--arena-map") == 0 && i + 1 < argc) arenaMap = argv[++i];
+        // --screenshot <file.png> [--screenshot-frame N]: save frame N
+        // (default 120) as PNG and quit (look checks, docs).
+        else if (strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) game.screenshotPath = argv[++i];
+        else if (strcmp(argv[i], "--screenshot-frame") == 0 && i + 1 < argc) game.screenshotFrame = atoi(argv[++i]);
+        // --map-select: open the menu on the map page (screenshot checks).
+        else if (strcmp(argv[i], "--map-select") == 0) game.openMapSelect();
+        else if (strcmp(argv[i], "--options") == 0) game.openOptions();
+        else if (strcmp(argv[i], "--upgrades") == 0) upgradeShop = true;
+    }
+    // --arena-map <name>: waves on maps/<name>.bsp from the OA pk3s,
+    // straight into a run (Arena kit, or Ghost with --ghost).
+    if (arenaMap) {
+        game.chosenMap = arenaMap;
+        if (!game.loadMap(arenaMap)) {
+            fprintf(stderr, "Map '%s' could not be loaded (needs maps/%s.bsp in an OpenArena pk3, "
+                            "see NEON_OA_BASE)\n", arenaMap, arenaMap);
+            game.shutdown();
+            music.shutdown();
+            audio.shutdown();
+            SDL_GL_DestroyContext(ctx);
+            SDL_DestroyWindow(window);
+            SDL_Quit();
+            return 1;
+        }
+        if (!ghost) {
+            game.startNewRun(Loadout::ARENA);
+            printf("\n=== NEON ARENA — MAP %s ===\n", arenaMap);
+            printf("  WASD move   Mouse look   LMB fire   SPACE jump   TAB next wave   ESC pause\n\n");
+        }
+    }
+    if (arenaRun && !ghost && !arenaMap) {
+        game.startNewRun(Loadout::ARENA);
+        printf("\n=== NEON ARENA — ARENA RUN ===\n");
     }
     if (ghost) {
         game.startNewRun(Loadout::GHOST);
         printf("\n=== NEON ARENA — GHOST PROTOCOL ===\n");
         printf("  WASD move   Mouse look   LMB snipe   RMB ADS\n");
-        printf("  G scan   H EMP   N/I nuke   J cloak   SPACE next wave   ESC pause\n");
+        printf("  G scan   H EMP   N/I nuke   J cloak   TAB next wave   ESC pause\n");
         printf("  F9 record replay   F8 playback\n\n");
     } else {
         printf("\n=== NEON ARENA - OpenGL Prototype ===\n");
@@ -213,11 +273,14 @@ int main(int argc, char* argv[]) {
         printf("  WASD - Move\n");
         printf("  Mouse - Look around\n");
         printf("  Left Click - Shoot (Railgun)\n");
-        printf("  SPACE - Start next wave\n");
+        printf("  TAB - Start next wave\n");
         printf("  F9 - Record replay   F8 - Playback replay\n");
         printf("  ESC - Quit\n");
         printf("  Launch with --ghost to skip the menu into Ghost kit\n\n");
     }
+
+    game.applySceneOptions(haveLook, lookDx, lookDy, weaponNum, holdFire);
+    if (upgradeShop) game.openUpgradeShop();
 
     // Main loop
     game.run();

@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Summarize neon-wave-stats.log and estimate --accuracy for the sim.
+
+The game appends one "WaveStats:" line per wave (src/wave_stats.cpp):
+shots and hits per weapon in three distance bands (near, mid, far) that
+match the sim's aim model (PlaytestSimulator::hitChance in
+src/playtest.cpp):
+
+  aimed weapons (rail, plasma, sniper): p = A at <= 15 units, falling
+      linearly to 0.6*A at 50 units and beyond
+  lightning: does not aim in the game or the sim (locks onto bots in
+      range), so it is not part of A
+
+So the near-band hit rate of the aimed weapons estimates A directly,
+and the far/near ratio checks the assumed falloff (model: 0.6).
+
+Usage: wave_stats.py [log] [--loadout arena|ghost] [--map NAME]
+
+Default log: $NEON_DATA_DIR, else ~/.local/share/neon-arena/ (where the
+game writes it, src/user_paths.h), else the working directory.
+"""
+import argparse
+import os
+import sys
+from pathlib import Path
+
+
+def default_log():
+    name = "neon-wave-stats.log"
+    if os.environ.get("NEON_DATA_DIR"):
+        return str(Path(os.environ["NEON_DATA_DIR"], name))
+    xdg = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local/share")
+    user = Path(xdg, "neon-arena", name)
+    return str(user) if user.exists() else name
+
+FALLOFF_MIN = 0.6           # PlaytestSimulator::kAimFalloffMin
+MIN_SHOTS = 30              # below this, a rate is only a hint
+AIMED = ("rail", "plasma", "sniper")
+WEAPONS = AIMED + ("lg",)
+BANDS = ("near", "mid", "far")
+
+
+def parse_line(line):
+    if not line.startswith("WaveStats:"):
+        return None
+    rec = {}
+    for tok in line.split()[1:]:
+        if "=" not in tok:
+            continue
+        k, v = tok.split("=", 1)
+        if k.endswith("_shots") or k.endswith("_hits"):
+            rec[k] = [int(x) for x in v.split(",")]
+        elif k in ("wave", "kills", "downs", "resumed"):
+            rec[k] = int(v)
+        elif k in ("time", "dmg_taken"):
+            rec[k] = float(v)
+        else:
+            rec[k] = v
+    return rec
+
+
+def pct(h, s):
+    return f"{100.0 * h / s:5.1f}%" if s else "    -"
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("log", nargs="?", default=default_log())
+    ap.add_argument("--loadout", choices=("arena", "ghost"))
+    ap.add_argument("--map")
+    args = ap.parse_args(argv)
+
+    try:
+        with open(args.log, encoding="utf-8") as f:
+            recs = [r for r in (parse_line(l.strip()) for l in f) if r]
+    except OSError as e:
+        print(f"cannot read {args.log}: {e}", file=sys.stderr)
+        return 1
+    if args.loadout:
+        recs = [r for r in recs if r.get("loadout") == args.loadout]
+    if args.map:
+        recs = [r for r in recs if r.get("map") == args.map]
+    if not recs:
+        print("no WaveStats lines (play a few waves first)")
+        return 1
+
+    print(f"{len(recs)} waves from {args.log}\n")
+    print("wave result   loadout map          time  kills downs  dmg  " + "  ".join(f"{w:>6}" for w in WEAPONS))
+    for r in recs:
+        rates = []
+        for w in WEAPONS:
+            s, h = sum(r.get(w + "_shots", [0])), sum(r.get(w + "_hits", [0]))
+            rates.append(pct(h, s).rjust(6))
+        print(f"{r.get('wave', 0):4} {r.get('result', '?'):8} {r.get('loadout', '?'):7} "
+              f"{r.get('map', '?')[:12]:12} {r.get('time', 0):5.0f} {r.get('kills', 0):6} "
+              f"{r.get('downs', 0):5} {r.get('dmg_taken', 0):4.0f}  " + "  ".join(rates))
+
+    tot = {w: ([0, 0, 0], [0, 0, 0]) for w in WEAPONS}
+    for r in recs:
+        for w in WEAPONS:
+            for i in range(3):
+                tot[w][0][i] += r.get(w + "_shots", [0, 0, 0])[i]
+                tot[w][1][i] += r.get(w + "_hits", [0, 0, 0])[i]
+
+    print("\nhit rate by distance band (hits/shots)")
+    print("weapon     " + "".join(f"{b:>16}" for b in BANDS))
+    for w in WEAPONS:
+        s, h = tot[w]
+        if not sum(s):
+            continue
+        print(f"{w:10} " + "".join(f"{pct(h[i], s[i])} {h[i]:4}/{s[i]:<4}".rjust(16) for i in range(3)))
+
+    # Calibration: pooled aimed weapons.
+    s = [sum(tot[w][0][i] for w in AIMED) for i in range(3)]
+    h = [sum(tot[w][1][i] for w in AIMED) for i in range(3)]
+    print("\ncalibration for the sim (--accuracy A)")
+    if s[0]:
+        a = h[0] / s[0]
+        note = "" if s[0] >= MIN_SHOTS else f"  (only {s[0]} near shots, need >= {MIN_SHOTS})"
+        print(f"  A from aimed near-band hit rate: {a:.2f}{note}")
+        if s[2] and a > 0:
+            ratio = (h[2] / s[2]) / a
+            note = "" if s[2] >= MIN_SHOTS else f"  (only {s[2]} far shots)"
+            print(f"  far/near ratio: {ratio:.2f} (model assumes {FALLOFF_MIN}){note}")
+        loadouts = sorted({r.get("loadout") for r in recs})
+        if len(loadouts) > 1:
+            print("  mixed loadouts: filter with --loadout arena|ghost for a per-loadout A")
+        elif s[0] < MIN_SHOTS:
+            print("  not enough data for a sim run yet: play more waves")
+        else:
+            ghost = " --ghost" if loadouts == ["ghost"] else ""
+            print(f"  sim: ./neon-arena --playtest 50{ghost} --accuracy {max(0.05, min(1.0, a)):.2f}")
+    else:
+        print("  no aimed shots near a bot yet")
+    ls = sum(tot["lg"][0])
+    if ls:
+        print("  lightning is left out: the beam locks onto any bot in range, so its rate measures")
+        print("  how often a bot was in range, not aim")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

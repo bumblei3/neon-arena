@@ -11,13 +11,15 @@
 #include <cmath>
 
 void PlayerSystem::update(Game& game, float dt) {
-    // Mouse look (was Game::handleMouse)
-    if (fabsf(game.mouseX) > 80.0f) game.mouseX = 0.0f;
-    if (fabsf(game.mouseY) > 80.0f) game.mouseY = 0.0f;
+    // Mouse look (was Game::handleMouse). mouseX/Y hold the whole frame's
+    // motion now, so a fast flick easily passes 80 counts; only drop
+    // absurd spikes (pointer warp when relative mode toggles).
+    const float kMouseSpike = 1000.0f;
+    if (fabsf(game.mouseX) > kMouseSpike) game.mouseX = 0.0f;
+    if (fabsf(game.mouseY) > kMouseSpike) game.mouseY = 0.0f;
     if (game.mouseX != 0 || game.mouseY != 0) {
-        game.player.yaw += game.mouseX * game.mouseSensitivity;
-        game.player.pitch -= game.mouseY * game.mouseSensitivity * (game.invertY ? -1.0f : 1.0f);
-        game.player.pitch = fmaxf(-1.2f, fminf(1.2f, game.player.pitch));
+        applyLook(game.player.yaw, game.player.pitch, game.mouseX, game.mouseY,
+                  game.mouseSensitivity, game.invertY);
     }
     game.mouseX = 0;
     game.mouseY = 0;
@@ -51,21 +53,30 @@ void PlayerSystem::update(Game& game, float dt) {
             float dy = target.y - game.player.pos.y;
             float dist = sqrtf(dx*dx + dz*dz);
             float targetYaw = atan2f(dx, -dz);
-            float targetPitch = atan2f(dy, dist);
+            float targetPitch = -atan2f(dy, dist);  // pitch > 0 looks down
             float yawDiff = targetYaw - game.player.yaw;
             while (yawDiff > 3.14159f) yawDiff -= 6.28318f;
             while (yawDiff < -3.14159f) yawDiff += 6.28318f;
-            game.player.yaw += yawDiff * ASSIST;
-            game.player.pitch += (targetPitch - game.player.pitch) * ASSIST;
+            // ASSIST is the pull per 60 Hz frame; scale it by dt so the
+            // assist feels the same at any frame rate.
+            const float k = 1.0f - powf(1.0f - ASSIST, dt * 60.0f);
+            game.player.yaw += yawDiff * k;
+            game.player.pitch += (targetPitch - game.player.pitch) * k;
             game.player.pitch = fmaxf(-1.2f, fminf(1.2f, game.player.pitch));
         }
     }
 
+    // WASD is relative to the view: W along the facing, D along its
+    // right vector (same basis as the camera's lookAt and the pad below).
+    // It used to add the keys straight onto world X/Z, so W always ran
+    // toward -Z no matter where the player looked.
+    float inFwd = 0, inRight = 0;
+    if (game.keys[game.binds[Game::BIND_MOVE_FWD]] || game.keys[SDL_SCANCODE_UP]) inFwd += 1;
+    if (game.keys[game.binds[Game::BIND_MOVE_BACK]] || game.keys[SDL_SCANCODE_DOWN]) inFwd -= 1;
+    if (game.keys[game.binds[Game::BIND_MOVE_LEFT]] || game.keys[SDL_SCANCODE_LEFT]) inRight -= 1;
+    if (game.keys[game.binds[Game::BIND_MOVE_RIGHT]] || game.keys[SDL_SCANCODE_RIGHT]) inRight += 1;
     float moveX = 0, moveZ = 0;
-    if (game.keys[game.binds[Game::BIND_MOVE_FWD]] || game.keys[SDL_SCANCODE_UP]) moveZ -= 1;
-    if (game.keys[game.binds[Game::BIND_MOVE_BACK]] || game.keys[SDL_SCANCODE_DOWN]) moveZ += 1;
-    if (game.keys[game.binds[Game::BIND_MOVE_LEFT]] || game.keys[SDL_SCANCODE_LEFT]) moveX -= 1;
-    if (game.keys[game.binds[Game::BIND_MOVE_RIGHT]] || game.keys[SDL_SCANCODE_RIGHT]) moveX += 1;
+    viewRelativeMove(game.player.yaw, inFwd, inRight, moveX, moveZ);
 
     // Solo pad: left stick moves with the facing, right stick looks.
     // Coop keeps the pad on player 2.
@@ -73,14 +84,13 @@ void PlayerSystem::update(Game& game, float dt) {
         CoopManager::update(dt);
         const CoopManager::GamepadState& pad = CoopManager::getGamepad();
         if (pad.connected) {
-            float fwdX = sinf(game.player.yaw);
-            float fwdZ = -cosf(game.player.yaw);
-            float rightX = cosf(game.player.yaw);
-            float rightZ = sinf(game.player.yaw);
-            moveX += rightX * pad.leftStickX - fwdX * pad.leftStickY;
-            moveZ += rightZ * pad.leftStickX - fwdZ * pad.leftStickY;
+            // stick up is negative Y, i.e. forward
+            float padX = 0, padZ = 0;
+            viewRelativeMove(game.player.yaw, -pad.leftStickY, pad.leftStickX, padX, padZ);
+            moveX += padX;
+            moveZ += padZ;
             game.player.yaw += pad.rightStickX * PAD_LOOK_SPEED * game.padLookScale * dt;
-            game.player.pitch -= pad.rightStickY * PAD_LOOK_SPEED * game.padLookScale * dt * (game.invertY ? -1.0f : 1.0f);
+            game.player.pitch += pad.rightStickY * PAD_LOOK_SPEED * game.padLookScale * dt * (game.invertY ? -1.0f : 1.0f);
             game.player.pitch = fmaxf(-1.2f, fminf(1.2f, game.player.pitch));
         }
     }
@@ -95,60 +105,89 @@ void PlayerSystem::update(Game& game, float dt) {
                       game.keys[SDL_SCANCODE_C];
     if (crouchHeld) speedMult *= CROUCH_SPEED_MULT;
 
-    if (moveX != 0 || moveZ != 0) {
-        Vec3 moveDir = Vec3(moveX, 0, moveZ).normalized();
-        game.player.pos.x += moveDir.x * game.playerSpeed * dt * speedMult;
-        game.player.pos.z += moveDir.z * game.playerSpeed * dt * speedMult;
-    }
-
-    // Jump/gravity: SPACE jumps while grounded. The other Space
-    // meanings (next wave at waveComplete, upgrade confirm) are
-    // event-driven in input_system and guarded out here. Pad EAST
-    // maps onto keys[SPACE], so it jumps too.
-    auto groundEyeFor = [&]() {
-        float eyeBase = crouchHeld ? CROUCH_HEIGHT : game.playerHeight;
-        float groundEye = eyeBase;
-        float feetY = game.player.pos.y - eyeBase;
-        for (const auto& b : game.coverBlocks) {
-            if (game.player.pos.x >= b.cx - b.hx && game.player.pos.x <= b.cx + b.hx &&
-                game.player.pos.z >= b.cz - b.hz && game.player.pos.z <= b.cz + b.hz &&
-                feetY >= b.h - 0.25f)
-                groundEye = fmaxf(groundEye, b.h + eyeBase);
+    if (game.mapArena) {
+        // Map mode: the BSP decides walls, floors, stairs and falls.
+        // External nudges to player.pos (knockback etc.) are folded into
+        // the move so they cannot push the player through a wall.
+        float dx = game.player.pos.x - game.playerBody.feet.x;
+        float dz = game.player.pos.z - game.playerBody.feet.z;
+        if (moveX != 0 || moveZ != 0) {
+            Vec3 moveDir = Vec3(moveX, 0, moveZ).normalized();
+            dx += moveDir.x * game.playerSpeed * dt * speedMult;
+            dz += moveDir.z * game.playerSpeed * dt * speedMult;
         }
-        return groundEye;
-    };
-    if (game.playerGrounded && game.keys[SDL_SCANCODE_SPACE] &&
-        !game.waveComplete && !game.showUpgradeMenu) {
-        game.playerVy = JUMP_VELOCITY;
-        game.playerGrounded = false;
-    }
-    if (!game.playerGrounded) {
-        game.playerVy -= PLAYER_GRAVITY * dt;
-        game.player.pos.y += game.playerVy * dt;
-        float groundY = groundEyeFor();
-        if (game.player.pos.y <= groundY) {
-            game.player.pos.y = groundY;
-            game.playerVy = 0.0f;
-            game.playerGrounded = true;
-        }
+        bool jump = game.keys[SDL_SCANCODE_SPACE] && !game.showUpgradeMenu;
+        game.mapArena->collision().move(game.playerBody, dx, dz, dt, jump,
+                                        JUMP_VELOCITY, PLAYER_GRAVITY);
+        if (game.playerBody.feet.y < game.mapArena->killY()) game.placePlayerOnMap();
+        const MapBody& b = game.playerBody;
+        float targetY = b.feet.y + (crouchHeld ? CROUCH_HEIGHT : game.playerHeight);
+        // Ease the eye up a stair step instead of popping; exact otherwise.
+        if (b.grounded && targetY > game.player.pos.y && targetY - game.player.pos.y < 0.7f)
+            game.player.pos.y += (targetY - game.player.pos.y) * fminf(1.0f, dt * 15.0f);
+        else
+            game.player.pos.y = targetY;
+        game.player.pos.x = b.feet.x;
+        game.player.pos.z = b.feet.z;
+        game.playerGrounded = b.grounded;
+        game.playerVy = b.vy;
     } else {
-        float groundY = groundEyeFor();
-        float blend = dt * 12.0f;
-        if (blend > 1.0f) blend = 1.0f;
-        game.player.pos.y += (groundY - game.player.pos.y) * blend;
-    }
+        if (moveX != 0 || moveZ != 0) {
+            Vec3 moveDir = Vec3(moveX, 0, moveZ).normalized();
+            game.player.pos.x += moveDir.x * game.playerSpeed * dt * speedMult;
+            game.player.pos.z += moveDir.z * game.playerSpeed * dt * speedMult;
+        }
 
-    if (game.player.pos.x < -game.arenaSize) game.player.pos.x = -game.arenaSize;
-    if (game.player.pos.x > game.arenaSize) game.player.pos.x = game.arenaSize;
-    if (game.player.pos.z < -game.arenaSize) game.player.pos.z = -game.arenaSize;
-    if (game.player.pos.z > game.arenaSize) game.player.pos.z = game.arenaSize;
-    game.resolveCover(game.player.pos, 0.6f,
-                      game.player.pos.y - (crouchHeld ? CROUCH_HEIGHT : game.playerHeight));
+        // Jump/gravity: SPACE jumps while grounded (next wave is TAB / pad
+        // START since the SPACE double binding was removed). Pad EAST maps
+        // onto keys[SPACE], so it jumps too.
+        auto groundEyeFor = [&]() {
+            float eyeBase = crouchHeld ? CROUCH_HEIGHT : game.playerHeight;
+            float groundEye = eyeBase;
+            float feetY = game.player.pos.y - eyeBase;
+            for (const auto& b : game.coverBlocks) {
+                if (game.player.pos.x >= b.cx - b.hx && game.player.pos.x <= b.cx + b.hx &&
+                    game.player.pos.z >= b.cz - b.hz && game.player.pos.z <= b.cz + b.hz &&
+                    feetY >= b.h - 0.25f)
+                    groundEye = fmaxf(groundEye, b.h + eyeBase);
+            }
+            return groundEye;
+        };
+        if (game.playerGrounded && game.keys[SDL_SCANCODE_SPACE] && !game.showUpgradeMenu) {
+            game.playerVy = JUMP_VELOCITY;
+            game.playerGrounded = false;
+        }
+        if (!game.playerGrounded) {
+            game.playerVy -= PLAYER_GRAVITY * dt;
+            game.player.pos.y += game.playerVy * dt;
+            float groundY = groundEyeFor();
+            if (game.player.pos.y <= groundY) {
+                game.player.pos.y = groundY;
+                game.playerVy = 0.0f;
+                game.playerGrounded = true;
+            }
+        } else {
+            float groundY = groundEyeFor();
+            float blend = dt * 12.0f;
+            if (blend > 1.0f) blend = 1.0f;
+            game.player.pos.y += (groundY - game.player.pos.y) * blend;
+        }
+
+        if (game.player.pos.x < -game.arenaSize) game.player.pos.x = -game.arenaSize;
+        if (game.player.pos.x > game.arenaSize) game.player.pos.x = game.arenaSize;
+        if (game.player.pos.z < -game.arenaSize) game.player.pos.z = -game.arenaSize;
+        if (game.player.pos.z > game.arenaSize) game.player.pos.z = game.arenaSize;
+        game.resolveCover(game.player.pos, 0.6f,
+                          game.player.pos.y - (crouchHeld ? CROUCH_HEIGHT : game.playerHeight));
+    }
 
     if (game.shootRequested && game.currentWeapon == WeaponType::RAILGUN) {
         fireRailgun(game);
     }
-    if (game.shootLightning && game.currentWeapon == WeaponType::LIGHTNING_GUN) {
+    if (game.holdFire) game.shootRequested = true;
+    // Lightning fires on LMB / pad A like every weapon (the help says
+    // "LMB fire"); RMB still works as before. It used to be RMB only.
+    if ((game.shootRequested || game.shootLightning) && game.currentWeapon == WeaponType::LIGHTNING_GUN) {
         fireLightning(game);
     }
     if (game.shootRequested && game.currentWeapon == WeaponType::PLASMA_RIFLE) {

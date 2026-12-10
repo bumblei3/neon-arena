@@ -1,5 +1,6 @@
 // score.cpp - Score system implementation for neon arena prototype
 #include "score.h"
+#include "user_paths.h"
 #include <algorithm>
 #include <cstdio>
 
@@ -36,7 +37,7 @@ void addScore(Game& game, int points) {
 }
 
 void saveHighScore(Game& game) {
-    FILE* f = fopen("highscore.dat", "w");
+    FILE* f = fopen(UserPaths::file("highscore.dat").c_str(), "w");
     if (f) {
         fprintf(f, "%d", game.highScore);
         fclose(f);
@@ -44,7 +45,7 @@ void saveHighScore(Game& game) {
 }
 
 void loadHighScore(Game& game) {
-    FILE* f = fopen("highscore.dat", "r");
+    FILE* f = fopen(UserPaths::file("highscore.dat").c_str(), "r");
     if (f) {
         if (fscanf(f, "%d", &game.highScore) != 1) {
             game.highScore = 0;
@@ -85,7 +86,7 @@ void renderKillFeed(Game& game) {
     for (const auto& entry : game.killFeed) {
         float alpha = entry.life / 3.0f;
         Vec3 color = entry.color * alpha;
-        game.text_.drawText(entry.text, x, y, 0.7f, color);
+        game.menuText_.drawText(entry.text, x, y, 0.7f, color);
         y -= 0.06f;
     }
 }
@@ -120,6 +121,6 @@ void renderDamageNumbers(Game& game) {
         float alpha = dn.life;
         Vec3 color = Vec3(1.0f, 0.3f, 0.0f) * alpha;
         std::string text = std::to_string(dn.damage);
-        game.text_.drawText(text, dn.pos.x, dn.pos.y, 0.8f, color);
+        game.menuText_.drawText(text, dn.pos.x, dn.pos.y, 0.8f, color);
     }
 }

@@ -3,6 +3,7 @@
 // (planar + patch tessellation, diffuse + lightmap), CONTENTS_SOLID
 // brush collision with box-corner sampling, axis-separated walking.
 #include "world_bsp.h"
+#include <cstdlib>
 #include "vendor/stb_image.h" // declarations only; texture.cpp provides the implementation
 #include <GL/glew.h>
 #include "gl_loader.h"
@@ -167,12 +168,14 @@ const char* kVertSrc = R"(
     out vec2 vLM;
     out vec3 vNormal;
     out float vDist;
+    out vec3 vWorld;
     void main() {
         vST = aST;
         vLM = aLM; // v46 drawverts already store normalized lm uv
         vec3 wp = (uModel * vec4(aPos, 1.0)).xyz;
         vNormal = mat3(uModel) * aNormal;
         vDist = length(wp - uCamPos);
+        vWorld = wp;
         gl_Position = uProj * uView * vec4(wp, 1.0);
     }
 )";
@@ -182,8 +185,12 @@ const char* kFragSrc = R"(
     in vec2 vLM;
     in vec3 vNormal;
     in float vDist;
+    in vec3 vWorld;
     uniform sampler2D uDiffuse;
     uniform sampler2D uLightmap;
+    uniform int uLinearOut; // 1: game pipeline applies tonemap + gamma
+    uniform float uNeon;    // 0: textures as shipped, 1: neon look
+    uniform float uTime;
     out vec4 frag;
     void main() {
         vec3 diff = texture(uDiffuse, vST).rgb;
@@ -192,7 +199,33 @@ const char* kFragSrc = R"(
         vec3 lightDir = normalize(vec3(0.45, 0.8, 0.35));
         float ndl = max(dot(n, lightDir), 0.0);
         vec3 col = diff * lm * (0.40 + 0.60 * ndl);
-        col = pow(col, vec3(1.0 / 2.2));
+        if (uNeon > 0.0) {
+            // Neon look: Q3-style lightmap overbright (x2), textures pulled
+            // toward a cool blue-violet, and an emissive 64-unit grid (cyan
+            // on floors, magenta on walls) bright enough to bloom.
+            float l = dot(diff, vec3(0.299, 0.587, 0.114));
+            vec3 cool = mix(vec3(0.10, 0.11, 0.22), vec3(0.62, 0.66, 0.95), l);
+            // Lift dark lightmaps a lot, bright ones little (sqrt), then a
+            // soft shoulder keeps the base under ~1 so only the grid blooms
+            // (a flat x3 overbright blew bright outdoor maps out to white).
+            vec3 surf = mix(diff, cool, 0.7) * sqrt(lm) * (0.5 + 0.5 * ndl);
+            surf = surf / (1.0 + surf) * 1.05 + cool * 0.02;
+            vec3 an = abs(n);
+            bool floorLike = an.y > 0.7;
+            vec2 uv = (floorLike ? vWorld.xz : (an.x > an.z ? vWorld.zy : vWorld.xy)) / 64.0;
+            vec2 fw = max(fwidth(uv), vec2(1e-4));
+            vec2 g = abs(fract(uv - 0.5) - 0.5) / fw;
+            float line = 1.0 - min(min(g.x, g.y), 1.0);
+            // fade the grid out where a cell shrinks below ~8 px: dense
+            // far grids turned into a blooming shimmer
+            line *= clamp(1.0 - max(fw.x, fw.y) * 8.0, 0.0, 1.0);
+            vec3 lineCol = floorLike ? vec3(0.0, 0.85, 1.0) : vec3(1.0, 0.15, 0.75);
+            float fade = 1.0 - smoothstep(400.0, 1600.0, vDist);
+            float pulse = 0.85 + 0.15 * sin(uTime * 2.0 + vWorld.y * 0.01);
+            surf += lineCol * line * fade * pulse * 1.8;
+            col = mix(col, surf, uNeon);
+        }
+        if (uLinearOut == 0) col = pow(col, vec3(1.0 / 2.2));
         vec3 fogColor = vec3(0.05, 0.02, 0.08);
         col = mix(col, fogColor, smoothstep(900.0, 3200.0, vDist));
         frag = vec4(col, 1.0);
@@ -348,6 +381,7 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
     };
 
     std::vector<uint32_t> allIndices(indices, indices + indexCount);
+    tmp.surfToDraw.assign(surfaceCount, -1);
     for (uint32_t si = 0; si < surfaceCount; si++) {
         const unsigned char* s = lumpPtr(13) + (size_t)si * 104;
         int shaderNum = rdi32(s + 0);
@@ -389,6 +423,7 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
         } else {
             continue;
         }
+        tmp.surfToDraw[si] = (int)tmp.draws.size();
         tmp.draws.push_back(d);
     }
 
@@ -416,20 +451,139 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
     for (uint32_t o = 0; o + 8 <= lumpLen[9]; o += 8)
         tmp.brushSides.push_back({rdi32(lumpPtr(9) + o)});
 
-    // Solid brushes (CONTENTS_SOLID = 1 in the shader record flags).
+    // Solid brushes (CONTENTS_SOLID = 1 in the shader record flags) and
+    // player clip (CONTENTS_PLAYERCLIP = 0x10000) for movement.
     uint32_t nBrush = lumpLen[8] / 12;
     for (uint32_t i = 0; i < nBrush; i++) {
         const unsigned char* b = lumpPtr(8) + (size_t)i * 12;
         int firstSide = rdi32(b + 0), numSides = rdi32(b + 4), shaderNum = rdi32(b + 8);
         if (shaderNum < 0 || shaderNum >= (int)tmp.shaderNames.size()) continue;
         int cflags = rdi32(lumpPtr(1) + (size_t)shaderNum * 72 + 68);
-        if (cflags & 1)
+        if (cflags & (1 | 0x10000))
             tmp.solidBrushes.push_back({firstSide, numSides,
-                                        i < brushModel.size() ? brushModel[i] : 0});
+                                        i < brushModel.size() ? brushModel[i] : 0,
+                                        (cflags & 1) == 0});
+    }
+
+    // Visibility: nodes (lump 3, 36 B), leafs (lump 4, 48 B), leaf
+    // surfaces (lump 5), cluster PVS (lump 16). Bad indices drop the
+    // tree, so drawing falls back to "everything".
+    for (uint32_t o = 0; o + 36 <= lumpLen[3]; o += 36) {
+        const unsigned char* n = lumpPtr(3) + o;
+        BspData::Node nd;
+        nd.plane = rdi32(n + 0);
+        nd.child[0] = rdi32(n + 4);
+        nd.child[1] = rdi32(n + 8);
+        tmp.nodes.push_back(nd);
+    }
+    for (uint32_t o = 0; o + 48 <= lumpLen[4]; o += 48) {
+        const unsigned char* l = lumpPtr(4) + o;
+        BspData::Leaf lf;
+        lf.cluster = rdi32(l + 0);
+        for (int a = 0; a < 3; a++) {
+            lf.mins[a] = (float)rdi32(l + 8 + a * 4);
+            lf.maxs[a] = (float)rdi32(l + 20 + a * 4);
+        }
+        lf.firstSurf = rdi32(l + 32);
+        lf.numSurfs = rdi32(l + 36);
+        tmp.leafs.push_back(lf);
+    }
+    for (uint32_t o = 0; o + 4 <= lumpLen[5]; o += 4) tmp.leafSurfaces.push_back(rdi32(lumpPtr(5) + o));
+    if (lumpLen[16] >= 8) {
+        int nVecs = rdi32(lumpPtr(16)), szVecs = rdi32(lumpPtr(16) + 4);
+        if (nVecs > 0 && szVecs > 0 && (uint64_t)nVecs * (uint64_t)szVecs + 8 <= lumpLen[16]) {
+            tmp.visClusters = nVecs;
+            tmp.visRowBytes = szVecs;
+            tmp.visBits.assign(lumpPtr(16) + 8, lumpPtr(16) + 8 + (size_t)nVecs * szVecs);
+        }
+    }
+    bool treeOk = !tmp.nodes.empty() && !tmp.leafs.empty();
+    for (const auto& nd : tmp.nodes) {
+        if (nd.plane < 0 || (size_t)nd.plane >= tmp.planes.size()) treeOk = false;
+        for (int c : nd.child)
+            if (c >= 0 ? (size_t)c >= tmp.nodes.size() : (size_t)(-(c + 1)) >= tmp.leafs.size()) treeOk = false;
+    }
+    for (const auto& lf : tmp.leafs)
+        if (lf.firstSurf < 0 || lf.numSurfs < 0 || (size_t)lf.firstSurf + lf.numSurfs > tmp.leafSurfaces.size())
+            treeOk = false;
+    if (!treeOk) {
+        tmp.nodes.clear();
+        tmp.leafs.clear();
+        tmp.leafSurfaces.clear();
     }
 
     out = std::move(tmp);
     return true;
+}
+
+int WorldBsp::pointLeaf(const BspData& data, const float q[3]) {
+    if (data.nodes.empty()) return -1;
+    int n = 0;
+    for (size_t guard = 0; guard <= data.nodes.size(); guard++) {
+        const auto& nd = data.nodes[(size_t)n];
+        const auto& pl = data.planes[(size_t)nd.plane];
+        float d = pl.n[0] * q[0] + pl.n[1] * q[1] + pl.n[2] * q[2] - pl.d;
+        int c = nd.child[d >= 0.0f ? 0 : 1];
+        if (c < 0) return -(c + 1);
+        n = c;
+    }
+    return -1;  // cycle in a broken tree
+}
+
+bool WorldBsp::clusterVisible(const BspData& data, int from, int to) {
+    if (data.visBits.empty() || from < 0 || to < 0 || from >= data.visClusters || to >= data.visClusters)
+        return true;
+    return (data.visBits[(size_t)from * data.visRowBytes + (size_t)(to >> 3)] >> (to & 7)) & 1;
+}
+
+namespace {
+// Leaf AABB (Q3) vs the frustum of a column-major clip matrix that takes
+// GL-converted Q3 coordinates (x, z, -y). Gribb/Hartmann plane extraction.
+bool leafInFrustum(const float* m, const float mins[3], const float maxs[3]) {
+    const float lo[3] = {mins[0], mins[2], -maxs[1]}, hi[3] = {maxs[0], maxs[2], -mins[1]};
+    auto row = [&](int r, int c) { return m[c * 4 + r]; };
+    for (int p = 0; p < 6; p++) {
+        int r = p / 2;
+        float s = (p & 1) ? -1.0f : 1.0f;
+        float a = row(3, 0) + s * row(r, 0), b = row(3, 1) + s * row(r, 1);
+        float c = row(3, 2) + s * row(r, 2), d = row(3, 3) + s * row(r, 3);
+        // corner farthest along the plane normal
+        float x = a >= 0 ? hi[0] : lo[0], y = b >= 0 ? hi[1] : lo[1], z = c >= 0 ? hi[2] : lo[2];
+        if (a * x + b * y + c * z + d < 0.0f) return false;
+    }
+    return true;
+}
+}  // namespace
+
+int WorldBsp::markVisibleDraws(const BspData& data, const float camQ[3], const float* clipGL,
+                               std::vector<unsigned char>& mask) {
+    const size_t nd = data.draws.size();
+    mask.assign(nd, 0);
+    int leaf = pointLeaf(data, camQ);
+    int cam = leaf >= 0 ? data.leafs[(size_t)leaf].cluster : -1;
+    if (cam < 0) {
+        mask.assign(nd, 1);
+        return (int)nd;
+    }
+    // Draws no leaf lists (submodels: doors, lifts) are always drawn.
+    std::vector<unsigned char> listed(nd, 0);
+    for (int s : data.leafSurfaces)
+        if (s >= 0 && (size_t)s < data.surfToDraw.size() && data.surfToDraw[(size_t)s] >= 0)
+            listed[(size_t)data.surfToDraw[(size_t)s]] = 1;
+    for (size_t d = 0; d < nd; d++)
+        if (!listed[d] || data.draws[d].modelIdx != 0) mask[d] = 1;
+    for (const auto& lf : data.leafs) {
+        if (lf.cluster < 0 || lf.numSurfs == 0 || !clusterVisible(data, cam, lf.cluster)) continue;
+        if (clipGL && !leafInFrustum(clipGL, lf.mins, lf.maxs)) continue;
+        for (int k = lf.firstSurf; k < lf.firstSurf + lf.numSurfs; k++) {
+            int s = data.leafSurfaces[(size_t)k];
+            if (s >= 0 && (size_t)s < data.surfToDraw.size() && data.surfToDraw[(size_t)s] >= 0)
+                mask[(size_t)data.surfToDraw[(size_t)s]] = 1;
+        }
+    }
+    int n = 0;
+    for (unsigned char m : mask) n += m;
+    return n;
 }
 
 bool WorldBsp::pointInBrushData(const BspData& data, float qx, float qy, float qz,
@@ -517,13 +671,23 @@ unsigned int WorldBsp::textureForShader(int shaderNum) {
     return slot;
 }
 
+bool WorldBsp::readPk3Entry(const std::vector<std::string>& pk3Paths,
+                            const std::string& entry, std::vector<unsigned char>& out) {
+    return findEntry(pk3Paths, entry, out);
+}
+
 bool WorldBsp::load(const std::string& bspPath, const std::vector<std::string>& pk3Paths) {
-    shutdown();
     std::vector<unsigned char> bytes = readFileBytes(bspPath);
     if (bytes.empty()) {
         fprintf(stderr, "world_bsp: cannot read %s\n", bspPath.c_str());
         return false;
     }
+    return loadBytes(bytes, bspPath, pk3Paths);
+}
+
+bool WorldBsp::loadBytes(const std::vector<unsigned char>& bytes, const std::string& bspPath,
+                         const std::vector<std::string>& pk3Paths) {
+    shutdown();
     std::string error;
     if (!parse(bytes, data_, error)) {
         fprintf(stderr, "world_bsp: %s: %s\n", bspPath.c_str(), error.c_str());
@@ -553,6 +717,9 @@ bool WorldBsp::load(const std::string& bspPath, const std::vector<std::string>& 
     locView_ = glGetUniformLocation(prog, "uView");
     locModel_ = glGetUniformLocation(prog, "uModel");
     locCam_ = glGetUniformLocation(prog, "uCamPos");
+    locLinear_ = glGetUniformLocation(prog, "uLinearOut");
+    locNeon_ = glGetUniformLocation(prog, "uNeon");
+    locTime_ = glGetUniformLocation(prog, "uTime");
     glUseProgram(prog);
     glUniform1i(glGetUniformLocation(prog, "uDiffuse"), 0);
     glUniform1i(glGetUniformLocation(prog, "uLightmap"), 1);
@@ -637,10 +804,30 @@ void WorldBsp::draw(const float* proj, const float* view, const Vec3& camPosGL) 
     glUniformMatrix4fv(locProj_, 1, GL_FALSE, proj);
     glUniformMatrix4fv(locView_, 1, GL_FALSE, view);
     glUniform3f(locCam_, camPosGL.x, camPosGL.y, camPosGL.z);
+    glUniform1i(locLinear_, linearOutput_ ? 1 : 0);
+    glUniform1f(locNeon_, neon_);
+    glUniform1f(locTime_, time_);
     glBindVertexArray(vao_);
     int curModel = -1;
     float ident[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    for (const auto& d : data_.draws) {
+    // PVS + frustum: only surfaces of leafs the camera's cluster can see
+    // and that lie in the view. NEON_NO_PVS=1 draws everything (compare).
+    static const bool noPvs = getenv("NEON_NO_PVS") && *getenv("NEON_NO_PVS") == '1';
+    float clip[16];
+    for (int c = 0; c < 4; c++)
+        for (int r = 0; r < 4; r++) {
+            float v = 0.0f;
+            for (int k = 0; k < 4; k++) v += proj[k * 4 + r] * view[c * 4 + k];
+            clip[c * 4 + r] = v;
+        }
+    const float camQ[3] = {camPosGL.x, -camPosGL.z, camPosGL.y};
+    if (noPvs) visMask_.assign(data_.draws.size(), 1);
+    else markVisibleDraws(data_, camQ, clip, visMask_);
+    lastDrawn_ = 0;
+    for (size_t di = 0; di < data_.draws.size(); di++) {
+        if (!visMask_[di]) continue;
+        lastDrawn_++;
+        const auto& d = data_.draws[di];
         if (d.modelIdx != curModel) {
             curModel = d.modelIdx;
             float mm[16];
@@ -664,6 +851,7 @@ void WorldBsp::draw(const float* proj, const float* view, const Vec3& camPosGL) 
                        (void*)(d.indexOffset * sizeof(uint32_t)));
     }
     glBindVertexArray(0);
+    glActiveTexture(GL_TEXTURE0); // callers' texture code assumes unit 0
 }
 
 bool WorldBsp::runExplore(const std::string& bspPath, const std::vector<std::string>& pk3Paths) {

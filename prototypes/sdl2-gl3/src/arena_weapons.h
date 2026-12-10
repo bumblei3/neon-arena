@@ -1,0 +1,75 @@
+#pragma once
+// Arena weapon numbers shared by the game (weapons.cpp, hud.cpp upgrades)
+// and the balance sim (playtest.cpp), so the sim fires what the game
+// fires. No Game/SDL dependency.
+namespace ArenaWeapons {
+
+// Lightning gun: no aiming. Each shot hits the LIGHTNING_CHAINS nearest
+// bots within range of the player (skipping bots behind cover in the
+// game), each for full damage. The "Lightning range" upgrade raises the
+// level: +5 damage and +2 range per level.
+constexpr float LIGHTNING_DAMAGE = 25.0f;
+constexpr float LIGHTNING_DAMAGE_PER_LEVEL = 5.0f;
+constexpr float LIGHTNING_COOLDOWN = 0.05f;  // seconds between shots (20/s)
+constexpr float LIGHTNING_RANGE = 15.0f;
+constexpr float LIGHTNING_RANGE_PER_LEVEL = 2.0f;
+constexpr int LIGHTNING_CHAINS = 3;
+
+inline float lightningDamage(int level) {
+    return LIGHTNING_DAMAGE + (level - 1) * LIGHTNING_DAMAGE_PER_LEVEL;
+}
+inline float lightningRange(int level) {
+    return LIGHTNING_RANGE + (level - 1) * LIGHTNING_RANGE_PER_LEVEL;
+}
+
+// Railgun: +15 damage per "railgun damage" upgrade level, 0.3 s cooldown.
+constexpr float RAIL_DAMAGE = 50.0f;
+constexpr float RAIL_DAMAGE_PER_LEVEL = 15.0f;
+constexpr float RAIL_COOLDOWN = 0.3f;
+// Plasma rifle: no upgrade in the game's shop (overclock can shorten
+// the cooldown); 0.5 s cooldown.
+constexpr float PLASMA_DAMAGE = 80.0f;
+constexpr float PLASMA_COOLDOWN = 0.5f;
+
+inline float railDamage(int level) {
+    return RAIL_DAMAGE + (level - 1) * RAIL_DAMAGE_PER_LEVEL;
+}
+
+// Upgrade shop between waves (hud.cpp applyUpgrade): railgun damage
+// (sniper damage in a Ghost run, GhostRules::sniperDamage),
+// lightning range, max health (+25, full heal), move speed; each costs
+// one point and stops at UPGRADE_MAX_LEVEL. Points per cleared wave:
+// 1 + wave/3, plus 3 on boss waves (every 5th); the game multiplies
+// both by the wave modifiers' points scale.
+constexpr int UPGRADE_MAX_LEVEL = 5;
+constexpr int UPGRADE_COST = 1;
+constexpr float HEALTH_PER_LEVEL = 25.0f;
+
+inline int upgradePointsForWave(int wave) {
+    return (1 + wave / 3) + (wave % 5 == 0 ? 3 : 0);
+}
+
+// Clearing a wave tops health up to at least half of max health (never
+// lowers it). Health did not refill between waves at all: playtests on
+// OA maps died in wave 2 (60 damage in wave 1, the last 40 in wave 2).
+constexpr float WAVE_CLEAR_HEALTH_FLOOR = 0.5f;
+
+inline float healthAfterWaveClear(float health, float maxHealth) {
+    const float floor = maxHealth * WAVE_CLEAR_HEALTH_FLOOR;
+    return health < floor ? floor : health;
+}
+
+enum class Weapon { Railgun, Lightning, Plasma };
+
+// What a player holding one weapon at a time uses (the sim's policy):
+// lightning while a bot is in its range (it never misses there),
+// otherwise the aimed weapon with the higher damage per second.
+// nearestDist < 0: no bot alive.
+inline Weapon chooseWeapon(float nearestDist, int railLevel, int lightningLevel) {
+    if (nearestDist >= 0.0f && nearestDist < lightningRange(lightningLevel)) return Weapon::Lightning;
+    float railDps = railDamage(railLevel) / RAIL_COOLDOWN;
+    float plasmaDps = PLASMA_DAMAGE / PLASMA_COOLDOWN;
+    return plasmaDps > railDps ? Weapon::Plasma : Weapon::Railgun;
+}
+
+}  // namespace ArenaWeapons

@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cmath>
 #include "../src/ghost_rules.h"
+#include "../src/game_math.h"
 
 static int passed = 0, failed = 0;
 
@@ -28,12 +29,15 @@ int main() {
         GhostRules::ENERGY_START >= GhostRules::CLOAK_COST);
 
     printf("\n[Ghost Sniper]\n");
-    T("miss_lockout_is_4s", GhostRules::sniperLockout(false, false) == 4.0f);
+    T("miss_lockout_is_1_5s", GhostRules::sniperLockout(false, false) == 1.5f);
     T("hit_lockout_shorter", GhostRules::sniperLockout(true, false) == 1.5f);
     T("kill_lockout_shortest", GhostRules::sniperLockout(true, true) == 0.8f);
     T("ambush_doubles_damage",
         GhostRules::sniperDamage(true) == GhostRules::SNIPER_DAMAGE * 2.0f);
     T("hip_damage_is_200", GhostRules::sniperDamage(false) == 200.0f);
+    T("sniper_level_adds_30", GhostRules::sniperDamage(false, 2) == 230.0f &&
+                              GhostRules::sniperDamage(false, 5) == 320.0f);
+    T("ambush_doubles_leveled_damage", GhostRules::sniperDamage(true, 3) == 2.0f * 260.0f);
     T("marked_radius_wider",
         GhostRules::sniperHitRadius(true) > GhostRules::sniperHitRadius(false));
     T("stealth_kill_pays_more",
@@ -128,6 +132,36 @@ int main() {
             !GhostRules::inDetectorCone(0, 0, yaw, 20, 0));
         T("detector_misses_side",
             !GhostRules::inDetectorCone(0, 0, yaw, 0, 8));
+    }
+
+    // The sniper must hit what is drawn. Eye 1.7 above flat ground, a
+    // bot 10 ahead standing on it (pos.y = groundY + hover 0). Aiming at
+    // the drawn chest, stomach or head hits the sphere at the body's
+    // middle; the old sphere at pos (the feet) missed chest and head.
+    {
+        printf("\n[Sniper Hits The Drawn Body]\n");
+        const float eyeY = 1.7f, groundY = 0.0f, posY = 0.0f, dist = 10.0f;
+        const float cy = botModelCenterY(posY, groundY, 0);
+        const float r = GhostRules::SNIPER_HIT_RADIUS * BOT_HIT_RADIUS_SCALE;
+        auto rayHits = [&](float aimY, float centerY, float rad) {
+            float dy = aimY - eyeY, len = std::sqrt(dist * dist + dy * dy);
+            return GhostRules::rayHitsSphere(0, eyeY, 0, 0, dy / len, -dist / len,
+                                             0, centerY, -dist, rad, GhostRules::SNIPER_RANGE);
+        };
+        auto hitsAt = [&](float aimY) {  // capsule, as fireGhost tests it
+            return rayHits(aimY, cy - BOT_HIT_HALF_HEIGHT, r) || rayHits(aimY, cy + BOT_HIT_HALF_HEIGHT, r);
+        };
+        // Drawn model at hover 0: feet ~-0.25, top ~1.9 (origin formula).
+        T("body_center_mid_model", cy > 0.7f && cy < 1.0f);
+        T("chest_hits", hitsAt(1.3f));
+        T("stomach_hits", hitsAt(0.8f));
+        T("head_hits", hitsAt(1.75f));
+        T("legs_hit", hitsAt(0.1f));
+        T("above_head_misses", !hitsAt(2.6f));
+        T("old_feet_sphere_missed_chest",
+          !rayHits(1.3f, posY, GhostRules::SNIPER_HIT_RADIUS) &&
+          !rayHits(1.75f, posY, GhostRules::SNIPER_HIT_RADIUS));
+        T("boss_center_scales", botModelCenterY(0, 0, 4) > 2.0f * cy);
     }
 
     printf("\n=== Ghost tests: %d passed, %d failed ===\n", passed, failed);

@@ -100,7 +100,6 @@ constexpr int SCORE_PER_KILL_FEED = 10;
 constexpr float CAMERA_SMOOTHING = 5.0f;
 constexpr float CAMERA_DISTANCE = 8.0f;
 constexpr float CAMERA_HEIGHT = 5.0f;
-constexpr float SHAKE_DECAY = 5.0f;
 
 // --- Audio ---
 constexpr int AUDIO_RATE = 44100;

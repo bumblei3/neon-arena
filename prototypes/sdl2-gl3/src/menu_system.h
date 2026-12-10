@@ -6,6 +6,12 @@
 
 class Game;
 
+// What a main-menu row does (Game::menuActions, parallel to menuItems).
+enum MenuAction { MA_CONTINUE, MA_ARENA, MA_GHOST, MA_MAP, MA_OPTIONS, MA_HELP, MA_QUIT };
+
+// Menu label of a map choice: "" -> flat arena, else the map name.
+std::string mapChoiceLabel(const std::string& map, bool german);
+
 // MenuSystem owns menu navigation logic (item list, selection, activation).
 // State (menuItems, menuSelection) stays on Game — renderer and savegame
 // read those fields directly. Same state-on-Game split as the other

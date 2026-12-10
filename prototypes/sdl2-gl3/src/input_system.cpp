@@ -11,6 +11,7 @@
 #include "weapons.h"
 #include "savegame.h"
 #include "replay_recorder.h"
+#include "user_paths.h"
 #include "wave_editor.h"
 #include <cstdio>
 
@@ -36,6 +37,21 @@ void InputSystem::pollEvents(Game& game) {
                 SavegameManager::save(game);
             }
             game.running = false;
+        } else if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
+            // Resizable window: without this the scene/bloom buffers stay
+            // 1280x720 while the window grows (image in one corner).
+            if (game.renderer_ && event.window.data1 > 0 && event.window.data2 > 0)
+                game.renderer_->resize(event.window.data1, event.window.data2);
+        } else if (event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN ||
+                   event.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN) {
+            // keep the flag in sync when the compositor toggles it
+            game.fullscreen = (event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN);
+        } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
+                   (event.key.key == SDLK_F11 ||
+                    (event.key.key == SDLK_RETURN && (event.key.mod & SDL_KMOD_ALT)))) {
+            // Fullscreen toggle in every state; Alt+Enter must not also
+            // reach the menus (Enter selects / buys).
+            game.setFullscreen(!game.fullscreen);
         } else if (event.type == SDL_EVENT_KEY_DOWN) {
             handleKeyDown(game, event);
         } else if (event.type == SDL_EVENT_KEY_UP) {
@@ -68,6 +84,12 @@ void InputSystem::pollEvents(Game& game) {
                 if (game.gamepad_) SDL_RumbleGamepad(game.gamepad_, 0x4000, 0x4000, 80);
             }
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) game.keys[SDL_SCANCODE_SPACE] = true;
+            // START = next wave (the pad had no way to skip the break)
+            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_START &&
+                game.state == GameState::PLAYING && game.waveComplete) {
+                game.showUpgradeMenu = false;
+                game.nextWave();
+            }
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_LEFT) cycleWeapon(game, -1);
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) cycleWeapon(game, 1);
         } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
@@ -81,6 +103,11 @@ void InputSystem::pollEvents(Game& game) {
 
 void InputSystem::handleKeyDown(Game& game, SDL_Event& event) {
     game.keys[event.key.scancode] = true;
+    // Map page: held UP/DOWN scrolls (key repeat) through ~90 maps.
+    if (game.state == GameState::MAP_SELECT) {
+        game.handleMapSelectKey(event);
+        return;
+    }
     if (event.key.repeat) return;
 
     if (game.state == GameState::MENU) {
@@ -121,8 +148,11 @@ void InputSystem::handleKeyUp(Game& game, SDL_Event& event) {
 
 void InputSystem::handleMouseMotion(Game& game, SDL_Event& event) {
     if (game.state != GameState::PLAYING) return;
-    game.mouseX = (float)event.motion.xrel;
-    game.mouseY = (float)event.motion.yrel;
+    // Accumulate: a 500-1000 Hz mouse sends several motion events per
+    // frame; assigning kept only the last one and dropped the rest.
+    // PlayerSystem::update consumes and clears the sum once per frame.
+    game.mouseX += event.motion.xrel;
+    game.mouseY += event.motion.yrel;
 }
 
 void InputSystem::handleMouseButton(Game& game, SDL_Event& event) {
@@ -155,7 +185,7 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
             ReplayRecorder::stopPlayback();
         } else if (ReplayRecorder::isRecording()) {
             ReplayRecorder::stop();
-            if (ReplayRecorder::saveToFile("replay.nrp")) {
+            if (ReplayRecorder::saveToFile(UserPaths::file("replay.nrp").c_str())) {
                 printf("Replay saved: %d events (replay.nrp)\n", ReplayRecorder::getEventCount());
             }
         } else {
@@ -169,7 +199,7 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
             // Fresh session (nothing recorded yet): fall back to the
             // replay saved by F9 in a previous session.
             if (ReplayRecorder::getEventCount() == 0 &&
-                ReplayRecorder::loadFromFile("replay.nrp")) {
+                ReplayRecorder::loadFromFile(UserPaths::file("replay.nrp").c_str())) {
                 printf("Replay loaded: %d events (replay.nrp)\n", ReplayRecorder::getEventCount());
             }
             if (ReplayRecorder::getEventCount() > 0) {
@@ -186,7 +216,8 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
     }
     if (game.showUpgradeMenu) {
         handleUpgradeInput(game, event);
-    } else if (event.key.key == SDLK_SPACE && game.waveComplete) {
+    } else if (event.key.key == SDLK_TAB && game.waveComplete) {
+        // TAB, not SPACE: SPACE is jump (see handleUpgradeInput)
         game.nextWave();
     }
 
@@ -229,7 +260,7 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         }
         if (event.key.key == SDLK_ESCAPE) {
             game.bindingPage = false;
-            game.menuSelection = 10;
+            game.menuSelection = Game::OPT_BINDINGS;
             return;
         }
         if (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE) {
@@ -251,7 +282,13 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         game.state = GameState::MENU;
     }
     // Enter the key-bindings sub-page from its options row
-    if (game.menuSelection == 10 &&
+    // Enter on BACK leaves like ESC (it did nothing).
+    if (game.menuSelection == Game::OPT_BACK &&
+        (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE)) {
+        game.state = GameState::MENU;
+        return;
+    }
+    if (game.menuSelection == Game::OPT_BINDINGS &&
         (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE || event.key.key == SDLK_RIGHT)) {
         game.bindingPage = true;
         game.bindingSelection = 0;
@@ -347,12 +384,18 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         game.saveOptions();
         game.updateMenuItems();
     }
+    // Fullscreen row: LEFT/RIGHT/ENTER toggle (setFullscreen persists it)
+    if (game.menuSelection == Game::OPT_FULLSCREEN &&
+        (event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT ||
+         event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE)) {
+        game.setFullscreen(!game.fullscreen);
+    }
     if (event.key.key == SDLK_UP) {
         game.menuSelection--;
-        if (game.menuSelection < 0) game.menuSelection = 11;
+        if (game.menuSelection < 0) game.menuSelection = Game::OPT_ROWS - 1;
     }
     if (event.key.key == SDLK_DOWN) {
         game.menuSelection++;
-        if (game.menuSelection > 11) game.menuSelection = 0;
+        if (game.menuSelection >= Game::OPT_ROWS) game.menuSelection = 0;
     }
 }

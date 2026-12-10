@@ -1,4 +1,5 @@
 #include "balancing.h"
+#include "arena_weapons.h"
 #include "wave_config.h"
 #include <cstdio>
 #include <cstring>
@@ -13,7 +14,11 @@ void BalancingDB::initWeapons() {
     weapons = {
         // Name, Damage, FireRate, Range, Speed, MaxLvl, UpgradeMult
         {"Railgun",      50.0f,  3.3f, 100.0f, 100.0f, 5, 0.15f},
-        {"Lightning Gun", 8.0f, 10.0f,  15.0f,  50.0f, 5, 0.12f},
+        // Lightning from the game's numbers (arena_weapons.h); it was
+        // 8 dmg at 10/s here while the game fires 25 dmg at 20/s.
+        {"Lightning Gun", ArenaWeapons::LIGHTNING_DAMAGE, 1.0f / ArenaWeapons::LIGHTNING_COOLDOWN,
+                          ArenaWeapons::LIGHTNING_RANGE, 50.0f, 5,
+                          ArenaWeapons::LIGHTNING_DAMAGE_PER_LEVEL / ArenaWeapons::LIGHTNING_DAMAGE},
         {"Plasma Rifle", 80.0f,  2.0f,  80.0f,  30.0f, 5, 0.18f},
     };
 }

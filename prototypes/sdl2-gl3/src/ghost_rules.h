@@ -37,7 +37,7 @@ constexpr float SNIPER_DAMAGE = 200.0f;
 constexpr float SNIPER_RANGE = 120.0f;
 constexpr float SNIPER_HIT_RADIUS = 0.85f;
 constexpr float SNIPER_MARKED_RADIUS = 1.35f;
-constexpr float SNIPER_MISS_LOCKOUT = 4.0f;
+constexpr float SNIPER_MISS_LOCKOUT = 1.5f;  // was 4.0: sim Ghost reached wave 7 / 2 at 70 % / 50 % accuracy, 11 / 8 with 1.5
 constexpr float SNIPER_HIT_LOCKOUT = 1.5f;
 constexpr float SNIPER_KILL_LOCKOUT = 0.8f;
 
@@ -87,8 +87,12 @@ inline float sniperLockout(bool hit, bool killed) {
     return SNIPER_HIT_LOCKOUT;
 }
 
-inline float sniperDamage(bool ambush) {
-    return SNIPER_DAMAGE * (ambush ? AMBUSH_MULT : 1.0f);
+// "Sniper damage" shop upgrade (Ghost's slot of the railgun upgrade):
+// +SNIPER_DAMAGE_PER_LEVEL per level above 1, before the ambush bonus.
+constexpr float SNIPER_DAMAGE_PER_LEVEL = 30.0f;
+
+inline float sniperDamage(bool ambush, int level = 1) {
+    return (SNIPER_DAMAGE + (level - 1) * SNIPER_DAMAGE_PER_LEVEL) * (ambush ? AMBUSH_MULT : 1.0f);
 }
 
 // Ghost kill-chain: each kill within COMBO_WINDOW raises the next

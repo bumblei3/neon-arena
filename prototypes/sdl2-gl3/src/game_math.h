@@ -54,9 +54,11 @@ struct Mat4 {
         Vec3 u = s.cross(f);
 
         Mat4 result(true);
-        result(0, 0) = s.x; result(0, 1) = u.x; result(0, 2) = -f.x;
-        result(1, 0) = s.y; result(1, 1) = u.y; result(1, 2) = -f.y;
-        result(2, 0) = s.z; result(2, 1) = u.z; result(2, 2) = -f.z;
+        // Rows are the camera basis (world -> view). This was transposed
+        // until 2026-12: right only for yaw 0/180, mirrored otherwise.
+        result(0, 0) = s.x;  result(0, 1) = s.y;  result(0, 2) = s.z;
+        result(1, 0) = u.x;  result(1, 1) = u.y;  result(1, 2) = u.z;
+        result(2, 0) = -f.x; result(2, 1) = -f.y; result(2, 2) = -f.z;
         result(0, 3) = -s.dot(eye);
         result(1, 3) = -u.dot(eye);
         result(2, 3) = f.dot(eye);
@@ -82,3 +84,53 @@ struct Mat4 {
         return result;
     }
 };
+
+// View-relative movement: input along the facing (inFwd, W = +1) and its
+// right vector (inRight, D = +1) turned into a world-space X/Z direction
+// (not normalized). Same basis as the camera: forward (sin yaw, -cos yaw),
+// right = forward x up = (cos yaw, sin yaw).
+inline void viewRelativeMove(float yaw, float inFwd, float inRight,
+                             float& outX, float& outZ) {
+    outX = sinf(yaw) * inFwd + cosf(yaw) * inRight;
+    outZ = -cosf(yaw) * inFwd + sinf(yaw) * inRight;
+}
+
+// View direction for yaw/pitch, as the camera, weapons and viewmodel use
+// it: pitch > 0 looks down.
+inline Vec3 viewForward(float yaw, float pitch) {
+    return Vec3(sinf(yaw) * cosf(pitch), -sinf(pitch), -cosf(yaw) * cosf(pitch));
+}
+
+// Mouse/stick look: dx, dy are the frame's motion (screen coordinates,
+// dy > 0 = down). Moving down looks down, right turns right; invertY
+// flips the vertical. Pitch is clamped to +-1.2 rad.
+inline void applyLook(float& yaw, float& pitch, float dx, float dy, float sens, bool invertY) {
+    yaw += dx * sens;
+    pitch += dy * sens * (invertY ? -1.0f : 1.0f);
+    pitch = fmaxf(-1.2f, fminf(1.2f, pitch));
+}
+
+// MD3 bot model placement, shared by the renderer (bots.cpp) and the hit
+// tests (weapons.cpp, projectiles), so shots hit what is drawn.
+// Size per bot type: boss (4) 2.5x, detector (6) 1.2x.
+inline float botModelScale(int botType) {
+    return botType == 4 ? 2.5f : (botType == 6 ? 1.2f : 1.0f);
+}
+// Model origin height: MD3 parts share a pelvis origin ~26.1 Q3 units
+// above the feet (scale 0.038 game units per Q3 unit), plus half the
+// bot's hover bob (posY - groundY - 0.5).
+inline float botModelOriginY(float posY, float groundY, int botType) {
+    return groundY + 26.1f * 0.038f * botModelScale(botType) + (posY - groundY - 0.5f) * 0.5f;
+}
+// Middle of the drawn body (feet ~26 Q3 units below the origin, head
+// ~30 above, ~2.1 units tall at scale 1). The hit sphere sits here: it
+// used to sit at the bot's feet (pos), so aiming at the body missed.
+inline float botModelCenterY(float posY, float groundY, int botType) {
+    return botModelOriginY(posY, groundY, botType) + 0.074f * botModelScale(botType);
+}
+// The body is ~2.1 tall but ~0.8 wide: shots test a vertical capsule,
+// two spheres BOT_HIT_HALF_HEIGHT above and below the middle with
+// BOT_HIT_RADIUS_SCALE of the weapon's hit radius, so head and feet
+// count too without widening the sides.
+constexpr float BOT_HIT_HALF_HEIGHT = 0.5f;
+constexpr float BOT_HIT_RADIUS_SCALE = 0.75f;

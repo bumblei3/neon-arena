@@ -94,7 +94,7 @@ void fireRailgun(Game& game) {
     game.railgunCooldown = game.railgunFireRate;
     game.viewmodelKick = 1.0f;
 
-    float damage = 50.0f + (game.railgunLevel - 1) * 15.0f;
+    float damage = ArenaWeapons::railDamage(game.railgunLevel);
 
     Vec3 forward(
         sinf(game.player.yaw) * cosf(game.player.pitch),
@@ -103,6 +103,8 @@ void fireRailgun(Game& game) {
     );
     Vec3 muzzlePos = game.player.pos + forward * 0.5f;
     game.projectiles.push_back(Projectile(muzzlePos, forward, true, WeaponType::RAILGUN, damage));
+    game.projectiles.back().statBin = WaveStats::distBin(game.aimTargetDistance());
+    game.waveStats.shot(WaveStats::RAIL, game.projectiles.back().statBin);
     if (g_audio) g_audio->playShoot();
 }
 
@@ -118,6 +120,8 @@ void firePlasma(Game& game) {
     );
     Vec3 muzzlePos = game.player.pos + forward * 0.5f;
     game.projectiles.push_back(Projectile(muzzlePos, forward, true, WeaponType::PLASMA_RIFLE, game.plasmaDamage));
+    game.projectiles.back().statBin = WaveStats::distBin(game.aimTargetDistance());
+    game.waveStats.shot(WaveStats::PLASMA, game.projectiles.back().statBin);
     if (g_audio) g_audio->playShoot();
 }
 
@@ -126,7 +130,10 @@ void fireGhost(Game& game) {
     game.viewmodelKick = 1.0f;
 
     bool ambush = game.cloakTimer > 0.0f || game.ghostAmbushActive;
-    float damage = GhostRules::sniperDamage(ambush);
+    // railgunLevel is the sniper level in a Ghost run (shop slot 0)
+    float damage = GhostRules::sniperDamage(ambush, game.railgunLevel);
+    const int statBin = WaveStats::distBin(game.aimTargetDistance());
+    game.waveStats.shot(WaveStats::SNIPER, statBin);
 
     Vec3 forward(
         sinf(game.player.yaw) * cosf(game.player.pitch),
@@ -140,14 +147,18 @@ void fireGhost(Game& game) {
     float bestT = GhostRules::SNIPER_RANGE;
     for (auto& bot : game.bots) {
         if (!bot.alive) continue;
-        float radius = GhostRules::sniperHitRadius(bot.ghostMarked != 0);
-        float t = 0.0f;
-        if (GhostRules::rayHitsSphere(
-                muzzlePos.x, muzzlePos.y, muzzlePos.z,
-                dir.x, dir.y, dir.z,
-                bot.pos.x, bot.pos.y, bot.pos.z,
-                radius, GhostRules::SNIPER_RANGE, &t)) {
-            if (t < bestT) {
+        // Hit capsule around the drawn body (it used to be one sphere at
+        // the feet, so aiming at the body missed).
+        float radius = GhostRules::sniperHitRadius(bot.ghostMarked != 0) * game.botHitRadiusFactor(bot);
+        const Vec3 c = game.botHitCenter(bot);
+        const float hh = game.botHitHalfHeight(bot);
+        for (float off : {-hh, hh}) {
+            float t = 0.0f;
+            if (GhostRules::rayHitsSphere(
+                    muzzlePos.x, muzzlePos.y, muzzlePos.z,
+                    dir.x, dir.y, dir.z,
+                    c.x, c.y + off, c.z,
+                    radius, GhostRules::SNIPER_RANGE, &t) && t < bestT) {
                 bestT = t;
                 hit = &bot;
             }
@@ -175,6 +186,7 @@ void fireGhost(Game& game) {
         return;
     }
 
+    game.waveStats.hit(WaveStats::SNIPER, statBin);
     hit->health -= damage * game.comboBonusDamage * ModifierDamageScale(game.modifierState) * FusionPlayerDamageScale(game.currentFusion);
     game.hitmarkerTimer = 0.25f;
     bool killed = hit->health <= 0.0f;
@@ -217,6 +229,12 @@ void fireLightning(Game& game) {
 
     std::vector<Entity*> targets;
     findLightningTargets(game.player.pos, game, targets);
+    // The beam locks onto the nearest bot in range: a shot "hits" when
+    // it found a target, binned by that target's distance.
+    const int statBin = WaveStats::distBin(targets.empty() ? game.aimTargetDistance()
+                                                           : (targets[0]->pos - game.player.pos).length());
+    game.waveStats.shot(WaveStats::LIGHTNING, statBin);
+    if (!targets.empty()) game.waveStats.hit(WaveStats::LIGHTNING, statBin);
 
     if (!targets.empty()) {
         Vec3 lightningColor(0.5f, 0.7f, 1.0f);
@@ -227,9 +245,9 @@ void fireLightning(Game& game) {
         std::vector<int> killIdx;
         for (int i = 0; i < (int)targets.size() && i < game.lightningChainCount; i++) {
             Vec3 start = game.player.pos + forward * 0.5f;
-            Vec3 end = targets[i]->pos;
+            Vec3 end = game.botHitCenter(*targets[i]);  // arc to the body
             game.lightningArcs.push_back(LightningArc(start, end, lightningColor, 0.15f, 10));
-            targets[i]->health -= (game.lightningDamage + (game.lightningLevel - 1) * 5.0f) * ModifierDamageScale(game.modifierState) * FusionPlayerDamageScale(game.currentFusion);
+            targets[i]->health -= ArenaWeapons::lightningDamage(game.lightningLevel) * ModifierDamageScale(game.modifierState) * FusionPlayerDamageScale(game.currentFusion);
             game.hitmarkerTimer = 0.25f;
             if (targets[i]->health <= 0 && targets[i]->alive) {
                 killIdx.push_back((int)(targets[i] - &game.bots[0]));

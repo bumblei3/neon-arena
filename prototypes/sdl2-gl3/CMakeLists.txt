@@ -75,8 +75,12 @@ add_executable(neon-arena
     src/hud.cpp
     src/md3.cpp
     src/world_bsp.cpp
+    src/map_arena.cpp
+    src/map_nav.cpp
     src/cover.cpp
     src/modifier.cpp
+    src/screenshot.cpp
+    src/wave_stats.cpp
 )
 
 target_include_directories(neon-arena PRIVATE src)

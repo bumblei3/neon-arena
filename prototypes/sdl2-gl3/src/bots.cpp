@@ -80,8 +80,23 @@ void updateBots(Game& game, float dt) {
         // Pathfinding: use waypoint if path is available
         float targetX = bot.aiState.targetX;
         float targetZ = bot.aiState.targetZ;
-        
-        if (!bot.aiState.path.empty()) {
+        float steerX = targetX, steerZ = targetZ;  // where to head this frame
+
+        if (game.mapArena) {
+            // The flat-arena path grid knows no walls: route on the map.
+            // A goal at the hunt position is the player, on the player's level.
+            float hx = targetX - hunt.x, hz = targetZ - hunt.z;
+            bool atPlayer = hx * hx + hz * hz < 1.5f * 1.5f;
+            float goalY = atPlayer ? game.playerBody.feet.y
+                                   : (bot.body.placed ? bot.body.feet.y : bot.pos.y);
+            float tx = targetX - bot.pos.x, tz = targetZ - bot.pos.z;
+            const Vec3 feet = bot.body.placed ? bot.body.feet : bot.pos;
+            Vec3 steer = game.mapArena->nav().steer(game.mapArena->collision(), bot.nav, feet,
+                                                    Vec3(targetX, goalY, targetZ),
+                                                    tx * tx + tz * tz > 0.5f * 0.5f, dt);
+            steerX = steer.x;
+            steerZ = steer.z;
+        } else if (!bot.aiState.path.empty()) {
             // Follow path waypoints
             auto& wp = bot.aiState.path[0];
             float wdx = wp.first - bot.pos.x;
@@ -92,19 +107,45 @@ void updateBots(Game& game, float dt) {
             }
             targetX = bot.aiState.path.empty() ? targetX : bot.aiState.path[0].first;
             targetZ = bot.aiState.path.empty() ? targetZ : bot.aiState.path[0].second;
+            steerX = targetX;
+            steerZ = targetZ;
         }
 
-        // Move towards target
+        // Move towards target: speed from the distance to the goal, heading
+        // from the steer point (a map waypoint may be just 1 unit ahead).
         float dx = targetX - bot.pos.x;
         float dz = targetZ - bot.pos.z;
         float dist = std::sqrt(dx * dx + dz * dz);
+        float sx = steerX - bot.pos.x, sz = steerZ - bot.pos.z;
+        float sdist = std::sqrt(sx * sx + sz * sz);
 
-        if (dist > 0.5f) {
+        float stepX = 0.0f, stepZ = 0.0f;
+        if (dist > 0.5f && sdist > 1e-4f) {
             float speed = bot.moveSpeed;
             if (bot.aiState.state == BotAI::State::EVADE) speed *= 1.6f;
             else if (dist < 2.0f) speed *= 0.5f;
-            bot.pos.x += (dx / dist) * speed * dt;
-            bot.pos.z += (dz / dist) * speed * dt;
+            stepX = (sx / sdist) * speed * dt;
+            stepZ = (sz / sdist) * speed * dt;
+        }
+        if (game.mapArena) {
+            // Map mode: walk the BSP (walls, stairs, gravity). New bots
+            // (wave spawns, splitter minis) settle from their spawn point;
+            // outside nudges to pos are folded into the move.
+            if (!bot.body.placed) bot.body.feet = bot.pos + Vec3(0, 0.5f, 0);
+            float ex = bot.body.placed ? bot.pos.x - bot.body.feet.x : 0.0f;
+            float ez = bot.body.placed ? bot.pos.z - bot.body.feet.z : 0.0f;
+            game.mapArena->collision().move(bot.body, stepX + ex, stepZ + ez, dt, false,
+                                            JUMP_VELOCITY, PLAYER_GRAVITY);
+            if (bot.body.feet.y < game.mapArena->killY()) {
+                bot.body = MapBody();  // fell out: back in at a far spawn
+                bot.body.feet = game.mapArena->botSpawn(game.player.pos, rand() % 8) + Vec3(0, 0.5f, 0);
+            }
+            bot.pos.x = bot.body.feet.x;
+            bot.pos.z = bot.body.feet.z;
+            bot.groundY = bot.body.feet.y;
+        } else {
+            bot.pos.x += stepX;
+            bot.pos.z += stepZ;
         }
 
         // Rotate towards movement direction or hunt target
@@ -128,9 +169,9 @@ void updateBots(Game& game, float dt) {
         float hoverOffset = sinf(game.gameTime * 2.0f + bot.pos.x * 0.1f + bot.pos.z * 0.1f) * 0.3f;
         if (bot.botType == 4) hoverOffset *= 2.0f;
         if (bot.botType == 5) {
-            bot.pos.y = 1.0f + sinf(game.gameTime * 3.0f + bot.pos.x * 2.0f) * 0.2f;
+            bot.pos.y = bot.groundY + 1.0f + sinf(game.gameTime * 3.0f + bot.pos.x * 2.0f) * 0.2f;
         } else {
-            bot.pos.y = hoverOffset;
+            bot.pos.y = bot.groundY + hoverOffset;
         }
 
         // Detector: red cone always tracks the real player
@@ -167,6 +208,12 @@ void updateBots(Game& game, float dt) {
         game.resolveCover(bot.pos, 0.8f, 0.0f);
 
         // Bot attacks based on AI decision
+        // Aimed shot direction. On a map the player can stand on another
+        // level, so aim in 3D there; the flat arena keeps level shots.
+        auto aimFrom = [&](const Vec3& muzzle) {
+            float dyAim = game.mapArena ? (game.player.pos.y - 0.4f) - muzzle.y : 0.0f;
+            return Vec3(hunt.x - bot.pos.x, dyAim, hunt.z - bot.pos.z).normalized();
+        };
         bot.attackCooldown -= dt;
         if (BotAI::shouldAttack(bot.aiState, dist, bot.botType) && bot.attackCooldown <= 0.0f) {
             // Frenzy modifier: faster fire rate
@@ -183,12 +230,8 @@ void updateBots(Game& game, float dt) {
                 }
             }
             if (bot.botType == 1 || bot.botType == 6) {
-                Vec3 toPlayerDir = Vec3(
-                    hunt.x - bot.pos.x,
-                    0,
-                    hunt.z - bot.pos.z
-                ).normalized();
                 Vec3 muzzlePos = bot.pos + Vec3(0, 1.0f, 0);
+                Vec3 toPlayerDir = aimFrom(muzzlePos);
                 game.projectiles.push_back(Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, 15.0f));
                 bot.flashTimer = 0.12f;
                 bot.attackCooldown = 2.0f * fireRateMult;
@@ -210,24 +253,16 @@ void updateBots(Game& game, float dt) {
                     bot.attackCooldown = 3.0f * fireRateMult;
                 } else if (phase == 2) {
                     // Aimed double shot
-                    Vec3 toPlayerDir = Vec3(
-                        hunt.x - bot.pos.x,
-                        0,
-                        hunt.z - bot.pos.z
-                    ).normalized();
                     Vec3 muzzlePos = bot.pos + Vec3(0, 2.0f, 0);
+                    Vec3 toPlayerDir = aimFrom(muzzlePos);
                     game.projectiles.push_back(Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, 25.0f));
                     game.projectiles.push_back(Projectile(muzzlePos + Vec3(1,0,0), toPlayerDir, false, WeaponType::RAILGUN, 25.0f));
                     bot.flashTimer = 0.12f;
                     bot.attackCooldown = 2.5f * fireRateMult;
                 } else if (phase == 3) {
                     // Frenzy: rapid aimed shots
-                    Vec3 toPlayerDir = Vec3(
-                        hunt.x - bot.pos.x,
-                        0,
-                        hunt.z - bot.pos.z
-                    ).normalized();
                     Vec3 muzzlePos = bot.pos + Vec3(0, 2.0f, 0);
+                    Vec3 toPlayerDir = aimFrom(muzzlePos);
                     game.projectiles.push_back(Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, 20.0f));
                     bot.flashTimer = 0.12f;
                     bot.attackCooldown = 1.5f * fireRateMult;
@@ -263,16 +298,13 @@ void renderSolidBots(Game& game) {
             // (Primitive fallback has no corpse — instant removal.)
             if (game.md3Bots && game.md3Bots->loaded() &&
                 bot.deathTimer < game.md3Bots->deathDuration(bot.deathKind)) {
-                float sizeMult = 1.0f;
-                if (bot.botType == 4) sizeMult = 2.5f;
-                if (bot.botType == 6) sizeMult = 1.2f;
+                float sizeMult = botModelScale(bot.botType);
                 float th = 1.5707963f - bot.yaw;
                 float ca = cosf(th), sa = sinf(th);
                 float sc = sizeMult * 0.038f;
-                // MD3 parts share a pelvis origin: feet sit ~26 Q3 units
-                // below it, so lift the model origin by that much
-                // (plus half the bot's hover bob) to ground the feet.
-                float originY = 26.1f * sc + (bot.pos.y - 0.5f) * 0.5f;
+                // MD3 parts share a pelvis origin: lift it so the feet
+                // land on the floor (game_math.h, same as the hit tests).
+                float originY = botModelOriginY(bot.pos.y, bot.groundY, bot.botType);
                 float m[16] = { ca * sc, 0, -sa * sc, 0,
                                 0, sc, 0, 0,
                                 sa * sc, 0, ca * sc, 0,
@@ -359,7 +391,7 @@ void renderSolidBots(Game& game) {
             // Parts share a pelvis origin (feet ~26 units below it):
             // lift the model origin so the feet land on the floor.
             float sc = sizeMult * 0.038f;
-            float originY = 26.1f * sc + (bot.pos.y - 0.5f) * 0.5f;
+            float originY = botModelOriginY(bot.pos.y, bot.groundY, bot.botType);
             float m[16] = { ca * sc, 0, -sa * sc, 0,
                             0, sc, 0, 0,
                             sa * sc, 0, ca * sc, 0,

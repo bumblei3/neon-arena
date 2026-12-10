@@ -1,4 +1,5 @@
 #include "playtest.h"
+#include "arena_weapons.h"
 #include "ghost_rules.h"
 #include "wave_config.h"
 #include <cstdio>
@@ -7,6 +8,7 @@
 #include <cstring>
 #include <algorithm>
 #include <vector>
+#include <random>
 
 // Builds the per-wave effect profile from the raw modifier flags and
 // the fusion they form. Fusion waves use their table values; the four
@@ -48,20 +50,46 @@ ModifierProfile PlaytestSimulator::buildModifierProfile(EnemyModifier mods,
     return p;
 }
 
+float PlaytestSimulator::hitChance(float accuracy, float dist) {
+    float a = std::clamp(accuracy, 0.0f, 1.0f);
+    if (a >= 1.0f) return 1.0f;
+    float t = std::clamp((dist - kAimFalloffStart) / (kAimFalloffEnd - kAimFalloffStart),
+                         0.0f, 1.0f);
+    return a * (1.0f - (1.0f - kAimFalloffMin) * t);
+}
+
 PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int startWave,
                                                             SimLoadout loadout,
                                                             int maxDeaths,
                                                             bool modifiers,
                                                             EnemyModifier forcedMods,
-                                                            bool kite) {
+                                                            bool kite,
+                                                            float accuracy) {
     const bool ghost = (loadout == SimLoadout::Ghost);
+    accuracy = std::clamp(accuracy, 0.0f, 1.0f);
     // Fixed seed: --playtest numbers must be reproducible run-to-run so
     // balance passes can attribute changes to the knob they turned.
     std::srand(12345);
     SimulationResult result = {};
     result.loadout = loadout;
+    result.accuracy = accuracy;
+    // Aim rolls use their own fixed-seed RNG: the spawn sequence (rand())
+    // stays identical across accuracies, and accuracy 1 never rolls, so
+    // the perfect-aim numbers are unchanged.
+    std::mt19937 aimRng(777);
+    auto shotHits = [&](float dist) {
+        result.shotsFired++;
+        float p = hitChance(accuracy, dist);
+        bool hit = p >= 1.0f ||
+                   std::uniform_real_distribution<float>(0.0f, 1.0f)(aimRng) < p;
+        if (hit) result.shotsHit++;
+        return hit;
+    };
     result.maxWaveReached = startWave - 1;
     result.healthLevel = 1;
+    // Weapons start at level 1 like the game (they started at 0 here:
+    // weaker railgun, shorter lightning range than the real first wave).
+    result.railgunLevel = result.lightningLevel = result.plasmaLevel = 1;
     int purchases = 0;
     
     const BalancingDB& db = BalancingDB::get();
@@ -82,9 +110,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     float totalDamageTaken = 0;
     
     // Weapon stats from DB
-    auto* railgun = db.getWeapon("Railgun");
-    auto* lightning = db.getWeapon("Lightning Gun");
-    auto* plasma = db.getWeapon("Plasma Rifle");
+    // Arena weapon numbers: arena_weapons.h (shared with the game).
     
     // Bot stats
     auto* meleeBot = db.getBot("Melee");
@@ -579,81 +605,108 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                             result.ghostNukeUses++;
                         }
                     }
-                    // Fire Ghost Sniper (hitscan; perfect aim in sim,
-                    // same caveat as Arena auto-targeting)
+                    // Fire Ghost Sniper (hitscan; hit chance from --accuracy,
+                    // a miss still breaks cloak and costs the miss lockout)
                     player.ghostCooldown -= dt;
                     if (player.ghostCooldown <= 0.0f && target && target->alive &&
                         nearestDist < GhostRules::SNIPER_RANGE) {
                         bool ambush = player.cloakTimer > 0.0f || player.ambushTimer > 0.0f;
-                        float dmg = GhostRules::sniperDamage(ambush) *
-                                    GhostRules::comboDamageMultiplier(player.comboCount) *
-                                    playerDmgScale;
-                        target->health -= dmg;
-                        totalDamageDealt += dmg;
-                        result.ghostDamageDealt += dmg;
                         if (player.cloakTimer > 0.0f) {  // breakCloak on shot
                             player.cloakTimer = 0.0f;
                             player.ambushTimer = GhostRules::AMBUSH_WINDOW;
                             lastKnownX = player.posX;
                             lastKnownZ = player.posZ;
                         }
-                        bool killed = target->health <= 0.0f;
-                        player.ghostCooldown = GhostRules::sniperLockout(true, killed);
-                        if (killed) {
-                            killBot(*target);
-                            ghostKillRewards(*target, true);
+                        if (!shotHits(nearestDist)) {
+                            player.ghostCooldown = GhostRules::sniperLockout(false, false);
+                        } else {
+                            float dmg = GhostRules::sniperDamage(ambush, result.railgunLevel) *
+                                        GhostRules::comboDamageMultiplier(player.comboCount) *
+                                        playerDmgScale;
+                            target->health -= dmg;
+                            totalDamageDealt += dmg;
+                            result.ghostDamageDealt += dmg;
+                            bool killed = target->health <= 0.0f;
+                            player.ghostCooldown = GhostRules::sniperLockout(true, killed);
+                            if (killed) {
+                                killBot(*target);
+                                ghostKillRewards(*target, true);
+                            }
                         }
                     }
                 } else {
+                // One weapon in hand, like a player: lightning while a bot
+                // is in its range, else the stronger aimed weapon
+                // (ArenaWeapons::chooseWeapon). Every cooldown keeps
+                // ticking, as in the game (updateWeapons), so switching
+                // costs nothing.
+                const ArenaWeapons::Weapon held = ArenaWeapons::chooseWeapon(
+                    target && target->alive ? nearestDist : -1.0f,
+                    result.railgunLevel, result.lightningLevel);
+                if (held == ArenaWeapons::Weapon::Railgun) result.railgunTime += dt;
+                else if (held == ArenaWeapons::Weapon::Lightning) result.lightningTime += dt;
+                else result.plasmaTime += dt;
+
                 // Fire railgun
                 player.railgunCooldown -= dt;
-                if (player.railgunCooldown <= 0.0f && target && nearestDist < 50.0f) {
-                    float dmg = railgun->damage * (1.0f + 0.15f * (result.railgunLevel - 1)) * playerDmgScale;
-                    target->health -= dmg;
-                    totalDamageDealt += dmg;
-                    player.railgunCooldown = 1.0f / railgun->fireRate;
-                    if (target->health <= 0) killBot(*target);
+                if (held == ArenaWeapons::Weapon::Railgun &&
+                    player.railgunCooldown <= 0.0f && target && nearestDist < 50.0f) {
+                    player.railgunCooldown = ArenaWeapons::RAIL_COOLDOWN;
+                    if (shotHits(nearestDist)) {
+                        float dmg = ArenaWeapons::railDamage(result.railgunLevel) * playerDmgScale;
+                        target->health -= dmg;
+                        totalDamageDealt += dmg;
+                        if (target->health <= 0) killBot(*target);
+                    }
                 }
                 
-                // Fire lightning
+                // Fire lightning, as the game does (weapons.cpp, shared
+                // numbers in arena_weapons.h): no aim roll, the beam
+                // locks onto the LIGHTNING_CHAINS nearest bots within
+                // range of the player, full damage each. (The sim has
+                // no cover to block the beam.)
                 player.lightningCooldown -= dt;
-                if (player.lightningCooldown <= 0.0f && target && target->alive && nearestDist < 15.0f) {
-                    float dmg = lightning->damage * (1.0f + 0.12f * (result.lightningLevel - 1)) * playerDmgScale;
-                    // Chain to nearby bots
-                    int chains = 3;
-                    SimBot* current = target;
-                    for (int c = 0; c < chains && current; c++) {
-                        current->health -= dmg * (1.0f - c * 0.2f);
-                        totalDamageDealt += dmg * (1.0f - c * 0.2f);
-                        if (current->health <= 0 && current->alive) {
-                            killBot(*current);
-                        }
-                        // Find next nearest
-                        SimBot* next = nullptr;
-                        float nextDist = 999.0f;
-                        for (auto& bot : bots) {
-                            if (!bot.alive || &bot == current) continue;
-                            float d = std::sqrt((bot.posX - current->posX) * (bot.posX - current->posX) +
-                                                (bot.posZ - current->posZ) * (bot.posZ - current->posZ));
-                            if (d < nextDist) {
-                                nextDist = d;
-                                next = &bot;
-                            }
-                        }
-                        current = next;
+                const float lgRange = ArenaWeapons::lightningRange(result.lightningLevel);
+                if (held == ArenaWeapons::Weapon::Lightning &&
+                    player.lightningCooldown <= 0.0f && target && target->alive && nearestDist < lgRange) {
+                    float dmg = ArenaWeapons::lightningDamage(result.lightningLevel) * playerDmgScale;
+                    std::vector<std::pair<float, SimBot*>> inRange;
+                    for (auto& bot : bots) {
+                        if (!bot.alive) continue;
+                        float ddx = bot.posX - player.posX, ddz = bot.posZ - player.posZ;
+                        float d = std::sqrt(ddx * ddx + ddz * ddz);
+                        if (d < lgRange) inRange.push_back({d, &bot});
                     }
-                    player.lightningCooldown = 1.0f / lightning->fireRate;
+                    std::sort(inRange.begin(), inRange.end(),
+                              [](const auto& a, const auto& b) { return a.first < b.first; });
+                    // Damage pass first: killBot can spawn splitter minis
+                    // (push_back into bots), which would dangle the pointers.
+                    std::vector<size_t> killIdx;
+                    for (int c = 0; c < ArenaWeapons::LIGHTNING_CHAINS && c < (int)inRange.size(); c++) {
+                        SimBot* b = inRange[(size_t)c].second;
+                        b->health -= dmg;
+                        totalDamageDealt += dmg;
+                        result.lightningDamageDealt += dmg;
+                        if (b->health <= 0) killIdx.push_back((size_t)(b - &bots[0]));
+                    }
+                    for (size_t idx : killIdx)
+                        if (idx < bots.size() && bots[idx].alive) killBot(bots[idx]);
+                    player.lightningCooldown = ArenaWeapons::LIGHTNING_COOLDOWN;
                 }
 
-                // Fire plasma (projectile at nearest bot; no splash in the real game)
+                // Fire plasma (projectile at nearest bot; no splash and no
+                // upgrade in the real game)
                 player.plasmaCooldown -= dt;
-                if (player.plasmaCooldown <= 0.0f && target && target->alive && nearestDist < 50.0f) {
-                    float dmg = plasma->damage * (1.0f + plasma->upgradeMult * (result.plasmaLevel - 1)) * playerDmgScale;
-                    target->health -= dmg;
-                    totalDamageDealt += dmg;
-                    result.plasmaDamageDealt += dmg;
-                    player.plasmaCooldown = 1.0f / plasma->fireRate;
-                    if (target->health <= 0) killBot(*target);
+                if (held == ArenaWeapons::Weapon::Plasma &&
+                    player.plasmaCooldown <= 0.0f && target && target->alive && nearestDist < 50.0f) {
+                    player.plasmaCooldown = ArenaWeapons::PLASMA_COOLDOWN;
+                    if (shotHits(nearestDist)) {
+                        float dmg = ArenaWeapons::PLASMA_DAMAGE * playerDmgScale;
+                        target->health -= dmg;
+                        totalDamageDealt += dmg;
+                        result.plasmaDamageDealt += dmg;
+                        if (target->health <= 0) killBot(*target);
+                    }
                 }
                 }  // Arena weapons (railgun/lightning/plasma)
             }
@@ -702,31 +755,46 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             ws.damageTaken = totalDamageTaken - waveDamageTaken;
             result.waves.push_back(ws);
         }
-        upgradePoints += waveCfg.upgradeReward;
-        result.upgradePointsEarned += waveCfg.upgradeReward;
-        
-        // Spend upgrade points (auto-balance): every third purchase is a
-        // health upgrade (+25 max, heal 25) like the real upgrade menu;
-        // otherwise upgrade the weakest weapon. Ghost runs buy health
-        // only: fireGhost damage has no weapon levels to scale (fixed
-        // GhostRules damage), so Arena weapon levels would be lies here.
-        if (upgradePoints >= 5) {
+        // Health floor on wave clear, as in the game (arena_weapons.h).
+        if (player.alive) player.health = ArenaWeapons::healthAfterWaveClear(player.health, player.maxHealth);
+
+        // Upgrade points and shop as in the game (arena_weapons.h): the
+        // modifiers' points scale is not modelled.
+        const int reward = ArenaWeapons::upgradePointsForWave(wave);
+        upgradePoints += reward;
+        result.upgradePointsEarned += reward;
+
+        // Spend them like a player: every third purchase is max health
+        // (+25, full heal, as in the shop), otherwise the lower of
+        // railgun damage / lightning range (the shop has no plasma
+        // upgrade), all capped at UPGRADE_MAX_LEVEL. Ghost runs buy
+        // sniper damage in the railgun slot (railgunLevel is the sniper
+        // level there) and health every third purchase; Ghost has no
+        // lightning. Move speed is not modelled (the sim's kiting speed
+        // is fixed).
+        const int maxLvl = ArenaWeapons::UPGRADE_MAX_LEVEL;
+        while (upgradePoints >= ArenaWeapons::UPGRADE_COST) {
+            bool canHealth = result.healthLevel < maxLvl;
+            bool canRail = result.railgunLevel < maxLvl;  // Ghost: sniper
+            bool canLg = !ghost && result.lightningLevel < maxLvl;
+            if (!canHealth && !canRail && !canLg) break;
             purchases++;
-            if (ghost || purchases % 3 == 0) {
-                player.maxHealth += 25.0f;
-                player.health = fminf(player.maxHealth, player.health + 25.0f);
+            bool wantHealth = purchases % 3 == 0 || (!canRail && !canLg);
+            if (wantHealth && canHealth) {
+                player.maxHealth += ArenaWeapons::HEALTH_PER_LEVEL;
+                player.health = player.maxHealth;
                 result.healthLevel++;
-            } else if (result.railgunLevel <= result.lightningLevel && result.railgunLevel <= result.plasmaLevel) {
+            } else if (canRail && (!canLg || result.railgunLevel <= result.lightningLevel)) {
                 result.railgunLevel++;
-            } else if (result.lightningLevel <= result.plasmaLevel) {
+            } else if (canLg) {
                 result.lightningLevel++;
             } else {
-                result.plasmaLevel++;
+                break;
             }
-            upgradePoints -= 5;
-            result.upgradePointsSpent += 5;
+            upgradePoints -= ArenaWeapons::UPGRADE_COST;
+            result.upgradePointsSpent += ArenaWeapons::UPGRADE_COST;
         }
-        
+
         wave++;
     }
     
@@ -762,6 +830,13 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
     printf("Damage Dealt:        %.0f\n", r.totalDamageDealt);
     printf("Damage Taken:        %.0f\n", r.totalDamageTaken);
     printf("Plasma Damage:       %.0f\n", r.plasmaDamageDealt);
+    printf("Lightning Damage:    %.0f\n", r.lightningDamageDealt);
+    if (r.loadout == SimLoadout::Arena) {
+        float t = r.railgunTime + r.lightningTime + r.plasmaTime;
+        if (t > 0.0f)
+            printf("Weapon in hand:      railgun %.0f%%, lightning %.0f%%, plasma %.0f%%\n",
+                   100.0f * r.railgunTime / t, 100.0f * r.lightningTime / t, 100.0f * r.plasmaTime / t);
+    }
     if (r.loadout == SimLoadout::Ghost) {
         printf("Ghost Sniper Damage: %.0f\n", r.ghostDamageDealt);
         printf("Cloak Uses:          %d\n", r.ghostCloakUses);
@@ -769,6 +844,10 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
         printf("Nuke Uses:           %d\n", r.ghostNukeUses);
         printf("Combo Peak:          %d\n", r.ghostComboPeak);
     }
+    if (r.shotsFired > 0)
+        printf("Accuracy:            %.0f%% base, %d/%d shots hit (%.1f%%)\n",
+               r.accuracy * 100.0f, r.shotsHit, r.shotsFired,
+               100.0f * r.shotsHit / r.shotsFired);
     printf("DPS Efficiency:      %.1f%%\n", r.dpsEfficiency * 100.0f);
     printf("Avg Bot Alive Time:  %.2f seconds\n", r.avgBotAliveTime);
     int bossKills = 0;
@@ -789,7 +868,7 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
         printf("\n");
     }
     if (r.loadout == SimLoadout::Ghost) {
-        printf("Final Levels:        Ghost Sniper (fixed damage)\n");
+        printf("Final Levels:        Ghost Sniper L%d\n", r.railgunLevel);
     } else {
         printf("Final Levels:        Railgun=%d, Lightning=%d, Plasma=%d\n",
                r.railgunLevel, r.lightningLevel, r.plasmaLevel);

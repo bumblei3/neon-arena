@@ -1,0 +1,153 @@
+// test_map_arena.cpp - MapCollision / MapArena on a synthetic BspData
+// (no GL: build(), traces, movement and spawns are CPU-only).
+#define STB_IMAGE_IMPLEMENTATION
+#include "vendor/stb_image.h"
+#include <cmath>
+#include <cstdio>
+#include "../src/map_arena.h"
+
+static int passed = 0, failed = 0;
+
+#define T(name, expr) do { \
+    bool ok_ = (expr); \
+    printf("  [%s] %s\n", ok_ ? "PASS" : "FAIL", name); \
+    if (ok_) passed++; else failed++; \
+} while (0)
+
+static bool near(float a, float b, float eps = 0.02f) { return std::fabs(a - b) < eps; }
+
+// Axis-aligned brush from Q3 mins/maxs: six planes n.p = d.
+static void addBox(BspData& d, float x0, float y0, float z0, float x1, float y1, float z1,
+                   bool clip = false, int model = 0) {
+    int first = (int)d.brushSides.size();
+    const float pl[6][4] = {{-1, 0, 0, -x0}, {1, 0, 0, x1}, {0, -1, 0, -y0},
+                            {0, 1, 0, y1},   {0, 0, -1, -z0}, {0, 0, 1, z1}};
+    for (auto& p : pl) {
+        d.planes.push_back({{p[0], p[1], p[2]}, p[3]});
+        d.brushSides.push_back({(int)d.planes.size() - 1});
+    }
+    d.solidBrushes.push_back({first, 6, model, clip});
+}
+
+// Q3 layout (z up): floor z<=0 everywhere, wall at x 200..232, a 16 u
+// stair step west, a 40 u block north-west, player clip at y 400..432,
+// and a door-like brush model that must be ignored.
+static BspData makeMap() {
+    BspData d;
+    addBox(d, -1000, -1000, -64, 1000, 1000, 0);   // floor
+    addBox(d, 200, -1000, 0, 232, 1000, 256);      // wall
+    addBox(d, -200, -50, 0, -100, 50, 16);         // stair step (climbable)
+    addBox(d, -200, 100, 0, -100, 200, 40);        // high block (not climbable)
+    addBox(d, -1000, 400, 0, 1000, 432, 256, true); // player clip
+    addBox(d, 0, -300, 0, 32, -200, 128, false, 1); // brush model (door)
+    d.spawnPointsQ.push_back({{0, 0, 40}});         // on the floor
+    d.spawnPointsQ.push_back({{-600, 0, 40}});      // far west
+    d.spawnPointsQ.push_back({{0, 0, 5000}});       // intermission camera
+    // a few verts (GL = Qx, Qz, -Qy) for the extent
+    const float vq[2][3] = {{-1000, -1000, 0}, {1000, 1000, 0}};
+    for (auto& v : vq) {
+        float row[10] = {v[0], v[2], -v[1], 0, 1, 0, 0, 0, 0, 0};
+        d.verts.insert(d.verts.end(), row, row + 10);
+    }
+    return d;
+}
+
+static float qx(const Vec3& g) { return g.x * 32.0f; }
+static float qy(const Vec3& g) { return -g.z * 32.0f; }
+static float qz(const Vec3& g) { return g.y * 32.0f; }
+
+// Walk a body for `seconds` toward (dirX, dirZ) at 10 units/s.
+static void walk(const MapCollision& c, MapBody& b, float dirX, float dirZ, float seconds) {
+    const float dt = 1.0f / 60.0f;
+    for (float t = 0; t < seconds; t += dt)
+        c.move(b, dirX * 10.0f * dt, dirZ * 10.0f * dt, dt, false, 7.5f, 20.0f);
+}
+
+int main() {
+    printf("\n=== Map Arena Tests ===\n");
+    BspData data = makeMap();
+    MapArena arena;
+    T("init_from_data", arena.initFromData(data));
+    const MapCollision& c = arena.collision();
+    T("brush_models_skipped", c.brushCount() == 5);
+
+    printf("\n[Units]\n");
+    Vec3 g = mapQToGame(64, 32, 96);
+    float q[3];
+    mapGameToQ(g, q);
+    T("q3_game_roundtrip", near(q[0], 64) && near(q[1], 32) && near(q[2], 96));
+    T("q3_z_is_game_y", near(g.y, 3.0f) && near(g.z, -1.0f));
+
+    printf("\n[Trace]\n");
+    const float a[3] = {100, 0, 32}, b[3] = {300, 0, 32};
+    T("trace_hits_wall_face", near(c.traceQ(a, b), 0.5f, 1e-4f));
+    const float a2[3] = {100, 0, 300}, b2[3] = {300, 0, 300};
+    T("trace_over_wall_clear", c.traceQ(a2, b2) == 1.0f);
+    const float a3[3] = {210, 0, 32};
+    T("trace_from_inside_is_zero", c.traceQ(a3, b) == 0.0f);
+    const float a4[3] = {0, 350, 32}, b4[3] = {0, 500, 32};
+    T("player_clip_lets_shots_through", c.traceQ(a4, b4) == 1.0f);
+    T("player_clip_blocks_bodies", c.bodyBlocked(mapQToGame(0, 416, 0)));
+    const float a5[3] = {0, -250, 32}, b5[3] = {64, -250, 32};
+    T("brush_model_not_solid", c.traceQ(a5, b5) == 1.0f);
+
+    printf("\n[Settle / Spawns]\n");
+    Vec3 f = mapQToGame(0, 0, 70);
+    T("settle_drops_to_floor", c.settle(f) && near(qz(f), 0.0f, 0.2f));
+    T("spawns_on_floor_camera_dropped",
+      arena.spawns().size() == 2 && near(qz(arena.spawns()[0]), 0.0f, 0.2f));
+    Vec3 far = arena.botSpawn(mapQToGame(0, 0, 0), 0);
+    T("bot_spawn_prefers_far", near(qx(far), -600.0f, 1.0f));
+    T("extent_covers_map", arena.extent() >= 1000.0f / 32.0f);
+
+    printf("\n[Movement]\n");
+    MapBody body;
+    body.feet = mapQToGame(100, 0, 0);
+    walk(c, body, 1.0f, 0.0f, 1.0f);  // east into the wall
+    T("wall_stops_body", near(qx(body.feet), 200.0f - MapCollision::kHalfWidthQ, 0.5f));
+    T("stays_grounded_at_wall", body.grounded && near(qz(body.feet), 0.0f, 0.2f));
+
+    body = MapBody();
+    body.feet = mapQToGame(100, 0, 0);
+    walk(c, body, 0.7071f, -0.7071f, 1.0f);  // diagonal into the wall: slides north
+    T("slides_along_wall", near(qx(body.feet), 185.0f, 0.5f) && qy(body.feet) > 100.0f);
+
+    body = MapBody();
+    body.feet = mapQToGame(-40, 0, 0);
+    walk(c, body, -1.0f, 0.0f, 0.5f);  // west onto the 16 u step
+    T("climbs_stair_step", qx(body.feet) < -110.0f && near(qz(body.feet), 16.0f, 0.3f));
+
+    body = MapBody();
+    body.feet = mapQToGame(-150, 60, 0);
+    walk(c, body, 0.0f, -1.0f, 0.5f);  // north (-z game) into the 40 u block
+    T("high_block_not_climbed",
+      near(qy(body.feet), 100.0f - MapCollision::kHalfWidthQ, 0.5f) && near(qz(body.feet), 0.0f, 0.3f));
+
+    body = MapBody();
+    body.feet = mapQToGame(0, 0, 160);
+    body.placed = true;  // start mid-air on purpose
+    walk(c, body, 0.0f, 0.0f, 1.5f);
+    T("gravity_lands_on_floor", body.grounded && near(qz(body.feet), 0.0f, 0.2f));
+
+    body = MapBody();
+    body.feet = mapQToGame(0, 0, 0);
+    const float dt = 1.0f / 60.0f;
+    c.move(body, 0, 0, dt, false, 7.5f, 20.0f);
+    c.move(body, 0, 0, dt, true, 7.5f, 20.0f);
+    float peak = 0.0f;
+    for (int i = 0; i < 120; i++) {
+        c.move(body, 0, 0, dt, false, 7.5f, 20.0f);
+        peak = std::max(peak, qz(body.feet));
+    }
+    // Q3: 270 u/s jump at 800 u/s^2 peaks at ~45 u; 7.5 / 20 game units match.
+    T("jump_peaks_like_q3", peak > 40.0f && peak < 50.0f);
+    T("jump_lands_again", body.grounded && near(qz(body.feet), 0.0f, 0.2f));
+
+    body = MapBody();
+    body.feet = mapQToGame(-150, 0, 16);  // on the step
+    walk(c, body, 1.0f, 0.0f, 0.5f);      // walk east off it
+    T("steps_down_without_airtime", body.grounded && near(qz(body.feet), 0.0f, 0.2f));
+
+    printf("\n=== Map Arena tests: %d passed, %d failed ===\n", passed, failed);
+    return failed ? 1 : 0;
+}

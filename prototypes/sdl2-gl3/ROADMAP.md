@@ -28,7 +28,7 @@
 | Coop | coop.cpp/h | ✅ Active | Shared screen, player2, revive |
 | WaveConfig | wave_config.h | ✅ Active | Data definitions |
 | WaveEditor | wave_editor.cpp/h | ✅ Active | F10 console inspector; cmdSet/cmdAdd/JSON-marked entries override the spawned wave via configWithOverrides() (counts, boss, modifiers, health/speed factors on top of balanced stats); waves.json auto-loaded at startup |
-| **Ghost Sniper** | **weapons.cpp/h** | ✅ **Active** | Hitscan 200 dmg, ADS, miss 4s / hit 1.5s / kill 0.8s, marked aim-assist |
+| **Ghost Sniper** | **weapons.cpp/h** | ✅ **Active** | Hitscan 200 dmg, ADS, miss 1.5s / hit 1.5s / kill 0.8s, marked aim-assist |
 | **Ghost Specials** | **specials.cpp/h** | ✅ **Active** | Scanner, EMP stun, **Tac Nuke**, Cloak; energy-guarded |
 | **Detector Bots** | **bots.cpp/h** | ✅ **Active** | Type 6 from wave 8 — red cone reveals cloak, swarm call |
 | **Stealth Bots** | **bots.cpp/h** | ✅ **Active** | Type 5 — hidden on minimap until scanned, erratic hover |
@@ -446,6 +446,182 @@
   (in-game editor, neon-tools and cmdAdd) are now seeded from
   generateWaveConfig() with neutral 1.0 factors; tests in
   test_wave_editor.
+
+  Aim accuracy (2026-12-09): every number above is perfect aim. New
+  `--accuracy A` (0..1 or percent, default 1) gives each railgun/
+  plasma/sniper shot a hit chance of A at <= 15 u, falling linearly to
+  0.6*A at 50 u; the lightning beam is held on target and forgives half
+  the miss chance. A sniper miss still breaks cloak and costs the 1.5 s
+  miss lockout. Misses roll on a separate fixed-seed RNG, so spawns
+  are identical at every accuracy and A=1 reproduces the old numbers
+  exactly (report gains an "Accuracy" line with shots hit/fired).
+  Falloff and beam bonus are assumptions until calibrated against real
+  runs. 50 waves, --max-deaths 15:
+
+  | accuracy | Arena wave | shots hit |
+  |----------|-----------|-----------|
+  | 100%     | 50 (13 deaths) | 100% |
+  | 80%      | 41        | 79.5%     |
+  | 60%      | 32        | 64.2%     |
+  | 50%      | 26        | 54.3%     |
+  | 40%      | 22        | 47.2%     |
+
+  Ghost (20 waves, --max-deaths 15): 100% -> wave 20 (1 death), 70% ->
+  wave 10, 50% -> wave 6. The miss lockout makes Ghost far more
+  aim-sensitive than Arena. Next: measure real hit rates (per-wave
+  playtest log) before retuning the HP curve or the sniper lockouts.
+  Tests: testAimAccuracy in test_playtest (hitChance shape, A=1 parity,
+  reproducibility, lower accuracy is harder for Arena and Ghost).
+  Per-wave playtest log (2026-12-09): src/wave_stats.* appends a
+  WaveStats line per wave to neon-wave-stats.log (shots/hits per weapon
+  in the sim's distance bands, time, kills, downs, damage);
+  tools/wave_stats.py turns it into a calibrated --accuracy and checks
+  the far/near falloff the model assumes (0.6). Lightning is left out of
+  the estimate: in the game the beam locks onto any bot within 15 units,
+  while the sim treats it as aimed (A + (1-A)/2), so the sim understates
+  it at low A. Next: play 10+ waves per loadout, then retune.
+  Tests: test_wave_stats.
+- [x] **Camera fix (2026-12-09)**: Mat4::lookAt had its rotation
+  transposed since the first commit: correct only at yaw 0/180, mirrored
+  and shifted otherwise (invisible near the arena origin, fatal on BSP
+  maps). Fixed; test_movement checks the camera against the facing.
+- [x] **Map mode, stage 1 (2026-12-09)**: `--arena-map <name>` plays the
+  waves on an OpenArena BSP map (src/map_arena.*): map drawn in the game
+  pipeline, box-vs-brush collision with gravity, stairs (18 Q units)
+  and player clip, player/bots at the map's spawn points, projectiles
+  and hitscan stop at walls, bots aim in 3D, fall-out respawns. Cover,
+  arena shrink and savegames are off in map mode. 12 OA maps load with
+  no body falling out; 15 bots cost <1 ms/frame on average.
+  Tests: test_map_arena (synthetic BSP: walls, steps, clip, traces,
+  spawns). Not yet: brush models (doors/lifts), coop player 2.
+- [x] **Map mode, stage 2 (2026-12-09)**: bots route on the map
+  (src/map_nav.*). On load a walk graph is flood-filled from the spawns:
+  1-unit lattice, any number of floors per cell, every edge tested by
+  walking it with the bots' own collision (stairs, player clip, one-way
+  ledge drops). A* per bot, re-planned every ~0.5 s (2 s for unreachable
+  goals); straight at the goal only when it is near, on the same level,
+  with a body-wide clear corridor and floor all the way. Waypoints are
+  skipped only after a test walk with the real box; unreachable goals
+  (up a jump pad) give a partial path and the bot holds at its end; a
+  stuck watchdog forces a re-plan. MapCollision got a 128-unit brush
+  grid (graph build 6-40x faster, identical results).
+  Measured on 8 OA maps, bots walking from every spawn to every other:
+  697/716 walkable routes reached (straight chase: 215), steering
+  <= 0.08 ms/frame for 15 bots, graph build 20 ms - 1.5 s (islanddm).
+  Tests: test_map_nav (graph, levels, routes round a wall, stairs vs.
+  drop, sealed room, ledge choice, walkable, steering).
+- [x] **Look and feel fixes (2026-12-09)**: mouse pitch was inverted and
+  the weapon viewmodel hung sideways (both hidden by the old transposed
+  lookAt); Ghost aim assist pulled away from the target vertically;
+  lightning fired on RMB only although the help says LMB (and never on
+  the pad). Fixed; look input via applyLook() with tests in
+  test_movement.
+- [x] **Visual check (2026-12-09)**: tests/visual_check.py screenshots 11
+  fixed scenes under Xvfb (--arena/--look/--weapon/--fire scene options),
+  fails on blank frames, an inverted or dead mouse pitch and a dead
+  turn, and writes a contact sheet; runs in CI with the sheet as an
+  artifact. Verified that it fails with the old inverted pitch.
+- [x] **Sim lightning = game lightning (2026-12-09)**: the sim fired 8 dmg
+  at 10/s, chained bot to bot with falloff and rolled aim per tick; the
+  game fires 25 dmg (+5/level) at 20/s at the 3 nearest bots within
+  15 (+2/level) units of the player, no aiming. Shared numbers now in
+  src/arena_weapons.h (game, sim, balance DB). Effect, Arena --playtest
+  50 --modifiers --max-deaths 3: wave 39/19/11/11 at accuracy
+  1.0/0.7/0.5/0.3 before, wave 50 at all four after (lightning ~40-60%
+  of the damage). Arena is far easier than the sim used to say; the
+  sim still fires all three Arena weapons at once, unlike a player.
+  Also fixed: the lightning range upgrade survived into the next run.
+- [x] **Sim plays like a player (2026-12-09)**: one Arena weapon in hand
+  (lightning while a bot is in its range, else the railgun, which
+  out-damages plasma at every level); the shop as in the game (1 point
+  per upgrade, 1 + wave/3 points plus 3 on boss waves, level cap 5, no
+  plasma upgrade, health upgrade heals fully); weapons start at level 1
+  (were 0); railgun +15 dmg per level (was +15%). Shared in
+  arena_weapons.h. --playtest 50 --modifiers --max-deaths 3, wave at
+  accuracy 1.0/0.7/0.5/0.3: Arena 39/34/34/34, Ghost 23/7/2/- (Ghost
+  before: 24/6/2). Arena barely depends on aim (lightning carries it),
+  Ghost depends on it entirely. Not modelled: move speed upgrade, the
+  modifiers' points scale.
+- [x] **Shots hit the drawn bot (2026-12-09)**: hit tests used a sphere at
+  bot.pos, which is the bot's feet, while the MD3 model stands ~2.1 tall
+  above it: aiming at the body missed the ghost sniper every time (a
+  real session: 0/10 hits, 7 of them at close range), and railgun/plasma
+  missed heads. Shots now test a vertical capsule around the drawn body
+  (game_math.h botModelCenterY, shared with the renderer); primitive
+  fallback bots keep the sphere at pos. Driven check: the same aimed
+  shot kills with the fix and misses without it. Tests in test_ghost.
+- [x] **Screen shake removed (2026-12-09)**: the camera jumped up to
+  +-4 units per frame on hits, kills and the nuke (the shake strength was
+  used as the offset). Toning it down was not enough for the
+  playtester, so it is gone. The options page also got its value bars
+  on their rows (they hung one row low) and ENTER on BACK now works.
+- [x] **HUD in the menu font (2026-12-09)**: score, wave, weapon,
+  hints, announcements, damage numbers, kill feed, achievement popup and
+  the upgrade shop now use the Orbitron atlas like the menus instead of
+  the blocky 5x7 bitmap font (still the fallback without the atlas).
+  Key-box letters are centred, the shop's levels are right-aligned (long
+  names ran into them) and --upgrades shows the shop for the visual
+  check.
+- [x] **Health floor on wave clear (2026-12-10)**: clearing a wave tops
+  health up to at least 50 % of max (never lowers it). Health did not
+  refill between waves at all; playtests on OA maps died in wave 2 (60
+  damage in wave 1, the last 40 in wave 2). Shared rule in
+  arena_weapons.h (healthAfterWaveClear), used by the game (both coop
+  players while alive) and the sim. Sim, --playtest 50 --modifiers
+  --max-deaths 3: Arena 39/34/34 -> 39/39/39 at accuracy 1.0/0.7/0.5;
+  Ghost 23/7/2 -> 24/7/2 (Ghost dies inside a wave, not by attrition).
+  The sim runs the flat arena, so the effect on maps needs playtests.
+- [x] **FULLSCREEN / VOLLBILD in the options (2026-12-10)**: fullscreen
+  already existed (F11, Alt+Enter, saved as "fullscreen") but only the
+  help text mentioned it. The options page now has a row for it
+  (LEFT/RIGHT/ENTER toggle, borderless desktop fullscreen). Xvfb has no
+  window manager, so the toggle itself is not checked headless.
+- [x] **Ghost miss lockout 4 s -> 1.5 s (2026-12-10)**: after a miss the
+  sniper was locked for 4 s, and Ghost died inside waves at moderate
+  aim. Sim, --playtest 50 --modifiers --max-deaths 3, waves reached at
+  accuracy 1.0 / 0.7 / 0.5: 24 / 7 / 2 -> 24 / 11 / 8. One knob at a
+  time: +50 % sniper damage 24 / 7 / 2, Arena HP curve 24 / 8 / 2, so the
+  lockout is the lever. Single runs; 1.0-3.0 s jump around (2 s: 8 / 10,
+  3 s: 9 / 2). Ghost stops at wave 24 even at 100 % aim (late-game
+  damage, separate). On OA maps playtests also show few shots and 100
+  damage in ~20 s from close bots, which the flat-arena sim does not model.
+- [x] **Per-user data directory (2026-12-10)**: options, savegame,
+  highscore, replay and the wave stats log lived in the working
+  directory, so starting the game from another folder lost them. They
+  now go to SDL's pref path (~/.local/share/neon-arena/ on Linux),
+  NEON_DATA_DIR overrides it (visual check, tests). An existing file in
+  the working directory is copied over on first use and kept.
+  src/user_paths.h, tests/test_user_paths.cpp; tools/wave_stats.py reads
+  the new location by default.
+- [x] **Ghost: sniper damage in the upgrade shop (2026-12-11)**: Ghost
+  could only buy health, so its damage never grew. In a Ghost run the
+  railgun slot is SNIPER DAMAGE (+30 per level, 200 -> 320 at level 5,
+  railgunLevel is the sniper level, no savegame change) and LIGHTNING
+  RANGE is greyed out. Sim (Ghost buys sniper, every third buy health),
+  --playtest 50 --modifiers --max-deaths 3, waves reached at accuracy
+  1.0 / 0.95 / 0.9 / 0.7 / 0.5: 24 / 19 / 12 / 11 / 8 -> 24 / 24 / 19 /
+  13 / 10. +50 and +75 per level jumped around and fell to 7 at 0.5.
+  Wave 25 (boss) still stops Ghost at full aim. A real Ghost run on
+  am_galmevish (19/20 sniper hits) died in boss wave 5, which the flat
+  sim clears; the Ghost sim test now runs 30 waves, because perfect aim
+  no longer needs EMP/nuke before wave 20.
+- [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
+- [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
+  (flat arena or any OA map in the pk3s, paged list, loading screen;
+  choice persisted as arena_map in the options file, a map that fails
+  to load falls back to the flat arena with a message). Neon look for
+  the map textures (N on the MAP page, map_neon): brightened surfaces
+  plus pink/cyan edge lines. Visibility culling: BSP tree, leafs and
+  cluster PVS parsed, surfaces drawn only for leafs in the camera
+  cluster's PVS and inside the frustum (submodels always drawn,
+  NEON_NO_PVS=1 to compare). `--screenshot <png>` for look checks.
+  Measured at the spawn view: oa_dm1 121/882 surfaces drawn (avg FPS
+  559 -> 965), aggressor 350/1209, oa_dm4 417/1038, islanddm 504/557
+  (open map, little to cull); screenshots with and without culling
+  differ only by run-to-run noise. All 85 OA maps load and render;
+  on average 46% of the surfaces are drawn at the spawn.
+  Tests: BSP visibility cases in test_world_bsp (pointLeaf,
+  clusterVisible, PVS mask, missing vis/tree, frustum).
 - [x] **Phase 3a — Panel consistency**: pause/options/game-over framed panels.
 - [x] **Phase 3b — Help/credits screen** in the menu (controls for both
   loadouts in the framed panel; ESC/Return/Space back).
@@ -540,7 +716,7 @@
 - [x] Audio (SFX + dynamic music)
 
 ### Milestone 2: Juice & Feedback ✅ DONE
-- [x] Camera shake on hit
+- [x] Camera shake on hit (removed 2026-12-09, see above)
 - [x] Kill feed + damage numbers
 - [x] Power-ups (health, score, damage)
 - [x] Special abilities (nuclear, time slow, shield, **Scanner/EMP/Nuke**)
@@ -600,7 +776,7 @@ Pick **Start Ghost** in the prototype menu (separate loadout from Arena).
 ### Weapons
 | Weapon | Damage | Cooldown | Notes |
 |--------|--------|----------|-------|
-| Ghost Sniper | 200 (400 ambush) | miss 4s / hit 1.5s / kill 0.8s | Hitscan, RMB ADS, marked targets have wider hit radius |
+| Ghost Sniper | 200 (400 ambush) | miss 1.5s / hit 1.5s / kill 0.8s | Hitscan, RMB ADS, marked targets have wider hit radius |
 
 ### Specials (Ghost kit)
 | Special | Cost | Cooldown | Effect |

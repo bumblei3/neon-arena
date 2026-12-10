@@ -43,6 +43,8 @@ struct Md3PartData {
 // when set), then the usual install locations. Returns sorted *.pk3
 // paths (may be empty).
 std::vector<std::string> findOaPk3s();
+// Every entry name in the given pk3s (archive order, duplicates kept).
+std::vector<std::string> listPk3Entries(const std::vector<std::string>& pk3Paths);
 
 class Md3Library {
 public:

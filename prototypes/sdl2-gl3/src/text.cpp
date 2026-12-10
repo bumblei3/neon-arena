@@ -1,5 +1,6 @@
 // text.cpp - Bitmap font text renderer with texture atlas
 #include "text.h"
+#include "hud_space.h"
 #include "perf_profiler.h"
 #include <cmath>
 #include <cstring>
@@ -257,7 +258,7 @@ void TextRenderer::drawText(const std::string& text, float x, float y, float sca
     glBindTexture(GL_TEXTURE_2D, atlasTexture_);
 
     // Set up ortho projection
-    Mat4 proj = Mat4::ortho(-1, 1, -1, 1, -1, 1);
+    Mat4 proj = hudOrtho();
 
     textShader_->use();
     textShader_->setMat4("proj", proj.ptr());

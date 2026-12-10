@@ -4,6 +4,7 @@
 // 10-column grid of uniform cells. Constants below must match the
 // generator output.
 #include "menu_text.h"
+#include "hud_space.h"
 #include "menu_font_metrics.h"
 #include "perf_profiler.h"
 #include "shader.h"
@@ -200,7 +201,7 @@ void MenuTextRenderer::drawText(const std::string& text, float x, float y, float
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, atlasTexture_);
 
-    Mat4 proj = Mat4::ortho(-1, 1, -1, 1, -1, 1);
+    Mat4 proj = hudOrtho();
 
     textShader_->use();
     textShader_->setMat4("proj", proj.ptr());

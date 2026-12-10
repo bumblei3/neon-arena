@@ -191,16 +191,16 @@ void renderHUD(Game& game) {
     game.renderer_->drawLineLoop(bg, 4, Vec3(0.2f, 0.2f, 0.2f));
 
     // Score, Wave, Kills (using text)
-    game.text_.drawText("SCORE: " + std::to_string(game.score), -0.95f, 0.9f, 1.0f, Vec3(1.0f, 0.8f, 0.0f));
-    game.text_.drawText("WAVE: " + std::to_string(game.wave), -0.95f, 0.83f, 1.0f, Vec3(0.0f, 0.8f, 1.0f));
-    game.text_.drawText("KILLS: " + std::to_string(game.kills), -0.95f, 0.76f, 1.0f, Vec3(0.8f, 0.3f, 0.3f));
-    game.text_.drawText("HIGH: " + std::to_string(game.highScore), -0.95f, 0.69f, 0.8f, Vec3(0.6f, 0.6f, 0.6f));
+    game.menuText_.drawText("SCORE: " + std::to_string(game.score), -0.95f, 0.9f, 1.0f, Vec3(1.0f, 0.8f, 0.0f));
+    game.menuText_.drawText("WAVE: " + std::to_string(game.wave), -0.95f, 0.83f, 1.0f, Vec3(0.0f, 0.8f, 1.0f));
+    game.menuText_.drawText("KILLS: " + std::to_string(game.kills), -0.95f, 0.76f, 1.0f, Vec3(0.8f, 0.3f, 0.3f));
+    game.menuText_.drawText("HIGH: " + std::to_string(game.highScore), -0.95f, 0.69f, 0.8f, Vec3(0.6f, 0.6f, 0.6f));
 
     // Multiplier display with timer bar
     if (game.scoreMultiplier > 1) {
         Vec3 multColor(1.0f, 0.5f, 0.0f);
         std::string multStr = "x" + std::to_string(game.scoreMultiplier) + " COMBO!";
-        game.text_.drawText(multStr, -0.95f, 0.62f, 1.2f, multColor);
+        game.menuText_.drawText(multStr, -0.95f, 0.62f, 1.2f, multColor);
         
         // Combo timer bar
         float barWidth = 0.2f;
@@ -231,14 +231,14 @@ void renderHUD(Game& game) {
     // Damage boost indicator (right-aligned)
     if (game.damageBoostTimer > 0.0f) {
         std::string boostStr = "DMG BOOST: " + std::to_string((int)game.damageBoostTimer) + "s";
-        game.text_.drawText(boostStr, 0.97f - game.text_.getTextWidth(boostStr, 0.8f), 0.9f, 0.8f, Vec3(1.0f, 0.3f, 0.0f));
+        game.menuText_.drawText(boostStr, 0.97f - game.menuText_.getTextWidth(boostStr, 0.8f), 0.9f, 0.8f, Vec3(1.0f, 0.3f, 0.0f));
     }
     
     // Kill streak display
     if (game.killStreak >= 3) {
         Vec3 streakColor(1.0f, 0.8f, 0.0f);
         std::string streakStr = std::to_string(game.killStreak) + " STREAK!";
-        game.text_.drawText(streakStr, 0.97f - game.text_.getTextWidth(streakStr, 0.9f), 0.83f, 0.9f, streakColor);
+        game.menuText_.drawText(streakStr, 0.97f - game.menuText_.getTextWidth(streakStr, 0.9f), 0.83f, 0.9f, streakColor);
     }
 
     // Weapon indicator
@@ -267,14 +267,14 @@ void renderHUD(Game& game) {
             break;
     }
     // Right-aligned: these strings are long and used to run off-screen.
-    game.text_.drawText(weaponName, 0.97f - game.text_.getTextWidth(weaponName, 1.0f), -0.9f, 1.0f, weaponColor);
+    game.menuText_.drawText(weaponName, 0.97f - game.menuText_.getTextWidth(weaponName, 1.0f), -0.9f, 1.0f, weaponColor);
 
     if (game.loadout == Loadout::GHOST) {
         const std::string ctrl = "GHOST  G:SCAN  H:EMP  N:NUKE  J:CLOAK  RMB:ADS";
-        game.text_.drawText(ctrl, 0.97f - game.text_.getTextWidth(ctrl, 0.65f), -0.95f, 0.65f, Vec3(0.35f, 0.55f, 0.7f));
+        game.menuText_.drawText(ctrl, 0.97f - game.menuText_.getTextWidth(ctrl, 0.65f), -0.95f, 0.65f, Vec3(0.35f, 0.55f, 0.7f));
     } else {
         const std::string ctrl = "1: RAIL  2: LIGHT  3: PLASMA  E/R/F: SPECIALS";
-        game.text_.drawText(ctrl, 0.97f - game.text_.getTextWidth(ctrl, 0.7f), -0.95f, 0.7f, Vec3(0.4f, 0.4f, 0.5f));
+        game.menuText_.drawText(ctrl, 0.97f - game.menuText_.getTextWidth(ctrl, 0.7f), -0.95f, 0.7f, Vec3(0.4f, 0.4f, 0.5f));
     }
 
     // Minimap (oben rechts)
@@ -298,16 +298,16 @@ void renderHUD(Game& game) {
         }
     }
     if (hasBoss) {
-        game.text_.drawTextCentered("!!! BOSS !!!", 0.95f, 1.5f, Vec3(1.0f, 0.2f, 0.0f));
+        game.menuText_.drawTextCentered("!!! BOSS !!!", 0.95f, 1.5f, Vec3(1.0f, 0.2f, 0.0f));
     }
 
     if (game.nukeInboundTimer > 0.0f) {
         char nbuf[16];
         snprintf(nbuf, sizeof(nbuf), "%d", (int)ceilf(game.nukeInboundTimer));
-        game.text_.drawTextCentered(nbuf, 0.25f, 3.0f, Vec3(1.0f, 0.15f, 0.05f));
-        game.text_.drawTextCentered("NUCLEAR STRIKE", 0.12f, 1.4f, Vec3(1.0f, 0.3f, 0.1f));
+        game.menuText_.drawTextCentered(nbuf, 0.25f, 3.0f, Vec3(1.0f, 0.15f, 0.05f));
+        game.menuText_.drawTextCentered("NUCLEAR STRIKE", 0.12f, 1.4f, Vec3(1.0f, 0.3f, 0.1f));
     } else if (game.nukePaintTimer > 0.0f) {
-        game.text_.drawTextCentered("DESIGNATING — STAND STILL", 0.18f, 1.1f, Vec3(1.0f, 0.4f, 0.15f));
+        game.menuText_.drawTextCentered("DESIGNATING — STAND STILL", 0.18f, 1.1f, Vec3(1.0f, 0.4f, 0.15f));
     }
 
     // Wave announcement
@@ -315,19 +315,19 @@ void renderHUD(Game& game) {
         float alpha = (game.waveAnnounceTimer > 1.0f) ? 1.0f : game.waveAnnounceTimer / 1.0f;
         Vec3 announceColor = (game.wave % 5 == 0) ? Vec3(1.0f, 0.2f, 0.0f) : Vec3(0.0f, 1.0f, 0.5f);
         announceColor = announceColor * alpha;
-        game.text_.drawTextCentered("WAVE " + std::to_string(game.wave), 0.0f, 2.0f, announceColor);
+        game.menuText_.drawTextCentered("WAVE " + std::to_string(game.wave), 0.0f, 2.0f, announceColor);
         if (game.wave % 5 == 0) {
-            game.text_.drawTextCentered("BOSS INCOMING!", -0.15f, 1.5f, Vec3(1.0f, 0.5f, 0.0f) * alpha);
+            game.menuText_.drawTextCentered("BOSS INCOMING!", -0.15f, 1.5f, Vec3(1.0f, 0.5f, 0.0f) * alpha);
         }
 
         // Show active modifiers
         const char* mod1 = ModifierName(game.modifierState.slot1);
         const char* mod2 = ModifierName(game.modifierState.slot2);
         if (mod1 && mod1[0]) {
-            game.text_.drawTextCentered(mod1, -0.25f, 1.5f, Vec3(0.8f, 0.6f, 1.0f) * alpha);
+            game.menuText_.drawTextCentered(mod1, -0.25f, 1.5f, Vec3(0.8f, 0.6f, 1.0f) * alpha);
             if (mod2 && mod2[0]) {
                 std::string both = std::string(mod1) + " + " + mod2;
-                game.text_.drawTextCentered(both, -0.25f, 1.5f, Vec3(0.8f, 0.6f, 1.0f) * alpha);
+                game.menuText_.drawTextCentered(both, -0.25f, 1.5f, Vec3(0.8f, 0.6f, 1.0f) * alpha);
             }
         }
 
@@ -337,7 +337,7 @@ void renderHUD(Game& game) {
             Vec3 synColor = IsAntiSynergy(game.modifierState)
                 ? Vec3(1.0f, 0.4f, 0.4f) * alpha
                 : Vec3(1.0f, 0.8f, 0.4f) * alpha;
-            game.text_.drawTextCentered(synName, -0.35f, 1.5f, synColor);
+            game.menuText_.drawTextCentered(synName, -0.35f, 1.5f, synColor);
         }
     }
 
@@ -348,23 +348,23 @@ void renderHUD(Game& game) {
         const FusionEffect* fusion = getFusionEffect(game.currentFusion);
         float alpha = (game.fusionDisplayTimer > 1.0f) ? 1.0f : game.fusionDisplayTimer;
         Vec3 fusionColor = Vec3(1.0f, 0.85f, 0.2f) * alpha;
-        game.text_.drawTextCentered(std::string("FUSION: ") + fusion->name,
+        game.menuText_.drawTextCentered(std::string("FUSION: ") + fusion->name,
                                     0.34f, 1.5f, fusionColor);
-        game.text_.drawTextCentered(fusion->description, 0.22f, 1.0f, fusionColor * 0.85f);
+        game.menuText_.drawTextCentered(fusion->description, 0.22f, 1.0f, fusionColor * 0.85f);
     }
 
     // Wave complete message area
     if (game.waveComplete && !game.gameOver) {
         Vec3 msgColor(0.0f, 1.0f, 0.5f);
-        game.text_.drawTextCentered("WAVE CLEARED!", 0.05f, 1.5f, msgColor);
-        game.text_.drawTextCentered("SPACE: NEXT WAVE", -0.05f, 0.8f, Vec3(0.5f, 0.5f, 0.5f));
+        game.menuText_.drawTextCentered("WAVE CLEARED!", 0.05f, 1.5f, msgColor);
+        game.menuText_.drawTextCentered("TAB: NEXT WAVE", -0.05f, 0.8f, Vec3(0.5f, 0.5f, 0.5f));
     }
 
     // Game over message area
     if (game.gameOver) {
         Vec3 goColor(1.0f, 0.2f, 0.2f);
-        game.text_.drawTextCentered("GAME OVER", 0.05f, 1.8f, goColor);
-        game.text_.drawTextCentered("SPACE: RETRY", -0.05f, 0.8f, Vec3(0.5f, 0.5f, 0.5f));
+        game.menuText_.drawTextCentered("GAME OVER", 0.05f, 1.8f, goColor);
+        game.menuText_.drawTextCentered("SPACE: RETRY", -0.05f, 0.8f, Vec3(0.5f, 0.5f, 0.5f));
     }
 
     // Perf overlay (F1 toggle): live metrics from PerfProfiler,
@@ -383,9 +383,9 @@ void renderHUD(Game& game) {
         };
         game.renderer_->drawQuad(panel);
         Vec3 pc(0.4f, 0.9f, 1.0f);
-        game.text_.drawTextCentered(l1, 0.905f, 0.6f, pc);
-        game.text_.drawTextCentered(l2, 0.855f, 0.6f, pc);
-        game.text_.drawTextCentered(l3, 0.805f, 0.6f, pc);
+        game.menuText_.drawTextCentered(l1, 0.905f, 0.6f, pc);
+        game.menuText_.drawTextCentered(l2, 0.855f, 0.6f, pc);
+        game.menuText_.drawTextCentered(l3, 0.805f, 0.6f, pc);
     }
 }
 
@@ -393,6 +393,8 @@ void resetUpgrades(Game& game) {
     game.upgradePoints = 0;
     game.railgunLevel = 1;
     game.lightningLevel = 1;
+    // Range follows the level: it used to keep a past run's upgrades.
+    game.lightningRange = ArenaWeapons::lightningRange(1);
     game.healthLevel = 1;
     game.speedLevel = 1;
     game.showUpgradeMenu = false;
@@ -404,17 +406,17 @@ void applyUpgrade(Game& game, int selection) {
 
     bool bought = false;
     switch (selection) {
-        case 0: // Railgun damage
+        case 0: // Railgun damage; sniper damage in a Ghost run
             if (game.railgunLevel < game.maxUpgradeLevel) {
                 game.railgunLevel++;
                 game.upgradePoints--;
                 bought = true;
             }
             break;
-        case 1: // Lightning range
-            if (game.lightningLevel < game.maxUpgradeLevel) {
+        case 1: // Lightning range (Ghost has no lightning gun)
+            if (game.loadout != Loadout::GHOST && game.lightningLevel < game.maxUpgradeLevel) {
                 game.lightningLevel++;
-                game.lightningRange += 2.0f;
+                game.lightningRange = ArenaWeapons::lightningRange(game.lightningLevel);
                 game.upgradePoints--;
                 bought = true;
             }
@@ -422,7 +424,7 @@ void applyUpgrade(Game& game, int selection) {
         case 2: // Max health
             if (game.healthLevel < game.maxUpgradeLevel) {
                 game.healthLevel++;
-                game.maxHealth += 25.0f;
+                game.maxHealth += ArenaWeapons::HEALTH_PER_LEVEL;
                 game.player.health = game.maxHealth;
                 game.upgradePoints--;
                 bought = true;
@@ -449,7 +451,9 @@ void handleUpgradeInput(Game& game, SDL_Event& event) {
         game.upgradeSelection++;
         if (game.upgradeSelection > 3) game.upgradeSelection = 0;
     }
-    if (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE) {
+    // TAB continues (was SPACE, which is also jump: hopping between
+    // waves skipped the shop and started the next wave).
+    if (event.key.key == SDLK_RETURN || event.key.key == SDLK_TAB) {
         if (event.key.key == SDLK_RETURN) {
             applyUpgrade(game, game.upgradeSelection);
         } else {
@@ -470,12 +474,13 @@ void renderUpgradeMenu(Game& game) {
     game.renderer_->drawQuad(overlay);
 
     // Title
-    game.text_.drawTextCentered("UPGRADES", 0.55f, 2.0f, Vec3(0.0f, 0.8f, 1.0f));
-    game.text_.drawTextCentered("POINTS: " + std::to_string(game.upgradePoints), 0.45f, 1.2f, Vec3(1.0f, 0.8f, 0.0f));
+    game.menuText_.drawTextCentered("UPGRADES", 0.48f, 2.0f, Vec3(0.0f, 0.8f, 1.0f));
+    game.menuText_.drawTextCentered("POINTS: " + std::to_string(game.upgradePoints), 0.38f, 1.2f, Vec3(1.0f, 0.8f, 0.0f));
 
     // Upgrade options
+    const bool ghost = game.loadout == Loadout::GHOST;
     const char* upgradeNames[] = {
-        "RAILGUN DAMAGE",
+        ghost ? "SNIPER DAMAGE" : "RAILGUN DAMAGE",
         "LIGHTNING RANGE",
         "MAX HEALTH",
         "MOVE SPEED"
@@ -483,6 +488,8 @@ void renderUpgradeMenu(Game& game) {
 
     for (int i = 0; i < 4; i++) {
         Vec3 itemColor = (i == game.upgradeSelection) ? Vec3(0.0f, 1.0f, 0.8f) : Vec3(0.5f, 0.5f, 0.5f);
+        const bool unavailable = ghost && i == 1;  // no lightning gun in a Ghost run
+        if (unavailable) itemColor = itemColor * 0.4f;
         float yPos = 0.25f - i * 0.15f;
 
         // Selection arrow
@@ -504,13 +511,18 @@ void renderUpgradeMenu(Game& game) {
 
         std::string levelStr = "LV " + std::to_string(level);
         if (level >= game.maxUpgradeLevel) levelStr = "MAX";
+        if (unavailable) levelStr = "--";
 
-        game.text_.drawText(upgradeNames[i], -0.33f, yPos - 0.02f, 1.0f, itemColor);
-        game.text_.drawText(levelStr, 0.3f, yPos - 0.02f, 1.0f, itemColor);
+        // Caps span y+0.025..y+0.073 at scale 1: y = yPos - 0.049 centres
+        // them on the arrow. The level is right-aligned to the panel edge
+        // so long names (LIGHTNING RANGE) never run into it.
+        game.menuText_.drawText(upgradeNames[i], -0.33f, yPos - 0.049f, 1.0f, itemColor);
+        game.menuText_.drawText(levelStr, 0.62f - game.menuText_.getTextWidth(levelStr, 1.0f),
+                                yPos - 0.049f, 1.0f, itemColor);
     }
 
     // Controls
-    game.text_.drawTextCentered("UP/DOWN: SELECT  ENTER: BUY  SPACE: CONTINUE", -0.55f, 0.7f, Vec3(0.3f, 0.3f, 0.4f));
+    game.menuText_.drawTextCentered("UP/DOWN: SELECT  ENTER: BUY  TAB: NEXT WAVE", -0.58f, 0.6f, Vec3(0.3f, 0.3f, 0.4f));
 
-    SDL_GL_SwapWindow(game.window_);
+    game.present();
 }

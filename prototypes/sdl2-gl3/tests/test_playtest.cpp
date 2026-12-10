@@ -3,6 +3,7 @@
 #include <cassert>
 #include "../src/balancing.h"
 #include "../src/playtest.h"
+#include "../src/arena_weapons.h"
 
 static int testsPassed = 0, testsFailed = 0;
 
@@ -131,11 +132,12 @@ void testPlaytestSimulation() {
     TEST("sim_no_nonsense_deaths", result.deaths <= 3);
     TEST("sim_upgrade_levels", result.railgunLevel >= 1 && result.plasmaLevel >= 1 && result.lightningLevel >= 1);
 
-    // Plasma used to be leveled but never fired in the sim (dead
-    // plasmaCooldown field); its damage must now be a positive,
-    // proper subset of total damage dealt.
-    TEST("sim_plasma_fires", result.plasmaDamageDealt > 0.0f &&
-         result.plasmaDamageDealt < result.totalDamageDealt);
+    // One weapon in hand: the railgun out-damages plasma at every
+    // level, so the sim never holds plasma; lightning damage is a
+    // positive, proper subset of the total.
+    TEST("sim_plasma_not_held", result.plasmaDamageDealt == 0.0f && result.plasmaTime == 0.0f);
+    TEST("sim_lightning_subset", result.lightningDamageDealt > 0.0f &&
+         result.lightningDamageDealt < result.totalDamageDealt);
 
     // bossKills[] was never written before; a run clearing boss waves
     // (5/10/15...) must report at least one boss kill.
@@ -172,7 +174,10 @@ void testPlaytestSimulation() {
 void testGhostSimulation() {
     printf("\n=== Ghost Playtest Simulation ===\n");
 
-    auto ghost = PlaytestSimulator::run(20, 1, SimLoadout::Ghost);
+    // 30 waves: with sniper damage levels in the shop, perfect aim clears
+    // waves 1-20 without needing EMP or nuke; the pressure that makes the
+    // sim policy use them comes after wave 20.
+    auto ghost = PlaytestSimulator::run(30, 1, SimLoadout::Ghost);
 
     TEST("ghost_loadout_recorded", ghost.loadout == SimLoadout::Ghost);
     TEST("ghost_has_kills", ghost.totalKills > 0 && ghost.maxWaveReached >= 1);
@@ -183,14 +188,14 @@ void testGhostSimulation() {
          ghost.ghostDamageDealt <= ghost.totalDamageDealt + 0.001f);
     TEST("ghost_no_plasma", ghost.plasmaDamageDealt == 0.0f);
     // Start energy (40) exactly affords one cloak; the sim policy
-    // cloaks inside kite range, so wave 1-20 must use it.
+    // cloaks inside kite range, so the run must use it.
     TEST("ghost_cloak_used", ghost.ghostCloakUses > 0);
     TEST("ghost_emp_used", ghost.ghostEmpUses > 0);
     TEST("ghost_nuke_used", ghost.ghostNukeUses > 0);
     TEST("ghost_combo_chains", ghost.ghostComboPeak >= 2);
     TEST("ghost_no_nonsense_deaths", ghost.deaths <= 3);
 
-    auto ghostAgain = PlaytestSimulator::run(20, 1, SimLoadout::Ghost);
+    auto ghostAgain = PlaytestSimulator::run(30, 1, SimLoadout::Ghost);
     TEST("ghost_deterministic",
          ghostAgain.totalKills == ghost.totalKills &&
          ghostAgain.ghostDamageDealt >= ghost.ghostDamageDealt - 0.001f &&
@@ -308,13 +313,112 @@ void testBalanceGoal() {
     TEST("balance_10_deaths_reaches_48", tight.maxWaveReached >= 48);
 }
 
+void testAimAccuracy() {
+    printf("\n=== Aim Accuracy ===\n");
+
+    // hitChance: 1 is perfect aim at any range, aimed shots fall off
+    // with distance.
+    TEST("aim_perfect_always_hits",
+         PlaytestSimulator::hitChance(1.0f, 49.0f) == 1.0f &&
+         PlaytestSimulator::hitChance(1.0f, 5.0f) == 1.0f);
+    TEST("aim_close_range_is_base",
+         PlaytestSimulator::hitChance(0.5f, 10.0f) == 0.5f);
+    float farP = PlaytestSimulator::hitChance(0.5f, PlaytestSimulator::kAimFalloffEnd);
+    TEST("aim_far_range_falls_off",
+         farP > 0.299f && farP < 0.301f);  // 0.5 * kAimFalloffMin
+
+    // Lightning does not aim (as in the game): it deals the same damage
+    // at any accuracy, and its shots are not counted as aimed shots.
+    auto lgPerfect = PlaytestSimulator::run(20, 1, SimLoadout::Arena, 3, false,
+                                            EnemyModifier::NONE, true, 1.0f);
+    auto lgPoor = PlaytestSimulator::run(5, 1, SimLoadout::Arena, 3, false,
+                                         EnemyModifier::NONE, true, 0.1f);
+    TEST("lightning_deals_damage", lgPerfect.lightningDamageDealt > 0.0f);
+    TEST("lightning_ignores_accuracy", lgPoor.lightningDamageDealt > 0.0f &&
+         lgPoor.shotsFired > 0 && lgPoor.shotsHit < lgPoor.shotsFired);
+
+    // accuracy 1 must be the old perfect-aim sim, number for number.
+    auto def = PlaytestSimulator::run(20);
+    auto perfect = PlaytestSimulator::run(20, 1, SimLoadout::Arena, 3, false,
+                                          EnemyModifier::NONE, true, 1.0f);
+    TEST("aim_accuracy_1_matches_default",
+         def.maxWaveReached == perfect.maxWaveReached &&
+         def.totalKills == perfect.totalKills &&
+         def.deaths == perfect.deaths &&
+         def.gameTimeSeconds == perfect.gameTimeSeconds &&
+         perfect.shotsHit == perfect.shotsFired && perfect.shotsFired > 0);
+
+    // Lower accuracy: shots miss, reproducibly, and the run gets harder.
+    auto half = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 15, true,
+                                       EnemyModifier::NONE, true, 0.5f);
+    auto halfAgain = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 15, true,
+                                            EnemyModifier::NONE, true, 0.5f);
+    TEST("aim_half_accuracy_misses",
+         half.shotsHit < half.shotsFired && half.shotsHit > 0);
+    TEST("aim_half_accuracy_reproducible",
+         half.maxWaveReached == halfAgain.maxWaveReached &&
+         half.shotsHit == halfAgain.shotsHit && half.deaths == halfAgain.deaths);
+    auto full = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 15, true);
+    // Harder: a lower wave, or (since the game-accurate lightning lets
+    // Arena clear all 50) the same wave with more damage taken and more
+    // time needed.
+    TEST("aim_half_accuracy_is_harder",
+         half.maxWaveReached < full.maxWaveReached ||
+         (half.maxWaveReached == full.maxWaveReached &&
+          half.totalDamageTaken > full.totalDamageTaken &&
+          half.gameTimeSeconds > full.gameTimeSeconds));
+
+    // Ghost: a sniper miss costs the long miss lockout.
+    auto ghostHalf = PlaytestSimulator::run(20, 1, SimLoadout::Ghost, 3, false,
+                                            EnemyModifier::NONE, true, 0.5f);
+    TEST("aim_ghost_misses_cost_progress",
+         ghostHalf.shotsHit < ghostHalf.shotsFired && ghostHalf.maxWaveReached < 20);
+}
+
+void testArenaWeapons() {
+    printf("\n=== Arena Weapons (shared game/sim numbers) ===\n");
+    TEST("lightning_level1", ArenaWeapons::lightningDamage(1) == 25.0f &&
+                             ArenaWeapons::lightningRange(1) == 15.0f);
+    TEST("lightning_level3", ArenaWeapons::lightningDamage(3) == 35.0f &&
+                             ArenaWeapons::lightningRange(3) == 19.0f);
+    TEST("lightning_rate_20_per_s", ArenaWeapons::LIGHTNING_COOLDOWN == 0.05f);
+    TEST("rail_levels", ArenaWeapons::railDamage(1) == 50.0f && ArenaWeapons::railDamage(5) == 110.0f);
+
+    // One weapon in hand: lightning in its range, else the railgun (it
+    // out-damages plasma at every level).
+    using W = ArenaWeapons::Weapon;
+    TEST("choose_lightning_in_range", ArenaWeapons::chooseWeapon(10.0f, 1, 1) == W::Lightning);
+    TEST("choose_rail_out_of_range", ArenaWeapons::chooseWeapon(20.0f, 1, 1) == W::Railgun);
+    TEST("choose_range_grows_with_level", ArenaWeapons::chooseWeapon(20.0f, 1, 4) == W::Lightning);
+    TEST("choose_rail_without_bots", ArenaWeapons::chooseWeapon(-1.0f, 1, 1) == W::Railgun);
+
+    // Shop: points per wave and the level cap, as in the game.
+    TEST("points_wave_1", ArenaWeapons::upgradePointsForWave(1) == 1);
+    TEST("points_boss_wave_5", ArenaWeapons::upgradePointsForWave(5) == 1 + 1 + 3);
+    TEST("points_wave_9", ArenaWeapons::upgradePointsForWave(9) == 4);
+    // Wave clear tops health up to half of max, never lowers it
+    TEST("wave_clear_heals_to_half", ArenaWeapons::healthAfterWaveClear(10.0f, 100.0f) == 50.0f);
+    TEST("wave_clear_keeps_higher_health", ArenaWeapons::healthAfterWaveClear(80.0f, 100.0f) == 80.0f);
+    TEST("wave_clear_scales_with_max", ArenaWeapons::healthAfterWaveClear(30.0f, 150.0f) == 75.0f);
+
+    auto r = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 3, true);
+    TEST("sim_levels_capped", r.railgunLevel <= ArenaWeapons::UPGRADE_MAX_LEVEL &&
+                              r.lightningLevel <= ArenaWeapons::UPGRADE_MAX_LEVEL &&
+                              r.healthLevel <= ArenaWeapons::UPGRADE_MAX_LEVEL);
+    TEST("sim_no_plasma_upgrades", r.plasmaLevel == 1);
+    TEST("sim_one_weapon_in_hand", r.railgunTime > 0.0f && r.lightningTime > 0.0f &&
+                                   r.plasmaDamageDealt == 0.0f);
+}
+
 int main() {
+    testArenaWeapons();
     testBalancingDB();
     testPlaytestSimulation();
     testGhostSimulation();
     testModifierProfiles();
     testModifierIntegration();
     testBalanceGoal();
+    testAimAccuracy();
     
     printf("\n=== Results: %d passed, %d failed ===\n", testsPassed, testsFailed);
     return testsFailed > 0 ? 1 : 0;

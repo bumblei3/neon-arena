@@ -1,5 +1,6 @@
 // game.cpp - Game logic implementation with wave survival gameplay
 #include "game.h"
+#include "user_paths.h"
 #include "config.h"
 #include "weapons.h"
 #include "bots.h"
@@ -12,6 +13,10 @@
 #include "wave_editor.h"
 #include "balancing.h"
 #include "replay_recorder.h"
+#include "menu_system.h"
+#include "md3.h"
+#include "screenshot.h"
+#include <cstring>
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -74,6 +79,11 @@ void Game::resolveCover(Vec3& pos, float radius, float feetY) {
 
 float Game::coverEntryT(const Vec3& org, const Vec3& seg, float tMax) const {
     float best = -1.0f;
+    if (mapArena) {
+        // Map walls stop hitscan and lightning like cover blocks do.
+        float f = mapArena->collision().trace(org, org + seg * tMax);
+        if (f < 1.0f) best = f * tMax;
+    }
     for (const auto& b : coverBlocks) {
         float tmin = 0.0f, tmax = tMax;
         bool ok = true;
@@ -98,12 +108,137 @@ float Game::coverEntryT(const Vec3& org, const Vec3& seg, float tMax) const {
     return best;
 }
 
+bool Game::loadMap(const std::string& name) {
+    MapArena* m = new MapArena();
+    if (!m->load(name, findOaPk3s())) {
+        delete m;
+        return false;
+    }
+    if (mapArena) { mapArena->shutdown(); delete mapArena; }
+    mapArena = m;
+    // The flat-arena clamps (player, bots, AI targets) use +-arenaSize;
+    // the map's extent makes them a no-op. Cover blocks stay off.
+    baseArenaSize = arenaSize = m->extent();
+    coverBlocks.clear();
+    placePlayerOnMap();
+    return true;
+}
+
+void Game::unloadMap() {
+    if (!mapArena) return;
+    mapArena->shutdown();
+    delete mapArena;
+    mapArena = nullptr;
+    baseArenaSize = arenaSize = 40.0f;  // flat-arena default (game.h)
+    player.pos = Vec3(0, playerHeight, 0);
+}
+
+bool Game::applyMapChoice() {
+    mapStatus.clear();
+    if (chosenMap.empty()) {
+        unloadMap();
+        return true;
+    }
+    if (mapArena && mapArena->name() == chosenMap) return true;
+    // Parsing + the walk graph take 20 ms - 1.5 s: show it instead of a
+    // frozen menu.
+    renderLoading(chosenMap);
+    if (loadMap(chosenMap)) return true;
+    mapStatus = std::string(tr("MAP FAILED: ", "KARTE FEHLGESCHLAGEN: ")) + mapChoiceLabel(chosenMap, german);
+    fprintf(stderr, "map %s failed to load, back to the flat arena\n", chosenMap.c_str());
+    chosenMap.clear();
+    unloadMap();
+    saveOptions();
+    return false;
+}
+
+void Game::openMapSelect() {
+    if (mapList.empty()) mapList = MapArena::listMaps(findOaPk3s());
+    mapSelection = 0;
+    for (size_t i = 0; i < mapList.size(); i++)
+        if (mapList[i] == chosenMap) mapSelection = (int)i + 1;
+    state = GameState::MAP_SELECT;
+}
+
+void Game::handleMapSelectKey(SDL_Event& event) {
+    const int rows = (int)mapList.size() + 1;  // row 0: flat arena
+    auto move = [&](int d) {
+        mapSelection = std::clamp(mapSelection + d, 0, rows - 1);
+        if (g_audio) g_audio->playMenuClick();
+    };
+    switch (event.key.key) {
+    case SDLK_UP: case SDLK_W: move(-1); break;
+    case SDLK_DOWN: case SDLK_S: move(1); break;
+    case SDLK_PAGEUP: move(-10); break;
+    case SDLK_PAGEDOWN: move(10); break;
+    case SDLK_HOME: move(-rows); break;
+    case SDLK_END: move(rows); break;
+    case SDLK_RETURN: case SDLK_SPACE:
+        if (event.key.repeat) break;
+        chosenMap = mapSelection == 0 ? std::string() : mapList[(size_t)mapSelection - 1];
+        mapStatus.clear();
+        saveOptions();
+        if (g_audio) g_audio->playMenuClick();
+        state = GameState::MENU;
+        updateMenuItems();
+        break;
+    case SDLK_N:
+        if (event.key.repeat) break;
+        mapNeon = !mapNeon;
+        saveOptions();
+        if (g_audio) g_audio->playMenuClick();
+        break;
+    case SDLK_ESCAPE:
+        if (event.key.repeat) break;
+        state = GameState::MENU;
+        updateMenuItems();
+        break;
+    default: break;
+    }
+}
+
+void Game::present() {
+    frameCounter++;
+    if (!screenshotPath.empty() && frameCounter >= screenshotFrame) {
+        int w = 0, h = 0;
+        SDL_GetWindowSizeInPixels(window_, &w, &h);
+        bool ok = saveGlScreenshot(screenshotPath, w, h);
+        printf("screenshot %s: %s (%dx%d)\n", screenshotPath.c_str(), ok ? "saved" : "FAILED", w, h);
+        if (mapArena)
+            printf("map %s: %d of %zu surfaces drawn\n", mapArena->name().c_str(),
+                   mapArena->world().lastDrawn(), mapArena->world().data().draws.size());
+        fflush(stdout);
+        screenshotPath.clear();
+        running = false;
+    }
+    SDL_GL_SwapWindow(window_);
+}
+
+void Game::placePlayerOnMap() {
+    if (!mapArena) return;
+    float yaw = 0.0f;
+    playerBody = MapBody();
+    playerBody.feet = mapArena->playerSpawn(yaw);
+    player.pos = playerBody.feet + Vec3(0, playerHeight, 0);
+    player.yaw = yaw;
+    player.pitch = 0.0f;
+    playerVy = 0.0f;
+    playerGrounded = true;
+}
+
 void Game::loadOptions() {
-    FILE* f = fopen("neon-prototype-options.cfg", "r");
+    FILE* f = fopen(UserPaths::file("neon-prototype-options.cfg").c_str(), "r");
     if (f) {
-        char key[32];
-        float value;
-        while (fscanf(f, "%31s %f", key, &value) == 2) {
+        // Line-based: fscanf("%s %f") stopped at the first non-number
+        // value, and arena_map holds a map name.
+        char line[160], key[32], val[96];
+        while (fgets(line, sizeof(line), f)) {
+            if (sscanf(line, "%31s %95s", key, val) != 2) continue;
+            if (strcmp(key, "arena_map") == 0) {
+                chosenMap = strcmp(val, "-") == 0 ? std::string() : std::string(val);
+                continue;
+            }
+            float value = strtof(val, nullptr);
             if (strcmp(key, "sensitivity") == 0) {
                 mouseSensitivity = fmaxf(MIN_MOUSE_SENSITIVITY, fminf(MAX_MOUSE_SENSITIVITY, value));
             } else if (strcmp(key, "bloom") == 0) {
@@ -124,6 +259,10 @@ void Game::loadOptions() {
                 padLookScale = fmaxf(0.3f, fminf(3.0f, value));
             } else if (strcmp(key, "fov_scale") == 0) {
                 fovScale = fmaxf(0.8f, fminf(1.5f, value));
+            } else if (strcmp(key, "map_neon") == 0) {
+                mapNeon = value > 0.5f;
+            } else if (strcmp(key, "fullscreen") == 0) {
+                fullscreen = value > 0.5f;
             } else {
                 for (int i = 0; i < BIND_COUNT; i++) {
                     if (strcmp(key, BIND_KEYS[i]) == 0) {
@@ -138,10 +277,20 @@ void Game::loadOptions() {
     }
     CoopManager::getGamepad().deadzone = padDeadzone;
     applyAudioOptions();
+    if (fullscreen && window_) SDL_SetWindowFullscreen(window_, true);
+}
+
+void Game::setFullscreen(bool on) {
+    fullscreen = on;
+    // mode stays NULL: borderless fullscreen at desktop resolution (no
+    // mode switch). The size change arrives as WINDOW_PIXEL_SIZE_CHANGED
+    // and resizes the render targets in InputSystem::pollEvents.
+    if (window_) SDL_SetWindowFullscreen(window_, on);
+    saveOptions();
 }
 
 void Game::saveOptions() {
-    FILE* f = fopen("neon-prototype-options.cfg", "w");
+    FILE* f = fopen(UserPaths::file("neon-prototype-options.cfg").c_str(), "w");
     if (!f) return;
     fprintf(f, "sensitivity %.5f\n", mouseSensitivity);
     fprintf(f, "bloom %.2f\n", bloomIntensity);
@@ -155,6 +304,9 @@ void Game::saveOptions() {
     for (int i = 0; i < BIND_COUNT; i++)
         fprintf(f, "%s %.0f\n", BIND_KEYS[i], (float)binds[i]);
     fprintf(f, "fov_scale %.2f\n", fovScale);
+    fprintf(f, "fullscreen %.0f\n", fullscreen ? 1.0f : 0.0f);
+    fprintf(f, "arena_map %s\n", chosenMap.empty() ? "-" : chosenMap.c_str());
+    fprintf(f, "map_neon %.0f\n", mapNeon ? 1.0f : 0.0f);
     fclose(f);
 }
 
@@ -183,6 +335,14 @@ bool Game::init(SDL_Window* window) {
     if (!renderer_->init(window, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)) {
         fprintf(stderr, "Failed to initialize renderer\n");
         return false;
+    }
+    {
+        // The compositor may hand out a different size (scaling, tiling,
+        // restored maximized state): match the buffers to the real one.
+        int pw = 0, ph = 0;
+        if (SDL_GetWindowSizeInPixels(window, &pw, &ph) && pw > 0 && ph > 0 &&
+            (pw != DEFAULT_WINDOW_WIDTH || ph != DEFAULT_WINDOW_HEIGHT))
+            renderer_->resize(pw, ph);
     }
 
     if (!text_.init()) {
@@ -251,6 +411,12 @@ bool Game::init(SDL_Window* window) {
 }
 
 void Game::shutdown() {
+    finishWaveStats("quit");
+    if (mapArena) {
+        mapArena->shutdown();
+        delete mapArena;
+        mapArena = nullptr;
+    }
     if (!renderer_ && !particleSystem && !spatialHash && !overclock && !echoSystem) return;
     CoopManager::shutdown();
     if (spatialHash) {
@@ -290,11 +456,21 @@ void Game::setupArena() {
 }
 
 void Game::run() {
-    Uint64 lastTime = SDL_GetTicks();
+    // Pace frames to the display's refresh rate with ns timers. The old
+    // fixed 60 FPS cap measured in whole milliseconds made dt jump between
+    // 16 and 17 ms and, on a 144/200 Hz panel, showed frames for an uneven
+    // number of refreshes (judder). VSync still caps the swap.
+    float hz = (float)TARGET_FPS;
+    if (const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window_)))
+        if (mode->refresh_rate > 0.0f) hz = mode->refresh_rate;
+    hz = fmaxf(30.0f, fminf(240.0f, hz));
+    const Uint64 frameNs = (Uint64)(1e9 / hz);
+    printf("Frame pacing: %.1f Hz\n", hz);
+    Uint64 lastTime = SDL_GetTicksNS();
 
     while (running) {
-        Uint64 now = SDL_GetTicks();
-        float dt = (now - lastTime) / 1000.0f;
+        Uint64 now = SDL_GetTicksNS();
+        float dt = (float)((now - lastTime) / 1e9);
         lastTime = now;
 
         if (dt > 0.1f) dt = 0.1f; // Cap at 100ms
@@ -322,9 +498,9 @@ void Game::run() {
         }
         render();
 
-        Uint64 frameTime = SDL_GetTicks() - now;
-        if (frameTime < TARGET_FRAME_MS) {
-            SDL_Delay((Uint32)(TARGET_FRAME_MS - frameTime));
+        Uint64 frameTime = SDL_GetTicksNS() - now;
+        if (frameTime < frameNs) {
+            SDL_DelayPrecise(frameNs - frameTime);
         }
 
         gameTime += dt;
@@ -385,6 +561,7 @@ void Game::handleMenuInput(SDL_Event& event) {
 }
 
 void Game::resetGame() {
+    finishWaveStats("quit");  // a run abandoned mid-wave
     gameOver = false;
     wave = 0;
     score = 0;
@@ -395,6 +572,7 @@ void Game::resetGame() {
     player.pos = Vec3(0, playerHeight, 0);
     playerVy = 0.0f;
     playerGrounded = true;
+    if (mapArena) placePlayerOnMap();
     waveComplete = true;
     waveBreak = 0;
     projectiles.clear();
@@ -446,7 +624,7 @@ void Game::resetGame() {
 }
 
 void Game::update(float dt) {
-    if (state == GameState::MENU) {
+    if (state == GameState::MENU || state == GameState::MAP_SELECT) {
         if (g_music) g_music->playScene(MusicScene::MENU);
         updateMenu(dt);
         return;
@@ -456,6 +634,7 @@ void Game::update(float dt) {
 
     if (gameOver) {
         state = GameState::GAME_OVER;
+        finishWaveStats("failed");
         if (g_music) g_music->playScene(MusicScene::GAME_OVER);
         if (echoSystem) { echoSystem->stopRecording(); echoSystem->play(); }
         SavegameManager::remove();
@@ -468,13 +647,14 @@ void Game::update(float dt) {
         return;
     }
 
+    if (!waveStats.active()) beginWaveStats(true);  // resumed mid-wave (savegame)
+    waveStats.tick(dt);
     updateCoop(dt);
     updateGameplay(dt);
     updateEchoSystem(dt);
     updateSpatialHash();
     checkCollisions();
     updateAudio(dt);
-    updateCamera(dt);
     updateHudTimers(dt);
     updateAchievements();
     updatePostProcessing(dt);
@@ -512,7 +692,7 @@ void Game::updateGameplay(float dt) {
     }
     // Fusion arena shrink: walls close in over the wave (floor at 35% size)
     float shrinkRate = FusionArenaShrinkRate(currentFusion);
-    if (shrinkRate > 0.0f) {
+    if (shrinkRate > 0.0f && !mapArena) {  // a BSP map has no walls to move
         arenaSize = fmaxf(baseArenaSize * 0.35f, arenaSize - shrinkRate * dt);
     }
     if (hitmarkerTimer > 0.0f) hitmarkerTimer = fmaxf(0.0f, hitmarkerTimer - dt);
@@ -579,22 +759,13 @@ void Game::updateAudio(float dt) {
     }
 }
 
-void Game::updateCamera(float dt) {
-    if (shakeAmount <= 0.0f) return;
-    shakeOffset.x = (rand() % 100 / 100.0f - 0.5f) * shakeAmount;
-    shakeOffset.z = (rand() % 100 / 100.0f - 0.5f) * shakeAmount;
-    shakeAmount -= shakeDecay * dt;
-    if (shakeAmount < 0.0f) {
-        shakeAmount = 0.0f;
-        shakeOffset = Vec3(0, 0, 0);
-    }
-    (void)dt;
-}
-
 void Game::updateHudTimers(float dt) {
     if (hitFeedbackTimer > 0.0f) { hitFeedbackTimer -= dt; if (hitFeedbackTimer < 0.0f) hitFeedbackTimer = 0.0f; }
     if (waveAnnounceTimer > 0.0f) { waveAnnounceTimer -= dt; if (waveAnnounceTimer < 0.0f) waveAnnounceTimer = 0.0f; }
     if (fusionDisplayTimer > 0.0f) { fusionDisplayTimer -= dt; if (fusionDisplayTimer < 0.0f) fusionDisplayTimer = 0.0f; }
+    // Was a fixed -0.016 per rendered frame: at 200 FPS the 3 s popup
+    // vanished in under a second.
+    if (achievementPopupTimer > 0.0f) { achievementPopupTimer -= dt; if (achievementPopupTimer < 0.0f) achievementPopupTimer = 0.0f; }
 }
 
 void Game::updateAchievements() {
@@ -646,16 +817,21 @@ void Game::checkWaveComplete() {
     if (anyAlive || bots.empty()) return;
 
     waveComplete = true;
+    finishWaveStats("cleared");
+    // Top health up to half (arena_weapons.h); a downed coop partner is
+    // revived by its own rules, not here.
+    if (player.health > 0) player.health = ArenaWeapons::healthAfterWaveClear(player.health, maxHealth);
+    if (coopActive && player2.health > 0)
+        player2.health = ArenaWeapons::healthAfterWaveClear(player2.health, maxHealth);
     waveBreak = 0;
     killStreak = 0;
     if (echoSystem) echoSystem->stopRecording();
     score += wave * 100 * ModifierPointsScale(modifierState);
     score += FusionBonusPoints(currentFusion); // fusion clear bonus
-    upgradePoints += (1 + wave / 3) * ModifierPointsScale(modifierState);
+    upgradePoints += ArenaWeapons::upgradePointsForWave(wave) * ModifierPointsScale(modifierState);
     showUpgradeMenu = true;
     AchievementSystem::checkWaveAchievements(achievementProgress, wave, gameTime, tookDamageThisWave);
-    if (wave % 5 == 0) {
-        upgradePoints += 3 * ModifierPointsScale(modifierState);
+    if (wave % 5 == 0) {  // the boss bonus is part of upgradePointsForWave
         printf("BOSS KILLED! Wave %d cleared! Score: %d\n", wave, score);
     } else {
         printf("Wave %d cleared! Score: %d\n", wave, score);
@@ -675,10 +851,12 @@ void Game::checkPlayerDeath() {
             player.alive = false;
             if (!CoopManager::getRevive().playerDown) {
                 CoopManager::getRevive().playerDown = true;
+                waveStats.down();
                 printf("Player 1 DOWN! Player 2 has 5 seconds to revive!\n");
             }
         }
     } else {
+        if (!wasGameOver) waveStats.down();
         gameOver = true;
         saveHighScore(*this);
         printf("Game Over! Waves survived: %d, Kills: %d\n", wave - 1, kills);
@@ -688,6 +866,7 @@ void Game::checkPlayerDeath() {
         player2.alive = false;
         if (!CoopManager::getRevive().playerDown) {
             CoopManager::getRevive().playerDown = true;
+            waveStats.down();
             printf("Player 2 DOWN! Player 1 has 5 seconds to revive!\n");
         }
     }
@@ -758,6 +937,16 @@ void Game::checkCollisions() {
     for (auto it = projectiles.begin(); it != projectiles.end(); ) {
         bool hit = false;
 
+        // Map walls stop projectiles (player and bot shots alike).
+        if (mapArena) {
+            float f = mapArena->collision().trace(it->prevPos, it->pos);
+            if (f < 1.0f) {
+                Vec3 entry = it->prevPos + (it->pos - it->prevPos) * f;
+                spawnExplosion(*this, entry, Vec3(1.0f, 0.5f, 0.2f), 12);
+                hit = true;
+            }
+        }
+
         // Cover blocks stop projectiles: segment (prevPos->pos) vs
         // block AABB slab test, sparks at the entry surface point.
         for (const auto& b : coverBlocks) {
@@ -806,7 +995,12 @@ void Game::checkCollisions() {
         if (!hit && it->fromPlayer) {
             for (auto& bot : bots) {
                 if (!bot.alive) continue;
-                if (distance(it->pos, bot.pos) < 1.5f) {
+                // Distance to the bot's hit capsule (vertical segment).
+                Vec3 c = botHitCenter(bot);
+                float hh = botHitHalfHeight(bot);
+                c.y = fmaxf(c.y - hh, fminf(c.y + hh, it->pos.y));
+                if (distance(it->pos, c) < 1.5f * botHitRadiusFactor(bot)) {
+                    if (it->statBin >= 0) waveStats.hit(weaponStat(it->weapon), it->statBin);
                     bot.health -= it->damage * ModifierDamageScale(modifierState) * FusionPlayerDamageScale(currentFusion);
                     hitmarkerTimer = 0.25f;
                     if (bot.health <= 0) {
@@ -836,7 +1030,12 @@ void Game::checkCollisions() {
 
 
 void Game::nextWave() {
+    // The shop closes with the break. When the break timed out instead
+    // of TAB, the (hidden) menu stayed up all wave: TAB skipped the live
+    // wave, SPACE could not jump and Enter bought upgrades mid-fight.
+    showUpgradeMenu = false;
     waveSystem.nextWave(*this);
+    beginWaveStats(false);
 
     // Detect wave fusion (same config the spawner used, editor overrides included)
     WaveConfig config = WaveEditor::configWithOverrides(wave);
@@ -878,6 +1077,12 @@ void Game::render() {
 
     if (state == GameState::HELP) {
         renderHelp();
+        PerfProfiler::endFrame();
+        return;
+    }
+
+    if (state == GameState::MAP_SELECT) {
+        renderMapSelect();
         PerfProfiler::endFrame();
         return;
     }
@@ -943,10 +1148,8 @@ void Game::render() {
         CoopManager::calculateSharedCamera(eye, center, fov,
             player.pos, player2.pos, arenaSize,
             (float)renderer_->getWidth() / renderer_->getHeight());
-        // Adjust for shake
-        eye = eye + Vec3(shakeOffset.x, shakeOffset.y, shakeOffset.z);
     } else {
-        eye = player.pos + shakeOffset;
+        eye = player.pos;
         center = eye + forward;
         fov = ((loadout == Loadout::GHOST && adsHeld)
             ? GhostRules::ADS_FOV
@@ -988,15 +1191,14 @@ void Game::render() {
         float alpha = fminf(1.0f, achievementPopupTimer / 0.5f);
         if (achievementPopupTimer > 2.5f) alpha = fminf(1.0f, (3.0f - achievementPopupTimer) / 0.5f);
         Vec3 popupColor = achievementPopupColor * alpha;
-        text_.drawTextCentered("ACHIEVEMENT UNLOCKED", popupY, 0.8f, popupColor);
-        text_.drawTextCentered(achievementPopupText, popupY - 0.06f, 1.0f, popupColor);
-        text_.drawTextCentered(achievementPopupDesc, popupY - 0.12f, 0.7f, popupColor * 0.7f);
-        achievementPopupTimer -= 0.016f;
+        menuText_.drawTextCentered("ACHIEVEMENT UNLOCKED", popupY, 0.8f, popupColor);
+        menuText_.drawTextCentered(achievementPopupText, popupY - 0.06f, 1.0f, popupColor);
+        menuText_.drawTextCentered(achievementPopupDesc, popupY - 0.12f, 0.7f, popupColor * 0.7f);
     }
 
     PerfProfiler::endSection("render");
     PerfProfiler::endFrame();
-    SDL_GL_SwapWindow(window_);
+    present();
 }
 
 void Game::renderParticles() {
@@ -1010,6 +1212,13 @@ void Game::renderParticles() {
 
 void Game::renderArena() {
     renderer_->drawSky(gameTime);
+    if (mapArena) {
+        // BSP map instead of the flat floor, walls and cover blocks.
+        mapArena->setLook(mapNeon ? 1.0f : 0.0f, gameTime);
+        mapArena->draw(renderer_->getProjection(), renderer_->getView(),
+                       renderer_->getViewPos());
+        return;
+    }
     renderer_->drawGround(gameTime, arenaSize);
 
     // Solid wall panels (dark gradient) so the arena reads as an enclosed
@@ -1107,4 +1316,71 @@ Vec3 Game::normalize(Vec3 v) {
 
 float Game::distance(Vec3 a, Vec3 b) {
     return (a - b).length();
+}
+
+WaveStats::Weapon weaponStat(WeaponType w) {
+    switch (w) {
+    case WeaponType::LIGHTNING_GUN: return WaveStats::LIGHTNING;
+    case WeaponType::PLASMA_RIFLE: return WaveStats::PLASMA;
+    case WeaponType::GHOST_SNIPER: return WaveStats::SNIPER;
+    default: return WaveStats::RAIL;
+    }
+}
+
+void Game::beginWaveStats(bool resumed) {
+    finishWaveStats("skipped");  // TAB skipped a wave that was still running
+    waveStats.begin(wave, loadout == Loadout::GHOST ? "ghost" : "arena",
+                    mapArena ? mapArena->name() : std::string(), resumed);
+}
+
+void Game::finishWaveStats(const char* result) {
+    std::string line = waveStats.end(result);
+    if (line.empty()) return;
+    printf("%s\n", line.c_str());
+    const std::string statsPath = UserPaths::file("neon-wave-stats.log");
+    if (!WaveStats::appendLine(statsPath, line))
+        fprintf(stderr, "wave stats: cannot write %s\n", statsPath.c_str());
+}
+
+float Game::aimTargetDistance() const {
+    Vec3 fwd(sinf(player.yaw) * cosf(player.pitch), -sinf(player.pitch),
+             -cosf(player.yaw) * cosf(player.pitch));
+    float bestCos = -2.0f, bestDist = -1.0f;
+    for (const auto& bot : bots) {
+        if (!bot.alive) continue;
+        Vec3 to = bot.pos - player.pos;
+        float d = to.length();
+        if (d < 1e-4f) return 0.0f;
+        float c = (to.x * fwd.x + to.y * fwd.y + to.z * fwd.z) / d;
+        if (c > bestCos) { bestCos = c; bestDist = d; }
+    }
+    return bestDist;
+}
+
+void Game::applySceneOptions(bool look, float dx, float dy, int weaponNum, bool fire) {
+    if (state != GameState::PLAYING) return;
+    if (look) applyLook(player.yaw, player.pitch, dx, dy, mouseSensitivity, invertY);
+    if (loadout == Loadout::ARENA && weaponNum >= 1 && weaponNum <= 3) {
+        const WeaponType w[3] = {WeaponType::RAILGUN, WeaponType::LIGHTNING_GUN,
+                                 WeaponType::PLASMA_RIFLE};
+        currentWeapon = w[weaponNum - 1];
+    }
+    if (fire) holdFire = true;
+}
+
+Vec3 Game::botHitCenter(const Entity& b) const {
+    if (!md3Bots || !md3Bots->loaded()) return b.pos;
+    return Vec3(b.pos.x, botModelCenterY(b.pos.y, b.groundY, b.botType), b.pos.z);
+}
+
+float Game::botHitScale(const Entity& b) const {
+    return (md3Bots && md3Bots->loaded()) ? botModelScale(b.botType) : 1.0f;
+}
+
+float Game::botHitHalfHeight(const Entity& b) const {
+    return (md3Bots && md3Bots->loaded()) ? BOT_HIT_HALF_HEIGHT * botModelScale(b.botType) : 0.0f;
+}
+
+float Game::botHitRadiusFactor(const Entity& b) const {
+    return (md3Bots && md3Bots->loaded()) ? BOT_HIT_RADIUS_SCALE * botModelScale(b.botType) : 1.0f;
 }

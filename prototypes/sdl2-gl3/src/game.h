@@ -10,6 +10,8 @@
 #include "audio_manager.h"
 #include "spatial_hash.h"
 #include "savegame.h"
+#include "wave_stats.h"
+#include "arena_weapons.h"
 #include "achievements.h"
 #include "music_generator.h"
 #include "particle_ecs.h"
@@ -28,6 +30,7 @@
 #include "ghost_rules.h"
 #include "modifier.h"
 #include "config.h"
+#include "map_arena.h"
 #include <vector>
 #include <cmath>
 #include <cstdio>
@@ -41,7 +44,8 @@ enum class GameState {
     PLAYING,
     PAUSED,
     GAME_OVER,
-    WAVE_COMPLETE
+    WAVE_COMPLETE,
+    MAP_SELECT   // menu page: flat arena or an OpenArena map
 };
 
 // AudioManager
@@ -63,6 +67,9 @@ struct Entity {
     float vx, vy, vz;
     int splitters = 0;
     float flashTimer = 0.0f; // >0: muzzle flash visible (MD3 bots)
+    float groundY = 0.0f;    // floor height under the bot (map mode; 0 flat)
+    MapBody body;            // map mode walking state (unused on the flat arena)
+    NavAgent nav;            // map mode routing state (MapNav::steer)
     float deathTimer = 0.0f; // seconds since death (MD3 corpse anim)
     int deathKind = 0;       // 0..2 death animation variant
     BotAI::BotState aiState;
@@ -78,6 +85,9 @@ enum class WeaponType {
     PLASMA_RIFLE,
     GHOST_SNIPER
 };
+
+// WaveStats slot of a weapon (game.cpp).
+WaveStats::Weapon weaponStat(WeaponType w);
 
 enum class Loadout {
     ARENA,
@@ -99,6 +109,7 @@ struct Projectile {
     bool fromPlayer;
     WeaponType weapon;
     float damage;
+    int statBin = -1;  // WaveStats distance band of a player shot (-1: not counted)
 
     Projectile() : pos(0,0,0), prevPos(0,0,0), dir(0,0,0), speed(50.0f), life(2.0f), fromPlayer(false), weapon(WeaponType::RAILGUN), damage(50.0f) {}
     Projectile(Vec3 p, Vec3 d, bool player, WeaponType w = WeaponType::RAILGUN, float dmg = 50.0f)
@@ -161,6 +172,8 @@ public:
     bool init(SDL_Window* window);
     void loadOptions();
     void saveOptions();
+    // Borderless desktop fullscreen on/off; persists the choice.
+    void setFullscreen(bool on);
     void applyAudioOptions();
     void resetBinds();
     // Push a circle (pos.xz, radius) out of cover blocks whose top is
@@ -168,6 +181,47 @@ public:
     void resolveCover(Vec3& pos, float radius, float feetY);
     // Segment vs cover AABBs: entry t of closest block hit, -1 none.
     float coverEntryT(const Vec3& org, const Vec3& seg, float tMax) const;
+    // Map mode (--arena-map): play the waves on an OpenArena BSP map.
+    // Null on the flat arena; every map-specific branch keys off it.
+    MapArena* mapArena = nullptr;
+    MapBody playerBody;
+    bool loadMap(const std::string& name);
+    void unloadMap();   // back to the flat arena
+    void placePlayerOnMap();
+    // Map choice from the menu's MAP page ("" = flat arena), persisted as
+    // arena_map in the options file. applyMapChoice loads/unloads so the
+    // world matches it before a run starts; false (and back to the flat
+    // arena, message in mapStatus) when the map does not load.
+    std::string chosenMap;
+    std::vector<std::string> mapList;  // OA maps in the pk3s, filled on first use
+    int mapSelection = 0;              // MAP page row, 0 = flat arena
+    std::string mapStatus;
+    bool mapNeon = true;  // neon look for map textures (N on the MAP page)
+    bool applyMapChoice();
+    void openMapSelect();
+    // --options: open the options page (screenshot checks).
+    void openOptions() { state = GameState::OPTIONS; menuSelection = 0; }
+    // --upgrades (with --arena): the wave-clear upgrade shop, 3 points.
+    void openUpgradeShop() {
+        if (state != GameState::PLAYING) return;
+        bots.clear();
+        waveComplete = true;
+        waveBreak = 0;
+        showUpgradeMenu = true;
+        upgradePoints = 3;
+    }
+    // Scripted scenes (main.cpp --look/--weapon/--fire): turn the view
+    // like a mouse motion, pick an Arena weapon (1..3), hold the trigger.
+    // Only while a run is playing.
+    void applySceneOptions(bool look, float dx, float dy, int weaponNum, bool fire);
+    void handleMapSelectKey(SDL_Event& event);
+    void renderMapSelect();
+    void renderLoading(const std::string& what);
+    // Swap the frame; with --screenshot, save frame N as PNG and quit.
+    std::string screenshotPath;
+    int screenshotFrame = 120;
+    int frameCounter = 0;
+    void present();
     const char* tr(const char* en, const char* de) const { return german ? de : en; }
     void shutdown();
     void run();
@@ -288,7 +342,6 @@ private:
     void updateEchoSystem(float dt);
     void updateSpatialHash();
     void updateAudio(float dt);
-    void updateCamera(float dt);
     void updateHudTimers(float dt);
     void updateAchievements();
     void updatePostProcessing(float dt);
@@ -309,6 +362,7 @@ private:
     GameState state = GameState::MENU;
     int menuSelection = 0;
     std::vector<std::string> menuItems;
+    std::vector<int> menuActions;  // MenuAction per menuItems row (menu_system.h)
     float stateTimer = 0;
     bool running = true;
     bool gameOver = false;
@@ -352,28 +406,49 @@ private:
     int padDeadzone = 8000;      // options menu: gamepad stick deadzone (raw units)
     float padLookScale = 1.0f;   // options menu: gamepad look multiplier
     float fovScale = 1.0f;       // options menu: 0.8..1.5x on HIP/ADS FOV
+    // Options page rows after the fixed ones (0..9 sensitivity..language).
+    static constexpr int OPT_FULLSCREEN = 10, OPT_BINDINGS = 11, OPT_BACK = 12, OPT_ROWS = 13;
+    bool fullscreen = true;      // default on; F11 / Alt+Enter, persisted as "fullscreen"
     float maxHealth = 100.0f;
     Loadout loadout = Loadout::ARENA;
+
+    // Per-wave playtest stats (shots/hits per weapon and distance band),
+    // one line per wave appended to neon-wave-stats.log.
+    WaveStats waveStats;
+    void beginWaveStats(bool resumed);
+    void finishWaveStats(const char* result);  // cleared / failed / quit
+    // Distance from the player to the bot nearest the view direction
+    // (smallest angle); -1 with no bot alive. Bins a shot for waveStats.
+    float aimTargetDistance() const;
+    // Where shots hit a bot: the middle of the drawn MD3 body (scaled per
+    // bot type), or pos for the primitive fallback bots, which are drawn
+    // around pos. botHitScale scales hit radii the same way.
+    Vec3 botHitCenter(const Entity& b) const;
+    float botHitScale(const Entity& b) const;
+    // Half height of the hit capsule (0 for primitive bots: one sphere)
+    // and the factor on a weapon's hit radius that goes with it.
+    float botHitHalfHeight(const Entity& b) const;
+    float botHitRadiusFactor(const Entity& b) const;
     WeaponType currentWeapon = WeaponType::RAILGUN;
     bool adsHeld = false;
     bool shootRequested = false;
+    bool holdFire = false;  // --fire: trigger held for scripted scenes
     bool shootLightning = false;
     float mouseX = 0, mouseY = 0;
     bool keys[SDL_SCANCODE_COUNT];
 
     // === Weapons ===
     float railgunCooldown = 0.0f;
-    const float railgunFireRate = 0.3f;
+    const float railgunFireRate = ArenaWeapons::RAIL_COOLDOWN;
     float lightningCooldown = 0.0f;
-    const float lightningFireRate = 0.05f;
-    float lightningRange = 15.0f;
-    const float lightningDamage = 25.0f;
-    int lightningChainCount = 3;
+    const float lightningFireRate = ArenaWeapons::LIGHTNING_COOLDOWN;
+    float lightningRange = ArenaWeapons::LIGHTNING_RANGE;  // grows with lightningLevel
+    int lightningChainCount = ArenaWeapons::LIGHTNING_CHAINS;  // overclock can add chains
     float plasmaCooldown = 0.0f;
-    float plasmaFireRate = 0.5f;
-    const float plasmaDamage = 80.0f;
+    float plasmaFireRate = ArenaWeapons::PLASMA_COOLDOWN;  // overclock shortens it
+    const float plasmaDamage = ArenaWeapons::PLASMA_DAMAGE;
     std::vector<LightningArc> lightningArcs;
-    int railgunLevel = 1;
+    int railgunLevel = 1;   // Ghost runs: the sniper damage level (same shop slot)
     int lightningLevel = 1;
 
     // === Ghost System ===
@@ -458,7 +533,7 @@ private:
     float hitmarkerTimer = 0.0f;  // crosshair hit feedback (hud.cpp)
     float viewmodelKick = 0.0f;   // weapon recoil animation (weapons.cpp)
     int upgradeSelection = 0;
-    const int maxUpgradeLevel = 5;
+    const int maxUpgradeLevel = ArenaWeapons::UPGRADE_MAX_LEVEL;
 
     // === Power-Ups ===
     std::vector<PowerUp> powerUps;
@@ -514,9 +589,6 @@ private:
     RivalGhost rivalGhost;
 
     // === Camera ===
-    float shakeAmount = 0.0f;
-    float shakeDecay = 5.0f;
-    Vec3 shakeOffset;
 
     // === Subsystems ===
     Renderer* renderer_ = nullptr;

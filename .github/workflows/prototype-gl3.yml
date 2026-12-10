@@ -45,6 +45,7 @@ jobs:
             libgl1-mesa-dri \
             mesa-utils \
             xvfb \
+            python3-pil \
             libglew-dev \
             pkg-config \
             libx11-dev \
@@ -166,6 +167,23 @@ jobs:
       run: |
         cd prototypes/sdl2-gl3
         bash tests/run_tests.sh
+
+    - name: Visual check (Xvfb screenshots)
+      env:
+        __GLX_VENDOR_LIBRARY_NAME: mesa
+        LIBGL_ALWAYS_SOFTWARE: "1"
+      run: |
+        cd prototypes/sdl2-gl3
+        python3 tests/visual_check.py --out visual-check
+
+    - name: Upload visual check
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: neonarena-prototype-visual-check
+        path: prototypes/sdl2-gl3/visual-check/
+        retention-days: 7
+        if-no-files-found: ignore
 
     - name: Run tests (ASan+UBSan)
       env:
