@@ -91,6 +91,7 @@ MIX_Audio* AudioManager::generateSound(int type, float duration, float freqStart
     int numSamples = (int)(sampleRate * duration);
     std::vector<short> samples(numSamples);
 
+    float lp = 0.0f;  // types 4-6: one-pole low-pass state for the noise
     for (int i = 0; i < numSamples; i++) {
         float t = (float)i / sampleRate;
         float progress = (float)i / numSamples;
@@ -113,6 +114,35 @@ MIX_Audio* AudioManager::generateSound(int type, float duration, float freqStart
                 sample = sinf(2.0f * M_PI * freq * t);
                 sample *= (1.0f + sinf(2.0f * M_PI * 10.0f * t)) * 0.5f;
                 break;
+            case 4: {
+                // Splash: noise, low-passed by the sweeping frequency, with
+                // a sharp attack (freq sets the cutoff, high to low).
+                const float noise = (rand() % 2000) / 1000.0f - 1.0f;
+                const float k = fminf(1.0f, 2.0f * (float)M_PI * freq / sampleRate);
+                lp += (noise - lp) * k;
+                sample = lp * 2.2f * fminf(1.0f, progress * 40.0f);
+                break;
+            }
+            case 5: {
+                // Bubbles: short sine blips rising fast, a few per second
+                // of the sound, under a dull low-passed rumble.
+                const float noise = (rand() % 2000) / 1000.0f - 1.0f;
+                lp += (noise - lp) * 0.02f;
+                const float slot = 0.07f;
+                const int b = (int)(t / slot);
+                const float bt = t - b * slot;
+                const float bf = freq * (1.0f + 0.35f * (float)((b * 7) % 5)) * (1.0f + bt * 18.0f);
+                sample = sinf(2.0f * (float)M_PI * bf * bt) * expf(-bt * 45.0f) * 0.8f + lp * 1.5f;
+                break;
+            }
+            case 6: {
+                // Gasp: breathy noise swelling in, band-limited.
+                const float noise = (rand() % 2000) / 1000.0f - 1.0f;
+                const float k = fminf(1.0f, 2.0f * (float)M_PI * freq / sampleRate);
+                lp += (noise - lp) * k;
+                sample = lp * 2.5f * sinf((float)M_PI * fminf(1.0f, progress * 1.6f));
+                break;
+            }
             default: sample = sinf(2.0f * M_PI * freq * t); break;
         }
         samples[i] = (short)(sample * amp * 32767 * 0.5f);
@@ -326,6 +356,11 @@ void AudioManager::generateAllSounds() {
     addGeneratedSound(generateSound(3, 0.05f, 1000.0f, 500.0f, 0.5f), "menu_click");
     addGeneratedSound(generateSound(1, 0.4f, 500.0f, 1500.0f, 0.7f), "upgrade");
     addGeneratedSound(generateSound(0, 0.5f, 400.0f, 2000.0f, 0.8f), "achievement");
+    // Liquids (map mode, underwater.h): in/out splash, going under, the
+    // gasp on coming up after drowning.
+    addGeneratedSound(generateSound(4, 0.45f, 3500.0f, 300.0f, 0.8f), "splash");
+    addGeneratedSound(generateSound(5, 0.6f, 500.0f, 500.0f, 0.6f), "underwater");
+    addGeneratedSound(generateSound(6, 0.55f, 1800.0f, 900.0f, 0.7f), "gasp");
 
     auto handleOf = [&](const char* name) {
         auto it = sfxMap.find(name);

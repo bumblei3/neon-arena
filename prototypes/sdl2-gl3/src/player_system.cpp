@@ -144,6 +144,14 @@ void PlayerSystem::update(Game& game, float dt) {
         } else {
             game.liquidHurtT = 0.0f;
         }
+        // Air and drowning, splashes (underwater.h).
+        const Underwater::Events uw = Underwater::update(game.underwater, game.playerBody.waterLevel, dt);
+        if (uw.damage > 0.0f) notifyPlayerHit(game, uw.damage, nullptr, DeathCause::HitCause::Drown);
+        if (g_audio) {
+            if (uw.touch || uw.leave) g_audio->playSFX("splash");
+            if (uw.under) g_audio->playSFX("underwater");
+            if (uw.gasp) g_audio->playSFX("gasp");
+        }
         const MapBody& b = game.playerBody;
         float targetY = b.feet.y + (crouchHeld ? CROUCH_HEIGHT : game.playerHeight);
         // Ease the eye up a stair step instead of popping; exact otherwise.
@@ -154,6 +162,11 @@ void PlayerSystem::update(Game& game, float dt) {
         game.player.pos.x = b.feet.x;
         game.player.pos.z = b.feet.z;
         game.playerGrounded = b.grounded;
+        {
+            float eq[3];
+            mapGameToQ(game.player.pos, eq);  // the eye, as the camera sees from
+            game.eyeLiquid = game.mapArena->collision().liquidAtQ(eq);
+        }
         game.playerVy = b.vy;
     } else {
         if (moveX != 0 || moveZ != 0) {

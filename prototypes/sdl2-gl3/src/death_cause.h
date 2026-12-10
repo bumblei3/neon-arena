@@ -10,7 +10,7 @@
 namespace DeathCause {
 
 enum class HitCause : signed char {
-    Unknown, Melee, Shooter, Tank, Flanker, Boss, Stealth, Detector, Nuke, Lava, Slime,
+    Unknown, Melee, Shooter, Tank, Flanker, Boss, Stealth, Detector, Nuke, Lava, Slime, Drown,
 };
 
 // Bot types as in bots.cpp / BotAI::shouldAttack.
@@ -40,6 +40,7 @@ inline const char* causeName(HitCause c, bool german) {
         case HitCause::Nuke:     return german ? "EIGENE NUKE" : "YOUR OWN NUKE";
         case HitCause::Lava:     return "LAVA";
         case HitCause::Slime:    return german ? "SCHLEIM" : "SLIME";
+        case HitCause::Drown:    return german ? "ERTRUNKEN" : "DROWNED";
         default:                 return german ? "UNBEKANNT" : "UNKNOWN";
     }
 }

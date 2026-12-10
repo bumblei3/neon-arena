@@ -5,6 +5,7 @@
 #include "renderer.h"
 #include "game_math.h"
 #include "particle.h"
+#include "underwater.h"
 #include "text.h"
 #include "menu_text.h"
 #include "audio_manager.h"
@@ -194,6 +195,8 @@ public:
     MapArena* mapArena = nullptr;
     MapBody playerBody;
     float liquidHurtT = 0.0f;  // map mode: seconds to the next lava/slime hurt
+    Underwater::State underwater;  // map mode: air, drowning, splash moments (underwater.h)
+    int eyeLiquid = 0;             // map mode: liquid at the eye (MapCollision kind, 0 none)
     bool loadMap(const std::string& name);
     void unloadMap();   // back to the flat arena
     void placePlayerOnMap();

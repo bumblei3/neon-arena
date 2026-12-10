@@ -58,6 +58,8 @@ public:
     void setGameOverVignette(float amount) { gameOverVignette = amount; }
     void setChromaticAberration(float amount) { chromaticAberrationAmount = amount; }
     void setBloomIntensity(float i) { bloomIntensity = i; }
+    // Eye in a liquid (0 none, 1 water, 2 slime, 3 lava): tint and wobble.
+    void setUnderLiquid(int kind) { underLiquid = kind; }
     void setupBloom();
 
 private:
@@ -113,6 +115,7 @@ public:
     float hitFlashIntensity = 0.0f;
     float gameOverVignette = 0.0f;
     float chromaticAberrationAmount = 0.0f;
+    int underLiquid = 0;
     float bloomThreshold = 0.6f;
     float bloomIntensity = 0.8f;
 };
