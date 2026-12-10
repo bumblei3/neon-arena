@@ -772,6 +772,18 @@
     30 -> 0, am_lavaarena 16 -> 0, dm6ish 12 -> 0, others within
     +-3 (noise). Tests: test_map_nav (hop when stuck below a step, not
     twice in a row, not when moving, level or far).
+  - [x] **Frame spikes: map textures (2026-12-10)**: a played round
+    on oa_dm7 logged a 3.5 FPS frame. Map textures were loaded the first
+    time a surface came into view, ~25 ms each (every pk3 entry of every
+    pk3 compared per lookup, three extensions tried): the first frame
+    took 260-390 ms for 11-17 textures and each new view in play hitched.
+    Now the pk3 lookup uses a name index and WorldBsp loads all of the
+    map's textures with the map (under the loading screen): 16 textures
+    in 33 ms on oa_dm7, 85 maps average ~100 ms, most 445 ms (67
+    textures). Headless min FPS oa_dm7 2.6 -> 11.9, oa_dm4 2.8 -> 13.5,
+    islanddm 2.7 -> 21.7; the one frame left over 40 ms is the first
+    (~55 ms, first GL use). NEON_SPIKES=1 logs every frame over 40 ms
+    split into update, render and texture loads.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails

@@ -208,4 +208,10 @@ private:
     std::vector<unsigned char> visMask_;
     std::vector<unsigned char> hiddenModels_;  // per submodel, 1 = not drawn
     int lastDrawn_ = 0;
+public:
+    // Lazy diffuse loads since the last call (count, ns): frame-spike log.
+    void takeTexLoads(int& n, unsigned long long& ns) { n = texLoads_; ns = texLoadNs_; texLoads_ = 0; texLoadNs_ = 0; }
+private:
+    int texLoads_ = 0;
+    unsigned long long texLoadNs_ = 0;
 };

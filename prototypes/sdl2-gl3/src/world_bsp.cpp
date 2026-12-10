@@ -15,6 +15,7 @@
 #include <cstring>
 #include <filesystem>
 #include <map>
+#include <unordered_map>
 #include <zlib.h>
 
 namespace {
@@ -131,15 +132,25 @@ Pk3* loadPk3(const std::string& path) {
 }
 bool findEntry(const std::vector<std::string>& pk3paths, const std::string& want,
                std::vector<unsigned char>& out) {
-    std::string wantL = lowerStr(want);
-    for (const auto& path : pk3paths) {
-        Pk3* pk = loadPk3(path);
-        if (!pk->loaded) continue;
-        for (const auto& e : pk->entries) {
-            if (lowerStr(e.name) == wantL && extractZip(pk->bytes, e, out)) return true;
+    // Index per pk3 list: lower-case entry name -> the first pk3 (in list
+    // order) that has it. Scanning every entry of every pk3 per lookup
+    // took ~25 ms a map texture (three extensions tried), loaded the
+    // first time it came into view: a hitch in play.
+    struct Hit { Pk3* pk; size_t entry; };
+    static std::map<std::vector<std::string>, std::unordered_map<std::string, Hit>> indexes;
+    auto it = indexes.find(pk3paths);
+    if (it == indexes.end()) {
+        std::unordered_map<std::string, Hit> idx;
+        for (const auto& path : pk3paths) {
+            Pk3* pk = loadPk3(path);
+            if (!pk->loaded) continue;
+            for (size_t i = 0; i < pk->entries.size(); i++) idx.emplace(lowerStr(pk->entries[i].name), Hit{pk, i});
         }
+        it = indexes.emplace(pk3paths, std::move(idx)).first;
     }
-    return false;
+    auto h = it->second.find(lowerStr(want));
+    if (h == it->second.end()) return false;
+    return extractZip(h->second.pk->bytes, h->second.pk->entries[h->second.entry], out);
 }
 
 // Quoted entity value for "key" inside a {} block ("" when absent).
@@ -793,6 +804,7 @@ unsigned int WorldBsp::textureForShader(int shaderNum) {
     unsigned int& slot = diffuseCache_[shaderNum];
     if (slot != 0) return slot;
     slot = whiteTex_;
+    const Uint64 t0 = SDL_GetTicksNS();
     const std::string& nm = data_.shaderNames[shaderNum];
     const char* exts[] = {".jpg", ".png", ".tga"};
     std::vector<unsigned char> img;
@@ -817,6 +829,8 @@ unsigned int WorldBsp::textureForShader(int shaderNum) {
             slot = t;
         }
     }
+    texLoadNs_ += SDL_GetTicksNS() - t0;
+    texLoads_++;
     return slot;
 }
 
@@ -901,6 +915,20 @@ bool WorldBsp::loadBytes(const std::vector<unsigned char>& bytes, const std::str
         lightmapTex_.push_back(t);
     }
     diffuseCache_.assign(data_.shaderNames.size(), 0);
+    // All the map's textures now, under the loading screen, not the first
+    // time each comes into view mid-game.
+    {
+        const Uint64 t0 = SDL_GetTicksNS();
+        int n = 0;
+        for (const auto& d : data_.draws)
+            if (d.shaderNum >= 0 && (size_t)d.shaderNum < diffuseCache_.size() && diffuseCache_[(size_t)d.shaderNum] == 0) {
+                textureForShader(d.shaderNum);
+                n++;
+            }
+        texLoads_ = 0;
+        texLoadNs_ = 0;
+        printf("world_bsp: %d map textures loaded in %.0f ms\n", n, (SDL_GetTicksNS() - t0) / 1e6);
+    }
 
     glGenVertexArrays(1, &vao_);
     glGenBuffers(1, &vbo_);

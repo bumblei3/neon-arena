@@ -195,6 +195,7 @@ public:
     const std::string& name() const { return name_; }
     const MapCollision& collision() const { return col_; }
     const WorldBsp& world() const { return world_; }
+    WorldBsp& world() { return world_; }
     // Walkable graph for bot routing, built from the spawns on load.
     const MapNav& nav() const { return nav_; }
     // Spawn feet positions (game units), settled on the floor.
