@@ -186,6 +186,43 @@ void renderHUD(Game& game) {
         }
     }
 
+    // Tutorial panel (top center): step, task, hint, progress.
+    if (game.tutorialActive) {
+        const Tutorial::State& t = game.tutorial;
+        const Tutorial::Keys keys = game.tutorialKeys();
+        auto box = [&](float x0, float y0, float x1, float y1, Vec3 c) {
+            Vertex v[] = {Vertex(Vec3(x0, y0, -0.03f), c), Vertex(Vec3(x1, y0, -0.03f), c),
+                          Vertex(Vec3(x1, y1, -0.03f), c), Vertex(Vec3(x0, y1, -0.03f), c)};
+            game.renderer_->drawQuad(v);
+        };
+        const float pw = 0.56f, top = 0.93f, bottom = 0.62f;
+        box(-pw - 0.008f, bottom - 0.012f, pw + 0.008f, top + 0.012f, Vec3(0.0f, 0.45f, 0.5f));
+        box(-pw, bottom, pw, top, Vec3(0.02f, 0.04f, 0.08f));
+        const bool ok = t.cleared > 0.0f;
+        std::string head = t.done() ? std::string("TUTORIAL")
+                                    : "TUTORIAL " + std::to_string(t.number()) + "/" +
+                                          std::to_string(Tutorial::STEP_COUNT);
+        game.menuText_.drawTextCentered(head, 0.865f, 0.5f, Vec3(0.0f, 0.9f, 1.0f));
+        const Vec3 taskColor = ok ? Vec3(0.3f, 1.0f, 0.4f) : Vec3(1.0f, 1.0f, 1.0f);
+        std::string task = Tutorial::text(t, 0, game.german, keys);
+        if (ok) task = "OK!  " + task;
+        // Long lines (German, rebound key names) shrink to fit the panel.
+        const float maxW = 2.0f * pw - 0.06f;
+        auto fit = [&](const std::string& str, float scale) {
+            const float w = game.menuText_.getTextWidth(str, scale);
+            return w > maxW ? scale * maxW / w : scale;
+        };
+        game.menuText_.drawTextCentered(task, 0.78f, fit(task, 0.62f), taskColor);
+        const std::string hint = Tutorial::text(t, 1, game.german, keys);
+        game.menuText_.drawTextCentered(hint, 0.705f, fit(hint, 0.45f), Vec3(0.6f, 0.65f, 0.75f));
+        const float frac = ok ? 1.0f : t.fraction();
+        if (t.step == Tutorial::Step::Look || t.step == Tutorial::Step::Move) {
+            const float bx0 = -0.3f, bx1 = 0.3f, by0 = 0.645f, by1 = 0.66f;
+            box(bx0, by0, bx1, by1, Vec3(0.1f, 0.15f, 0.2f));
+            box(bx0, by0, bx0 + (bx1 - bx0) * frac, by1, Vec3(0.0f, 0.85f, 0.9f));
+        }
+    }
+
     // Health bar (bottom left)
     float hbWidth = 0.4f;
     float hbHeight = 0.03f;
@@ -226,7 +263,8 @@ void renderHUD(Game& game) {
 
     // Score, Wave, Kills (using text)
     game.menuText_.drawText("SCORE: " + std::to_string(game.score), -0.95f, 0.9f, 1.0f, Vec3(1.0f, 0.8f, 0.0f));
-    game.menuText_.drawText("WAVE: " + std::to_string(game.wave), -0.95f, 0.83f, 1.0f, Vec3(0.0f, 0.8f, 1.0f));
+    if (!game.tutorialActive)  // no waves in the tutorial
+        game.menuText_.drawText("WAVE: " + std::to_string(game.wave), -0.95f, 0.83f, 1.0f, Vec3(0.0f, 0.8f, 1.0f));
     game.menuText_.drawText("KILLS: " + std::to_string(game.kills), -0.95f, 0.76f, 1.0f, Vec3(0.8f, 0.3f, 0.3f));
     game.menuText_.drawText("HIGH: " + std::to_string(game.highScore), -0.95f, 0.69f, 0.8f, Vec3(0.6f, 0.6f, 0.6f));
 

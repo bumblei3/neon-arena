@@ -12,6 +12,7 @@
 #include "savegame.h"
 #include "hit_direction.h"
 #include "death_cause.h"
+#include "tutorial.h"
 #include "wave_stats.h"
 #include "arena_weapons.h"
 #include "achievements.h"
@@ -229,6 +230,8 @@ public:
     void shutdown();
     void run();
     void startNewRun(Loadout kit);
+    void startTutorial();                  // main menu TUTORIAL
+    void tutorialSkipTo(int stepNumber);   // 1-based, scene option --tutorial-step
 
     void handleInput(float dt);
     void update(float dt);
@@ -537,6 +540,16 @@ private:
     HitDirection::Set hitDirs;    // where damage came from (hud.cpp arcs)
     DeathCause::LastHit lastHit;  // the most recent hit (game-over panel)
     float waveStartHealth = 0.0f; // health the player entered the current wave with
+    // Tutorial (main menu): no waves, no death, no savegame, no stats.
+    bool tutorialActive = false;
+    Tutorial::State tutorial;
+    int railKillsTotal = 0, lightningKillsTotal = 0;  // registerBotKill, per run
+    int specialsUsed = 0;                             // E/R/F activations, per run
+    float tutPrevYaw = 0.0f, tutPrevPitch = 0.0f, tutPrevHealth = 0.0f;
+    Vec3 tutPrevPos;
+    void updateTutorial(float dt);
+    void spawnTutorialBot(Tutorial::Action action);
+    Tutorial::Keys tutorialKeys() const;
     float viewmodelKick = 0.0f;   // weapon recoil animation (weapons.cpp)
     int upgradeSelection = 0;
     const int maxUpgradeLevel = ArenaWeapons::UPGRADE_MAX_LEVEL;

@@ -33,7 +33,8 @@ void InputSystem::pollEvents(Game& game) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_QUIT) {
-            if (game.state == GameState::PLAYING || game.state == GameState::PAUSED) {
+            if ((game.state == GameState::PLAYING || game.state == GameState::PAUSED) &&
+                !game.tutorialActive) {  // a tutorial must not replace a real run's save
                 SavegameManager::save(game);
             }
             game.running = false;
@@ -175,10 +176,25 @@ void InputSystem::handleMouseButton(Game& game, SDL_Event& event) {
 }
 
 void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
+    if (game.tutorialActive && game.tutorial.done()) {
+        if (event.key.key == SDLK_RETURN) {  // straight into a real Arena run
+            game.tutorialActive = false;
+            if (game.applyMapChoice()) game.startNewRun(Loadout::ARENA);
+            else { game.state = GameState::MENU; game.updateMenuItems(); }
+            return;
+        }
+        if (event.key.key == SDLK_ESCAPE) {
+            game.resetGame();  // clears the tutorial
+            game.state = GameState::MENU;
+            SDL_SetWindowRelativeMouseMode(game.window_, false);
+            game.updateMenuItems();
+            return;
+        }
+    }
     if (event.key.key == SDLK_ESCAPE) {
         game.state = GameState::PAUSED;
         SDL_SetWindowRelativeMouseMode(game.window_, false);
-        SavegameManager::save(game);
+        if (!game.tutorialActive) SavegameManager::save(game);
     }
     if (event.key.key == SDLK_F9) {
         if (ReplayRecorder::isPlaying()) {
