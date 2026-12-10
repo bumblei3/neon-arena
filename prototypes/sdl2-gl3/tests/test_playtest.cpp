@@ -369,13 +369,13 @@ void testAimAccuracy() {
          half.shotsHit == halfAgain.shotsHit && half.deaths == halfAgain.deaths);
     auto full = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 15, true);
     // Harder: a lower wave, or (since the game-accurate lightning lets
-    // Arena clear all 50) the same wave with more damage taken and more
-    // time needed.
+    // Arena clear all 50) the same wave taking clearly longer. Damage
+    // taken no longer tells them apart since bots attack at the game's
+    // cadence (750 vs 771 at 0.5 vs 1.0, with 1103 s vs 874 s).
     TEST("aim_half_accuracy_is_harder",
          half.maxWaveReached < full.maxWaveReached ||
          (half.maxWaveReached == full.maxWaveReached &&
-          half.totalDamageTaken > full.totalDamageTaken &&
-          half.gameTimeSeconds > full.gameTimeSeconds));
+          half.gameTimeSeconds > full.gameTimeSeconds * 1.1f));
 
     // Ghost: a sniper miss costs the long miss lockout.
     auto ghostHalf = PlaytestSimulator::run(20, 1, SimLoadout::Ghost, 3, false,

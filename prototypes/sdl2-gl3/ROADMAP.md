@@ -820,6 +820,26 @@
     that nook, ps9ctf and oa_dm2 (the sim player wedged where bots
     neither reach nor see it). Tests: test_map_nav (bot falling through
     a trigger, launch from the center under an overhang).
+  - [x] **Boss and bot cadence: sim = game (2026-12-11)**: realistic
+    Ghost sims died in boss wave 5 in 5 of 12 runs (am_galmevish,
+    aggressor, oa_dm7 x 4 seeds), to the lone boss. The sim's boss hit
+    for 25 every second (25 dps whenever it saw the player); the game's
+    fires by phase: an aimed fan of five 20s every 3 s (one lands), a
+    double 25 every 2.5 s, a 20 every 1.5 s, a ring of eight 30s every
+    2 s. And every sim bot attacked once a second, shooters too, which
+    fire every 2 s in the game. `bossAttack(phase)` in balancing.h is
+    now the one table both read; the sim deals the expected damage per
+    attack (the ring only near one of its rays) at each type's own
+    cadence. Game fixes on the way: the phase-1 fan pointed at -z
+    whatever the player's direction (now centred on the player, up and
+    down too on maps), and the phases used 750 + 55 x wave as the boss's
+    full health, under the real one (the HP curve), so phase 1 lasted a
+    third longer. Same 12 runs after: Ghost dies in wave 5 once (was 5),
+    mean waves reached 6.5 -> 8.8; Arena 3 of 4 maps at 12-15. The
+    --realistic preset was fitted to real runs from before the melee
+    fix above, so it wants refitting to new real runs. Test:
+    test_playtest's half-accuracy check compares time (damage no longer
+    differs: 750 vs 771, 1103 s vs 874 s).
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails
