@@ -13,7 +13,9 @@ lab prototype, not the OpenArena mod (the product lives in ../../README.md).
 `--arena-map` loads `maps/<name>.bsp` from the OpenArena pk3s
 (`/usr/share/games/openarena/baseoa` or `NEON_OA_BASE`). Bots route
 around walls and up stairs (walk graph built on load), through
-teleporters and over jump pads. Map mode has no savegames yet, and
+teleporters and over jump pads. The map's health, armor, weapons and
+quad are pickups (`--view-item N` / `--take-item N` put the camera at
+item N for screenshots). Map mode has no savegames yet, and
 doors/lifts are not simulated: areas behind them stay out of the bots'
 reach.
 

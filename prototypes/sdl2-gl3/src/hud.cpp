@@ -258,6 +258,22 @@ void renderHUD(Game& game) {
     };
     game.renderer_->drawLineLoop(bg, 4, Vec3(0.2f, 0.2f, 0.2f));
 
+    // Armor (map pickups): a thin yellow bar above the health bar.
+    if (game.armor > 0.0f) {
+        const float ap = fminf(1.0f, game.armor / MapItems::ARMOR_MAX);
+        const float ay = hbY + hbHeight + 0.012f, ah = 0.014f;
+        const Vec3 ac(1.0f, 0.85f, 0.1f);
+        Vertex af[] = {Vertex(Vec3(hbX, ay, -0.03f), ac), Vertex(Vec3(hbX + hbWidth * ap, ay, -0.03f), ac),
+                       Vertex(Vec3(hbX + hbWidth * ap, ay + ah, -0.03f), ac), Vertex(Vec3(hbX, ay + ah, -0.03f), ac)};
+        game.renderer_->drawQuad(af);
+        game.menuText_.drawText(std::to_string((int)ceilf(game.armor)), hbX + hbWidth + 0.02f, ay - 0.005f, 0.6f, ac);
+    }
+    // Pickup line (map items), fading out above the crosshair area.
+    if (game.pickupMsgTimer > 0.0f && !game.pickupMsg.empty()) {
+        const float f = fminf(1.0f, game.pickupMsgTimer / 0.5f);
+        game.menuText_.drawTextCentered(game.pickupMsg, -0.45f, 0.75f, Vec3(0.4f, 1.0f, 0.6f) * f);
+    }
+
     // Score, Wave, Kills (using text)
     game.menuText_.drawText("SCORE: " + std::to_string(game.score), -0.95f, 0.9f, 1.0f, Vec3(1.0f, 0.8f, 0.0f));
     if (!game.tutorialActive)  // no waves in the tutorial

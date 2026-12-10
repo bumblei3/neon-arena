@@ -85,8 +85,9 @@ void grantKillCloak(Game& game) {
 void notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::HitCause cause) {
     // MOD_SHIELD: brief invulnerability at wave start
     if (game.modifierState.shieldActive) return;
-    game.player.health -= damage;
     if (from) game.hitDirs.add(game.player.pos.x, game.player.pos.z, from->x, from->z, damage);
+    damage = MapItems::absorb(game.armor, damage);  // map pickups: armor takes 2/3
+    game.player.health -= damage;
     game.lastHit = DeathCause::LastHit();
     game.lastHit.valid = true;
     game.lastHit.cause = cause;

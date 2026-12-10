@@ -1,4 +1,5 @@
 #include "playtest.h"
+#include "map_items.h"
 #include "arena_weapons.h"
 #include "ghost_rules.h"
 #include "wave_config.h"
@@ -68,7 +69,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                                                             float accuracy,
                                                             const SimMap* map,
                                                             float reaction,
-                                                            float kiteSpeed) {
+                                                            float kiteSpeed,
+                                                            bool useItems) {
     const bool ghost = (loadout == SimLoadout::Ghost);
     accuracy = std::clamp(accuracy, 0.0f, 1.0f);
     // Fixed seed: --playtest numbers must be reproducible run-to-run so
@@ -130,6 +132,11 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         player.posX = playerBody.feet.x;
         player.posZ = playerBody.feet.z;
     }
+    // Map pickups: this run's copy with respawn clocks, and armor.
+    std::vector<MapItems::Item> items;
+    if (map && useItems) items = map->items();
+    result.itemCount = (int)items.size();
+    float armor = 0.0f;
     auto canSee = [&](const SimBot& b) {
         if (!map) return true;
         return map->clearLine(Vec3(player.posX, playerBody.feet.y + SIM_PLAYER_EYE, player.posZ),
@@ -467,8 +474,10 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     canSee(bot)) {  // map walls stop bot shots too
                     bot.attackCooldown -= dt;
                     if (bot.attackCooldown <= 0.0f) {
-                        player.health -= bot.attackDamage;
-                        totalDamageTaken += bot.attackDamage;
+                        const float hit = MapItems::absorb(armor, bot.attackDamage);  // as notifyPlayerHit
+                        result.armorAbsorbed += bot.attackDamage - hit;
+                        player.health -= hit;
+                        totalDamageTaken += hit;
                         if (profile.vampireHealPerHit > 0) {
                             bot.health += profile.vampireHealPerHit;
                             if (bot.health > bot.maxHealth) bot.health = bot.maxHealth;
@@ -536,6 +545,19 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 }
                 const bool aimed = aimTimer <= 0.0f;
 
+                // Under half health with a health item up on the map: run
+                // there along the graph (as a real player does), shooting
+                // on the way. Ghost nuke paint stands still instead.
+                int healthItem = -1;
+                if (!items.empty() && player.health < player.maxHealth * 0.5f &&
+                    !(ghost && player.nukePaintTimer > 0.0f))
+                    healthItem = MapItems::nearest(items, playerBody.feet, MapItems::isHealth);
+                if (healthItem >= 0) {
+                    map->walkBot(playerBody, playerNav, items[(size_t)healthItem].pos,
+                                 6.0f * playerSpeedScale, dt);
+                    player.posX = playerBody.feet.x;
+                    player.posZ = playerBody.feet.z;
+                } else
                 // Kite: back away from the nearest bot when it gets close
                 // (sim player is stationary otherwise; real players kite).
                 // Ghost nuke paint stands still instead (paint cancels on move).
@@ -565,6 +587,23 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                                  6.0f * playerSpeedScale, dt);
                     player.posX = playerBody.feet.x;
                     player.posZ = playerBody.feet.z;
+                }
+
+                // Pickups under the player (as updateMapItems; the sim has
+                // no special cooldowns to recharge, so weapons/quad stay).
+                if (!items.empty()) {
+                    MapItems::update(items, dt);
+                    MapItems::Player mp;
+                    mp.health = player.health;
+                    mp.maxHealth = player.maxHealth;
+                    mp.armor = armor;
+                    if (MapItems::pickUp(items, playerBody.feet, mp) >= 0) {
+                        result.itemPickups++;
+                        result.itemHealth += mp.health - player.health;
+                        result.itemArmor += mp.armor - armor;
+                        player.health = mp.health;
+                        armor = mp.armor;
+                    }
                 }
 
                 if (ghost) {
@@ -617,8 +656,10 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                             player.nukeInboundTimer = 0.0f;
                             if (GhostRules::inNukeRadius(player.posX, player.posZ,
                                                          player.nukeX, player.nukeZ)) {
-                                player.health -= GhostRules::NUKE_SELF_DAMAGE;
-                                totalDamageTaken += GhostRules::NUKE_SELF_DAMAGE;
+                                const float hit = MapItems::absorb(armor, GhostRules::NUKE_SELF_DAMAGE);
+                                result.armorAbsorbed += GhostRules::NUKE_SELF_DAMAGE - hit;
+                                player.health -= hit;
+                                totalDamageTaken += hit;
                                 if (player.health <= 0.0f && player.alive) {
                                     player.alive = false;
                                     result.deaths++;
@@ -973,6 +1014,9 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
     if (r.reaction > 0.0f)
         printf("Reaction:            %.2f s per new target, %d acquisitions\n",
                r.reaction, r.targetAcquisitions);
+    if (r.itemCount > 0)
+        printf("Map Items:           %d on the map, %d picked up (+%.0f health, +%.0f armor, %.0f damage absorbed)\n",
+               r.itemCount, r.itemPickups, r.itemHealth, r.itemArmor, r.armorAbsorbed);
     printf("DPS Efficiency:      %.1f%%\n", r.dpsEfficiency * 100.0f);
     printf("Avg Bot Alive Time:  %.2f seconds\n", r.avgBotAliveTime);
     int bossKills = 0;

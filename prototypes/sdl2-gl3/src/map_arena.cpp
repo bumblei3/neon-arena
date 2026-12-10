@@ -372,6 +372,16 @@ bool MapArena::initFromData(const BspData& data) {
         jp.flightTime = t;
         jumpPads_.push_back(jp);
     }
+    // Pickups: Q3 drops an item onto the floor below its origin (the
+    // origin is the middle of a 30 u box) unless it is suspended.
+    items_.clear();
+    for (const auto& is : data.itemSpawns) {
+        MapItems::Item it;
+        if (!MapItems::kindFromClass(is.classname, it.kind)) continue;
+        it.pos = mapQToGame(is.originQ[0], is.originQ[1], is.originQ[2] - 15.0f);
+        if (!is.suspended && !col_.settle(it.pos, 8.0f)) continue;  // no floor: out of reach
+        items_.push_back(it);
+    }
     // The nav graph treats a pad like a teleporter to its landing spot,
     // costed by the flight time at about bot walking speed.
     std::vector<MapTeleporter> portals = teleporters_;
@@ -467,6 +477,7 @@ void MapArena::shutdown() {
     spawns_.clear();
     teleporters_.clear();
     jumpPads_.clear();
+    items_.clear();
     nav_.clear();
     name_.clear();
 }
