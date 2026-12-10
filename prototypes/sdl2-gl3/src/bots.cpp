@@ -88,6 +88,8 @@ void updateBots(Game& game, float dt) {
         float targetZ = bot.aiState.targetZ;
         float steerX = targetX, steerZ = targetZ;  // where to head this frame
         bool liftRide = false;
+        bool otherFloor = false;  // map mode: the goal is right above or below
+        NavLeap leap;  // map mode: a leap the path asks for (MapNav::steer)
 
         if (game.mapArena) {
             // The flat-arena path grid knows no walls: route on the map.
@@ -98,9 +100,13 @@ void updateBots(Game& game, float dt) {
                                    : (bot.body.placed ? bot.body.feet.y : bot.pos.y);
             float tx = targetX - bot.pos.x, tz = targetZ - bot.pos.z;
             const Vec3 feet = bot.body.placed ? bot.body.feet : bot.pos;
+            // Under (or over) the player on another floor is not there yet:
+            // the bots stood still right below the player (aggressor).
+            otherFloor = std::fabs(goalY - feet.y) > 1.5f;
             Vec3 steer = game.mapArena->nav().steer(game.mapArena->collision(), bot.nav, feet,
                                                     Vec3(targetX, goalY, targetZ),
-                                                    tx * tx + tz * tz > 0.5f * 0.5f, dt);
+                                                    tx * tx + tz * tz > 0.5f * 0.5f || otherFloor, dt,
+                                                    &leap);
             Vec3 hold;
             if (game.mapArena->liftHold(feet, hold)) {
                 // Riding a lift up: stay in its middle until it is at the top.
@@ -134,10 +140,10 @@ void updateBots(Game& game, float dt) {
 
         float stepX = 0.0f, stepZ = 0.0f;
         if (liftRide && sdist < 0.1f) sdist = 0.0f;  // in the lift's middle: stand
-        if ((dist > 0.5f || liftRide) && sdist > 1e-4f) {
+        if ((dist > 0.5f || liftRide || otherFloor) && sdist > 1e-4f) {
             float speed = bot.moveSpeed;
             if (bot.aiState.state == BotAI::State::EVADE) speed *= 1.6f;
-            else if (dist < 2.0f) speed *= 0.5f;
+            else if (dist < 2.0f && !otherFloor) speed *= 0.5f;
             stepX = (sx / sdist) * speed * dt;
             stepZ = (sz / sdist) * speed * dt;
         }
@@ -148,12 +154,18 @@ void updateBots(Game& game, float dt) {
             if (!bot.body.placed) bot.body.feet = bot.pos + Vec3(0, 0.5f, 0);
             float ex = bot.body.placed ? bot.pos.x - bot.body.feet.x : 0.0f;
             float ez = bot.body.placed ? bot.pos.z - bot.body.feet.z : 0.0f;
-            const bool flying = bot.body.launched;  // jump pad: no steering in the air
+            // A leap the path asks for: launched like a pad flight, so the
+            // flight below runs unsteered and the path is re-planned on landing.
+            if (leap.go && bot.body.grounded && !bot.body.launched) {
+                MapNav::startLeap(bot.body, leap);
+                stepX = stepZ = 0.0f;
+            }
+            const bool flying = bot.body.launched;  // jump pad / leap: no steering in the air
             if (flying) stepX = stepZ = 0.0f;
             game.mapArena->collision().move(bot.body, stepX + ex, stepZ + ez, dt, false,
                                             JUMP_VELOCITY, PLAYER_GRAVITY);
             if (game.mapArena->teleport(bot.body)) bot.nav = NavAgent();  // re-plan from the exit
-            if (game.mapArena->jumpPad(bot.body) || (flying && !bot.body.launched))
+            if (game.mapArena->jumpPad(bot.body, true) || (flying && !bot.body.launched))
                 bot.nav = NavAgent();  // launched / landed: re-plan from there
             if (bot.body.feet.y < game.mapArena->killY() ||
                 game.mapArena->nav().stranded(bot.nav, bot.body.feet, bot.body.grounded, dt)) {

@@ -5,8 +5,12 @@
 // It is flood-filled from the spawn points, and every edge is tested with
 // MapCollision::move, the same walk the bots use: an edge exists exactly
 // when a bot walking from one cell center ends up on the next one
-// (stairs included). Walking off a ledge gives a one-way drop edge. Bots
-// do not jump, so there are no jump edges.
+// (stairs included). Walking off a ledge gives a one-way drop edge.
+// Where a walk is blocked or runs off a ledge, a leap is tried too: a
+// jump with a fixed horizontal speed and no steering (MapBody::launched,
+// as a jump pad flight), aimed at a cell center. It becomes a leap edge
+// when it lands on a floor that walking does not give (up a ledge, over
+// a gap or a railing); steer() tells the bot when to leap.
 //
 // CPU-only, no GL: unit-tested on synthetic maps.
 #pragma once
@@ -40,6 +44,16 @@ struct MapJumpPad {
     Vec3 land;
     float flightTime = 0.0f;  // seconds from launch to landing
     float floorY = 0.0f;      // the pad's floor (feet height on it)
+    // Where a bot's flight lands (the nav graph's edge): `land`, except on
+    // a pad that throws straight up, where a player steers onto a ledge in
+    // the air; a bot is given that drift (at most the player's air
+    // control) toward the highest ledge it reaches.
+    Vec3 botLand;
+    float botFlightTime = 0.0f;
+    // botLand is in the trigger itself (no ledge found in reach): a bot
+    // would bounce on it for good, so bots walk over this pad and the
+    // nav graph does not use it.
+    bool botWalksOver = false;
 };
 
 // Body box in game units (MapCollision: 15 u half width, 56 u tall).
@@ -80,12 +94,22 @@ struct NavAgent {
     float stuckT = 0.0f;       // stuck watchdog clock
     Vec3 stuckPos;             // position at the last watchdog tick
     float forcePath = 0.0f;    // >0: no straight-line shortcut (was stuck)
+    int stuckCount = 0;        // watchdog ticks in a row that found it stuck
     float directT = 0.0f;      // seconds until the shortcut is re-checked
     bool direct = false;       // cached shortcut decision
     bool onGraph = false;      // the last plan started from a graph node
     bool partial = false;      // the last plan could not reach the goal
     float skipT = 0.0f;        // seconds until the next skip-ahead test walk
     float strandedT = 0.0f;    // seconds on a floor off the graph (MapNav::stranded)
+    std::vector<float> leap;   // per waypoint: aim time of the leap into it (Edge::leapT), 0 = walk
+    std::vector<int> portal;   // per waypoint: its node if a portal (teleporter, pad, lift), else -1
+    bool intoPortal = false;   // at the portal waypoint: heading on into its trigger
+};
+
+// A leap steer() asks for this frame: launch the body (MapNav::startLeap).
+struct NavLeap {
+    bool go = false;
+    float vx = 0.0f, vz = 0.0f;  // horizontal launch velocity, units/s
 };
 
 class MapNav {
@@ -93,13 +117,17 @@ public:
     static constexpr float kCell = 1.0f;     // lattice spacing, game units
     static constexpr float kMaxDrop = 12.0f; // deepest ledge drop taken, units
 
-    struct Edge { int to; float cost; };
+    // leapT > 0: a leap, launched at (to - from) / leapT horizontally (its
+    // aim time: the flight time, or less where rising against a ledge's
+    // face costs ground).
+    struct Edge { int to; float cost; float leapT = 0.0f; };
     struct Node {
         Vec3 feet;
         int firstEdge = 0, edgeCount = 0;
         int nextInCell = -1;  // other floors of the same cell
-        bool portal = false;  // at a teleporter: one edge, to its exit; feet x/z
-                              // moved to the trigger's center so a bot walks in
+        bool portal = false;  // in a teleporter's trigger: one edge, to its exit
+        Vec3 into;            // portal: the trigger's center (at feet height), where
+                              // steer() leads a bot on from the node to touch it
     };
 
     // Flood fill from the seeds (feet positions). Returns the node count;
@@ -126,7 +154,11 @@ public:
     // up to and including `to`. When `to` cannot be reached (it is up a
     // jump pad, say) it returns false and `out` leads to the reachable
     // node closest to `to` horizontally instead (empty if that is `from`).
-    bool findPath(int from, int to, std::vector<Vec3>& out) const;
+    // leaps (optional) gets, per waypoint, the leapT of the edge into it
+    // (0 = walked).
+    // portals (optional): per waypoint, its node if a portal node, else -1.
+    bool findPath(int from, int to, std::vector<Vec3>& out, std::vector<float>* leaps = nullptr,
+                  std::vector<int>* portals = nullptr) const;
 
     // Where a bot at `feet` heads this frame to reach `goal` (feet height
     // of the goal's floor). Straight at the goal when it is near, on the
@@ -134,8 +166,20 @@ public:
     // there; otherwise along a path, re-planned every ~0.5 s, when the
     // goal moves, or when the watchdog finds the bot stuck. Waypoints are
     // skipped only when a test walk with the real body box gets there.
+    // When the next waypoint is a leap and the bot stands at its start,
+    // `leap` (if given) is set: the caller launches a grounded body with
+    // startLeap and stops steering it until it lands.
     Vec3 steer(const MapCollision& col, NavAgent& a, const Vec3& feet, const Vec3& goal,
-               bool wantsToMove, float dt) const;
+               bool wantsToMove, float dt, NavLeap* leap = nullptr) const;
+
+    // Leaps: a jump (JUMP_VELOCITY up, PLAYER_GRAVITY) at a fixed
+    // horizontal speed, tried at these speeds (units/s; the player runs
+    // at 10). Flights longer than kLeapMaxTime are not leaps.
+    static constexpr float kLeapSpeeds[2] = {3.5f, 7.0f};
+    static constexpr float kLeapMaxTime = 1.5f;
+    static constexpr float kLeapCost = 1.5f;  // on top of the distance: walking wins when it can
+    static void startLeap(MapBody& b, const NavLeap& l);
+    int leapEdgeCount() const { return leapEdges_; }
 
     // Straight walk from `from` to `to` with the body box (in short moves,
     // so a corner snags it like it would a bot). True when it arrives
@@ -173,10 +217,12 @@ private:
     std::vector<Node> nodes_;
     std::vector<Edge> edges_;
     std::unordered_map<int64_t, int> cells_;  // cell key -> first node
+    int leapEdges_ = 0;
 
     // A* scratch, reused between searches (generation-stamped).
     mutable std::vector<float> g_;
     mutable std::vector<int> parent_;
+    mutable std::vector<float> parentLeap_;  // leapT of the edge from the parent
     mutable std::vector<uint32_t> stamp_;
     mutable uint32_t gen_ = 0;
 

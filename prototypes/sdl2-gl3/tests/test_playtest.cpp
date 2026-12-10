@@ -126,6 +126,14 @@ void testPlaytestSimulation() {
     auto result = PlaytestSimulator::run(20);
     
     TEST("sim_completed", result.maxWaveReached >= 1);
+    {
+        // Flat arena: nobody gets stuck, so no timeouts and the clean max
+        // wave is the max wave.
+        bool anyTimedOut = false;
+        for (const auto& w : result.waves) anyTimedOut |= w.timedOut;
+        TEST("sim_no_timeouts_flat", result.waveTimeouts == 0 && !anyTimedOut &&
+             result.maxWaveCleanlyCleared == result.maxWaveReached);
+    }
     TEST("sim_has_kills", result.totalKills > 0);
     TEST("sim_damage_dealt", result.totalDamageDealt > 0);
     TEST("sim_game_time", result.gameTimeSeconds > 0);

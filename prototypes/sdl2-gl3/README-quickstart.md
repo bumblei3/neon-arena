@@ -128,6 +128,15 @@ optimistic from wave 12 onward. `--force-mod 0xNN` forces a modifier
 mask for every wave instead of using the curve (0x01 SPEED_BOOST,
 0x02 SHIELD, 0x04 REGENERATION, 0x08 SPLITTER, 0x10 FROST, 0x20 FRENZY,
 0x40 VAMPIRE, 0x80 TIMELAPSE) — useful for isolated balance tests.
+`--arena-map <name>` runs the sim on an OpenArena map (walls, sight
+lines, bot paths; `--realistic` for the human-like aim and reaction
+preset). A wave whose bots cannot reach the player in 120 s ends there
+and counts as cleared; the report then shows how many waves timed out
+and `Max Wave w/o Timeout`, the last wave before the first timeout,
+which is the number to trust on that map. `NEON_SIM_DEBUG=1` prints
+where the player and the bots left were at each timeout;
+`NEON_SIM_SEED=n` runs another fixed seed (a single map run is chaotic:
+compare sums over a few seeds).
 
 ## Known limits
 

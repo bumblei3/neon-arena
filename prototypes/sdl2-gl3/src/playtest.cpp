@@ -75,7 +75,11 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     accuracy = std::clamp(accuracy, 0.0f, 1.0f);
     // Fixed seed: --playtest numbers must be reproducible run-to-run so
     // balance passes can attribute changes to the knob they turned.
-    std::srand(12345);
+    // NEON_SIM_SEED=n picks another fixed seed (a map run is chaotic: one
+    // seed's max wave is noise, several seeds' sum is not).
+    const char* seedEnv = std::getenv("NEON_SIM_SEED");
+    const unsigned seed = seedEnv ? (unsigned)std::strtoul(seedEnv, nullptr, 10) : 0u;
+    std::srand(12345u + seed);
     SimulationResult result = {};
     result.loadout = loadout;
     result.accuracy = accuracy;
@@ -86,7 +90,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     // Aim rolls use their own fixed-seed RNG: the spawn sequence (rand())
     // stays identical across accuracies, and accuracy 1 never rolls, so
     // the perfect-aim numbers are unchanged.
-    std::mt19937 aimRng(777);
+    std::mt19937 aimRng(777u + seed);
     auto shotHits = [&](float dist) {
         result.shotsFired++;
         float p = hitChance(accuracy, dist);
@@ -96,6 +100,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         return hit;
     };
     result.maxWaveReached = startWave - 1;
+    result.maxWaveCleanlyCleared = startWave - 1;
     result.healthLevel = 1;
     // Weapons start at level 1 like the game (they started at 0 here:
     // weaker railgun, shorter lightning range than the real first wave).
@@ -562,6 +567,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // Under half health with a health item up on the map: run
                 // there along the graph (as a real player does), shooting
                 // on the way. Ghost nuke paint stands still instead.
+                bool playerMoved = true;  // false: no walk below moved the player
                 int healthItem = -1;
                 if (!items.empty() && player.health < player.maxHealth * 0.5f &&
                     !(ghost && player.nukePaintTimer > 0.0f))
@@ -599,6 +605,18 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     // 120 s timeout).
                     map->walkBot(playerBody, playerNav, threat->body.feet,
                                  6.0f * playerSpeedScale, dt);
+                    player.posX = playerBody.feet.x;
+                    player.posZ = playerBody.feet.z;
+                } else {
+                    playerMoved = false;
+                }
+
+                // In the air (a leap or a pad flight begun by walkBot) and
+                // nothing above moved the player this frame (a bot came into
+                // sight): the flight goes on. It hung in mid-air for good
+                // (cbctf1), out of every bot's reach.
+                if (map && (playerBody.launched || !playerBody.grounded) && !playerMoved) {
+                    map->walkPlayer(playerBody, 0.0f, 0.0f, dt);
                     player.posX = playerBody.feet.x;
                     player.posZ = playerBody.feet.z;
                 }
@@ -905,6 +923,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             ws.deaths = result.deaths - waveDeaths;
             ws.damageTaken = totalDamageTaken - waveDamageTaken;
             ws.failed = failed;
+            ws.timedOut = !failed && !waveComplete;
             result.waves.push_back(ws);
         };
         if (!player.alive && result.deaths >= maxDeaths) {
@@ -915,7 +934,10 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         // The wave still counts as cleared, as before; the count says how
         // often that happened.
         if (!waveComplete) result.waveTimeouts++;
-        if (!waveComplete && std::getenv("NEON_SIM_DEBUG")) {  // TEMP DEBUG
+        else if (result.waveTimeouts == 0) result.maxWaveCleanlyCleared = wave;
+        // NEON_SIM_DEBUG=1: where the player and the bots left were when
+        // the wave timed out (to find map spots bots get stuck at).
+        if (!waveComplete && std::getenv("NEON_SIM_DEBUG")) {
             fprintf(stderr, "TIMEOUT wave %d player (%.1f %.1f %.1f) alive=%d partial=%d\n", wave,
                     player.posX, playerBody.feet.y, player.posZ, (int)player.alive, (int)playerNav.partial);
             for (auto& b : bots) if (b.alive)
@@ -995,9 +1017,12 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
     printf("=========================================\n");
     printf("Loadout:             %s\n", r.loadout == SimLoadout::Ghost ? "Ghost" : "Arena");
     printf("Map:                 %s\n", r.mapName.empty() ? "flat arena" : r.mapName.c_str());
-    if (r.waveTimeouts > 0)
-        printf("Wave Timeouts:       %d (120 s with bots left, counted as cleared)\n", r.waveTimeouts);
     printf("Max Wave Reached:    %d\n", r.maxWaveReached);
+    if (r.waveTimeouts > 0) {
+        printf("Wave Timeouts:       %d (120 s with bots left, counted as cleared)\n", r.waveTimeouts);
+        printf("Max Wave w/o Timeout: %d (cleared by kills, before the first timeout)\n",
+               r.maxWaveCleanlyCleared);
+    }
     printf("Total Kills:         %d\n", r.totalKills);
     printf("Deaths:              %d\n", r.deaths);
     printf("Revives:             %d\n", r.revives);
@@ -1047,7 +1072,7 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
         for (const auto& w : r.waves) {
             printf("            %4d  %5d  %5d  %5.1fs  %6d  %7.0f%s\n",
                    w.wave, w.bots, w.kills, w.seconds, w.deaths, w.damageTaken,
-                   w.failed ? "  FAILED" : "");
+                   w.failed ? "  FAILED" : w.timedOut ? "  TIMEOUT" : "");
         }
         printf("\n");
     }

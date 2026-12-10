@@ -122,24 +122,142 @@ static BspData makePadMap(int kind) {
 }
 
 // Walks a bot along the graph to `goal` as bots.cpp does (no steering in
-// a pad flight, re-plan on launch and landing). True if it got there.
-static bool botWalk(const MapArena& arena, MapBody& bot, const Vec3& goal, bool& launched) {
+// a pad flight or leap, re-plan on launch and landing). True if it got
+// there. leaps (optional) counts the leaps it made.
+static bool botWalk(const MapArena& arena, MapBody& bot, const Vec3& goal, bool& launched,
+                    float speed = 3.5f, int* leaps = nullptr) {
     NavAgent ag;
     const float dt = 1.0f / 60.0f;
     for (int f = 0; f < 60 * 30; f++) {
-        Vec3 s = arena.nav().steer(arena.collision(), ag, bot.feet, goal, true, dt);
+        NavLeap lp;
+        Vec3 s = arena.nav().steer(arena.collision(), ag, bot.feet, goal, true, dt, &lp);
         float sx = s.x - bot.feet.x, sz = s.z - bot.feet.z, sd = std::sqrt(sx * sx + sz * sz);
         float dx = 0, dz = 0;
-        if (sd > 1e-4f) { dx = sx / sd * 3.5f * dt; dz = sz / sd * 3.5f * dt; }
+        if (sd > 1e-4f) { dx = sx / sd * speed * dt; dz = sz / sd * speed * dt; }
+        if (lp.go && bot.grounded && !bot.launched) {
+            MapNav::startLeap(bot, lp);
+            if (leaps) (*leaps)++;
+        }
         const bool flying = bot.launched;
         if (flying) dx = dz = 0.0f;
         arena.collision().move(bot, dx, dz, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
-        if (arena.jumpPad(bot)) { launched = true; ag = NavAgent(); }
+        if (arena.jumpPad(bot, true)) { launched = true; ag = NavAgent(); }
         else if (flying && !bot.launched) ag = NavAgent();
         float ex = bot.feet.x - goal.x, ez = bot.feet.z - goal.z;
         if (std::sqrt(ex * ex + ez * ez) < 1.0f && std::fabs(bot.feet.y - goal.y) < 0.5f) return true;
     }
     return false;
+}
+
+// Leaps (see map_nav.h). Q3 layout: floor x -640..640, y -256..256
+// at z 0, walls round it, spawn at (-480, 0). Pieces, west to east:
+// - ledge L x -320..-192, 40 high (above a stair step, below a jump:
+//   only a leap gets on it), sealed on its other three sides by walls
+// - wall W x -64..-32, 256 high across the whole width, with a gap: none
+//   (the east is reached over the gap below)
+// For the gap: the floor stops at x 128 and starts again at x 224 (a
+// 3-unit gap over a pit under killY), east floor x 224..640.
+static BspData makeLeapMap() {
+    BspData d;
+    addBox(d, -640, -256, -64, 128, 256, 0);       // west floor
+    addBox(d, 224, -256, -64, 640, 256, 0);        // east floor (over the gap)
+    addBox(d, -672, -288, -64, 672, -256, 256);    // south wall
+    addBox(d, -672, 256, -64, 672, 288, 256);      // north wall
+    addBox(d, -672, -256, -64, -640, 256, 256);    // west wall
+    addBox(d, 640, -256, -64, 672, 256, 256);      // east wall
+    addBox(d, -320, -64, 0, -192, 64, 40);         // ledge L
+    addBox(d, -320, 64, 0, -192, 96, 160);         // L's north wall
+    addBox(d, -320, -96, 0, -192, -64, 160);       // L's south wall
+    addBox(d, -192, -96, 0, -160, 96, 160);        // L's east wall
+    d.spawnPointsQ.push_back({{-480, 0, 40}});
+    const float vq[2][3] = {{-672, -672, -400}, {672, 672, 0}};  // pit bottom: killY far below
+    for (auto& v : vq) {
+        float row[10] = {v[0], v[2], -v[1], 0, 1, 0, 0, 0, 0, 0};
+        d.verts.insert(d.verts.end(), row, row + 10);
+    }
+    return d;
+}
+
+// A step (8 high) under a low ceiling (66 above the floor: 10 u of
+// room over a standing body, less than a full 18 u step lift).
+static void testLowCeilingStep() {
+    printf("\n[Low ceiling step]\n");
+    BspData d;
+    addBox(d, -256, -256, -64, 256, 256, 0);     // floor
+    addBox(d, 0, -256, 0, 256, 256, 8);          // the step, x 0..256
+    addBox(d, -256, -256, 66, 256, 256, 128);    // the ceiling
+    MapCollision col;
+    col.build(d);
+    for (float step : {0.2f, 0.05f, 0.02f}) {
+        MapBody b;
+        b.feet = mapQToGame(-64, 0, 0);
+        b.placed = true;
+        b.grounded = true;
+        for (int i = 0; i < (int)(4.0f / step); i++)
+            col.move(b, step, 0.0f, 1.0f / 60.0f, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+        char name[64];
+        snprintf(name, sizeof name, "steps_up_under_low_ceiling_move_%.2f", step);
+        T(name, b.feet.x * 32.0f > 32.0f && std::fabs(b.feet.y * 32.0f - 8.0f) < 0.5f);
+    }
+}
+
+static void testLeaps() {
+    printf("\n[Leaps]\n");
+    BspData d = makeLeapMap();
+    MapArena arena;
+    arena.initFromData(d);
+    const MapNav& nav = arena.nav();
+    T("leap_edges_built", nav.leapEdgeCount() > 0);
+    const int top = nav.nearestNode(q(-256, 0, 40), 0.5f);
+    const int east = nav.nearestNode(q(480, 0, 0), 0.5f);
+    T("ledge_on_the_graph", top >= 0 && std::fabs(nav.node(top).feet.y - 1.25f) < 0.05f);
+    T("far_side_of_the_gap_on_the_graph", east >= 0);
+    const int west = nav.nearestNode(q(-480, 0, 0), 0.5f);
+    std::vector<Vec3> path;
+    std::vector<float> leaps;
+    bool ok = west >= 0 && top >= 0 && nav.findPath(west, top, path, &leaps);
+    int nLeaps = 0;
+    for (float t : leaps) nLeaps += t > 0.0f;
+    T("path_up_the_ledge_has_one_leap", ok && leaps.size() == path.size() && nLeaps == 1);
+    // Walking only (as before leaps): the ledge is cut off.
+    bool walkOnly = true;
+    for (int i = 0; i < nav.nodeCount() && walkOnly; i++) {
+        const MapNav::Edge* e = nav.edgesOf(i);
+        for (int k = 0; k < nav.node(i).edgeCount; k++)
+            if (e[k].to == top && e[k].leapT <= 0.0f && nav.node(i).feet.y < 1.0f) walkOnly = false;
+    }
+    T("no_walk_edge_up_the_ledge", walkOnly);
+
+    // Bots at their real speeds (tank 1.5 .. flanker 5) leap up and across.
+    for (float speed : {1.5f, 3.5f, 5.0f}) {
+        MapBody b;
+        b.feet = q(-480, 0, 0);
+        b.placed = true;
+        b.grounded = true;
+        bool pad = false;
+        int n = 0;
+        char name[64];
+        snprintf(name, sizeof name, "bot_leaps_onto_the_ledge_speed_%.1f", speed);
+        T(name, botWalk(arena, b, nav.node(top).feet, pad, speed, &n) && n >= 1);
+        MapBody c;
+        c.feet = q(-480, 0, 0);
+        c.placed = true;
+        c.grounded = true;
+        n = 0;
+        snprintf(name, sizeof name, "bot_leaps_the_gap_speed_%.1f", speed);
+        T(name, botWalk(arena, c, nav.node(east).feet, pad, speed, &n) && n >= 1 &&
+                 c.feet.y > arena.killY());
+    }
+    // steer() asks for the leap only at its start, with a velocity that
+    // lands on the waypoint in the edge's flight time.
+    NavAgent ag;
+    NavLeap lp;
+    MapBody b;
+    b.feet = q(-480, 0, 0);
+    b.placed = true;
+    b.grounded = true;
+    nav.steer(arena.collision(), ag, b.feet, nav.node(top).feet, true, 1.0f / 60.0f, &lp);
+    T("no_leap_far_from_its_start", !lp.go);
 }
 
 static void testJumpPads() {
@@ -206,6 +324,58 @@ static void testJumpPads() {
     s.placed = true;
     s.grounded = true;
     T("sunken_trigger_launches", sunken.jumpPads().size() == 1 && sunken.jumpPad(s));
+
+    // A pad that throws straight up (oacmpdm8, oa_dm7) next to a ledge
+    // (x -140..-60, top 192) that only the pad reaches: a player steers
+    // onto it in the air; a bot is given that drift, the player is not.
+    BspData vd = makeSplitMap(false);
+    addBox(vd, -140, -40, 0, -60, 40, 192);
+    BspData::JumpPad vp;
+    const float vmins[3] = {-200, -20, 0}, vmaxs[3] = {-160, 20, 16}, vtarget[3] = {-180, 0, 400};
+    for (int a = 0; a < 3; a++) { vp.minsQ[a] = vmins[a]; vp.maxsQ[a] = vmaxs[a]; vp.targetQ[a] = vtarget[a]; }
+    vd.jumpPads.push_back(vp);
+    MapArena vert;
+    vert.initFromData(vd);
+    T("vertical_pad_loaded", vert.jumpPads().size() == 1);
+    if (vert.jumpPads().size() != 1) return;
+    const MapJumpPad& v = vert.jumpPads()[0];
+    T("vertical_pad_lands_back_on_itself", std::fabs(v.land.y) < 0.05f && std::fabs(qX(v.land) + 180.0f) < 40.0f);
+    T("vertical_pad_bots_land_on_the_ledge", std::fabs(v.botLand.y - 6.0f) < 0.05f && v.botFlightTime > 0.3f);
+    const int ledge = vert.nav().nearestNode(q(-100, 0, 192), 0.5f);
+    T("ledge_reached_over_the_vertical_pad", ledge >= 0);
+    MapBody vb;
+    vb.feet = q(-480, 0, 0);
+    vb.placed = true;
+    vb.grounded = true;
+    bool vl = false;
+    T("bot_rides_the_vertical_pad_onto_the_ledge",
+      ledge >= 0 && botWalk(vert, vb, vert.nav().node(ledge).feet, vl) && vl);
+    MapBody pl;  // the player's launch is the plain one: straight up
+    pl.feet = q(-180, 0, 0);
+    pl.placed = true;
+    pl.grounded = true;
+    T("player_launch_straight_up", vert.jumpPad(pl) && std::fabs(pl.vx) < 0.5f && std::fabs(pl.vz) < 0.5f);
+    T("vertical_pad_with_ledge_launches_bots", !v.botWalksOver);
+
+    // The same pad with no ledge in reach: every flight comes back down on
+    // it, so bots walk over it (they bounced on it for good) and it is no
+    // portal; a player is still thrown up.
+    BspData nd = makeSplitMap(false);
+    nd.jumpPads.push_back(vp);
+    MapArena noLedge;
+    noLedge.initFromData(nd);
+    T("ledgeless_pad_loaded", noLedge.jumpPads().size() == 1);
+    if (noLedge.jumpPads().size() != 1) return;
+    T("ledgeless_pad_bots_walk_over", noLedge.jumpPads()[0].botWalksOver);
+    MapBody nb;
+    nb.feet = q(-180, 0, 0);
+    nb.placed = true;
+    nb.grounded = true;
+    T("ledgeless_pad_does_not_launch_bots", !noLedge.jumpPad(nb, true));
+    T("ledgeless_pad_launches_the_player", noLedge.jumpPad(nb));
+    int padPortals = 0;
+    for (int n = 0; n < noLedge.nav().nodeCount(); n++) padPortals += noLedge.nav().node(n).portal ? 1 : 0;
+    T("ledgeless_pad_is_no_portal", padPortals == 0);
 }
 
 static void testItems() {
@@ -305,6 +475,37 @@ static void testTeleporters() {
         arrived = std::sqrt(ex * ex + ez * ez) < 1.0f;
     }
     T("bot_walks_through_teleporter", teleported && arrived);
+
+    // Portal nodes stay at the cell center the walk proved; a bot standing
+    // there without touching the trigger (the cell only touches it with
+    // the build's half-cell margin) is led on into it, not routed from
+    // the nearest other node (oa_dm2: through the wall beside it).
+    int side = -1;
+    for (int n = 0; n < arena.nav().nodeCount() && side < 0; n++) {
+        const auto& nd = arena.nav().node(n);
+        if (nd.portal && !bodyTouches(tp.lo, tp.hi, nd.feet)) side = n;
+    }
+    T("portal_cell_beside_trigger_exists", side >= 0);
+    if (side < 0) return;
+    const auto& sn = arena.nav().node(side);
+    const float fx = sn.feet.x - std::floor(sn.feet.x), fz = sn.feet.z - std::floor(sn.feet.z);
+    T("portal_node_at_cell_center", std::fabs(fx - 0.5f) < 1e-3f && std::fabs(fz - 0.5f) < 1e-3f);
+    T("portal_into_is_trigger_center", std::fabs(qX(sn.into) + 280.0f) < 0.5f && std::fabs(qY(sn.into)) < 0.5f);
+    MapBody bs;
+    bs.feet = sn.feet;
+    bs.placed = true;
+    bs.grounded = true;
+    NavAgent as;
+    bool in = false;
+    for (int f = 0; f < 60 * 3 && !in; f++) {
+        Vec3 s = arena.nav().steer(arena.collision(), as, bs.feet, goal, true, dt);
+        float sx = s.x - bs.feet.x, sz = s.z - bs.feet.z, sd = std::sqrt(sx * sx + sz * sz);
+        float dx = 0, dz = 0;
+        if (sd > 1e-4f) { dx = sx / sd * 3.5f * dt; dz = sz / sd * 3.5f * dt; }
+        arena.collision().move(bs, dx, dz, dt, false, 9.0f, 25.0f);
+        in = arena.teleport(bs);
+    }
+    T("bot_beside_trigger_walks_into_it", in);
 }
 
 int main() {
@@ -386,15 +587,21 @@ int main() {
     printf("\n[Steer]\n");
     // A bot walking with steer() reaches the east spawn from the west one
     // (around the divider) and the platform top from its north side.
-    auto run = [&](Vec3 from, Vec3 to, float seconds) {
+    auto run = [&](Vec3 from, Vec3 to, float seconds, float speed = 6.0f) {
         MapBody b; b.feet = from; b.placed = true; b.grounded = true;
         col.move(b, 0, 0, 1e-3f, false, 0, 0);
         NavAgent ag; ag.stuckPos = b.feet;
         const float dt = 1.0f / 60.0f;
         for (float t = 0; t < seconds; t += dt) {
-            Vec3 st = nav.steer(col, ag, b.feet, to, true, dt);
+            NavLeap lp;
+            Vec3 st = nav.steer(col, ag, b.feet, to, true, dt, &lp);
             float sx = st.x - b.feet.x, sz = st.z - b.feet.z, sd = std::sqrt(sx * sx + sz * sz);
-            if (sd > 1e-4f) col.move(b, sx / sd * 6.0f * dt, sz / sd * 6.0f * dt, dt, false, 7.5f, 20.0f);
+            float mx = sd > 1e-4f ? sx / sd * speed * dt : 0.0f, mz = sd > 1e-4f ? sz / sd * speed * dt : 0.0f;
+            if (lp.go && b.grounded && !b.launched) MapNav::startLeap(b, lp);  // as bots.cpp
+            const bool flying = b.launched;
+            if (flying) mx = mz = 0.0f;
+            col.move(b, mx, mz, dt, false, 7.5f, 20.0f);
+            if (flying && !b.launched) ag = NavAgent();
             Vec3 d = b.feet - to;
             if (std::sqrt(d.x * d.x + d.z * d.z) < 1.0f && std::fabs(d.y) < 0.5f) return true;
         }
@@ -402,6 +609,10 @@ int main() {
     };
     T("steer_west_to_east_round_the_divider", run(nav.node(west).feet, nav.node(east).feet, 20.0f));
     T("steer_up_onto_the_platform", run(q(-416, -400, 0), nav.node(top).feet, 20.0f));
+    // A slow bot (a tank walks 1.5) takes longer to walk off P's north
+    // edge than the 0.4 s between re-plans: each re-plan used to send it
+    // back to its cell's center, so it never got off.
+    T("slow_bot_drops_off_the_ledge", run(nav.node(top).feet, q(-416, -400, 0), 20.0f, 1.0f));
     // Goal in the sealed room: hold at the closest reachable point
     // instead of pushing into the wall forever.
     {
@@ -427,6 +638,8 @@ int main() {
 
     testTeleporters();
     testJumpPads();
+    testLeaps();
+    testLowCeilingStep();
     testItems();
 
     printf("\n=== Results: %d passed, %d failed ===\n", passed, failed);
