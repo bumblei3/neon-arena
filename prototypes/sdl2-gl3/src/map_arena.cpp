@@ -298,6 +298,20 @@ bool MapArena::initFromData(const BspData& data) {
         Vec3 feet = mapQToGame(p[0], p[1], p[2] - 16.0f);
         if (col_.settle(feet)) spawns_.push_back(feet);
     }
+    teleporters_.clear();
+    for (const auto& t : data.teleporters) {
+        MapTeleporter mt;
+        Vec3 a = mapQToGame(t.minsQ[0], t.minsQ[1], t.minsQ[2]);
+        Vec3 b = mapQToGame(t.maxsQ[0], t.maxsQ[1], t.maxsQ[2]);
+        mt.lo = Vec3(std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z));
+        mt.hi = Vec3(std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z));
+        // Q3 puts the player's origin (24 u above the feet) at the
+        // destination; settle finds the floor under it.
+        mt.dest = mapQToGame(t.destQ[0], t.destQ[1], t.destQ[2] - 24.0f);
+        if (!col_.settle(mt.dest)) continue;  // exit with no floor: skip
+        mt.destYaw = yawFromQ3Angle(t.destYawDeg);
+        teleporters_.push_back(mt);
+    }
     float ext = 0.0f, minY = kBig;
     for (size_t i = 0; i + 2 < data.verts.size(); i += 10) {
         ext = std::max(ext, std::fabs(data.verts[i]) / MAP_Q_PER_UNIT);
@@ -306,8 +320,27 @@ bool MapArena::initFromData(const BspData& data) {
     }
     extent_ = ext > 0.0f ? ext + 4.0f : 40.0f;
     minY_ = minY < kBig ? minY : -100.0f;
-    nav_.build(col_, spawns_, killY());
+    nav_.build(col_, spawns_, killY(), 80000, &teleporters_);
     return !spawns_.empty();
+}
+
+float MapArena::yawFromQ3Angle(float deg) {
+    const float a = deg * 0.017453293f;
+    // Q3 direction (cos a, sin a) in x/y is game (cos a, -sin a) in x/z;
+    // forward (sin yaw, -cos yaw) matches it at yaw = atan2(cos a, sin a).
+    return std::atan2(std::cos(a), std::sin(a));
+}
+
+bool MapArena::teleport(MapBody& body, float* yawOut) const {
+    if (!body.placed) return false;
+    const int i = teleporterAt(teleporters_, body.feet);
+    if (i < 0) return false;
+    const MapTeleporter& t = teleporters_[(size_t)i];
+    body.feet = t.dest;
+    body.vy = 0.0f;
+    body.grounded = true;
+    if (yawOut) *yawOut = t.destYaw;
+    return true;
 }
 
 bool MapArena::load(const std::string& name, const std::vector<std::string>& pk3Paths) {
@@ -335,6 +368,7 @@ bool MapArena::load(const std::string& name, const std::vector<std::string>& pk3
 void MapArena::shutdown() {
     world_.shutdown();
     spawns_.clear();
+    teleporters_.clear();
     nav_.clear();
     name_.clear();
 }

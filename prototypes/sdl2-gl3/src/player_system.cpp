@@ -120,6 +120,11 @@ void PlayerSystem::update(Game& game, float dt) {
         game.mapArena->collision().move(game.playerBody, dx, dz, dt, jump,
                                         JUMP_VELOCITY, PLAYER_GRAVITY);
         if (game.playerBody.feet.y < game.mapArena->killY()) game.placePlayerOnMap();
+        float exitYaw = 0.0f;
+        if (game.mapArena->teleport(game.playerBody, &exitYaw)) {
+            game.player.yaw = exitYaw;  // face the way the exit points, as in Q3
+            game.player.pos.y = game.playerBody.feet.y + game.playerHeight;  // no eye easing
+        }
         const MapBody& b = game.playerBody;
         float targetY = b.feet.y + (crouchHeld ? CROUCH_HEIGHT : game.playerHeight);
         // Ease the eye up a stair step instead of popping; exact otherwise.

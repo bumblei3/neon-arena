@@ -606,6 +606,20 @@
   sim clears; the Ghost sim test now runs 30 waves, because perfect aim
   no longer needs EMP/nuke before wave 20.
 - [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
+  - [x] **Teleporters (2026-12-10)**: 43 of the 85 OA maps have them
+    (aggressor and am_galmevish 4 each, oa_dm1 1); they did nothing.
+    `trigger_teleport` volumes (brush model bounds + entity origin) and
+    their `targetname` exits are parsed from the BSP. A player, bot or
+    sim body touching one comes out at the exit, falling stopped; the
+    player faces the exit's angle. The nav graph gets a portal node at
+    each trigger (half-cell margin: triggers are thin slabs no cell
+    center reaches) with one edge to the exit, and the fill carries on
+    from there, so areas only reached by teleporter are on the graph
+    and bots route through teleporters when that is shorter. Real-map
+    walk test: every bot reached the exit (aggressor 8 of 16 walked,
+    am_galmevish 16/16 and oa_dm1 4/4 teleported). Not modelled: Q3's
+    exit speed, telefrags, the teleporter sound and flash.
+  - [ ] Jump pads (51 maps), lifts/doors (35 maps), items.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails

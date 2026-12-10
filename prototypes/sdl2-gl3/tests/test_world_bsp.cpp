@@ -31,7 +31,7 @@ static void putF(std::vector<unsigned char>& b, size_t o, float f) {
 
 // Minimal BSP46: 1 shader, 1 solid brush (box 0..100 x 0..100 x 0..50),
 // 1 surface triangle, 1 lightmap page, 1 deathmatch spawn.
-static std::vector<unsigned char> makeBsp() {
+static std::vector<unsigned char> makeBsp(bool withTeleporter = false) {
     std::vector<unsigned char> b(144, 0); // header placeholder
     uint32_t ofs[17] = {}, len[17] = {};
     auto addLump = [&](int id, const std::vector<unsigned char>& data) {
@@ -43,6 +43,13 @@ static std::vector<unsigned char> makeBsp() {
         std::string ents =
             "{\n\"classname\" \"worldspawn\"\n}\n"
             "{\n\"classname\" \"info_player_deathmatch\"\n\"origin\" \"100 200 64\"\n\"angle\" \"90\"\n}\n";
+        if (withTeleporter) {
+            // Brush model *1 is the trigger (bounds below, entity origin
+            // offsets it); a second trigger has no matching target.
+            ents += "{\n\"classname\" \"trigger_teleport\"\n\"model\" \"*1\"\n\"origin\" \"5 0 0\"\n\"target\" \"t1\"\n}\n"
+                    "{\n\"classname\" \"trigger_teleport\"\n\"model\" \"*1\"\n\"origin\" \"5 0 0\"\n\"target\" \"nowhere\"\n}\n"
+                    "{\n\"classname\" \"misc_teleporter_dest\"\n\"targetname\" \"t1\"\n\"origin\" \"300 400 40\"\n\"angle\" \"180\"\n}\n";
+        }
         addLump(0, std::vector<unsigned char>(ents.begin(), ents.end()));
     }
     {
@@ -61,9 +68,13 @@ static std::vector<unsigned char> makeBsp() {
         addLump(2, pl);
     }
     {
-        std::vector<unsigned char> m(40, 0);
+        std::vector<unsigned char> m(withTeleporter ? 80 : 40, 0);
         put32(m, 24, 0); put32(m, 28, 1); // firstSurface, numSurfaces
         put32(m, 32, 0); put32(m, 36, 1); // firstBrush, numBrushes
+        if (withTeleporter) {  // model 1: trigger bounds, no surfaces/brushes
+            const float mins[3] = {10, 20, 0}, maxs[3] = {30, 40, 64};
+            for (int a = 0; a < 3; a++) { putF(m, 40 + a * 4, mins[a]); putF(m, 52 + a * 4, maxs[a]); }
+        }
         addLump(7, m);
     }
     {
@@ -139,6 +150,26 @@ int main() {
                          std::abs(data.verts[22] + 100.0f) < 0.001f);
     T("lightmap_page", data.lightmapCount == 1);
     T("one_solid_brush", data.solidBrushes.size() == 1);
+    T("no_teleporters_by_default", data.teleporters.empty());
+
+    printf("\n[BSP Teleporters]\n");
+    BspData tdata;
+    std::string terr;
+    T("parses_with_teleporter", WorldBsp::parse(makeBsp(true), tdata, terr));
+    // The trigger without a known target is dropped.
+    T("one_teleporter_with_known_target", tdata.teleporters.size() == 1);
+    if (tdata.teleporters.size() == 1) {
+        const auto& tp = tdata.teleporters[0];
+        // Model bounds + the trigger entity's origin (5 0 0).
+        T("trigger_bounds_offset_by_origin",
+          std::abs(tp.minsQ[0] - 15.0f) < 0.001f && std::abs(tp.maxsQ[0] - 35.0f) < 0.001f &&
+          std::abs(tp.minsQ[1] - 20.0f) < 0.001f && std::abs(tp.maxsQ[1] - 40.0f) < 0.001f &&
+          std::abs(tp.minsQ[2] - 0.0f) < 0.001f && std::abs(tp.maxsQ[2] - 64.0f) < 0.001f);
+        T("destination_origin", std::abs(tp.destQ[0] - 300.0f) < 0.001f &&
+                                std::abs(tp.destQ[1] - 400.0f) < 0.001f &&
+                                std::abs(tp.destQ[2] - 40.0f) < 0.001f);
+        T("destination_angle", std::abs(tp.destYawDeg - 180.0f) < 0.001f);
+    }
 
     printf("\n[BSP Collision]\n");
     T("box_inside_brush_collides", WorldBsp::boxCollidesData(data, 50, 50, 0));

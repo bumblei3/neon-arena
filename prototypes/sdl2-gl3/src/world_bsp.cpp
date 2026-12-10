@@ -371,6 +371,57 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
             if (!orgStr.empty()) sscanf(orgStr.c_str(), "%f %f %f", &o3[0], &o3[1], &o3[2]);
             tmp.modelOffsetsQ[mi] = {o3[0], o3[1], o3[2]};
         }
+
+        // Teleporters: trigger_teleport "model" "*N" + "target" -> the
+        // entity with that "targetname" (third scan; needs the model
+        // bounds above). Triggers without a model or a known target are
+        // skipped.
+        struct Dest { float org[3]; float yaw; };
+        std::vector<std::pair<std::string, Dest>> dests;
+        struct Trig { int model; std::string target; };
+        std::vector<Trig> trigs;
+        pos = 0;
+        while (true) {
+            size_t bs = ents.find('{', pos);
+            if (bs == std::string::npos) break;
+            size_t be = ents.find('}', bs);
+            if (be == std::string::npos) break;
+            std::string block = ents.substr(bs, be - bs);
+            pos = be + 1;
+            std::string tn = entValue(block, "targetname");
+            if (!tn.empty()) {
+                Dest d{{0, 0, 0}, 0.0f};
+                std::string orgStr = entValue(block, "origin");
+                if (!orgStr.empty()) sscanf(orgStr.c_str(), "%f %f %f", &d.org[0], &d.org[1], &d.org[2]);
+                std::string ang = entValue(block, "angle");
+                std::string angs = entValue(block, "angles");  // "pitch yaw roll"
+                if (!ang.empty()) d.yaw = (float)atof(ang.c_str());
+                else if (!angs.empty()) { float p = 0, y = 0; sscanf(angs.c_str(), "%f %f", &p, &y); d.yaw = y; }
+                dests.push_back({tn, d});
+            }
+            if (entValue(block, "classname") == "trigger_teleport") {
+                std::string modelStr = entValue(block, "model");
+                std::string target = entValue(block, "target");
+                if (modelStr.size() > 1 && modelStr[0] == '*' && !target.empty())
+                    trigs.push_back({atoi(modelStr.c_str() + 1), target});
+            }
+        }
+        for (const Trig& t : trigs) {
+            if (t.model <= 0 || (uint32_t)t.model >= nModels) continue;
+            const Dest* dest = nullptr;
+            for (const auto& d : dests) if (d.first == t.target) { dest = &d.second; break; }
+            if (!dest) continue;
+            const unsigned char* m = lumpPtr(7) + (size_t)t.model * 40;
+            BspData::Teleporter tp;
+            const auto& off = tmp.modelOffsetsQ[(size_t)t.model];
+            for (int a = 0; a < 3; a++) {
+                tp.minsQ[a] = rdf32(m + a * 4) + off[a];
+                tp.maxsQ[a] = rdf32(m + 12 + a * 4) + off[a];
+                tp.destQ[a] = dest->org[a];
+            }
+            tp.destYawDeg = dest->yaw;
+            tmp.teleporters.push_back(tp);
+        }
     }
 
     auto shaderSkipped = [](const std::string& nm) {
