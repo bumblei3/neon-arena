@@ -221,6 +221,8 @@ void Game::placePlayerOnMap() {
     if (!mapArena) return;
     float yaw = 0.0f;
     playerBody = MapBody();
+    underwater = Underwater::State();
+    eyeLiquid = 0;
     playerBody.feet = mapArena->playerSpawn(yaw);
     player.pos = playerBody.feet + Vec3(0, playerHeight, 0);
     player.yaw = yaw;
@@ -1042,6 +1044,17 @@ void Game::updateAchievements() {
 
 void Game::updatePostProcessing(float dt) {
     if (!renderer_) return;
+    // Eye in a liquid: tint the view (in play or paused over it; a menu
+    // or a flat-arena run shows none).
+    {
+        const bool inMap = mapArena && (state == GameState::PLAYING || state == GameState::PAUSED ||
+                                        state == GameState::WAVE_COMPLETE || state == GameState::GAME_OVER);
+        int under = 0;
+        if (inMap && eyeLiquid == MapCollision::kWater) under = 1;
+        else if (inMap && eyeLiquid == MapCollision::kSlime) under = 2;
+        else if (inMap && eyeLiquid == MapCollision::kLava) under = 3;
+        renderer_->setUnderLiquid(under);
+    }
     float hitFlash = renderer_->hitFlashIntensity;
     if (hitFlash > 0.0f) {
         hitFlash -= dt * 3.0f;
@@ -1345,6 +1358,10 @@ void Game::nextWave() {
 
 void Game::render() {
     PerfProfiler::beginSection("render");
+    // Menus show no underwater tint (updatePostProcessing runs in play).
+    if (renderer_ && (state == GameState::MENU || state == GameState::OPTIONS || state == GameState::HELP ||
+                      state == GameState::MAP_SELECT))
+        renderer_->setUnderLiquid(0);
     if (state == GameState::MENU) {
         renderMenu();
         PerfProfiler::endFrame();

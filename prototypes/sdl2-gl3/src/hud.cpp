@@ -288,6 +288,20 @@ void renderHUD(Game& game) {
         game.renderer_->drawQuad(af);
         game.menuText_.drawText(std::to_string((int)ceilf(game.armor)), hbX + hbWidth + 0.02f, ay - 0.005f, 0.6f, ac);
     }
+    // Air (head under a liquid, underwater.h): a cyan bar above the
+    // health and armor bars, red and blinking once drowning.
+    if (game.mapArena && game.underwater.lastLevel == 3) {
+        const float af = Underwater::airFraction(game.underwater);
+        const float ay = hbY + hbHeight + 0.04f, ah = 0.014f;
+        const bool out = af <= 0.0f;
+        const float blink = out ? (0.55f + 0.45f * sinf(game.gameTime * 10.0f)) : 1.0f;
+        const Vec3 c = (out ? Vec3(1.0f, 0.2f, 0.15f) : Vec3(0.3f, 0.85f, 1.0f)) * blink;
+        const float w = hbWidth * (out ? 1.0f : af);
+        Vertex q[] = {Vertex(Vec3(hbX, ay, -0.03f), c), Vertex(Vec3(hbX + w, ay, -0.03f), c),
+                      Vertex(Vec3(hbX + w, ay + ah, -0.03f), c), Vertex(Vec3(hbX, ay + ah, -0.03f), c)};
+        game.renderer_->drawQuad(q);
+        game.menuText_.drawText(game.german ? "LUFT" : "AIR", hbX + hbWidth + 0.02f, ay - 0.005f, 0.6f, c);
+    }
     // Pickup line (map items), fading out above the crosshair area.
     if (game.pickupMsgTimer > 0.0f && !game.pickupMsg.empty()) {
         const float f = fminf(1.0f, game.pickupMsgTimer / 0.5f);

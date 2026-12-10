@@ -840,6 +840,18 @@
     fix above, so it wants refitting to new real runs. Test:
     test_playtest's half-accuracy check compares time (damage no longer
     differs: 750 vs 771, 1103 s vs 874 s).
+  - [x] **Under water (2026-12-11)**: swimming worked but felt bare.
+    `underwater.h` (Q3's rules): 12 s of air with the head under, then
+    drowning damage once a second, 2 and 2 more each second up to 15
+    (HitCause::Drown, "ERTRUNKEN"/"DROWNED"); air back in full when the
+    head comes out. With the camera eye in a liquid the composite pass
+    tints and wobbles the view (water blue, slime green, lava all but
+    blind orange; Renderer::setUnderLiquid). An AIR bar above the health
+    bar while the head is under, red and blinking when drowning.
+    Generated sounds: a splash going in and out, bubbles going under, a
+    gasp coming up after drowning. Not in the sim (its player does not
+    stay under). Tests: test_underwater (moments, 12 s of air, damage
+    steps and cap, a breath resets), test_death_cause (drown).
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails

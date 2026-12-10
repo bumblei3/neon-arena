@@ -47,7 +47,7 @@ setup_sdl() {
 setup_sdl
 
 # Build-Artefakte immer aufraeumen, auch wenn das Skript abbricht.
-TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest test_hud_space test_hit_direction test_death_cause test_tutorial test_map_items test_damage_boost test_movement test_map_arena test_map_nav test_map_movers test_wave_stats test_last_bots test_user_paths"
+TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest test_hud_space test_hit_direction test_death_cause test_tutorial test_map_items test_damage_boost test_movement test_map_arena test_map_nav test_map_movers test_wave_stats test_last_bots test_underwater test_user_paths"
 cleanup() { rm -f $TEST_BINS; }
 trap cleanup EXIT
 
@@ -318,6 +318,15 @@ g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_last_bots test_last_bots.cpp
 echo ""
 echo "=== Running Last Bots Tests ==="
 ./test_last_bots
+
+# --- Under water (air, drowning, splash moments; pure, no SDL) ---
+echo ""
+echo "=== Building Underwater Tests ==="
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_underwater test_underwater.cpp
+
+echo ""
+echo "=== Running Underwater Tests ==="
+./test_underwater
 
 # --- User paths (options/savegame location; SDL pref path) ---
 echo ""

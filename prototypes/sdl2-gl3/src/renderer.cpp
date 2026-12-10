@@ -276,6 +276,7 @@ static const char* compositeFragSrc = R"(
     uniform float hitFlash;          // White flash on damage [0..1]
     uniform float gameOverVignette;  // Extra darkening at game over [0..1]
     uniform float caAmount;          // Chromatic aberration intensity multiplier
+    uniform int underLiquid;         // eye in a liquid: 0 no, 1 water, 2 slime, 3 lava
 
     // Chromatic aberration sample
     vec3 sampleCA(sampler2D tex, vec2 uv, float offset) {
@@ -299,6 +300,10 @@ static const char* compositeFragSrc = R"(
         vec2 uv = vTexCoord;
         vec2 center = uv - 0.5;
         float dist = length(center);
+        // Under a liquid surface: the view wobbles.
+        if (underLiquid > 0) {
+            uv += vec2(sin(uv.y * 23.0 + time * 2.1), cos(uv.x * 19.0 + time * 1.7)) * 0.0035;
+        }
 
         // Chromatic aberration (stronger at edges, adjustable)
         float caStrength = caAmount * (0.004 + dist * 0.015);
@@ -311,6 +316,15 @@ static const char* compositeFragSrc = R"(
         // Hit flash (white screen flash)
         if (hitFlash > 0.001) {
             color = mix(color, vec3(1.0), hitFlash * 0.5);
+        }
+
+        // Under a liquid surface: its colour, murkier toward the edges
+        // (lava all but blinds).
+        if (underLiquid > 0) {
+            vec3 tint = underLiquid == 1 ? vec3(0.25, 0.6, 0.95)
+                      : underLiquid == 2 ? vec3(0.45, 0.85, 0.2) : vec3(1.0, 0.4, 0.08);
+            float murk = (underLiquid == 3 ? 0.75 : 0.3) + dist * 0.5;
+            color = mix(color * tint, tint * 0.18, clamp(murk, 0.0, 0.9));
         }
 
         // Vignette (standard + game over extra darkening)
@@ -665,6 +679,7 @@ void Renderer::endFrame() {
     glUniform1f(glGetUniformLocation(compositeShader->id, "hitFlash"), hitFlashIntensity);
     glUniform1f(glGetUniformLocation(compositeShader->id, "gameOverVignette"), gameOverVignette);
     glUniform1f(glGetUniformLocation(compositeShader->id, "caAmount"), chromaticAberrationAmount);
+    glUniform1i(glGetUniformLocation(compositeShader->id, "underLiquid"), underLiquid);
     drawFullscreenQuad();
 
     // Bind default framebuffer for subsequent 2D rendering
