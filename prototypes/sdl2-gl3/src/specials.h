@@ -4,6 +4,7 @@
 class Game;
 struct Entity;
 struct Vec3;
+#include "death_cause.h"
 enum class WeaponType;
 
 // --- Arena specials ---
@@ -24,7 +25,9 @@ void breakCloak(Game& game);
 void grantKillCloak(Game& game);
 // from: world position the damage came from (bot, shot origin, nuke);
 // shown as a HUD hit-direction arc. nullptr: no direction.
-void notifyPlayerHit(Game& game, float damage, const Vec3* from = nullptr);
+// cause: what dealt it, named on the game-over panel if it was fatal.
+void notifyPlayerHit(Game& game, float damage, const Vec3* from = nullptr,
+                     DeathCause::HitCause cause = DeathCause::HitCause::Unknown);
 void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, const char* feedOverride = nullptr);
 
 // --- Per-frame update for specials / cooldowns ---

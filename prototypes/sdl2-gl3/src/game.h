@@ -11,6 +11,7 @@
 #include "spatial_hash.h"
 #include "savegame.h"
 #include "hit_direction.h"
+#include "death_cause.h"
 #include "wave_stats.h"
 #include "arena_weapons.h"
 #include "achievements.h"
@@ -110,6 +111,7 @@ struct Projectile {
     bool fromPlayer;
     WeaponType weapon;
     float damage;
+    int sourceType = -1;  // enemy shots: bot type that fired it (game-over cause)
     int statBin = -1;  // WaveStats distance band of a player shot (-1: not counted)
 
     Projectile() : pos(0,0,0), prevPos(0,0,0), dir(0,0,0), speed(50.0f), life(2.0f), fromPlayer(false), weapon(WeaponType::RAILGUN), damage(50.0f) {}
@@ -296,7 +298,7 @@ public:
     friend bool spendGhostEnergy(Game& game, float amount);
     friend void breakCloak(Game& game);
     friend void grantKillCloak(Game& game);
-    friend void notifyPlayerHit(Game& game, float damage, const Vec3* from);
+    friend void notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::HitCause cause);
     friend void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, const char* feedOverride);
     
     friend void renderHUD(Game& game);
@@ -533,6 +535,8 @@ private:
     bool showPerfOverlay = false; // F1 toggle (perf_profiler HUD)
     float hitmarkerTimer = 0.0f;  // crosshair hit feedback (hud.cpp)
     HitDirection::Set hitDirs;    // where damage came from (hud.cpp arcs)
+    DeathCause::LastHit lastHit;  // the most recent hit (game-over panel)
+    float waveStartHealth = 0.0f; // health the player entered the current wave with
     float viewmodelKick = 0.0f;   // weapon recoil animation (weapons.cpp)
     int upgradeSelection = 0;
     const int maxUpgradeLevel = ArenaWeapons::UPGRADE_MAX_LEVEL;

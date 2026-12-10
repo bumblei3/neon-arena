@@ -79,11 +79,23 @@ void grantKillCloak(Game& game) {
     game.ghostAmbushTimer = GhostRules::AMBUSH_WINDOW;
 }
 
-void notifyPlayerHit(Game& game, float damage, const Vec3* from) {
+void notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::HitCause cause) {
     // MOD_SHIELD: brief invulnerability at wave start
     if (game.modifierState.shieldActive) return;
     game.player.health -= damage;
     if (from) game.hitDirs.add(game.player.pos.x, game.player.pos.z, from->x, from->z, damage);
+    game.lastHit = DeathCause::LastHit();
+    game.lastHit.valid = true;
+    game.lastHit.cause = cause;
+    game.lastHit.damage = damage;
+    if (from) {
+        const float dx = from->x - game.player.pos.x, dz = from->z - game.player.pos.z;
+        if (dx * dx + dz * dz >= HitDirection::MIN_SOURCE_DIST * HitDirection::MIN_SOURCE_DIST) {
+            game.lastHit.hasDirection = true;
+            game.lastHit.screenAngle = HitDirection::screenAngle(
+                game.player.pos.x, game.player.pos.z, game.player.yaw, from->x, from->z);
+        }
+    }
     game.waveStats.damageTaken(damage);
     game.tookDamageThisWave = true;
     if (game.nukePaintTimer > 0.0f) cancelNukePaint(game);
@@ -261,7 +273,7 @@ void detonateTacNuke(Game& game) {
 
     if (GhostRules::inNukeRadius(game.player.pos.x, game.player.pos.z, game.nukeX, game.nukeZ)) {
         const Vec3 nukeAt(game.nukeX, 0.5f, game.nukeZ);
-        notifyPlayerHit(game, GhostRules::NUKE_SELF_DAMAGE, &nukeAt);
+        notifyPlayerHit(game, GhostRules::NUKE_SELF_DAMAGE, &nukeAt, DeathCause::HitCause::Nuke);
     }
 
     for (int i = 0; i < (int)game.bots.size(); i++) {
