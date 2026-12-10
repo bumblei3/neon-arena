@@ -300,45 +300,45 @@ void updateBots(Game& game, float dt) {
             }
             if (bot.botType == 4) {
                 // Boss multi-phase behavior
-                float bossMaxHealth = 750.0f + game.wave * 55.0f; // Approximation
+                // The health the boss spawned with (the HP curve and boss
+                // multiplier included; was 750 + 55 * wave, so at wave 5
+                // it stayed in phase 1 until a third of its health was gone).
+                float bossMaxHealth = 0.0f;
+                getBotMaxHealth(game.wave, 4, bossMaxHealth);
                 int phase = BotAI::getBossPhase(bot.aiState, bot.health / bossMaxHealth, bot.bossPhase);
                 
+                const BossAttack atk = bossAttack(phase);
+                Vec3 muzzlePos = bot.pos + Vec3(0, 2.0f, 0);
                 if (phase == 1) {
-                    // Spread shot
-                    for (int i = 0; i < 5; i++) {
-                        float angle = (i - 2) * 0.3f;
-                        Vec3 dir = Vec3(sinf(angle), 0, -cosf(angle));
-                        Vec3 muzzlePos = bot.pos + Vec3(0, 2.0f, 0);
-                        game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos, dir, false, WeaponType::RAILGUN, 20.0f)));
+                    // Spread shot: a fan centred on the player (it was a
+                    // fixed fan toward -z, wherever the player was).
+                    const Vec3 aim = aimFrom(muzzlePos);
+                    const float base = atan2f(aim.x, -aim.z);
+                    for (int i = 0; i < atk.bolts; i++) {
+                        float angle = base + (i - atk.bolts / 2) * 0.3f;
+                        const float flat = sqrtf(fmaxf(0.0f, 1.0f - aim.y * aim.y));  // on a map, up/down too
+                        Vec3 dir = Vec3(sinf(angle) * flat, aim.y, -cosf(angle) * flat);
+                        game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos, dir, false, WeaponType::RAILGUN, atk.damage)));
                     }
-                    bot.flashTimer = 0.12f;
-                    bot.attackCooldown = 3.0f * fireRateMult;
                 } else if (phase == 2) {
                     // Aimed double shot
-                    Vec3 muzzlePos = bot.pos + Vec3(0, 2.0f, 0);
                     Vec3 toPlayerDir = aimFrom(muzzlePos);
-                    game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, 25.0f)));
-                    game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos + Vec3(1,0,0), toPlayerDir, false, WeaponType::RAILGUN, 25.0f)));
-                    bot.flashTimer = 0.12f;
-                    bot.attackCooldown = 2.5f * fireRateMult;
+                    game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, atk.damage)));
+                    game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos + Vec3(1,0,0), toPlayerDir, false, WeaponType::RAILGUN, atk.damage)));
                 } else if (phase == 3) {
                     // Frenzy: rapid aimed shots
-                    Vec3 muzzlePos = bot.pos + Vec3(0, 2.0f, 0);
                     Vec3 toPlayerDir = aimFrom(muzzlePos);
-                    game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, 20.0f)));
-                    bot.flashTimer = 0.12f;
-                    bot.attackCooldown = 1.5f * fireRateMult;
+                    game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, atk.damage)));
                 } else {
                     // Desperation: rain of projectiles
-                    for (int i = 0; i < 8; i++) {
-                        float angle = (float)i / 8 * 6.28318f;
+                    for (int i = 0; i < atk.bolts; i++) {
+                        float angle = (float)i / atk.bolts * 6.28318f;
                         Vec3 dir = Vec3(sinf(angle), 0, -cosf(angle));
-                        Vec3 muzzlePos = bot.pos + Vec3(0, 2.0f, 0);
-                        game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos, dir, false, WeaponType::RAILGUN, 30.0f)));
+                        game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos, dir, false, WeaponType::RAILGUN, atk.damage)));
                     }
-                    bot.flashTimer = 0.12f;
-                    bot.attackCooldown = 2.0f * fireRateMult;
                 }
+                bot.flashTimer = 0.12f;
+                bot.attackCooldown = atk.cooldown * fireRateMult;
             }
         }
     }

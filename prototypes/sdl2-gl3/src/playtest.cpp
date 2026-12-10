@@ -494,8 +494,17 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     canSee(bot)) {  // map walls stop bot shots too
                     bot.attackCooldown -= dt;
                     if (bot.attackCooldown <= 0.0f) {
-                        const float hit = MapItems::absorb(armor, bot.attackDamage);  // as notifyPlayerHit
-                        result.armorAbsorbed += bot.attackDamage - hit;
+                        // The boss attacks by phase as in bots.cpp (it hit
+                        // for 25 every second here, ~2x the game's boss).
+                        float dmg = bot.attackDamage;
+                        float cd = bot.baseAttackCooldown;
+                        if (bot.type == 4 && bot.maxHealth > 0.0f) {
+                            const int phase = bossPhaseFor(bot.health / bot.maxHealth);
+                            dmg = bossAttackDamage(phase, playerDist) * currentBotDamageScale;
+                            cd = bossAttack(phase).cooldown;
+                        }
+                        const float hit = MapItems::absorb(armor, dmg);  // as notifyPlayerHit
+                        result.armorAbsorbed += dmg - hit;
                         player.health -= hit;
                         totalDamageTaken += hit;
                         if (profile.vampireHealPerHit > 0) {
@@ -504,11 +513,10 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                         }
                         if (ghost && player.nukePaintTimer > 0.0f)
                             player.nukePaintTimer = 0.0f;  // notifyPlayerHit cancels paint
-                        // FRENZY: faster attack cycle (base cooldown x0.75).
-                        // Non-frenzy keeps the sim's fixed 1s cadence.
-                        bot.attackCooldown = (profile.attackSpeedScale < 1.0f)
-                            ? bot.baseAttackCooldown * profile.attackSpeedScale
-                            : 1.0f;
+                        // Each type's own cadence as in bots.cpp (shooters
+                        // every 2 s; all bots hit every 1 s here before).
+                        // FRENZY: faster attack cycle (x0.75).
+                        bot.attackCooldown = (profile.attackSpeedScale < 1.0f) ? cd * profile.attackSpeedScale : cd;
                         if (player.health <= 0) {
                             player.alive = false;
                             result.deaths++;

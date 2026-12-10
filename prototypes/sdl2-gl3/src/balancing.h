@@ -14,6 +14,44 @@ inline float botHealthMultiplier(int wave) { return 1.0f + wave * 0.06f; }
 // (1.25 -> 47, 1.35 -> 43), 1.0 completes it (13 deaths).
 constexpr float kBossHealthMult = 1.0f;
 
+// The boss's attack per phase (BotAI::getBossPhase: 1 above 70 % health,
+// 2 above 40 %, 3 above 20 %, else 4). bots.cpp fires these; the sim
+// turns them into the damage that reaches the player per attack.
+//   1: a fan of `bolts` aimed at the player (one hits)
+//   2: an aimed double shot
+//   3: one aimed shot, faster
+//   4: a ring of `bolts` all round (hits if the player is near a ray)
+struct BossAttack {
+    int bolts;
+    float damage;    // per bolt
+    float cooldown;  // seconds
+};
+inline BossAttack bossAttack(int phase) {
+    switch (phase) {
+        case 1: return {5, 20.0f, 3.0f};
+        case 2: return {2, 25.0f, 2.5f};
+        case 3: return {1, 20.0f, 1.5f};
+        default: return {8, 30.0f, 2.0f};
+    }
+}
+inline int bossPhaseFor(float healthPct) {
+    if (healthPct > 0.7f) return 1;
+    if (healthPct > 0.4f) return 2;
+    if (healthPct > 0.2f) return 3;
+    return 4;
+}
+// Expected damage one boss attack deals at `dist` (the sim's model): the
+// fan lands one bolt, the double shot both, the ring a bolt only when
+// the player (about a unit across) is near one of its rays.
+inline float bossAttackDamage(int phase, float dist) {
+    const BossAttack a = bossAttack(phase);
+    if (phase == 1) return a.damage;
+    if (phase == 2) return a.damage * 2.0f;
+    if (phase == 3) return a.damage;
+    const float cover = (float)a.bolts * 2.0f / (6.2831853f * std::fmax(dist, 0.5f));
+    return a.damage * std::fmin(1.0f, cover);
+}
+
 struct WeaponBalance {
     const char* name;
     float damage;
