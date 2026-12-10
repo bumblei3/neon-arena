@@ -589,6 +589,7 @@ void Game::run() {
         handleInput(dt);
         update(dt);
         PerfProfiler::endSection("game");
+        const Uint64 tUpdate = SDL_GetTicksNS();
         if (ReplayRecorder::isRecording()) {
             ReplayRecorder::recordEvent(ReplayRecorder::InputType::MOVE,
                                         player.pos.x, player.pos.z, 0);
@@ -608,6 +609,18 @@ void Game::run() {
         render();
 
         Uint64 frameTime = SDL_GetTicksNS() - now;
+        // NEON_SPIKES=1: every frame over 40 ms, split into update and
+        // render, with the map textures loaded in it.
+        static const bool logSpikes = getenv("NEON_SPIKES") != nullptr;
+        if (logSpikes) {
+            int texN = 0;
+            unsigned long long texNs = 0;
+            if (mapArena) mapArena->world().takeTexLoads(texN, texNs);
+            if (frameTime > 40000000ull)
+                printf("SPIKE t %.2f frame %.1f ms update %.1f render %.1f tex %d (%.1f ms) state %d wave %d\n",
+                       gameTime, frameTime / 1e6, (tUpdate - now) / 1e6, (SDL_GetTicksNS() - tUpdate) / 1e6,
+                       texN, texNs / 1e6, (int)state, wave);
+        }
         if (frameTime < frameNs) {
             SDL_DelayPrecise(frameNs - frameTime);
         }
