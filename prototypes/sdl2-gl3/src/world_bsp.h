@@ -56,6 +56,15 @@ struct BspData {
         float targetQ[3];
     };
     std::vector<JumpPad> jumpPads;
+    // item_* / weapon_* entities (pickups), origin in Q3 coords. Items
+    // marked "notfree" (team modes only) are left out. suspended: Q3
+    // spawnflag 1, the item floats instead of dropping to the floor.
+    struct ItemSpawn {
+        std::string classname;
+        float originQ[3];
+        bool suspended;
+    };
+    std::vector<ItemSpawn> itemSpawns;
     std::vector<unsigned char> lightmapData;         // 128x128x3 pages concatenated
     int lightmapCount = 0;
 

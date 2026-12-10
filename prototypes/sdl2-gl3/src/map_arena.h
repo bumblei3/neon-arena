@@ -14,6 +14,7 @@
 #include "game_math.h"
 #include "world_bsp.h"
 #include "map_nav.h"
+#include "map_items.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -125,6 +126,9 @@ public:
     bool teleport(MapBody& body, float* yawOut = nullptr) const;
     // Jump pads with a target above them and a landing spot (game units).
     const std::vector<MapJumpPad>& jumpPads() const { return jumpPads_; }
+    // Pickups (map_items.h) as the map places them, all available: a run
+    // copies them and tracks its own respawn clocks.
+    const std::vector<MapItems::Item>& items() const { return items_; }
     // A body touching a jump pad trigger is launched (vy, vx/vz,
     // launched) with the pad's Q3 climb, aimed at its landing spot; not
     // again while still rising from it. True if launched;
@@ -165,6 +169,7 @@ private:
     std::vector<Vec3> spawns_;
     std::vector<MapTeleporter> teleporters_;
     std::vector<MapJumpPad> jumpPads_;
+    std::vector<MapItems::Item> items_;
     float extent_ = 40.0f;
     float minY_ = -100.0f;
 };

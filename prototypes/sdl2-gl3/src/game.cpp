@@ -130,6 +130,7 @@ void Game::unloadMap() {
     mapArena->shutdown();
     delete mapArena;
     mapArena = nullptr;
+    mapItems.clear();
     baseArenaSize = arenaSize = 40.0f;  // flat-arena default (game.h)
     player.pos = Vec3(0, playerHeight, 0);
 }
@@ -225,6 +226,34 @@ void Game::placePlayerOnMap() {
     player.pitch = 0.0f;
     playerVy = 0.0f;
     playerGrounded = true;
+}
+
+bool Game::viewMapItem(int n, bool onIt) {
+    if (!mapArena || n < 0 || n >= (int)mapItems.size()) return false;
+    const Vec3 at = mapItems[(size_t)n].pos;
+    Vec3 feet = at;
+    bool found = onIt;
+    for (int d = 0; d < 16 && !found; d++) {
+        const float a = (float)d / 16.0f * 6.2831853f;
+        Vec3 f = at + Vec3(cosf(a) * 3.5f, 0.5f, sinf(a) * 3.5f);
+        const MapCollision& col = mapArena->collision();
+        if (!col.settle(f, 2.0f) || col.bodyBlocked(f)) continue;
+        if (col.trace(f + Vec3(0, playerHeight, 0), at + Vec3(0, 0.75f, 0)) < 1.0f) continue;
+        feet = f;
+        found = true;
+    }
+    if (!found) return false;
+    playerBody = MapBody();
+    playerBody.feet = feet;
+    playerBody.placed = true;
+    playerBody.grounded = true;
+    player.pos = feet + Vec3(0, playerHeight, 0);
+    if (!onIt) {
+        const float dx = at.x - feet.x, dz = at.z - feet.z;
+        player.yaw = atan2f(dx, -dz);  // forward = (sin yaw, -cos yaw)
+        player.pitch = 0.25f;  // a little down, onto the item
+    }
+    return true;
 }
 
 void Game::loadOptions() {
@@ -678,6 +707,9 @@ void Game::resetGame() {
     lastHit = DeathCause::LastHit();
     tutorialActive = false;
     tutorial = Tutorial::State();
+    mapItems = mapArena ? mapArena->items() : std::vector<MapItems::Item>();  // all back
+    armor = 0.0f;
+    pickupMsgTimer = 0.0f;
     railKillsTotal = lightningKillsTotal = specialsUsed = 0;
     player.pos = Vec3(0, playerHeight, 0);
     playerVy = 0.0f;
@@ -804,6 +836,7 @@ void Game::updateGameplay(float dt) {
 
     updateWeapons(dt, *this);
     updatePowerUps(dt, *this);
+    updateMapItems(dt, *this);
     updateScore(dt, *this);
     updateSpecials(dt, *this);
     UpdateModifiers(modifierState, dt);
@@ -1300,6 +1333,7 @@ void Game::render() {
     renderParticles();
     renderLightning(*this);
     renderPowerUps(*this);
+    renderMapItems(*this);
     renderSpecialEffects(*this);
     renderViewModel3D();
 

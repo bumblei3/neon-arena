@@ -208,6 +208,32 @@ static void testJumpPads() {
     T("sunken_trigger_launches", sunken.jumpPads().size() == 1 && sunken.jumpPad(s));
 }
 
+static void testItems() {
+    printf("\n[Map items]\n");
+    BspData d = makeSplitMap(false);
+    auto add = [&](const char* cn, float x, float y, float z, bool suspended) {
+        BspData::ItemSpawn is;
+        is.classname = cn;
+        is.originQ[0] = x; is.originQ[1] = y; is.originQ[2] = z;
+        is.suspended = suspended;
+        d.itemSpawns.push_back(is);
+    };
+    add("item_health", -400, 100, 40, false);     // drops to the floor
+    add("weapon_railgun", -400, -100, 200, true); // floats
+    add("item_armor_body", 2000, 0, 40, false);   // outside the map: no floor
+    add("item_haste", -300, 0, 40, false);        // not a pickup here
+    MapArena arena;
+    arena.initFromData(d);
+    T("items_loaded", arena.items().size() == 2);
+    if (arena.items().size() != 2) return;
+    const MapItems::Item& h = arena.items()[0];
+    const MapItems::Item& w = arena.items()[1];
+    T("health_on_floor", h.kind == MapItems::Kind::Health && std::fabs(h.pos.y) < 0.05f &&
+                         std::fabs(qX(h.pos) + 400.0f) < 0.5f && std::fabs(qY(h.pos) - 100.0f) < 0.5f);
+    T("suspended_weapon_floats", w.kind == MapItems::Kind::Weapon && std::fabs(w.pos.y * 32.0f - 185.0f) < 0.5f);
+    T("items_start_available", h.available() && w.available());
+}
+
 static void testTeleporters() {
     printf("\n[Teleporters]\n");
     const float PI = 3.14159265f;
@@ -401,6 +427,7 @@ int main() {
 
     testTeleporters();
     testJumpPads();
+    testItems();
 
     printf("\n=== Results: %d passed, %d failed ===\n", passed, failed);
     return failed > 0 ? 1 : 0;

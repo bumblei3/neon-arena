@@ -313,6 +313,14 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
             if (!orgStr.empty()) sscanf(orgStr.c_str(), "%f %f %f", &org[0], &org[1], &org[2]);
             if (cn.rfind("info_player", 0) == 0)
                 tmp.spawnPointsQ.push_back({org[0], org[1], org[2]});
+            if ((cn.rfind("item_", 0) == 0 || cn.rfind("weapon_", 0) == 0) &&
+                entValue(block, "notfree") != "1") {
+                BspData::ItemSpawn is;
+                is.classname = cn;
+                for (int a = 0; a < 3; a++) is.originQ[a] = org[a];
+                is.suspended = (atoi(entValue(block, "spawnflags").c_str()) & 1) != 0;
+                tmp.itemSpawns.push_back(is);
+            }
             for (int r = 0; r < 4; r++) {
                 if (cn == spawnClasses[r] && r < chosenRank) {
                     chosenRank = r;

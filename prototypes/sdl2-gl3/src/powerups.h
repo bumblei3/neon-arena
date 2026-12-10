@@ -15,3 +15,8 @@ void renderPowerUps(Game& game);
 
 // Collects the power-up at the given index, applying its effect to the player
 void collectPowerUp(Game& game, int index);
+
+// Map mode pickups (map_items.h): respawn clocks, the player picking
+// one up (health, armor, special recharge), and drawing them.
+void updateMapItems(float dt, Game& game);
+void renderMapItems(Game& game);

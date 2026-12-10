@@ -11,6 +11,7 @@
 #include "map_arena.h"
 #include <memory>
 #include <string>
+#include <vector>
 
 class SimMap {
 public:
@@ -28,6 +29,11 @@ public:
                          float dt) const = 0;
     // The player walks (dx, dz) this step, with collision.
     virtual void walkPlayer(MapBody& body, float dx, float dz, float dt) const = 0;
+    // Pickups on the map (map_items.h), all available.
+    virtual const std::vector<MapItems::Item>& items() const {
+        static const std::vector<MapItems::Item> none;
+        return none;
+    }
 };
 
 // Heights above the feet for sight lines (game units).
