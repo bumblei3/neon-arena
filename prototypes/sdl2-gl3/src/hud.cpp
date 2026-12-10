@@ -231,27 +231,24 @@ void renderHUD(Game& game) {
     float healthPct = fmaxf(0.0f, fminf(1.0f, game.player.health / game.maxHealth));
     Vec3 hpColor(1.0f - healthPct, healthPct, 0.0f);
 
-    // Background (filled dark track + outline)
-    Vertex bgFill[] = {
-        Vertex(Vec3(hbX, hbY, 0), Vec3(0.2f, 0.2f, 0.2f)),
-        Vertex(Vec3(hbX + hbWidth, hbY, 0), Vec3(0.2f, 0.2f, 0.2f)),
-        Vertex(Vec3(hbX + hbWidth, hbY + hbHeight, 0), Vec3(0.2f, 0.2f, 0.2f)),
-        Vertex(Vec3(hbX, hbY, 0), Vec3(0.2f, 0.2f, 0.2f)),
-        Vertex(Vec3(hbX + hbWidth, hbY + hbHeight, 0), Vec3(0.2f, 0.2f, 0.2f)),
-        Vertex(Vec3(hbX, hbY + hbHeight, 0), Vec3(0.2f, 0.2f, 0.2f)),
-    };
-    game.renderer_->drawTriangles(bgFill, 6, Vec3(0.2f, 0.2f, 0.2f));
+    // Background (filled dark track + outline). drawQuad: the HUD's flat
+    // colors (drawTriangles is the lit 3D shader, whose cyan rim glow
+    // turned the bar teal whatever the health).
+    const Vec3 trackColor(0.2f, 0.2f, 0.2f);
+    Vertex bgFill[] = {Vertex(Vec3(hbX, hbY, -0.03f), trackColor),
+                       Vertex(Vec3(hbX + hbWidth, hbY, -0.03f), trackColor),
+                       Vertex(Vec3(hbX + hbWidth, hbY + hbHeight, -0.03f), trackColor),
+                       Vertex(Vec3(hbX, hbY + hbHeight, -0.03f), trackColor)};
+    game.renderer_->drawQuad(bgFill);
 
-    // Health fill (filled quad, width = health fraction)
-    Vertex fill[] = {
-        Vertex(Vec3(hbX, hbY, 0), hpColor),
-        Vertex(Vec3(hbX + hbWidth * healthPct, hbY, 0), hpColor),
-        Vertex(Vec3(hbX + hbWidth * healthPct, hbY + hbHeight, 0), hpColor),
-        Vertex(Vec3(hbX, hbY, 0), hpColor),
-        Vertex(Vec3(hbX + hbWidth * healthPct, hbY + hbHeight, 0), hpColor),
-        Vertex(Vec3(hbX, hbY + hbHeight, 0), hpColor),
-    };
-    game.renderer_->drawTriangles(fill, 6, hpColor);
+    // Health fill (width = health fraction; green -> red)
+    if (healthPct > 0.0f) {
+        Vertex fill[] = {Vertex(Vec3(hbX, hbY, -0.03f), hpColor),
+                         Vertex(Vec3(hbX + hbWidth * healthPct, hbY, -0.03f), hpColor),
+                         Vertex(Vec3(hbX + hbWidth * healthPct, hbY + hbHeight, -0.03f), hpColor),
+                         Vertex(Vec3(hbX, hbY + hbHeight, -0.03f), hpColor)};
+        game.renderer_->drawQuad(fill);
+    }
 
     Vertex bg[] = {
         Vertex(Vec3(hbX, hbY, 0), Vec3(0.2f, 0.2f, 0.2f)),
@@ -302,7 +299,7 @@ void renderHUD(Game& game) {
 
     // Damage boost indicator (right-aligned)
     if (game.damageBoostTimer > 0.0f) {
-        std::string boostStr = "DMG BOOST: " + std::to_string((int)game.damageBoostTimer) + "s";
+        std::string boostStr = "DMG BOOST X1.5: " + std::to_string((int)ceilf(game.damageBoostTimer)) + "S";
         game.menuText_.drawText(boostStr, 0.97f - game.menuText_.getTextWidth(boostStr, 0.8f), 0.9f, 0.8f, Vec3(1.0f, 0.3f, 0.0f));
     }
     

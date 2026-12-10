@@ -192,6 +192,12 @@ public:
     bool loadMap(const std::string& name);
     void unloadMap();   // back to the flat arena
     void placePlayerOnMap();
+    // Scale on the player's weapon damage: wave modifiers, the fusion,
+    // and the DMG BOOST drop (config.h).
+    float playerDamageScale() const {
+        return ModifierDamageScale(modifierState) * FusionPlayerDamageScale(currentFusion) *
+               damageBoostScale(damageBoostTimer);
+    }
     // Map choice from the menu's MAP page ("" = flat arena), persisted as
     // arena_map in the options file. applyMapChoice loads/unloads so the
     // world matches it before a run starts; false (and back to the flat

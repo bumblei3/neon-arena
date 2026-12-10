@@ -187,7 +187,7 @@ void fireGhost(Game& game) {
     }
 
     game.waveStats.hit(WaveStats::SNIPER, statBin);
-    hit->health -= damage * game.comboBonusDamage * ModifierDamageScale(game.modifierState) * FusionPlayerDamageScale(game.currentFusion);
+    hit->health -= damage * game.comboBonusDamage * game.playerDamageScale();
     game.hitmarkerTimer = 0.25f;
     bool killed = hit->health <= 0.0f;
     game.ghostCooldown = GhostRules::sniperLockout(true, killed);
@@ -247,7 +247,7 @@ void fireLightning(Game& game) {
             Vec3 start = game.player.pos + forward * 0.5f;
             Vec3 end = game.botHitCenter(*targets[i]);  // arc to the body
             game.lightningArcs.push_back(LightningArc(start, end, lightningColor, 0.15f, 10));
-            targets[i]->health -= ArenaWeapons::lightningDamage(game.lightningLevel) * ModifierDamageScale(game.modifierState) * FusionPlayerDamageScale(game.currentFusion);
+            targets[i]->health -= ArenaWeapons::lightningDamage(game.lightningLevel) * game.playerDamageScale();
             game.hitmarkerTimer = 0.25f;
             if (targets[i]->health <= 0 && targets[i]->alive) {
                 killIdx.push_back((int)(targets[i] - &game.bots[0]));
