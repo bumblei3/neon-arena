@@ -186,6 +186,9 @@ public:
     void resolveCover(Vec3& pos, float radius, float feetY);
     // Segment vs cover AABBs: entry t of closest block hit, -1 none.
     float coverEntryT(const Vec3& org, const Vec3& seg, float tMax) const;
+    // Map mode: move doors and lifts (map_movers.h) with the player and
+    // the bots as the bodies they act on.
+    void updateMapMovers(float dt);
     // Map mode (--arena-map): play the waves on an OpenArena BSP map.
     // Null on the flat arena; every map-specific branch keys off it.
     MapArena* mapArena = nullptr;
@@ -203,6 +206,9 @@ public:
     // player a few units from map item N looking at it, or on it. False
     // if there is no such item or no free spot with a view of it.
     bool viewMapItem(int n, bool onIt);
+    // Same for map mover n (door, lift, button): from beside it, facing
+    // it, or standing on top of it.
+    bool viewMapMover(int n, bool onIt);
     // Map choice from the menu's MAP page ("" = flat arena), persisted as
     // arena_map in the options file. applyMapChoice loads/unloads so the
     // world matches it before a run starts; false (and back to the flat

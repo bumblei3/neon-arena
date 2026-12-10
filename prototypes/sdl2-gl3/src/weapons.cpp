@@ -172,6 +172,11 @@ void fireGhost(Game& game) {
         impactT = coverT * GhostRules::SNIPER_RANGE;
         hit = nullptr;
         spawnExplosion(game, muzzlePos + dir * impactT, Vec3(1.0f, 0.5f, 0.2f), 12);
+        if (game.mapArena) {  // a shootable door or button stopped it
+            int model = -1;
+            game.mapArena->collision().trace(muzzlePos, muzzlePos + dir * (impactT + 0.1f), &model);
+            game.mapArena->shootModel(model);
+        }
     }
 
     // Breaking cloak on the shot still applies ambush to this shot.

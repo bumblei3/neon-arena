@@ -605,7 +605,7 @@
   am_galmevish (19/20 sniper hits) died in boss wave 5, which the flat
   sim clears; the Ghost sim test now runs 30 waves, because perfect aim
   no longer needs EMP/nuke before wave 20.
-- [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
+- [x] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
   - [x] **Teleporters (2026-12-10)**: 43 of the 85 OA maps have them
     (aggressor and am_galmevish 4 each, oa_dm1 1); they did nothing.
     `trigger_teleport` volumes (brush model bounds + entity origin) and
@@ -654,7 +654,35 @@
     kaos 4/4, 6/2. Scene options --view-item N / --take-item N for
     screenshots. Not modelled: ammo, haste/regen/invisibility, holdables,
     bots picking items up.
-  - [ ] Lifts/doors (35 maps).
+  - [x] **Lifts and doors (2026-12-10)**: 26 of the 85 OA maps have
+    func_door (73) or func_plat (33); they were not solid, so a shut
+    door was passable and a lift was a hole. Now Q3's binary movers
+    (`map_movers.h`): doors slide by their size minus lip at their
+    speed, open when a body comes within the door trigger (team bounds
+    grown 120 u on the thin axis), stay open while someone is there and
+    shut "wait" s later; START_OPEN swaps the ends, teams move together,
+    a door closing onto a body turns around (crushers wait). Lifts rest
+    at the bottom, rise when stepped on, carry who stands on them and
+    stay up 1 s after the last one left. Buttons (player only, or shot
+    if they have health) and trigger_multiple / trigger_relay fire their
+    targets; doors with health open when shot. func_static is solid;
+    entities the OA game does not spawn in FFA ("notfree", "gametype"
+    lists) are neither solid nor drawn. Shots and sight lines stop at
+    movers. Nav graph: doors that open by themselves count as open
+    (also those with a trigger_multiple right at them, which then open
+    when walked into from the far side too, unlike Q3); lifts are
+    portals from their top at rest to the floor beside their top, and a
+    bot riding one keeps to its middle. A door that moves up with a
+    trigger_multiple on its top is a lift too (kaos's lifts); the jump
+    pads kaos buries under them stay buried (a pad's floor is found
+    without movers). Real-map walk test on the 26 maps: 41 of 41 lifts
+    (33 plats, 8 kaos/kaos2 doors) carried a bot to the exit, 16 of 16 walkable
+    self-opening doors let one through; of the 25 buttons on these
+    maps, 17 were pressed by a player walking up along the graph, the
+    other 8 sit where the walk does not get (a jump, a far ledge) and
+    fire once the player is at them. Scene options --view-mover N / --ride-mover N. Not modelled:
+    func_bobbing, func_train, func_rotating, crush damage, mover sounds;
+    bots do not press buttons.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails

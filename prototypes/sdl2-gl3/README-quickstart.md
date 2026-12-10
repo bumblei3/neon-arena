@@ -15,9 +15,11 @@ lab prototype, not the OpenArena mod (the product lives in ../../README.md).
 around walls and up stairs (walk graph built on load), through
 teleporters and over jump pads. The map's health, armor, weapons and
 quad are pickups (`--view-item N` / `--take-item N` put the camera at
-item N for screenshots). Map mode has no savegames yet, and
-doors/lifts are not simulated: areas behind them stay out of the bots'
-reach.
+item N for screenshots). Doors open when you (or a bot) come near,
+lifts rise when you step on them, buttons open their doors when you
+walk into them, and some doors and buttons open when shot; bots ride
+lifts and walk through doors that open by themselves. Map mode has no
+savegames yet.
 
 The main menu's MAP entry picks the map without the command line
 (flat arena or any OA map; N toggles the neon look). The choice is

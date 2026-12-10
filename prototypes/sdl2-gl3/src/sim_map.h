@@ -29,6 +29,10 @@ public:
                          float dt) const = 0;
     // The player walks (dx, dz) this step, with collision.
     virtual void walkPlayer(MapBody& body, float dx, float dz, float dt) const = 0;
+    // One frame of the map's doors and lifts (MapArena::updateMovers);
+    // bodies[0] is the player, the rest bots. The movers are the run's
+    // state, so this is const like the rest of the interface.
+    virtual void stepMovers(float /*dt*/, const std::vector<MapBody*>& /*bodies*/) const {}
     // Pickups on the map (map_items.h), all available.
     virtual const std::vector<MapItems::Item>& items() const {
         static const std::vector<MapItems::Item> none;
