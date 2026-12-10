@@ -87,6 +87,8 @@ public:
         }
     }
 
+    const std::vector<MapItems::Item>& items() const override { return arena_.items(); }
+
 private:
     MapArena arena_;
     std::string name_;

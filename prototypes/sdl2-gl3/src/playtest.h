@@ -71,6 +71,12 @@ public:
         float accuracy = 1.0f;   // base aim accuracy the run used (--accuracy)
         float reaction = 0.0f;   // seconds to acquire a new target (--reaction)
         int targetAcquisitions = 0;  // new targets lined up (reaction > 0 only)
+        // Map pickups (map runs with items): how many, what they gave.
+        int itemCount = 0;          // pickups on the map
+        int itemPickups = 0;
+        float itemHealth = 0.0f;    // health gained from them
+        float itemArmor = 0.0f;     // armor gained
+        float armorAbsorbed = 0.0f; // damage the armor took instead of health
         float kiteSpeed = 6.0f;  // u/s the player backs away from a close bot (--kite-speed)
         int shotsFired = 0;      // railgun/lightning/plasma/sniper trigger pulls
         int shotsHit = 0;        // of those, shots that landed
@@ -98,6 +104,9 @@ public:
     // reaction > 0: each new target costs that many seconds before the
     // first shot, and the player sticks to a target while it is alive and
     // in sight (see --reaction). 0 = instant nearest-bot aim.
+    // items: map runs pick up the map's health and armor (map_items.h);
+    // under half health the player walks to the nearest health item
+    // (--no-items: off, the old numbers).
     // kiteSpeed: how fast the player backs away from the nearest bot
     // within 25u (--kite-speed). 6 is the old perfect kiting (faster than
     // melee bots, so they never close in); real players turn, aim and
@@ -109,7 +118,8 @@ public:
                                 bool kite = true, float accuracy = 1.0f,
                                 const SimMap* map = nullptr,
                                 float reaction = 0.0f,
-                                float kiteSpeed = 6.0f);
+                                float kiteSpeed = 6.0f,
+                                bool items = true);
 
     static void printReport(const SimulationResult& r);
     

@@ -32,6 +32,7 @@ int main(int argc, char* argv[]) {
     // --playtest [waves] --arena-map <name>  run the sim on that map (walls, sight lines, bot paths)
     // --playtest [waves] --reaction S       seconds to line up each new target (default 0 = instant)
     // --playtest [waves] --kite-speed V     u/s the player backs away from close bots (default 6)
+    // --playtest [waves] --no-items         map runs ignore the map's pickups (default: use them)
     // --playtest [waves] --realistic        a real player, fitted to the 2026-12-10 wave-stats:
     //                                       --accuracy 60 --reaction 2 --kite-speed 1
     //                                       (flags given as well override it)
@@ -47,8 +48,11 @@ int main(int argc, char* argv[]) {
             std::string simMapName;
             float reaction = 0.0f;
             float kiteSpeed = 6.0f;
+            bool useItems = true;
             for (int j = 1; j < argc; j++) {
-                if (strcmp(argv[j], "--realistic") == 0) {
+                if (strcmp(argv[j], "--no-items") == 0) {
+                    useItems = false;
+                } else if (strcmp(argv[j], "--realistic") == 0) {
                     accuracy = 0.6f;
                     reaction = 2.0f;
                     kiteSpeed = 1.0f;
@@ -99,7 +103,7 @@ int main(int argc, char* argv[]) {
                 PlaytestSimulator::run(waves, 1, loadout, maxDeaths, modifiers,
                     haveForcedMods ? static_cast<EnemyModifier>(forcedMods)
                                    : EnemyModifier::NONE,
-                    true, accuracy, simMap.get(), reaction, kiteSpeed);
+                    true, accuracy, simMap.get(), reaction, kiteSpeed, useItems);
             PlaytestSimulator::printReport(result);
             fflush(stdout);
             return 0;
@@ -244,7 +248,9 @@ int main(int argc, char* argv[]) {
     }
 
     bool ghost = false, arenaRun = false, holdFire = false, haveLook = false;
-    int tutorialStep = 0;  // --tutorial (1) / --tutorial-step N: start the tutorial there
+    int tutorialStep = 0;
+    int viewItem = -1;      // --view-item N / --take-item N (map mode screenshots)
+    bool takeItem = false;  // --tutorial (1) / --tutorial-step N: start the tutorial there
     float lookDx = 0.0f, lookDy = 0.0f;
     int weaponNum = 0;
     const char* arenaMap = nullptr;
@@ -258,6 +264,10 @@ int main(int argc, char* argv[]) {
         // trigger.
         else if (strcmp(argv[i], "--arena") == 0) arenaRun = true;
         else if (strcmp(argv[i], "--tutorial") == 0) tutorialStep = 1;
+        else if ((strcmp(argv[i], "--view-item") == 0 || strcmp(argv[i], "--take-item") == 0) && i + 1 < argc) {
+            takeItem = strcmp(argv[i], "--take-item") == 0;
+            viewItem = atoi(argv[++i]);
+        }
         else if (strcmp(argv[i], "--tutorial-step") == 0 && i + 1 < argc) tutorialStep = atoi(argv[++i]);
         else if (strcmp(argv[i], "--look") == 0 && i + 2 < argc) {
             lookDx = (float)atof(argv[++i]);
@@ -324,6 +334,8 @@ int main(int argc, char* argv[]) {
         printf("  Launch with --ghost to skip the menu into Ghost kit\n\n");
     }
 
+    if (viewItem >= 0 && !game.viewMapItem(viewItem, takeItem))
+        fprintf(stderr, "--view-item %d: no such map item or no view of it\n", viewItem);
     game.applySceneOptions(haveLook, lookDx, lookDy, weaponNum, holdFire);
     if (upgradeShop) game.openUpgradeShop();
 

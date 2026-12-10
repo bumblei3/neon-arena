@@ -13,6 +13,7 @@
 #include "hit_direction.h"
 #include "death_cause.h"
 #include "tutorial.h"
+#include "map_items.h"
 #include "wave_stats.h"
 #include "arena_weapons.h"
 #include "achievements.h"
@@ -192,6 +193,10 @@ public:
     bool loadMap(const std::string& name);
     void unloadMap();   // back to the flat arena
     void placePlayerOnMap();
+    // Scene options --view-item N / --take-item N (screenshots): the
+    // player a few units from map item N looking at it, or on it. False
+    // if there is no such item or no free spot with a view of it.
+    bool viewMapItem(int n, bool onIt);
     // Map choice from the menu's MAP page ("" = flat arena), persisted as
     // arena_map in the options file. applyMapChoice loads/unloads so the
     // world matches it before a run starts; false (and back to the flat
@@ -283,6 +288,8 @@ public:
     friend void updatePowerUps(float dt, Game& game);
     friend void renderPowerUps(Game& game);
     friend void collectPowerUp(Game& game, int index);
+    friend void updateMapItems(float dt, Game& game);
+    friend void renderMapItems(Game& game);
     
     friend void activateNuclearBlast(Game& game);
     friend void activateTimeSlow(Game& game);
@@ -557,6 +564,13 @@ private:
     // === Power-Ups ===
     std::vector<PowerUp> powerUps;
     float damageBoostTimer = 0.0f;
+    // Map mode pickups (map_items.h): this run's copy of the map's items
+    // with their respawn clocks, the armor they give, the HUD line.
+    std::vector<MapItems::Item> mapItems;
+    float armor = 0.0f;
+    std::string pickupMsg;
+    float pickupMsgTimer = 0.0f;
+    float itemSpin = 0.0f;
 
     // === Bug Effects ===
     float railgunFeedbackChance = 0.0f;

@@ -636,7 +636,25 @@
     walk starts, 80 launched, 86 reached the landing node (66 with the
     Q3 velocity and the first draft). Not modelled: the pad sound,
     Q3's air control and target_push.
-  - [ ] Lifts/doors (35 maps), items.
+  - [x] **Items (2026-12-10)**: the maps' item_* / weapon_* entities
+    (not "notfree" team items, not ammo/holdables/haste etc.) are
+    pickups, dropped to the floor below them unless suspended: health
+    (+5/+25/+50/mega, capped at max health, the small and mega packs up
+    to +50 over it), armor (+5/+50/+100, max 100, takes 2/3 of every
+    hit as in Q3), weapons (Arena has them all and there is no ammo: 5 s
+    off the special cooldowns) and the quad (all specials recharged).
+    A full player leaves a pack lying. Q3 respawn times (health 35 s,
+    armor 25 s, quad 120 s; weapons 30 s instead of 5). Drawn as
+    spinning neon outlines (cross, shield, diamond) over a floor ring
+    that dims while the item respawns; armor bar above the health bar,
+    a pickup line on the HUD. The sim picks them up too and walks to
+    the nearest health item under half health (--no-items for the old
+    numbers). --realistic, waves cleared with / without items: aggressor
+    Arena 11/9, Ghost 5/2; am_galmevish 9/8, 4/4; oa_dm1 12/11, 4/4;
+    kaos 4/4, 6/2. Scene options --view-item N / --take-item N for
+    screenshots. Not modelled: ammo, haste/regen/invisibility, holdables,
+    bots picking items up.
+  - [ ] Lifts/doors (35 maps).
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails

@@ -51,7 +51,12 @@ static std::vector<unsigned char> makeBsp(bool withTeleporter = false) {
                     "{\n\"classname\" \"misc_teleporter_dest\"\n\"targetname\" \"t1\"\n\"origin\" \"300 400 40\"\n\"angle\" \"180\"\n}\n"
                     // A jump pad on the same brush model, aimed at a target_position.
                     "{\n\"classname\" \"trigger_push\"\n\"model\" \"*1\"\n\"origin\" \"5 0 0\"\n\"target\" \"p1\"\n}\n"
-                    "{\n\"classname\" \"target_position\"\n\"targetname\" \"p1\"\n\"origin\" \"50 60 300\"\n}\n";
+                    "{\n\"classname\" \"target_position\"\n\"targetname\" \"p1\"\n\"origin\" \"50 60 300\"\n}\n"
+                    // Pickups: kept, team-only (left out), floating weapon.
+                    "{\n\"classname\" \"item_health_large\"\n\"origin\" \"64 32 24\"\n}\n"
+                    "{\n\"classname\" \"item_armor_body\"\n\"origin\" \"0 0 24\"\n\"notfree\" \"1\"\n}\n"
+                    "{\n\"classname\" \"weapon_railgun\"\n\"origin\" \"-64 0 100\"\n\"spawnflags\" \"1\"\n}\n"
+                    "{\n\"classname\" \"ammo_slugs\"\n\"origin\" \"8 8 24\"\n}\n";
         }
         addLump(0, std::vector<unsigned char>(ents.begin(), ents.end()));
     }
@@ -155,6 +160,7 @@ int main() {
     T("one_solid_brush", data.solidBrushes.size() == 1);
     T("no_teleporters_by_default", data.teleporters.empty());
     T("no_jump_pads_by_default", data.jumpPads.empty());
+    T("no_items_by_default", data.itemSpawns.empty());
 
     printf("\n[BSP Teleporters]\n");
     BspData tdata;
@@ -173,6 +179,15 @@ int main() {
                                 std::abs(tp.destQ[1] - 400.0f) < 0.001f &&
                                 std::abs(tp.destQ[2] - 40.0f) < 0.001f);
         T("destination_angle", std::abs(tp.destYawDeg - 180.0f) < 0.001f);
+    }
+    // item_* / weapon_*: notfree and ammo left out, spawnflag 1 = suspended.
+    T("two_item_spawns", tdata.itemSpawns.size() == 2);
+    if (tdata.itemSpawns.size() == 2) {
+        const auto& h = tdata.itemSpawns[0];
+        const auto& w = tdata.itemSpawns[1];
+        T("item_health_origin", h.classname == "item_health_large" && std::abs(h.originQ[0] - 64.0f) < 0.001f &&
+                                std::abs(h.originQ[2] - 24.0f) < 0.001f && !h.suspended);
+        T("weapon_suspended", w.classname == "weapon_railgun" && w.suspended);
     }
     // trigger_push: a jump pad, not a teleporter.
     T("one_jump_pad", tdata.jumpPads.size() == 1);
