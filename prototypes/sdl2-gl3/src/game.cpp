@@ -1171,7 +1171,8 @@ void Game::checkCollisions() {
             if (distance(it->pos, player.pos) < 1.0f) {
                 // The shot came from back along its path.
                 const Vec3 shotFrom = player.pos - it->dir * 10.0f;
-                notifyPlayerHit(*this, it->damage * FusionBotDamageScale(currentFusion), &shotFrom,
+                notifyPlayerHit(*this, it->damage * FusionBotDamageScale(currentFusion) *
+                                           EarlyWaveBotDamageScale(wave), &shotFrom,
                                 DeathCause::causeForBotType(it->sourceType));
                 hit = true;
             }

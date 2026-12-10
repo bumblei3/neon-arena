@@ -238,7 +238,8 @@ void updateBots(Game& game, float dt) {
                     (game.player.pos.x - bot.pos.x) * (game.player.pos.x - bot.pos.x) +
                     (game.player.pos.z - bot.pos.z) * (game.player.pos.z - bot.pos.z));
                 if (realDist < 4.0f) {
-                    notifyPlayerHit(game, 10.0f * FusionBotDamageScale(game.currentFusion), &bot.pos,
+                    notifyPlayerHit(game, 10.0f * FusionBotDamageScale(game.currentFusion) *
+                                              EarlyWaveBotDamageScale(game.wave), &bot.pos,
                                     DeathCause::causeForBotType(bot.botType));
                     bot.attackCooldown = 1.0f * fireRateMult;
                 }
