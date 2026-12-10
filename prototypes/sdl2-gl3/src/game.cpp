@@ -569,6 +569,8 @@ void Game::resetGame() {
     killStreak = 0;
     player.health = DEFAULT_MAX_HEALTH;
     player.alive = true;
+    hitDirs.clear();
+    lastHit = DeathCause::LastHit();
     player.pos = Vec3(0, playerHeight, 0);
     playerVy = 0.0f;
     playerGrounded = true;
@@ -696,6 +698,7 @@ void Game::updateGameplay(float dt) {
         arenaSize = fmaxf(baseArenaSize * 0.35f, arenaSize - shrinkRate * dt);
     }
     if (hitmarkerTimer > 0.0f) hitmarkerTimer = fmaxf(0.0f, hitmarkerTimer - dt);
+    hitDirs.update(dt);
     viewmodelKick = fmaxf(0.0f, viewmodelKick - dt * 6.0f);
     updateKillFeed(dt, *this);
     updateDamageNumbers(dt, *this);
@@ -1015,7 +1018,10 @@ void Game::checkCollisions() {
             }
         } else if (!hit) {
             if (distance(it->pos, player.pos) < 1.0f) {
-                notifyPlayerHit(*this, it->damage * FusionBotDamageScale(currentFusion));
+                // The shot came from back along its path.
+                const Vec3 shotFrom = player.pos - it->dir * 10.0f;
+                notifyPlayerHit(*this, it->damage * FusionBotDamageScale(currentFusion), &shotFrom,
+                                DeathCause::causeForBotType(it->sourceType));
                 hit = true;
             }
         }
@@ -1329,6 +1335,7 @@ WaveStats::Weapon weaponStat(WeaponType w) {
 
 void Game::beginWaveStats(bool resumed) {
     finishWaveStats("skipped");  // TAB skipped a wave that was still running
+    waveStartHealth = player.health;  // after the wave-clear heal (game-over panel)
     waveStats.begin(wave, loadout == Loadout::GHOST ? "ghost" : "arena",
                     mapArena ? mapArena->name() : std::string(), resumed);
 }

@@ -1,4 +1,5 @@
 // menu.cpp - Menu system for neon arena prototype
+#include <cmath>
 #include "game.h"
 #include "menu_system.h"
 #include <algorithm>
@@ -399,19 +400,38 @@ void Game::renderGameOver() {
         };
         renderer_->drawQuad(box);
     };
-    quad(-0.415f, -0.415f, 0.415f, 0.415f, Vec3(0.5f, 0.12f, 0.12f));
-    quad(-0.40f, -0.40f, 0.40f, 0.40f, Vec3(0.05f, 0.01f, 0.02f));
+    // Wide enough for the German lines (cause, title, controls).
+    quad(-0.615f, -0.415f, 0.615f, 0.415f, Vec3(0.5f, 0.12f, 0.12f));
+    quad(-0.60f, -0.40f, 0.60f, 0.40f, Vec3(0.05f, 0.01f, 0.02f));
 
     menuText_.drawTextCentered(tr("GAME OVER", "SPIEL VORBEI"), 0.24f, 1.5f, Vec3(1.0f, 0.2f, 0.2f));
     Vertex divider[] = {
-        Vertex(Vec3(-0.32f, 0.18f, 0), Vec3(0.5f, 0.15f, 0.15f)),
-        Vertex(Vec3(0.32f, 0.18f, 0), Vec3(0.5f, 0.15f, 0.15f)),
+        Vertex(Vec3(-0.45f, 0.18f, 0), Vec3(0.5f, 0.15f, 0.15f)),
+        Vertex(Vec3(0.45f, 0.18f, 0), Vec3(0.5f, 0.15f, 0.15f)),
     };
     renderer_->drawLineLoop(divider, 2, Vec3(0.5f, 0.15f, 0.15f));
-    menuText_.drawTextCentered("SCORE: " + std::to_string(score), 0.08f, 1.0f, Vec3(1.0f, 0.8f, 0.0f));
-    menuText_.drawTextCentered("HIGH:  " + std::to_string(highScore), -0.01f, 1.0f, Vec3(0.6f, 0.6f, 0.6f));
-    menuText_.drawTextCentered("WAVES: " + std::to_string(wave - 1), -0.10f, 0.9f, Vec3(0.5f, 0.5f, 0.5f));
-    menuText_.drawTextCentered("KILLS: " + std::to_string(kills), -0.19f, 0.9f, Vec3(0.5f, 0.5f, 0.5f));
+    // What killed the player (solo: coop downs are revived, the last hit
+    // there need not be the fatal one), then the health they entered
+    // that wave with.
+    if (!coopActive && lastHit.valid) {
+        std::string cause = tr("KILLED BY ", "GETOETET VON ");
+        cause += DeathCause::causeName(lastHit.cause, german);
+        if (lastHit.hasDirection && lastHit.cause != DeathCause::HitCause::Nuke) {
+            cause += tr(" FROM ", " VON ");
+            cause += DeathCause::directionName(lastHit.screenAngle, german);
+        }
+        menuText_.drawTextCentered(cause, 0.10f, 0.55f, Vec3(1.0f, 0.5f, 0.4f));
+        const int hp = (int)std::lround(std::max(0.0f, waveStartHealth));
+        menuText_.drawTextCentered(
+            std::string(tr("WAVE ", "WELLE ")) + std::to_string(wave) +
+                tr(" ENTERED WITH ", " BEGONNEN MIT ") + std::to_string(hp) + " HP",
+            0.035f, 0.55f, Vec3(0.75f, 0.6f, 0.55f));
+    }
+    menuText_.drawTextCentered("SCORE: " + std::to_string(score), -0.06f, 0.95f, Vec3(1.0f, 0.8f, 0.0f));
+    menuText_.drawTextCentered("HIGH: " + std::to_string(highScore) + "   " +
+                                   tr("WAVES: ", "WELLEN: ") + std::to_string(wave - 1) + "   KILLS: " +
+                                   std::to_string(kills),
+                               -0.15f, 0.6f, Vec3(0.55f, 0.55f, 0.55f));
     menuText_.drawTextCentered(tr("SPACE: RETRY   ESC: MENU", "LEERTASTE: NEUSTART  ESC: MENUE"), -0.30f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     present();
