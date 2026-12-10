@@ -406,15 +406,15 @@ void applyUpgrade(Game& game, int selection) {
 
     bool bought = false;
     switch (selection) {
-        case 0: // Railgun damage
+        case 0: // Railgun damage; sniper damage in a Ghost run
             if (game.railgunLevel < game.maxUpgradeLevel) {
                 game.railgunLevel++;
                 game.upgradePoints--;
                 bought = true;
             }
             break;
-        case 1: // Lightning range
-            if (game.lightningLevel < game.maxUpgradeLevel) {
+        case 1: // Lightning range (Ghost has no lightning gun)
+            if (game.loadout != Loadout::GHOST && game.lightningLevel < game.maxUpgradeLevel) {
                 game.lightningLevel++;
                 game.lightningRange = ArenaWeapons::lightningRange(game.lightningLevel);
                 game.upgradePoints--;
@@ -478,8 +478,9 @@ void renderUpgradeMenu(Game& game) {
     game.menuText_.drawTextCentered("POINTS: " + std::to_string(game.upgradePoints), 0.38f, 1.2f, Vec3(1.0f, 0.8f, 0.0f));
 
     // Upgrade options
+    const bool ghost = game.loadout == Loadout::GHOST;
     const char* upgradeNames[] = {
-        "RAILGUN DAMAGE",
+        ghost ? "SNIPER DAMAGE" : "RAILGUN DAMAGE",
         "LIGHTNING RANGE",
         "MAX HEALTH",
         "MOVE SPEED"
@@ -487,6 +488,8 @@ void renderUpgradeMenu(Game& game) {
 
     for (int i = 0; i < 4; i++) {
         Vec3 itemColor = (i == game.upgradeSelection) ? Vec3(0.0f, 1.0f, 0.8f) : Vec3(0.5f, 0.5f, 0.5f);
+        const bool unavailable = ghost && i == 1;  // no lightning gun in a Ghost run
+        if (unavailable) itemColor = itemColor * 0.4f;
         float yPos = 0.25f - i * 0.15f;
 
         // Selection arrow
@@ -508,6 +511,7 @@ void renderUpgradeMenu(Game& game) {
 
         std::string levelStr = "LV " + std::to_string(level);
         if (level >= game.maxUpgradeLevel) levelStr = "MAX";
+        if (unavailable) levelStr = "--";
 
         // Caps span y+0.025..y+0.073 at scale 1: y = yPos - 0.049 centres
         // them on the arrow. The level is right-aligned to the panel edge

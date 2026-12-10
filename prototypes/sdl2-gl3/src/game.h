@@ -448,7 +448,7 @@ private:
     float plasmaFireRate = ArenaWeapons::PLASMA_COOLDOWN;  // overclock shortens it
     const float plasmaDamage = ArenaWeapons::PLASMA_DAMAGE;
     std::vector<LightningArc> lightningArcs;
-    int railgunLevel = 1;
+    int railgunLevel = 1;   // Ghost runs: the sniper damage level (same shop slot)
     int lightningLevel = 1;
 
     // === Ghost System ===

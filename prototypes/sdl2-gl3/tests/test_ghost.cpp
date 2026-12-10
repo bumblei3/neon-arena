@@ -35,6 +35,9 @@ int main() {
     T("ambush_doubles_damage",
         GhostRules::sniperDamage(true) == GhostRules::SNIPER_DAMAGE * 2.0f);
     T("hip_damage_is_200", GhostRules::sniperDamage(false) == 200.0f);
+    T("sniper_level_adds_30", GhostRules::sniperDamage(false, 2) == 230.0f &&
+                              GhostRules::sniperDamage(false, 5) == 320.0f);
+    T("ambush_doubles_leveled_damage", GhostRules::sniperDamage(true, 3) == 2.0f * 260.0f);
     T("marked_radius_wider",
         GhostRules::sniperHitRadius(true) > GhostRules::sniperHitRadius(false));
     T("stealth_kill_pays_more",

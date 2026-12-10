@@ -35,7 +35,8 @@ inline float railDamage(int level) {
     return RAIL_DAMAGE + (level - 1) * RAIL_DAMAGE_PER_LEVEL;
 }
 
-// Upgrade shop between waves (hud.cpp applyUpgrade): railgun damage,
+// Upgrade shop between waves (hud.cpp applyUpgrade): railgun damage
+// (sniper damage in a Ghost run, GhostRules::sniperDamage),
 // lightning range, max health (+25, full heal), move speed; each costs
 // one point and stops at UPGRADE_MAX_LEVEL. Points per cleared wave:
 // 1 + wave/3, plus 3 on boss waves (every 5th); the game multiplies

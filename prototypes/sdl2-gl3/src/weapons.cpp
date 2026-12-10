@@ -130,7 +130,8 @@ void fireGhost(Game& game) {
     game.viewmodelKick = 1.0f;
 
     bool ambush = game.cloakTimer > 0.0f || game.ghostAmbushActive;
-    float damage = GhostRules::sniperDamage(ambush);
+    // railgunLevel is the sniper level in a Ghost run (shop slot 0)
+    float damage = GhostRules::sniperDamage(ambush, game.railgunLevel);
     const int statBin = WaveStats::distBin(game.aimTargetDistance());
     game.waveStats.shot(WaveStats::SNIPER, statBin);
 

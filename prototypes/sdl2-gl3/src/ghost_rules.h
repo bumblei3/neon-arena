@@ -87,8 +87,12 @@ inline float sniperLockout(bool hit, bool killed) {
     return SNIPER_HIT_LOCKOUT;
 }
 
-inline float sniperDamage(bool ambush) {
-    return SNIPER_DAMAGE * (ambush ? AMBUSH_MULT : 1.0f);
+// "Sniper damage" shop upgrade (Ghost's slot of the railgun upgrade):
+// +SNIPER_DAMAGE_PER_LEVEL per level above 1, before the ambush bonus.
+constexpr float SNIPER_DAMAGE_PER_LEVEL = 30.0f;
+
+inline float sniperDamage(bool ambush, int level = 1) {
+    return (SNIPER_DAMAGE + (level - 1) * SNIPER_DAMAGE_PER_LEVEL) * (ambush ? AMBUSH_MULT : 1.0f);
 }
 
 // Ghost kill-chain: each kill within COMBO_WINDOW raises the next

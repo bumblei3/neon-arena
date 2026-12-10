@@ -593,6 +593,18 @@
   the working directory is copied over on first use and kept.
   src/user_paths.h, tests/test_user_paths.cpp; tools/wave_stats.py reads
   the new location by default.
+- [x] **Ghost: sniper damage in the upgrade shop (2026-12-11)**: Ghost
+  could only buy health, so its damage never grew. In a Ghost run the
+  railgun slot is SNIPER DAMAGE (+30 per level, 200 -> 320 at level 5,
+  railgunLevel is the sniper level, no savegame change) and LIGHTNING
+  RANGE is greyed out. Sim (Ghost buys sniper, every third buy health),
+  --playtest 50 --modifiers --max-deaths 3, waves reached at accuracy
+  1.0 / 0.95 / 0.9 / 0.7 / 0.5: 24 / 19 / 12 / 11 / 8 -> 24 / 24 / 19 /
+  13 / 10. +50 and +75 per level jumped around and fell to 7 at 0.5.
+  Wave 25 (boss) still stops Ghost at full aim. A real Ghost run on
+  am_galmevish (19/20 sniper hits) died in boss wave 5, which the flat
+  sim clears; the Ghost sim test now runs 30 waves, because perfect aim
+  no longer needs EMP/nuke before wave 20.
 - [ ] **Map mode, stage 3**: jump pads, teleporters, items, lifts.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;

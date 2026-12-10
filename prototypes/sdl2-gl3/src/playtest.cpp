@@ -620,7 +620,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                         if (!shotHits(nearestDist)) {
                             player.ghostCooldown = GhostRules::sniperLockout(false, false);
                         } else {
-                            float dmg = GhostRules::sniperDamage(ambush) *
+                            float dmg = GhostRules::sniperDamage(ambush, result.railgunLevel) *
                                         GhostRules::comboDamageMultiplier(player.comboCount) *
                                         playerDmgScale;
                             target->health -= dmg;
@@ -768,16 +768,18 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         // (+25, full heal, as in the shop), otherwise the lower of
         // railgun damage / lightning range (the shop has no plasma
         // upgrade), all capped at UPGRADE_MAX_LEVEL. Ghost runs buy
-        // health only: the sniper has no levels. Move speed is not
-        // modelled (the sim's kiting speed is fixed).
+        // sniper damage in the railgun slot (railgunLevel is the sniper
+        // level there) and health every third purchase; Ghost has no
+        // lightning. Move speed is not modelled (the sim's kiting speed
+        // is fixed).
         const int maxLvl = ArenaWeapons::UPGRADE_MAX_LEVEL;
         while (upgradePoints >= ArenaWeapons::UPGRADE_COST) {
             bool canHealth = result.healthLevel < maxLvl;
-            bool canRail = !ghost && result.railgunLevel < maxLvl;
+            bool canRail = result.railgunLevel < maxLvl;  // Ghost: sniper
             bool canLg = !ghost && result.lightningLevel < maxLvl;
             if (!canHealth && !canRail && !canLg) break;
             purchases++;
-            bool wantHealth = ghost || purchases % 3 == 0 || (!canRail && !canLg);
+            bool wantHealth = purchases % 3 == 0 || (!canRail && !canLg);
             if (wantHealth && canHealth) {
                 player.maxHealth += ArenaWeapons::HEALTH_PER_LEVEL;
                 player.health = player.maxHealth;
@@ -866,7 +868,7 @@ void PlaytestSimulator::printReport(const SimulationResult& r) {
         printf("\n");
     }
     if (r.loadout == SimLoadout::Ghost) {
-        printf("Final Levels:        Ghost Sniper (fixed damage)\n");
+        printf("Final Levels:        Ghost Sniper L%d\n", r.railgunLevel);
     } else {
         printf("Final Levels:        Railgun=%d, Lightning=%d, Plasma=%d\n",
                r.railgunLevel, r.lightningLevel, r.plasmaLevel);

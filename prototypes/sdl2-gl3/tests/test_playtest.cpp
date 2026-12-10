@@ -174,7 +174,10 @@ void testPlaytestSimulation() {
 void testGhostSimulation() {
     printf("\n=== Ghost Playtest Simulation ===\n");
 
-    auto ghost = PlaytestSimulator::run(20, 1, SimLoadout::Ghost);
+    // 30 waves: with sniper damage levels in the shop, perfect aim clears
+    // waves 1-20 without needing EMP or nuke; the pressure that makes the
+    // sim policy use them comes after wave 20.
+    auto ghost = PlaytestSimulator::run(30, 1, SimLoadout::Ghost);
 
     TEST("ghost_loadout_recorded", ghost.loadout == SimLoadout::Ghost);
     TEST("ghost_has_kills", ghost.totalKills > 0 && ghost.maxWaveReached >= 1);
@@ -185,14 +188,14 @@ void testGhostSimulation() {
          ghost.ghostDamageDealt <= ghost.totalDamageDealt + 0.001f);
     TEST("ghost_no_plasma", ghost.plasmaDamageDealt == 0.0f);
     // Start energy (40) exactly affords one cloak; the sim policy
-    // cloaks inside kite range, so wave 1-20 must use it.
+    // cloaks inside kite range, so the run must use it.
     TEST("ghost_cloak_used", ghost.ghostCloakUses > 0);
     TEST("ghost_emp_used", ghost.ghostEmpUses > 0);
     TEST("ghost_nuke_used", ghost.ghostNukeUses > 0);
     TEST("ghost_combo_chains", ghost.ghostComboPeak >= 2);
     TEST("ghost_no_nonsense_deaths", ghost.deaths <= 3);
 
-    auto ghostAgain = PlaytestSimulator::run(20, 1, SimLoadout::Ghost);
+    auto ghostAgain = PlaytestSimulator::run(30, 1, SimLoadout::Ghost);
     TEST("ghost_deterministic",
          ghostAgain.totalKills == ghost.totalKills &&
          ghostAgain.ghostDamageDealt >= ghost.ghostDamageDealt - 0.001f &&
