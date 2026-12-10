@@ -52,8 +52,15 @@ public:
         float tx = goal.x - body.feet.x, tz = goal.z - body.feet.z;
         float dist = std::sqrt(tx * tx + tz * tz);
         Vec3 steer = arena_.nav().steer(col, nav, body.feet, goal, dist > 0.5f, dt);
+        Vec3 hold;
+        const bool liftRide = arena_.liftHold(body.feet, hold);
+        if (liftRide) {  // as bots.cpp: ride in the middle
+            steer = hold;
+            dist = std::max(dist, 1.0f);
+        }
         float sx = steer.x - body.feet.x, sz = steer.z - body.feet.z;
         float sdist = std::sqrt(sx * sx + sz * sz);
+        if (liftRide && sdist < 0.1f) sdist = 0.0f;  // in the middle: stand
         float stepX = 0.0f, stepZ = 0.0f;
         if (dist > 0.5f && sdist > 1e-4f) {
             float s = dist < 2.0f ? speed * 0.5f : speed;
@@ -89,8 +96,14 @@ public:
 
     const std::vector<MapItems::Item>& items() const override { return arena_.items(); }
 
+    void stepMovers(float dt, const std::vector<MapBody*>& bodies) const override {
+        std::vector<MapArena::MoverBody> mb;
+        for (size_t i = 0; i < bodies.size(); i++) mb.push_back({bodies[i], i == 0});
+        arena_.updateMovers(dt, mb);
+    }
+
 private:
-    MapArena arena_;
+    mutable MapArena arena_;  // mutable: doors and lifts move during a run
     std::string name_;
     mutable NavAgent playerStrand_;  // stranded clock for walkPlayer
 };

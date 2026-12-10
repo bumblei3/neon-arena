@@ -249,6 +249,8 @@ int main(int argc, char* argv[]) {
 
     bool ghost = false, arenaRun = false, holdFire = false, haveLook = false;
     int tutorialStep = 0;
+    int viewMover = -1;     // --view-mover N / --ride-mover N
+    bool rideMover = false;
     int viewItem = -1;      // --view-item N / --take-item N (map mode screenshots)
     bool takeItem = false;  // --tutorial (1) / --tutorial-step N: start the tutorial there
     float lookDx = 0.0f, lookDy = 0.0f;
@@ -267,6 +269,12 @@ int main(int argc, char* argv[]) {
         else if ((strcmp(argv[i], "--view-item") == 0 || strcmp(argv[i], "--take-item") == 0) && i + 1 < argc) {
             takeItem = strcmp(argv[i], "--take-item") == 0;
             viewItem = atoi(argv[++i]);
+        }
+        // --view-mover N / --ride-mover N: camera facing map mover N (door,
+        // lift, button) from beside it, or standing on it (a lift rises).
+        else if ((strcmp(argv[i], "--view-mover") == 0 || strcmp(argv[i], "--ride-mover") == 0) && i + 1 < argc) {
+            rideMover = strcmp(argv[i], "--ride-mover") == 0;
+            viewMover = atoi(argv[++i]);
         }
         else if (strcmp(argv[i], "--tutorial-step") == 0 && i + 1 < argc) tutorialStep = atoi(argv[++i]);
         else if (strcmp(argv[i], "--look") == 0 && i + 2 < argc) {
@@ -336,6 +344,8 @@ int main(int argc, char* argv[]) {
 
     if (viewItem >= 0 && !game.viewMapItem(viewItem, takeItem))
         fprintf(stderr, "--view-item %d: no such map item or no view of it\n", viewItem);
+    if (viewMover >= 0 && !game.viewMapMover(viewMover, rideMover))
+        fprintf(stderr, "--view-mover %d: no such map mover or no view of it\n", viewMover);
     game.applySceneOptions(haveLook, lookDx, lookDy, weaponNum, holdFire);
     if (upgradeShop) game.openUpgradeShop();
 

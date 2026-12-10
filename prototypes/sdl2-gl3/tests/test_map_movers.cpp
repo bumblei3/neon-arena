@@ -1,0 +1,348 @@
+// test_map_movers.cpp - doors, lifts, buttons, triggers (map_movers.h) on a
+// synthetic BspData, through MapArena: collision, nav graph, updates.
+// CPU-only: no GL, no pk3s.
+#define STB_IMAGE_IMPLEMENTATION
+#include "vendor/stb_image.h"
+#include <cmath>
+#include <cstdio>
+#include "../src/map_arena.h"
+#include "../src/config.h"
+
+static int passed = 0, failed = 0;
+
+#define T(name, expr) do { \
+    bool ok_ = (expr); \
+    printf("  [%s] %s\n", ok_ ? "PASS" : "FAIL", name); \
+    if (ok_) passed++; else failed++; \
+} while (0)
+
+static void addBox(BspData& d, float x0, float y0, float z0, float x1, float y1, float z1,
+                   int model = 0) {
+    int first = (int)d.brushSides.size();
+    const float pl[6][4] = {{-1, 0, 0, -x0}, {1, 0, 0, x1}, {0, -1, 0, -y0},
+                            {0, 1, 0, y1},   {0, 0, -1, -z0}, {0, 0, 1, z1}};
+    for (auto& p : pl) {
+        d.planes.push_back({{p[0], p[1], p[2]}, p[3]});
+        d.brushSides.push_back({(int)d.planes.size() - 1});
+    }
+    d.solidBrushes.push_back({first, 6, model, false});
+}
+
+// Brush entity with one box brush as its model.
+static void addMover(BspData& d, const char* cls, int model, float x0, float y0, float z0,
+                     float x1, float y1, float z1,
+                     std::vector<std::pair<std::string, std::string>> keys) {
+    if (model > 0 && std::string(cls) != "trigger_multiple")  // triggers are not solid
+        addBox(d, x0, y0, z0, x1, y1, z1, model);
+    BspData::MoverEntity e;
+    e.classname = cls;
+    e.model = model;
+    e.keys = keys;
+    e.keys.push_back({"classname", cls});
+    e.minsQ[0] = x0; e.minsQ[1] = y0; e.minsQ[2] = z0;
+    e.maxsQ[0] = x1; e.maxsQ[1] = y1; e.maxsQ[2] = z1;
+    d.moverEntities.push_back(e);
+}
+
+// Q3 layout (z up), arena x/y -640..640, floor top at 0:
+// - divider x 0..32 with a doorway y -64..64 (128 high), shut by door *1
+//   (slides +y, 120 u, opens by itself)
+// - ledge x -640..-384, y 256..640, 256 high; lift *2 beside it (x -384..
+//   -256, y 384..512) rests flush with the floor and rises 256 to the ledge
+// - button *3 on the east wall (y -16..16, z 32..64, pressed toward +x)
+//   opens door *4 "bdoor" (elsewhere, slides up)
+// - trigger_multiple *5 (x 300..400, y -400..-300) -> relay -> door *6 "tdoor"
+// - func_static *7: a pillar x 200..264, y 200..264
+// - door *8 and *9: one "team", far south-east, open by themselves together
+static BspData makeMap(std::vector<std::pair<std::string, std::string>> door1Extra = {}) {
+    BspData d;
+    d.modelOffsetsQ.assign(10, {0, 0, 0});
+    addBox(d, -640, -640, -64, 640, 640, 0);         // floor
+    addBox(d, -672, -672, 0, 672, -640, 256);        // walls
+    addBox(d, -672, 640, 0, 672, 672, 256);
+    addBox(d, -672, -640, 0, -640, 640, 256);
+    addBox(d, 640, -640, 0, 672, 640, 256);
+    addBox(d, 0, -640, 0, 32, -64, 256);             // divider south
+    addBox(d, 0, 64, 0, 32, 640, 256);               // divider north
+    addBox(d, 0, -64, 128, 32, 64, 256);             // over the doorway
+    addBox(d, -640, 256, 0, -384, 640, 256);         // ledge
+    std::vector<std::pair<std::string, std::string>> k1 = {{"angle", "90"}};
+    for (auto& kv : door1Extra) k1.push_back(kv);
+    addMover(d, "func_door", 1, 8, -64, 0, 24, 64, 128, k1);
+    addMover(d, "func_plat", 2, -384, 384, 240, -256, 512, 256, {{"height", "256"}});
+    addMover(d, "func_button", 3, 600, -16, 32, 616, 16, 64, {{"angle", "0"}, {"target", "b"}});
+    addMover(d, "func_door", 4, -200, -600, 0, -136, -584, 128,
+             {{"angle", "-1"}, {"targetname", "b"}});
+    addMover(d, "trigger_multiple", 5, 300, -400, 0, 400, -300, 64, {{"target", "r"}});
+    addMover(d, "trigger_relay", -1, 0, 0, 0, 0, 0, 0, {{"targetname", "r"}, {"target", "t"}});
+    addMover(d, "func_door", 6, -200, -400, 0, -136, -384, 128,
+             {{"angle", "-1"}, {"targetname", "t"}});
+    addMover(d, "func_static", 7, 200, 200, 0, 264, 264, 128, {});
+    addMover(d, "func_door", 8, 500, -620, 0, 516, -560, 128, {{"angle", "90"}, {"team", "pair"}});
+    addMover(d, "func_door", 9, 500, -560, 0, 516, -500, 128, {{"angle", "270"}, {"team", "pair"}});
+    d.spawnPointsQ.push_back({{-320, -320, 40}});    // west
+    d.spawnPointsQ.push_back({{320, 320, 40}});      // east
+    const float vq[2][3] = {{-672, -672, -64}, {672, 672, 256}};
+    for (auto& v : vq) {
+        float row[10] = {v[0], v[2], -v[1], 0, 1, 0, 0, 0, 0, 0};
+        d.verts.insert(d.verts.end(), row, row + 10);
+    }
+    return d;
+}
+
+static Vec3 G(float qx, float qy, float qz) { return mapQToGame(qx, qy, qz); }
+
+static void run(MapArena& a, float seconds, std::vector<MapArena::MoverBody> bodies) {
+    for (float t = 0; t < seconds; t += 1.0f / 60.0f) a.updateMovers(1.0f / 60.0f, bodies);
+}
+
+static const MapMover& M(const MapArena& a, int model) {
+    return a.movers().movers()[(size_t)a.movers().moverOfModel(model)];
+}
+
+int main() {
+    printf("=== Map mover tests ===\n");
+    {
+        BspData d = makeMap();
+        MapArena a;
+        T("init", a.initFromData(d));
+        T("movers_built", a.movers().movers().size() == 8);
+        const MapMover& door = M(a, 1);
+        T("door_q3_travel", std::fabs(door.pos2Q[1] - 120.0f) < 0.01f && std::fabs(door.pos2Q[0]) < 0.01f);
+        T("door_q3_speed_wait", std::fabs(door.duration - 120.0f / 400.0f) < 1e-4f && door.wait == 2.0f);
+        T("door_opens_itself", door.autoOpen && !M(a, 4).autoOpen && !M(a, 6).autoOpen);
+        const MapMover& plat = M(a, 2);
+        T("plat_rests_down", std::fabs(plat.pos1Q[2] + 256.0f) < 0.01f && plat.state == MapMover::POS1);
+        T("plat_speed", std::fabs(plat.duration - 256.0f / 200.0f) < 1e-4f);
+        T("button_q3_travel", std::fabs(M(a, 3).pos2Q[0] - 12.0f) < 0.01f);  // 16 - lip 4
+
+        // Collision: shut door and pillar block, traces hit the model.
+        T("door_blocks_shut", a.collision().bodyBlocked(G(16, 0, 1)));
+        T("static_blocks", a.collision().bodyBlocked(G(232, 232, 1)));
+        int model = -1;
+        float f = a.collision().trace(G(-100, 0, 40), G(100, 0, 40), &model);
+        T("trace_hits_door", f < 1.0f && model == 1);
+        f = a.collision().trace(G(-100, 100, 40), G(-100, -100, 40), &model);
+        T("trace_clear_model_none", f >= 1.0f && model == -1);
+        T("plat_is_floor_at_rest", !a.collision().bodyBlocked(G(-320, 448, 1)) &&
+                                    a.collision().bodyOnModel(G(-320, 448, 0.5f), 2));
+
+        // Nav: the self-opening door counts as open; the ledge is up the lift.
+        const MapNav& nav = a.nav();
+        int west = nav.nearestNode(G(-300, -300, 0)), east = nav.nearestNode(G(300, -200, 0));
+        std::vector<Vec3> path;
+        T("nav_through_door", west >= 0 && east >= 0 && nav.findPath(west, east, path));
+        T("one_lift_portal", a.liftPortals().size() == 1);
+        int ledge = nav.nearestNode(G(-500, 500, 256), 2.0f, 4);
+        T("ledge_on_graph", ledge >= 0 && nav.node(ledge).feet.y > 7.5f);
+        T("nav_up_the_lift", ledge >= 0 && nav.findPath(west, ledge, path));
+    }
+    {
+        // Door: a body near it opens it; it stays open while the body is
+        // there, shuts 2 s after it left.
+        BspData d = makeMap();
+        MapArena a;
+        a.initFromData(d);
+        MapBody b;
+        b.feet = G(-80, 0, 0);
+        b.placed = true;
+        b.grounded = true;
+        run(a, 0.5f, {{&b, false}});
+        T("door_open_near", M(a, 1).state == MapMover::POS2);
+        T("doorway_free_open", !a.collision().bodyBlocked(G(16, 0, 1)));
+        run(a, 3.0f, {{&b, false}});
+        T("door_stays_open_while_near", M(a, 1).state == MapMover::POS2);
+        b.feet = G(-400, 0, 0);
+        run(a, 2.0f + 0.5f, {{&b, false}});
+        T("door_shuts_after_wait", M(a, 1).state == MapMover::POS1 &&
+                                   a.collision().bodyBlocked(G(16, 0, 1)));
+    }
+    {
+        // A door closing onto a body turns around (not a crusher) / waits
+        // (crusher). "tdoor" drops from above: body in its way.
+        for (int crusher = 0; crusher < 2; crusher++) {
+            BspData d = makeMap();
+            for (auto& e : d.moverEntities)
+                if (e.model == 6 && crusher) e.keys.push_back({"spawnflags", "4"});
+            MapArena a;
+            a.initFromData(d);
+            MapMovers& mv = const_cast<MapMovers&>(a.movers());
+            mv.fireTargets("t");
+            run(a, 1.0f, {});  // fully open (up 120)
+            MapBody b;
+            b.feet = G(-168, -392, 0);
+            b.placed = true;
+            b.grounded = true;
+            bool reversed = false;
+            for (int i = 0; i < 60 * 5; i++) {
+                a.updateMovers(1.0f / 60.0f, {{&b, false}});
+                if (M(a, 6).state == MapMover::MOVING_1TO2) reversed = true;
+            }
+            const bool bodyInDoor = a.collision().bodyInModel(b.feet, 6);
+            if (crusher) T("crusher_waits_on_body", !reversed && !bodyInDoor && M(a, 6).state == MapMover::MOVING_2TO1);
+            else T("door_reverses_on_body", reversed && !bodyInDoor);
+        }
+    }
+    {
+        // Lift: a body standing on it rides to the top, the lift waits 1 s
+        // after it got off, then goes back down.
+        BspData d = makeMap();
+        MapArena a;
+        a.initFromData(d);
+        MapBody b;
+        b.feet = G(-320, 448, 0);
+        b.placed = true;
+        b.grounded = true;
+        run(a, 0.1f, {{&b, false}});
+        T("lift_starts_on_step", M(a, 2).state == MapMover::MOVING_1TO2);
+        Vec3 hold;
+        T("lift_hold_while_rising", a.liftHold(b.feet, hold) && std::fabs(hold.x - (-320.0f / 32)) < 0.01f);
+        run(a, 1.5f, {{&b, false}});
+        T("lift_carries_body", M(a, 2).state == MapMover::POS2 && std::fabs(b.feet.y - 8.0f) < 0.05f && b.grounded);
+        run(a, 3.0f, {{&b, false}});
+        T("lift_stays_up_while_ridden", M(a, 2).state == MapMover::POS2);
+        b.feet = G(-500, 448, 256);  // stepped off onto the ledge
+        run(a, 1.0f + 1.5f, {{&b, false}});
+        T("lift_returns_down", M(a, 2).state == MapMover::POS1);
+    }
+    {
+        // A bot walks from the floor to the ledge: steer + lift hold, as
+        // bots.cpp does.
+        BspData d = makeMap();
+        MapArena a;
+        a.initFromData(d);
+        MapBody b;
+        b.feet = G(-300, -300, 0);
+        b.placed = true;
+        b.grounded = true;
+        NavAgent nav;
+        const Vec3 goal = G(-520, 520, 256);
+        bool reached = false;
+        for (int i = 0; i < 60 * 20 && !reached; i++) {
+            const float dt = 1.0f / 60.0f;
+            a.updateMovers(dt, {{&b, false}});
+            Vec3 st = a.nav().steer(a.collision(), nav, b.feet, goal, true, dt);
+            Vec3 hold;
+            const bool ride = a.liftHold(b.feet, hold);
+            if (ride) st = hold;
+            float sx = st.x - b.feet.x, sz = st.z - b.feet.z, sd = std::sqrt(sx * sx + sz * sz);
+            if (ride && sd < 0.1f) sd = 0.0f;
+            float mx = sd > 1e-4f ? sx / sd * 4.0f * dt : 0.0f, mz = sd > 1e-4f ? sz / sd * 4.0f * dt : 0.0f;
+            a.collision().move(b, mx, mz, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+            float gx = goal.x - b.feet.x, gz = goal.z - b.feet.z;
+            reached = gx * gx + gz * gz < 0.5f * 0.5f && std::fabs(goal.y - b.feet.y) < 0.6f;
+        }
+        T("bot_rides_lift_to_ledge", reached);
+    }
+    {
+        // A door that moves up with a trigger_multiple on its top (kaos's
+        // lifts) is a lift: solid on the graph, a portal to the ledge, and
+        // it carries a body standing on it.
+        BspData d = makeMap();
+        d.modelOffsetsQ.assign(12, {0, 0, 0});
+        addMover(d, "func_door", 10, -384, 256, -16, -288, 352, 0,
+                 {{"angle", "-1"}, {"lip", "-240"}, {"targetname", "up"}, {"wait", "2"}});
+        addMover(d, "trigger_multiple", 11, -344, 296, 0, -328, 312, 8, {{"target", "up"}, {"wait", "5"}});
+        MapArena a;
+        a.initFromData(d);
+        T("door_lift_is_lift", M(a, 10).lift && !M(a, 10).autoOpen && !M(a, 10).openOnTouch);
+        T("door_lift_portal", a.liftPortals().size() == 2);
+        MapBody b;
+        b.feet = G(-336, 304, 0);
+        b.placed = true;
+        b.grounded = true;
+        run(a, 0.1f, {{&b, false}});
+        Vec3 hold;
+        T("door_lift_hold", a.liftHold(b.feet, hold));
+        run(a, 1.0f, {{&b, false}});
+        T("door_lift_carries_body", M(a, 10).state == MapMover::POS2 && std::fabs(b.feet.y - 8.0f) < 0.05f);
+    }
+    {
+        // Button: the player touching it presses it, its target door moves
+        // once it is in; a bot does not press it.
+        BspData d = makeMap();
+        MapArena a;
+        a.initFromData(d);
+        MapBody bot;
+        bot.feet = G(584, 0, 0);
+        bot.placed = true;
+        run(a, 0.5f, {{&bot, false}});
+        T("bot_no_button", M(a, 3).state == MapMover::POS1);
+        MapBody p;
+        p.feet = G(584, 0, 0);  // body box reaches x 599: touching
+        p.placed = true;
+        run(a, 0.1f, {{&p, true}});
+        T("player_presses_button", M(a, 3).state == MapMover::MOVING_1TO2 && M(a, 4).state == MapMover::POS1);
+        run(a, 0.4f, {{&p, true}});
+        T("button_fires_target", M(a, 3).state == MapMover::POS2 && M(a, 4).state != MapMover::POS1);
+        p.feet = G(400, 0, 0);
+        run(a, 1.5f, {{&p, true}});
+        T("button_back_after_wait", M(a, 3).state != MapMover::POS2);
+    }
+    {
+        // trigger_multiple -> trigger_relay -> door; bots set it off too.
+        BspData d = makeMap();
+        MapArena a;
+        a.initFromData(d);
+        MapBody b;
+        b.feet = G(350, -350, 0);
+        b.placed = true;
+        run(a, 0.1f, {{&b, false}});
+        T("trigger_relay_opens_door", M(a, 6).state == MapMover::MOVING_1TO2);
+    }
+    {
+        // A trigger_multiple right at a door it opens (through the relay)
+        // makes the door count as opening by itself; one far off does not.
+        BspData d = makeMap();
+        for (auto& e : d.moverEntities)
+            if (e.model == 5) {  // move the trigger next to "tdoor"
+                e.minsQ[0] = -220; e.minsQ[1] = -440; e.maxsQ[0] = -116; e.maxsQ[1] = -410;
+            }
+        MapArena a;
+        a.initFromData(d);
+        T("trigger_at_door_opens_itself", M(a, 6).autoOpen && M(a, 6).openOnTouch);
+        MapBody b;  // the far side: walking into the door opens it
+        b.feet = G(-168, -368, 0);  // box reaches y -383, the door ends at -384
+        b.placed = true;
+        run(a, 0.1f, {{&b, false}});
+        T("walk_into_trigger_door_opens", M(a, 6).state == MapMover::MOVING_1TO2);
+    }
+    {
+        // Team doors move together and share one trigger.
+        BspData d = makeMap();
+        MapArena a;
+        a.initFromData(d);
+        MapBody b;
+        b.feet = G(440, -560, 0);
+        b.placed = true;
+        run(a, 0.1f, {{&b, false}});
+        T("team_moves_together", M(a, 8).state == MapMover::MOVING_1TO2 &&
+                                 M(a, 9).state == MapMover::MOVING_1TO2);
+        int doorTriggers = 0;
+        for (const auto& t : a.movers().triggers()) doorTriggers += t.kind == MapMoverTrigger::DOOR;
+        T("team_one_trigger", doorTriggers == 2);  // door *1 and the pair
+    }
+    {
+        // Shootable door: no trigger, a shot opens it; START_OPEN swaps ends.
+        BspData d = makeMap({{"health", "5"}});
+        MapArena a;
+        a.initFromData(d);
+        MapBody b;
+        b.feet = G(-80, 0, 0);
+        b.placed = true;
+        run(a, 0.5f, {{&b, false}});
+        T("shootable_ignores_bodies", M(a, 1).state == MapMover::POS1 && !M(a, 1).autoOpen);
+        a.shootModel(1);
+        run(a, 0.5f, {});
+        T("shot_opens_door", M(a, 1).state == MapMover::POS2);
+
+        BspData d2 = makeMap({{"spawnflags", "1"}});
+        MapArena a2;
+        a2.initFromData(d2);
+        T("start_open_doorway_free", !a2.collision().bodyBlocked(G(16, 0, 1)) &&
+                                     std::fabs(M(a2, 1).pos1Q[1] - 120.0f) < 0.01f);
+    }
+
+    printf("\n=== Map mover tests: %d passed, %d failed ===\n", passed, failed);
+    return failed == 0 ? 0 : 1;
+}

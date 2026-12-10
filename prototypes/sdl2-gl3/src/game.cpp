@@ -256,6 +256,46 @@ bool Game::viewMapItem(int n, bool onIt) {
     return true;
 }
 
+bool Game::viewMapMover(int n, bool onIt) {
+    if (!mapArena) return false;
+    const auto& ms = mapArena->movers().movers();
+    if (n < 0 || n >= (int)ms.size()) return false;
+    float lo[3], hi[3];
+    ms[(size_t)n].boundsQ(lo, hi);
+    const Vec3 at = mapQToGame((lo[0] + hi[0]) * 0.5f, (lo[1] + hi[1]) * 0.5f, (lo[2] + hi[2]) * 0.5f);
+    const MapCollision& col = mapArena->collision();
+    Vec3 feet;
+    bool found = false;
+    if (onIt) {
+        feet = mapQToGame((lo[0] + hi[0]) * 0.5f, (lo[1] + hi[1]) * 0.5f, hi[2] + 1.0f);
+        found = col.settle(feet, 1.0f);
+    }
+    const float half = 0.5f * std::max(hi[0] - lo[0], hi[1] - lo[1]) / MAP_Q_PER_UNIT;
+    const int model = ms[(size_t)n].model;
+    // Beside its bottom, then its top; 3 units off, then closer, then farther.
+    for (int k = 0; k < 96 && !found; k++) {
+        const float a = (float)(k % 16) / 16.0f * 6.2831853f;
+        const float y = ((k / 16) % 2 == 0 ? lo[2] : hi[2]) / MAP_Q_PER_UNIT + 0.5f;
+        const float reach = half + (k < 32 ? 3.0f : (k < 64 ? 1.5f : 5.0f));
+        Vec3 f(at.x + cosf(a) * reach, y, at.z + sinf(a) * reach);
+        if (!col.settle(f, 4.0f) || col.bodyBlocked(f)) continue;
+        int hit = -1;
+        if (col.trace(f + Vec3(0, playerHeight, 0), at, &hit) < 0.98f && hit != model) continue;
+        feet = f;
+        found = true;
+    }
+    if (!found) return false;
+    playerBody = MapBody();
+    playerBody.feet = feet;
+    playerBody.placed = true;
+    playerBody.grounded = true;
+    player.pos = feet + Vec3(0, playerHeight, 0);
+    const float dx = at.x - feet.x, dz = at.z - feet.z;
+    if (dx * dx + dz * dz > 1e-4f) player.yaw = atan2f(dx, -dz);
+    player.pitch = onIt ? 0.0f : 0.15f;
+    return true;
+}
+
 void Game::loadOptions() {
     FILE* f = fopen(UserPaths::file("neon-prototype-options.cfg").c_str(), "r");
     if (f) {
@@ -822,6 +862,7 @@ void Game::updateCoop(float dt) {
 }
 
 void Game::updateGameplay(float dt) {
+    if (mapArena) updateMapMovers(dt);
     updatePlayer(dt);
     updateBots(*this, dt);
     updateProjectiles(dt);
@@ -1062,6 +1103,29 @@ void Game::checkRevive() {
     }
 }
 
+void Game::updateMapMovers(float dt) {
+    // Doors and lifts move first, so the walks below see them where they
+    // are this frame. Moved bodies take their entity along: player and
+    // bot moves fold any gap between pos and feet back in as a nudge.
+    std::vector<MapArena::MoverBody> bodies;
+    bodies.push_back({&playerBody, true});
+    std::vector<Entity*> owners;
+    for (auto& bot : bots)
+        if (bot.alive && bot.body.placed) { bodies.push_back({&bot.body, false}); owners.push_back(&bot); }
+    std::vector<Vec3> before;
+    for (const auto& b : bodies) before.push_back(b.body->feet);
+    if (!mapArena->updateMovers(dt, bodies)) return;
+    for (size_t i = 0; i < bodies.size(); i++) {
+        const Vec3 d = bodies[i].body->feet - before[i];
+        if (d.x == 0.0f && d.y == 0.0f && d.z == 0.0f) continue;
+        Vec3& pos = i == 0 ? player.pos : owners[i - 1]->pos;
+        pos.x += d.x;
+        pos.z += d.z;
+        if (i == 0) pos.y += d.y;  // the eye rides along, no stair easing
+        else owners[i - 1]->groundY = bodies[i].body->feet.y;
+    }
+}
+
 void Game::updatePlayer(float dt) {
     playerSystem.update(*this, dt);
 }
@@ -1093,7 +1157,9 @@ void Game::checkCollisions() {
 
         // Map walls stop projectiles (player and bot shots alike).
         if (mapArena) {
-            float f = mapArena->collision().trace(it->prevPos, it->pos);
+            int model = -1;
+            float f = mapArena->collision().trace(it->prevPos, it->pos, &model);
+            if (f < 1.0f && it->fromPlayer) mapArena->shootModel(model);  // shootable doors/buttons
             if (f < 1.0f) {
                 Vec3 entry = it->prevPos + (it->pos - it->prevPos) * f;
                 spawnExplosion(*this, entry, Vec3(1.0f, 0.5f, 0.2f), 12);

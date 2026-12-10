@@ -8,13 +8,15 @@
 // MapCollision is CPU-only (unit-tested without GL): exact box-vs-brush
 // overlap (brush planes pushed out by the box), AABB pre-reject per brush,
 // stair step-up, wall sliding, gravity, and a segment trace for shots.
-// Brush models (doors, lifts) are left out this slice: they neither block
-// nor carry, so a closed door is passable and a lift is a hole.
+// Brush models (doors, lifts, func_static) are tested at a per-model
+// offset that MapArena moves each frame (map_movers.h); a model collides
+// only once it is switched on.
 #pragma once
 #include "game_math.h"
 #include "world_bsp.h"
 #include "map_nav.h"
 #include "map_items.h"
+#include "map_movers.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -44,20 +46,40 @@ struct MapBody {
 
 class MapCollision {
 public:
-    // World brushes only (model 0); solid + player clip.
+    // Solid + player clip brushes: the world (model 0) and, kept apart,
+    // the brush models (all off until setModelActive).
     void build(const BspData& data);
     bool empty() const { return brushes_.empty(); }
     size_t brushCount() const { return brushes_.size(); }
+
+    // Brush models ----------------------------------------------------
+    // A model collides only when active (a door, lift or func_static the
+    // map spawns). Its brushes are tested moved by its offset (Q3 units:
+    // entity origin plus how far it has moved).
+    void setModelActive(int model, bool active);
+    void setModelOffset(int model, const float offQ[3]);
+    void modelOffset(int model, float outQ[3]) const;
+    // Nav view: models marked nav-open (doors that open by themselves)
+    // do not collide while it is on; MapArena turns it on to build the
+    // walk graph.
+    void setModelNavOpen(int model, bool open);
+    void setNavView(bool on) { navView_ = on; }
+    // A body standing at `feet` overlaps model `model` / stands on it
+    // (feet within a little of its top, not inside it).
+    bool bodyInModel(const Vec3& feet, int model) const;
+    bool bodyOnModel(const Vec3& feet, int model) const;
 
     // Q3 space: box (center, half extents) overlaps a brush. Player clip
     // counts only when includeClip is set (movement, not shots).
     bool boxBlocked(const float centerQ[3], const float halfQ[3], bool includeClip = true) const;
     // Fraction along a->b (Q3 space) where the segment first enters a
     // CONTENTS_SOLID brush; 0 when it starts inside, 1 when clear.
-    float traceQ(const float aQ[3], const float bQ[3]) const;
+    // modelHit (if given) gets the brush model hit first, 0 for the world,
+    // -1 when clear.
+    float traceQ(const float aQ[3], const float bQ[3], int* modelHit = nullptr) const;
 
     // Game units ------------------------------------------------------
-    float trace(const Vec3& a, const Vec3& b) const;
+    float trace(const Vec3& a, const Vec3& b, int* modelHit = nullptr) const;
     bool bodyBlocked(const Vec3& feet) const;
     // Horizontal move (dx, dz) with step-up and sliding, then jump and
     // gravity. Settles the body first if it was never placed.
@@ -81,6 +103,21 @@ private:
     };
     std::vector<Plane> planes_;
     std::vector<Brush> brushes_;
+    // Brush models: their brushes (planes in planes_), local bounds,
+    // offset and switches. Index = BSP model number.
+    struct Model {
+        std::vector<Brush> brushes;
+        float mins[3] = {0, 0, 0}, maxs[3] = {0, 0, 0};
+        float off[3] = {0, 0, 0};
+        bool active = false, navOpen = false;
+    };
+    std::vector<Model> models_;
+    bool navView_ = false;
+    bool modelUsable(const Model& m) const { return m.active && !(navView_ && m.navOpen); }
+    // Box vs one brush (box center already in the brush's frame).
+    bool boxInBrush(const Brush& b, const float c[3], const float h[3]) const;
+    // Segment vs one brush: entry fraction (or -1 none); inside: starts in it.
+    float segInBrush(const Brush& b, const float a[3], const float bq[3], bool& inside) const;
 
     // Uniform grid over the Q3 x/y plane (brush indices per cell), so a
     // query only tests the brushes near it. Brushes without finite bounds
@@ -140,6 +177,32 @@ public:
     // Game yaw (forward = (sin, -cos)) of a Q3 "angle" (degrees, 0 = +x,
     // counter-clockwise toward +y).
     static float yawFromQ3Angle(float deg);
+    // Doors, lifts and buttons (map_movers.h).
+    const MapMovers& movers() const { return movers_; }
+    // A body the movers act on: player or bot. Only the player presses
+    // buttons.
+    struct MoverBody {
+        MapBody* body = nullptr;
+        bool player = false;
+    };
+    // One frame of the movers: triggers touched by the bodies use their
+    // doors and lifts, buttons the player touches are pressed, and every
+    // moving mover moves by dt. A mover carries the bodies standing on it
+    // and pushes those in its way; if one cannot be pushed (a wall behind
+    // it) the mover turns around, a crusher waits. Returns true if any
+    // body was moved.
+    bool updateMovers(float dt, const std::vector<MoverBody>& bodies);
+    // A shot (by the player) hit brush model `model` (MapCollision::trace
+    // modelHit): a shootable door or button there is used.
+    void shootModel(int model);
+    // A bot on a rising lift keeps to its middle (walking on toward the
+    // exit would put it over the edge, against the floor above): true and
+    // the lift's middle (feet height) while `feet` stands on one.
+    bool liftHold(const Vec3& feet, Vec3& middle) const;
+    // Lifts as nav portals: standing on one at the bottom leads to the
+    // floor beside its top (game units). For tests and the walk check.
+    const std::vector<MapTeleporter>& liftPortals() const { return liftPortals_; }
+
     // Half-size of an origin-centered square containing the map; used as
     // arenaSize so the flat-arena clamps never cut into the map.
     float extent() const { return extent_; }
@@ -164,6 +227,13 @@ public:
 private:
     WorldBsp world_;
     MapCollision col_;
+    MapMovers movers_;
+    std::vector<MapTeleporter> liftPortals_;
+    // Lift exits: put the plat at the top, find a floor beside it a body
+    // walks onto from the plat's middle. False if there is none.
+    bool liftExit(int mover, Vec3& exit);
+    // Collision and drawing follow the movers' current places.
+    void applyMoverOffsets();
     MapNav nav_;
     std::string name_;
     std::vector<Vec3> spawns_;

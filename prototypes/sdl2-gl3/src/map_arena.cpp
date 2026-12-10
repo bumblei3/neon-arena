@@ -23,8 +23,10 @@ constexpr float kSubstepQ = 8.0f;
 void MapCollision::build(const BspData& data) {
     planes_.clear();
     brushes_.clear();
+    models_.clear();
+    models_.resize(std::max<size_t>(1, data.modelOffsetsQ.size()));
+    navView_ = false;
     for (const auto& b : data.solidBrushes) {
-        if (b.modelIdx != 0) continue;  // movers: not this slice
         Brush br;
         br.first = (int)planes_.size();
         br.clip = b.playerClip;
@@ -50,7 +52,17 @@ void MapCollision::build(const BspData& data) {
             }
         }
         br.count = (int)planes_.size() - br.first;
-        if (br.count > 0) brushes_.push_back(br);
+        if (br.count <= 0) continue;
+        if (b.modelIdx == 0) {
+            brushes_.push_back(br);
+        } else if (b.modelIdx > 0 && (size_t)b.modelIdx < models_.size()) {
+            Model& m = models_[(size_t)b.modelIdx];
+            for (int a = 0; a < 3; a++) {
+                m.mins[a] = m.brushes.empty() ? br.mins[a] : std::min(m.mins[a], br.mins[a]);
+                m.maxs[a] = m.brushes.empty() ? br.maxs[a] : std::max(m.maxs[a], br.maxs[a]);
+            }
+            m.brushes.push_back(br);
+        }
     }
 
     // Spatial grid (x/y in Q3 space).
@@ -117,33 +129,70 @@ bool MapCollision::forEachNear(const float lo[2], const float hi[2], Fn&& fn) co
     return true;
 }
 
+bool MapCollision::boxInBrush(const Brush& b, const float c[3], const float h[3]) const {
+    if (c[0] + h[0] <= b.mins[0] || c[0] - h[0] >= b.maxs[0] ||
+        c[1] + h[1] <= b.mins[1] || c[1] - h[1] >= b.maxs[1] ||
+        c[2] + h[2] <= b.mins[2] || c[2] - h[2] >= b.maxs[2])
+        return false;
+    for (int i = b.first; i < b.first + b.count; i++) {
+        const Plane& p = planes_[i];
+        // Plane pushed out by the box's extent along the normal.
+        float r = std::fabs(p.n[0]) * h[0] + std::fabs(p.n[1]) * h[1] + std::fabs(p.n[2]) * h[2];
+        float dist = p.n[0] * c[0] + p.n[1] * c[1] + p.n[2] * c[2] - p.d - r;
+        if (dist >= kContactEps) return false;  // separated
+    }
+    return true;
+}
+
 bool MapCollision::boxBlocked(const float c[3], const float h[3], bool includeClip) const {
     bool hit = false;
     auto test = [&](const Brush& b) {  // true: blocked (stops the scan)
         if (b.clip && !includeClip) return false;
-        if (c[0] + h[0] <= b.mins[0] || c[0] - h[0] >= b.maxs[0] ||
-            c[1] + h[1] <= b.mins[1] || c[1] - h[1] >= b.maxs[1] ||
-            c[2] + h[2] <= b.mins[2] || c[2] - h[2] >= b.maxs[2])
-            return false;
-        bool separated = false;
-        for (int i = b.first; i < b.first + b.count && !separated; i++) {
-            const Plane& p = planes_[i];
-            // Plane pushed out by the box's extent along the normal.
-            float r = std::fabs(p.n[0]) * h[0] + std::fabs(p.n[1]) * h[1] + std::fabs(p.n[2]) * h[2];
-            float dist = p.n[0] * c[0] + p.n[1] * c[1] + p.n[2] * c[2] - p.d - r;
-            if (dist >= kContactEps) separated = true;
-        }
-        if (!separated) hit = true;
+        hit = boxInBrush(b, c, h);
         return hit;
     };
     const float lo[2] = {c[0] - h[0], c[1] - h[1]}, hi[2] = {c[0] + h[0], c[1] + h[1]};
     if (!forEachNear(lo, hi, test))
         for (const auto& b : brushes_) if (test(b)) break;
-    return hit;
+    if (hit) return true;
+    for (const Model& m : models_) {
+        if (m.brushes.empty() || !modelUsable(m)) continue;
+        const float lc[3] = {c[0] - m.off[0], c[1] - m.off[1], c[2] - m.off[2]};
+        if (lc[0] + h[0] <= m.mins[0] || lc[0] - h[0] >= m.maxs[0] ||
+            lc[1] + h[1] <= m.mins[1] || lc[1] - h[1] >= m.maxs[1] ||
+            lc[2] + h[2] <= m.mins[2] || lc[2] - h[2] >= m.maxs[2])
+            continue;
+        for (const Brush& b : m.brushes) {
+            if (b.clip && !includeClip) continue;
+            if (boxInBrush(b, lc, h)) return true;
+        }
+    }
+    return false;
 }
 
-float MapCollision::traceQ(const float a[3], const float bq[3]) const {
+float MapCollision::segInBrush(const Brush& b, const float a[3], const float bq[3],
+                               bool& inside) const {
+    inside = false;
+    float enter = -1.0f, exit = 1.0f;
+    bool startsOutside = false;
+    for (int i = b.first; i < b.first + b.count; i++) {
+        const Plane& p = planes_[i];
+        float da = p.n[0] * a[0] + p.n[1] * a[1] + p.n[2] * a[2] - p.d;
+        float db = p.n[0] * bq[0] + p.n[1] * bq[1] + p.n[2] * bq[2] - p.d;
+        if (da > 0.0f && db > 0.0f) return -1.0f;  // fully outside this side
+        if (da <= 0.0f && db <= 0.0f) continue;    // fully behind it
+        float f = da / (da - db);
+        if (da > 0.0f) { startsOutside = true; enter = std::max(enter, f); }
+        else exit = std::min(exit, f);
+    }
+    if (!startsOutside) { inside = true; return 0.0f; }  // starts inside solid
+    if (enter <= exit && enter >= 0.0f) return enter;
+    return -1.0f;
+}
+
+float MapCollision::traceQ(const float a[3], const float bq[3], int* modelHit) const {
     float best = 1.0f;
+    int bestModel = -1;
     float smin[3], smax[3];
     for (int i = 0; i < 3; i++) {
         smin[i] = std::min(a[i], bq[i]);
@@ -156,33 +205,84 @@ float MapCollision::traceQ(const float a[3], const float bq[3]) const {
             smax[1] < b.mins[1] || smin[1] > b.maxs[1] ||
             smax[2] < b.mins[2] || smin[2] > b.maxs[2])
             return false;
-        float enter = -1.0f, exit = 1.0f;
-        bool startsOutside = false, miss = false;
-        for (int i = b.first; i < b.first + b.count; i++) {
-            const Plane& p = planes_[i];
-            float da = p.n[0] * a[0] + p.n[1] * a[1] + p.n[2] * a[2] - p.d;
-            float db = p.n[0] * bq[0] + p.n[1] * bq[1] + p.n[2] * bq[2] - p.d;
-            if (da > 0.0f && db > 0.0f) { miss = true; break; }  // fully outside this side
-            if (da <= 0.0f && db <= 0.0f) continue;              // fully behind it
-            float f = da / (da - db);
-            if (da > 0.0f) { startsOutside = true; enter = std::max(enter, f); }
-            else exit = std::min(exit, f);
-        }
-        if (miss) return false;
-        if (!startsOutside) { inside = true; return true; }  // starts inside solid
-        if (enter <= exit && enter >= 0.0f) best = std::min(best, enter);
+        bool in = false;
+        float f = segInBrush(b, a, bq, in);
+        if (in) { inside = true; return true; }
+        if (f >= 0.0f && f < best) { best = f; bestModel = 0; }
         return false;
     };
     if (!forEachNear(smin, smax, test))
         for (const auto& b : brushes_) if (test(b)) break;
-    return inside ? 0.0f : best;
+    if (inside) {
+        if (modelHit) *modelHit = 0;
+        return 0.0f;
+    }
+    for (size_t mi = 1; mi < models_.size(); mi++) {
+        const Model& m = models_[mi];
+        if (m.brushes.empty() || !modelUsable(m)) continue;
+        const float la[3] = {a[0] - m.off[0], a[1] - m.off[1], a[2] - m.off[2]};
+        const float lb[3] = {bq[0] - m.off[0], bq[1] - m.off[1], bq[2] - m.off[2]};
+        bool reject = false;
+        for (int k = 0; k < 3 && !reject; k++)
+            reject = std::max(la[k], lb[k]) < m.mins[k] || std::min(la[k], lb[k]) > m.maxs[k];
+        if (reject) continue;
+        for (const Brush& b : m.brushes) {
+            if (b.clip) continue;
+            bool in = false;
+            float f = segInBrush(b, la, lb, in);
+            if (in) {
+                if (modelHit) *modelHit = (int)mi;
+                return 0.0f;
+            }
+            if (f >= 0.0f && f < best) { best = f; bestModel = (int)mi; }
+        }
+    }
+    if (modelHit) *modelHit = best < 1.0f ? bestModel : -1;
+    return best;
 }
 
-float MapCollision::trace(const Vec3& a, const Vec3& b) const {
+void MapCollision::setModelActive(int model, bool active) {
+    if (model > 0 && (size_t)model < models_.size()) models_[(size_t)model].active = active;
+}
+
+void MapCollision::setModelOffset(int model, const float offQ[3]) {
+    if (model <= 0 || (size_t)model >= models_.size()) return;
+    for (int a = 0; a < 3; a++) models_[(size_t)model].off[a] = offQ[a];
+}
+
+void MapCollision::modelOffset(int model, float outQ[3]) const {
+    for (int a = 0; a < 3; a++)
+        outQ[a] = (model > 0 && (size_t)model < models_.size()) ? models_[(size_t)model].off[a] : 0.0f;
+}
+
+void MapCollision::setModelNavOpen(int model, bool open) {
+    if (model > 0 && (size_t)model < models_.size()) models_[(size_t)model].navOpen = open;
+}
+
+bool MapCollision::bodyInModel(const Vec3& feet, int model) const {
+    if (model <= 0 || (size_t)model >= models_.size()) return false;
+    const Model& m = models_[(size_t)model];
+    if (m.brushes.empty()) return false;
+    float f[3];
+    mapGameToQ(feet, f);
+    const float h[3] = {kHalfWidthQ, kHalfWidthQ, kHeightQ * 0.5f};
+    const float c[3] = {f[0] - m.off[0], f[1] - m.off[1], f[2] + kHeightQ * 0.5f - m.off[2]};
+    for (const Brush& b : m.brushes)
+        if (boxInBrush(b, c, h)) return true;
+    return false;
+}
+
+bool MapCollision::bodyOnModel(const Vec3& feet, int model) const {
+    if (bodyInModel(feet, model)) return false;
+    // 2 Q3 units lower the body would be in it: it stands on it.
+    return bodyInModel(feet - Vec3(0, 2.0f / MAP_Q_PER_UNIT, 0), model);
+}
+
+float MapCollision::trace(const Vec3& a, const Vec3& b, int* modelHit) const {
     float qa[3], qb[3];
     mapGameToQ(a, qa);
     mapGameToQ(b, qb);
-    return traceQ(qa, qb);
+    return traceQ(qa, qb, modelHit);
 }
 
 bool MapCollision::feetBlockedQ(const float f[3]) const {
@@ -305,6 +405,14 @@ void MapCollision::move(MapBody& b, float dx, float dz, float dt, bool jump,
 
 bool MapArena::initFromData(const BspData& data) {
     col_.build(data);
+    // Doors, lifts, buttons and func_static collide, at rest (doors shut,
+    // lifts down) until the first update.
+    movers_.build(data);
+    for (const auto& m : movers_.movers()) {
+        col_.setModelActive(m.model, true);
+        col_.setModelNavOpen(m.model, m.autoOpen);
+    }
+    applyMoverOffsets();
     spawns_.clear();
     for (const auto& p : data.spawnPointsQ) {
         // Spawn origins sit a little above the floor; settle drops them.
@@ -352,7 +460,12 @@ bool MapArena::initFromData(const BspData& data) {
         if (!padVelocity(center, target, PLAYER_GRAVITY, jp.vel)) continue;
         MapBody body;
         body.feet = Vec3(center.x, jp.lo.y + 0.5f, center.z);
-        if (!col_.settle(body.feet, 4.0f)) continue;  // no pad floor under the trigger
+        // The pad's floor is the world's: a pad buried under a lift or door
+        // (kaos hides one under each lift) must not reach up onto it.
+        for (const auto& m : movers_.movers()) col_.setModelActive(m.model, false);
+        const bool padFloor = col_.settle(body.feet, 4.0f);
+        for (const auto& m : movers_.movers()) col_.setModelActive(m.model, true);
+        if (!padFloor) continue;  // no pad floor under the trigger
         // Some triggers are thin slabs just under the pad's surface: let
         // them reach the floor a body stands on there.
         jp.hi.y = std::max(jp.hi.y, body.feet.y + 0.1f);
@@ -394,8 +507,213 @@ bool MapArena::initFromData(const BspData& data) {
         mt.minFeetY = jp.floorY - MapCollision::kStepQ / MAP_Q_PER_UNIT - 0.05f;  // a stair step below
         portals.push_back(mt);
     }
+    // Lifts: standing on one at the bottom leads to the floor beside its
+    // top, costed by the ride (about bot walking speed, as for pads).
+    liftPortals_.clear();
+    for (size_t mi = 0; mi < movers_.movers().size(); mi++) {
+        const MapMover& m = movers_.movers()[mi];
+        if (!m.lift || m.liftTrigger < 0) continue;
+        const MapMoverTrigger& t = movers_.triggers()[(size_t)m.liftTrigger];
+        MapTeleporter mt;
+        Vec3 a = mapQToGame(t.loQ[0], t.loQ[1], t.loQ[2]);
+        Vec3 b = mapQToGame(t.hiQ[0], t.hiQ[1], t.hiQ[2]);
+        mt.lo = Vec3(std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z));
+        mt.hi = Vec3(std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z));
+        if (!liftExit((int)mi, mt.dest)) continue;
+        mt.navCost = 0.5f + (m.duration + 0.5f) * 4.0f;
+        float rest[3];
+        m.offsetAtQ(0.0f, rest);
+        const float topY = (rest[2] + m.maxsQ[2]) / MAP_Q_PER_UNIT;
+        mt.minFeetY = topY - MapCollision::kStepQ / MAP_Q_PER_UNIT - 0.05f;
+        liftPortals_.push_back(mt);
+        portals.push_back(mt);
+    }
+    // The graph sees doors that open by themselves as open; doors worked
+    // by buttons or triggers stay shut there.
+    col_.setNavView(true);
     nav_.build(col_, spawns_, killY(), 80000, &portals);
+    col_.setNavView(false);
     return !spawns_.empty();
+}
+
+void MapArena::applyMoverOffsets() {
+    for (const auto& m : movers_.movers()) {
+        float o[3];
+        m.offsetQ(o);
+        col_.setModelOffset(m.model, o);
+        world_.setModelOffset(m.model, o);
+    }
+}
+
+bool MapArena::liftExit(int mi, Vec3& exit) {
+    const MapMover& m = movers_.movers()[(size_t)mi];
+    float rest[3], top[3];
+    col_.modelOffset(m.model, rest);
+    m.offsetAtQ(1.0f, top);
+    col_.setModelOffset(m.model, top);
+    const float cx = top[0] + (m.minsQ[0] + m.maxsQ[0]) * 0.5f;
+    const float cy = top[1] + (m.minsQ[1] + m.maxsQ[1]) * 0.5f;
+    Vec3 c = mapQToGame(cx, cy, top[2] + m.maxsQ[2] + 8.0f);
+    bool found = false;
+    if (col_.settle(c, 1.0f) && col_.bodyOnModel(c, m.model)) {
+        const float half = 0.5f * std::max(m.maxsQ[0] - m.minsQ[0], m.maxsQ[1] - m.minsQ[1]) /
+                           MAP_Q_PER_UNIT;
+        // Nearest floor first: rings outward, 16 directions each.
+        for (float d = half + 0.6f; d <= half + 2.6f && !found; d += 0.5f) {
+            for (int k = 0; k < 16 && !found; k++) {
+                const float ang = (float)k * 0.39269908f;
+                MapBody b;
+                b.feet = c;
+                b.grounded = true;
+                b.placed = true;
+                if (!MapNav::walkTo(col_, b, c.x + std::cos(ang) * d, c.z + std::sin(ang) * d,
+                                    MapNav::kWalkStep, true))
+                    continue;
+                if (!b.grounded || std::fabs(b.feet.y - c.y) > 0.6f) continue;
+                if (col_.bodyOnModel(b.feet, m.model) || col_.bodyInModel(b.feet, m.model)) continue;
+                exit = b.feet;
+                found = true;
+            }
+        }
+    }
+    col_.setModelOffset(m.model, rest);
+    return found;
+}
+
+namespace {
+// Q3 body box at `feet` (game units) overlaps the Q3 box lo..hi, grown by margin.
+bool bodyTouchesQ(const Vec3& feet, const float lo[3], const float hi[3], float marginQ = 0.0f) {
+    float f[3];
+    mapGameToQ(feet, f);
+    const float h = MapCollision::kHalfWidthQ + marginQ;
+    return f[0] + h >= lo[0] && f[0] - h <= hi[0] && f[1] + h >= lo[1] && f[1] - h <= hi[1] &&
+           f[2] + MapCollision::kHeightQ + marginQ >= lo[2] && f[2] - marginQ <= hi[2];
+}
+}  // namespace
+
+bool MapArena::updateMovers(float dt, const std::vector<MoverBody>& bodies) {
+    if (movers_.movers().empty()) return false;
+    movers_.tickClocks(dt);
+    auto& ms = movers_.movers();
+
+    // Triggers, buttons, standing on a raised lift.
+    for (auto& t : movers_.triggers()) {
+        for (const auto& mb : bodies) {
+            if (!mb.body || !mb.body->placed || !bodyTouchesQ(mb.body->feet, t.loQ, t.hiQ)) continue;
+            if (t.kind == MapMoverTrigger::DOOR) {
+                if (ms[(size_t)t.mover].state != MapMover::MOVING_1TO2) movers_.use(t.mover);
+                break;
+            }
+            if (t.kind == MapMoverTrigger::PLAT) {
+                if (ms[(size_t)t.mover].state == MapMover::POS1) movers_.use(t.mover);
+                break;
+            }
+            if (!t.spent && t.coolT <= 0.0f) {
+                if (t.wait > 0.0f) t.coolT = t.wait;
+                else t.spent = true;
+                movers_.fireTargets(t.target);
+            }
+            break;
+        }
+    }
+    for (size_t i = 0; i < ms.size(); i++) {
+        MapMover& m = ms[i];
+        if (m.kind == MapMover::BUTTON && !m.shootable && m.state == MapMover::POS1) {
+            float lo[3], hi[3];
+            m.boundsQ(lo, hi);
+            for (const auto& mb : bodies)
+                if (mb.player && mb.body && mb.body->placed && bodyTouchesQ(mb.body->feet, lo, hi, 2.0f)) {
+                    movers_.use((int)i);
+                    break;
+                }
+        } else if (m.openOnTouch && (m.state == MapMover::POS1 || m.state == MapMover::MOVING_2TO1)) {
+            float lo[3], hi[3];
+            m.boundsQ(lo, hi);
+            for (const auto& mb : bodies)
+                if (mb.body && mb.body->placed && bodyTouchesQ(mb.body->feet, lo, hi, 2.0f)) {
+                    movers_.use((int)i);
+                    break;
+                }
+        } else if (m.kind == MapMover::PLAT && m.state == MapMover::POS2) {
+            for (const auto& mb : bodies)  // Q3 Touch_Plat: stays up while ridden
+                if (mb.body && mb.body->placed && col_.bodyOnModel(mb.body->feet, m.model))
+                    m.waitT = std::max(m.waitT, MapMovers::kPlatWait);
+        }
+    }
+
+    // Motion: carry riders, push bodies in the way, or turn around.
+    bool movedAny = false;
+    std::vector<char> rider(bodies.size());
+    std::vector<Vec3> to(bodies.size());
+    std::vector<char> push(bodies.size());
+    for (size_t i = 0; i < ms.size(); i++) {
+        MapMover& m = ms[i];
+        if (m.state != MapMover::MOVING_1TO2 && m.state != MapMover::MOVING_2TO1) continue;
+        bool arrives = false;
+        const float nf = movers_.nextFrac((int)i, dt, &arrives);
+        float oldOff[3], newOff[3];
+        m.offsetQ(oldOff);
+        m.offsetAtQ(nf, newOff);
+        const float dq[3] = {newOff[0] - oldOff[0], newOff[1] - oldOff[1], newOff[2] - oldOff[2]};
+        // Game-unit move; a body carried up gets a hair extra so it rests
+        // on the plat rather than touching into it.
+        Vec3 d(dq[0] / MAP_Q_PER_UNIT, (dq[2] + (dq[2] > 0.0f ? 0.01f : 0.0f)) / MAP_Q_PER_UNIT,
+               -dq[1] / MAP_Q_PER_UNIT);
+        for (size_t b = 0; b < bodies.size(); b++) {
+            const MapBody* body = bodies[b].body;
+            rider[b] = body && body->placed && col_.bodyOnModel(body->feet, m.model);
+        }
+        col_.setModelOffset(m.model, newOff);
+        bool block = false;
+        for (size_t b = 0; b < bodies.size() && !block; b++) {
+            push[b] = 0;
+            const MapBody* body = bodies[b].body;
+            if (!body || !body->placed) continue;
+            const bool inside = col_.bodyInModel(body->feet, m.model);
+            if (!rider[b] && !inside) continue;
+            const Vec3 cand = body->feet + d;
+            if (!col_.bodyBlocked(cand)) { to[b] = cand; push[b] = 1; continue; }
+            if (inside) block = true;  // nowhere to go: the mover gives way
+        }
+        if (block) {
+            col_.setModelOffset(m.model, oldOff);
+            movers_.blocked((int)i);
+            continue;
+        }
+        m.frac = nf;
+        world_.setModelOffset(m.model, newOff);
+        for (size_t b = 0; b < bodies.size(); b++) {
+            if (!push[b]) continue;
+            MapBody* body = bodies[b].body;
+            body->feet = to[b];
+            if (rider[b]) {
+                body->grounded = true;
+                if (body->vy < 0.0f || d.y > 0.0f) body->vy = 0.0f;
+            }
+            movedAny = true;
+        }
+        if (arrives) movers_.arrive((int)i);
+    }
+    return movedAny;
+}
+
+bool MapArena::liftHold(const Vec3& feet, Vec3& middle) const {
+    for (const auto& m : movers_.movers()) {
+        if (!m.lift || m.state != MapMover::MOVING_1TO2) continue;
+        if (!col_.bodyOnModel(feet, m.model)) continue;
+        float o[3];
+        m.offsetQ(o);
+        const Vec3 c = mapQToGame(o[0] + (m.minsQ[0] + m.maxsQ[0]) * 0.5f,
+                                  o[1] + (m.minsQ[1] + m.maxsQ[1]) * 0.5f, 0.0f);
+        middle = Vec3(c.x, feet.y, c.z);
+        return true;
+    }
+    return false;
+}
+
+void MapArena::shootModel(int model) {
+    if (model <= 0) return;
+    movers_.shoot(movers_.moverOfModel(model));
 }
 
 float MapArena::yawFromQ3Angle(float deg) {
@@ -465,10 +783,12 @@ bool MapArena::load(const std::string& name, const std::vector<std::string>& pk3
         world_.shutdown();
         return false;
     }
+    for (int m : world_.data().unspawnedModels) world_.setModelHidden(m, true);
     name_ = name;
-    printf("map_arena: %s: %zu brushes, %zu spawns, extent %.1f, nav %d nodes / %d edges\n",
+    printf("map_arena: %s: %zu brushes, %zu spawns, extent %.1f, nav %d nodes / %d edges, "
+           "%zu movers, %zu lifts on the graph\n",
            name.c_str(), col_.brushCount(), spawns_.size(), extent_, nav_.nodeCount(),
-           nav_.edgeCount());
+           nav_.edgeCount(), movers_.movers().size(), liftPortals_.size());
     return true;
 }
 
@@ -478,6 +798,8 @@ void MapArena::shutdown() {
     teleporters_.clear();
     jumpPads_.clear();
     items_.clear();
+    movers_.clear();
+    liftPortals_.clear();
     nav_.clear();
     name_.clear();
 }

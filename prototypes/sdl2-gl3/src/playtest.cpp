@@ -386,6 +386,19 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         while (!waveComplete && gameTime - waveStartTime < 120.0f) {
             gameTime += dt;
 
+            // Map doors and lifts move first, as in the game, and take
+            // the bodies they carry or push along.
+            if (map) {
+                std::vector<MapBody*> mb{&playerBody};
+                std::vector<SimBot*> owners;
+                for (auto& b : bots)
+                    if (b.alive && b.body.placed) { mb.push_back(&b.body); owners.push_back(&b); }
+                map->stepMovers(dt, mb);
+                player.posX = playerBody.feet.x;
+                player.posZ = playerBody.feet.z;
+                for (SimBot* b : owners) { b->posX = b->body.feet.x; b->posZ = b->body.feet.z; }
+            }
+
             // Fusion arena shrink: the play area (and the player's
             // clamp radius) shrinks over the wave, as in game.cpp.
             const float arenaShrink = shrinkRate * (gameTime - waveStartTime);

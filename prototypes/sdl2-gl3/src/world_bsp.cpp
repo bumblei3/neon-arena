@@ -154,6 +154,34 @@ std::string entValue(const std::string& block, const char* key) {
     return block.substr(a1 + 1, a2 - a1 - 1);
 }
 
+// All "key" "value" pairs of an entity block, in order.
+std::vector<std::pair<std::string, std::string>> entKeys(const std::string& block) {
+    std::vector<std::pair<std::string, std::string>> out;
+    std::vector<std::string> strs;
+    size_t pos = 0;
+    while (true) {
+        size_t a = block.find('"', pos);
+        if (a == std::string::npos) break;
+        size_t b = block.find('"', a + 1);
+        if (b == std::string::npos) break;
+        strs.push_back(block.substr(a + 1, b - a - 1));
+        pos = b + 1;
+    }
+    for (size_t i = 0; i + 1 < strs.size(); i += 2) out.push_back({strs[i], strs[i + 1]});
+    return out;
+}
+
+// Whether the OA game spawns this entity in free-for-all (g_spawn.c:
+// "notfree", "gametype" / "!gametype" lists matched by substring).
+bool spawnsInFfa(const std::string& block) {
+    if (atoi(entValue(block, "notfree").c_str()) != 0) return false;
+    const std::string only = entValue(block, "gametype");
+    if (!only.empty() && only.find("ffa") == std::string::npos) return false;
+    const std::string not_ = entValue(block, "!gametype");
+    if (!not_.empty() && not_.find("ffa") != std::string::npos) return false;
+    return true;
+}
+
 const char* kVertSrc = R"(
     #version 430 core
     layout(location = 0) in vec3 aPos;
@@ -371,9 +399,34 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
             std::string block = ents.substr(bs, be - bs);
             pos = be + 1;
             std::string modelStr = entValue(block, "model");
-            if (modelStr.empty() || modelStr[0] != '*') continue;
-            int mi = atoi(modelStr.c_str() + 1);
-            if (mi <= 0 || (size_t)mi >= tmp.modelOffsetsQ.size()) continue;
+            int mi = -1;
+            if (modelStr.size() > 1 && modelStr[0] == '*') {
+                mi = atoi(modelStr.c_str() + 1);
+                if (mi <= 0 || (size_t)mi >= tmp.modelOffsetsQ.size()) mi = -1;
+            }
+            const std::string cls = entValue(block, "classname");
+            const bool brushEnt = cls == "func_door" || cls == "func_plat" ||
+                                  cls == "func_button" || cls == "func_static" ||
+                                  cls == "trigger_multiple";
+            const bool spawns = spawnsInFfa(block);
+            if (mi > 0 && !spawns) tmp.unspawnedModels.push_back(mi);
+            if ((brushEnt && mi > 0) || cls == "trigger_relay") {
+                if (spawns) {
+                    BspData::MoverEntity me;
+                    me.classname = cls;
+                    me.keys = entKeys(block);
+                    me.model = mi;
+                    if (mi > 0) {
+                        const unsigned char* m = lumpPtr(7) + (size_t)mi * 40;
+                        for (int a = 0; a < 3; a++) {
+                            me.minsQ[a] = rdf32(m + a * 4);
+                            me.maxsQ[a] = rdf32(m + 12 + a * 4);
+                        }
+                    }
+                    tmp.moverEntities.push_back(std::move(me));
+                }
+            }
+            if (mi <= 0) continue;
             float o3[3] = {0, 0, 0};
             std::string orgStr = entValue(block, "origin");
             if (!orgStr.empty()) sscanf(orgStr.c_str(), "%f %f %f", &o3[0], &o3[1], &o3[2]);
@@ -867,6 +920,7 @@ void WorldBsp::deleteGL() {
 void WorldBsp::shutdown() {
     deleteGL();
     loaded_ = false;
+    hiddenModels_.clear();
 }
 
 void WorldBsp::draw(const float* proj, const float* view, const Vec3& camPosGL) {
@@ -899,6 +953,8 @@ void WorldBsp::draw(const float* proj, const float* view, const Vec3& camPosGL) 
         if (!visMask_[di]) continue;
         lastDrawn_++;
         const auto& d = data_.draws[di];
+        if (d.modelIdx > 0 && (size_t)d.modelIdx < hiddenModels_.size() &&
+            hiddenModels_[(size_t)d.modelIdx]) continue;
         if (d.modelIdx != curModel) {
             curModel = d.modelIdx;
             float mm[16];

@@ -47,7 +47,7 @@ setup_sdl() {
 setup_sdl
 
 # Build-Artefakte immer aufraeumen, auch wenn das Skript abbricht.
-TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest test_hud_space test_hit_direction test_death_cause test_tutorial test_map_items test_damage_boost test_movement test_map_arena test_map_nav test_wave_stats test_user_paths"
+TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest test_hud_space test_hit_direction test_death_cause test_tutorial test_map_items test_damage_boost test_movement test_map_arena test_map_nav test_map_movers test_wave_stats test_user_paths"
 cleanup() { rm -f $TEST_BINS; }
 trap cleanup EXIT
 
@@ -277,7 +277,7 @@ echo "=== Running World BSP Tests ==="
 # --- Map arena (BSP collision/movement/spawns, synthetic map, no GL) ---
 echo ""
 echo "=== Building Map Arena Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_arena test_map_arena.cpp ../src/map_arena.cpp ../src/md3.cpp ../src/map_nav.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_arena test_map_arena.cpp ../src/map_arena.cpp ../src/map_movers.cpp ../src/md3.cpp ../src/map_nav.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
 
 echo ""
 echo "=== Running Map Arena Tests ==="
@@ -286,11 +286,20 @@ echo "=== Running Map Arena Tests ==="
 # --- Map nav (walk graph, A*, partial paths; synthetic map, no GL) ---
 echo ""
 echo "=== Building Map Nav Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_nav test_map_nav.cpp ../src/map_arena.cpp ../src/md3.cpp ../src/map_nav.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_nav test_map_nav.cpp ../src/map_arena.cpp ../src/map_movers.cpp ../src/md3.cpp ../src/map_nav.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
 
 echo ""
 echo "=== Running Map Nav Tests ==="
 ./test_map_nav
+
+# --- Map movers (doors, lifts, buttons, triggers; synthetic map, no GL) ---
+echo ""
+echo "=== Building Map Mover Tests ==="
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_movers test_map_movers.cpp ../src/map_arena.cpp ../src/map_movers.cpp ../src/md3.cpp ../src/map_nav.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
+
+echo ""
+echo "=== Running Map Mover Tests ==="
+./test_map_movers
 
 # --- Wave stats (per-wave playtest log; pure, no SDL) ---
 echo ""

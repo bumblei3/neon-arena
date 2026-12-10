@@ -87,6 +87,7 @@ void updateBots(Game& game, float dt) {
         float targetX = bot.aiState.targetX;
         float targetZ = bot.aiState.targetZ;
         float steerX = targetX, steerZ = targetZ;  // where to head this frame
+        bool liftRide = false;
 
         if (game.mapArena) {
             // The flat-arena path grid knows no walls: route on the map.
@@ -100,6 +101,12 @@ void updateBots(Game& game, float dt) {
             Vec3 steer = game.mapArena->nav().steer(game.mapArena->collision(), bot.nav, feet,
                                                     Vec3(targetX, goalY, targetZ),
                                                     tx * tx + tz * tz > 0.5f * 0.5f, dt);
+            Vec3 hold;
+            if (game.mapArena->liftHold(feet, hold)) {
+                // Riding a lift up: stay in its middle until it is at the top.
+                steer = hold;
+                liftRide = true;
+            }
             steerX = steer.x;
             steerZ = steer.z;
         } else if (!bot.aiState.path.empty()) {
@@ -126,7 +133,8 @@ void updateBots(Game& game, float dt) {
         float sdist = std::sqrt(sx * sx + sz * sz);
 
         float stepX = 0.0f, stepZ = 0.0f;
-        if (dist > 0.5f && sdist > 1e-4f) {
+        if (liftRide && sdist < 0.1f) sdist = 0.0f;  // in the lift's middle: stand
+        if ((dist > 0.5f || liftRide) && sdist > 1e-4f) {
             float speed = bot.moveSpeed;
             if (bot.aiState.state == BotAI::State::EVADE) speed *= 1.6f;
             else if (dist < 2.0f) speed *= 0.5f;

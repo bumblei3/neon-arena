@@ -77,6 +77,7 @@ add_executable(neon-arena
     src/world_bsp.cpp
     src/map_arena.cpp
     src/map_nav.cpp
+    src/map_movers.cpp
     src/sim_map.cpp
     src/cover.cpp
     src/modifier.cpp

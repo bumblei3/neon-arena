@@ -5,7 +5,8 @@
 // Coordinates stay in Q3 units internally (x, y-north, z-up) exactly
 // like the viewer; rendering converts verts to GL (x, z, -y), with
 // submodel entity-origin offsets applied per surface model index.
-// Static submodels only this slice: movers are not animated here.
+// Submodels are drawn at a per-model offset (setModelOffset) that the map
+// mode moves for doors and lifts (map_movers.h).
 #pragma once
 #include "game_math.h"
 #include <array>
@@ -65,7 +66,32 @@ struct BspData {
         bool suspended;
     };
     std::vector<ItemSpawn> itemSpawns;
-    std::vector<unsigned char> lightmapData;         // 128x128x3 pages concatenated
+    // Brush entities the map mode moves or makes solid (func_door,
+    // func_plat, func_button, func_static) and the triggers that work
+    // them (trigger_multiple, trigger_relay), with all their keys. model:
+    // the "*N" brush model (-1: none); minsQ/maxsQ its bounds as compiled,
+    // before the "origin" key. Entities the OA game does not spawn in FFA
+    // ("notfree" 1, a "gametype" list without ffa, a "!gametype" list
+    // with it) are left out.
+    struct MoverEntity {
+        std::string classname;
+        std::vector<std::pair<std::string, std::string>> keys;
+        int model = -1;
+        float minsQ[3] = {0, 0, 0}, maxsQ[3] = {0, 0, 0};
+        std::string value(const std::string& key) const {
+            for (const auto& kv : keys) if (kv.first == key) return kv.second;
+            return std::string();
+        }
+        bool has(const std::string& key) const {
+            for (const auto& kv : keys) if (kv.first == key) return true;
+            return false;
+        }
+    };
+    std::vector<MoverEntity> moverEntities;
+    // Brush models of entities the OA game does not spawn in FFA (team
+    // mode doors, flag bases): not drawn, not solid.
+    std::vector<int> unspawnedModels;
+    std::vector<unsigned char> lightmapData;        // 128x128x3 pages concatenated
     int lightmapCount = 0;
 
     // Visibility (PVS): BSP tree down to leafs, each leaf in a cluster;
@@ -131,6 +157,19 @@ public:
     // Draw statistics of the last draw() call.
     int lastDrawn() const { return lastDrawn_; }
 
+    // Moving brush models (doors, lifts): Q3 translation of submodel
+    // `model` (entity origin plus how far it has moved), and models that
+    // are not drawn at all.
+    void setModelOffset(int model, const float q[3]) {
+        if (model > 0 && (size_t)model < data_.modelOffsetsQ.size())
+            data_.modelOffsetsQ[(size_t)model] = {q[0], q[1], q[2]};
+    }
+    void setModelHidden(int model, bool hidden) {
+        if (model <= 0) return;
+        if (hiddenModels_.size() <= (size_t)model) hiddenModels_.resize((size_t)model + 1, 0);
+        hiddenModels_[(size_t)model] = hidden ? 1 : 0;
+    }
+
     // Draw all surfaces (diffuse * lightmap, viewer-style fog).
     void draw(const float* proj, const float* view, const Vec3& camPosGL);
 
@@ -161,5 +200,6 @@ private:
     float neon_ = 0.0f, time_ = 0.0f;
     bool linearOutput_ = false;
     std::vector<unsigned char> visMask_;
+    std::vector<unsigned char> hiddenModels_;  // per submodel, 1 = not drawn
     int lastDrawn_ = 0;
 };
