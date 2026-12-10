@@ -35,6 +35,10 @@ struct MapBody {
     float vy = 0.0f;        // vertical speed, game units/s
     bool grounded = false;
     bool placed = false;    // false: settle onto the floor before moving
+    // Jump pad flight: horizontal speed (game units/s) carried until the
+    // body lands; the caller's own move counts only kAirControl of it.
+    bool launched = false;
+    float vx = 0.0f, vz = 0.0f;
 };
 
 class MapCollision {
@@ -65,6 +69,7 @@ public:
     static constexpr float kHalfWidthQ = 15.0f;
     static constexpr float kHeightQ = 56.0f;
     static constexpr float kStepQ = 18.0f;
+    static constexpr float kAirControl = 0.25f;  // steering share in pad flights
 
 private:
     struct Plane { float n[3]; float d; };
@@ -118,6 +123,16 @@ public:
     // moved, falling stopped. True if it was teleported; yawOut (if not
     // null) gets the exit's facing. Callers reset bot routing then.
     bool teleport(MapBody& body, float* yawOut = nullptr) const;
+    // Jump pads with a target above them and a landing spot (game units).
+    const std::vector<MapJumpPad>& jumpPads() const { return jumpPads_; }
+    // A body touching a jump pad trigger is launched (vy, vx/vz,
+    // launched) with the pad's Q3 climb, aimed at its landing spot; not
+    // again while still rising from it. True if launched;
+    // bots stop steering until they land and re-plan then.
+    bool jumpPad(MapBody& body) const;
+    // Velocity a pad gives so the top of the arc is at `target`, from
+    // `from` (Q3 AimAtTarget). False if the target is not above it.
+    static bool padVelocity(const Vec3& from, const Vec3& target, float gravity, Vec3& vel);
     // Game yaw (forward = (sin, -cos)) of a Q3 "angle" (degrees, 0 = +x,
     // counter-clockwise toward +y).
     static float yawFromQ3Angle(float deg);
@@ -149,6 +164,7 @@ private:
     std::string name_;
     std::vector<Vec3> spawns_;
     std::vector<MapTeleporter> teleporters_;
+    std::vector<MapJumpPad> jumpPads_;
     float extent_ = 40.0f;
     float minY_ = -100.0f;
 };

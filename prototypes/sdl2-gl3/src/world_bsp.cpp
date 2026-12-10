@@ -372,13 +372,13 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
             tmp.modelOffsetsQ[mi] = {o3[0], o3[1], o3[2]};
         }
 
-        // Teleporters: trigger_teleport "model" "*N" + "target" -> the
-        // entity with that "targetname" (third scan; needs the model
-        // bounds above). Triggers without a model or a known target are
-        // skipped.
+        // Teleporters and jump pads: trigger_teleport / trigger_push
+        // "model" "*N" + "target" -> the entity with that "targetname"
+        // (third scan; needs the model bounds above). Triggers without a
+        // model or a known target are skipped.
         struct Dest { float org[3]; float yaw; };
         std::vector<std::pair<std::string, Dest>> dests;
-        struct Trig { int model; std::string target; };
+        struct Trig { int model; std::string target; bool push; };
         std::vector<Trig> trigs;
         pos = 0;
         while (true) {
@@ -399,11 +399,12 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
                 else if (!angs.empty()) { float p = 0, y = 0; sscanf(angs.c_str(), "%f %f", &p, &y); d.yaw = y; }
                 dests.push_back({tn, d});
             }
-            if (entValue(block, "classname") == "trigger_teleport") {
+            const std::string cls = entValue(block, "classname");
+            if (cls == "trigger_teleport" || cls == "trigger_push") {
                 std::string modelStr = entValue(block, "model");
                 std::string target = entValue(block, "target");
                 if (modelStr.size() > 1 && modelStr[0] == '*' && !target.empty())
-                    trigs.push_back({atoi(modelStr.c_str() + 1), target});
+                    trigs.push_back({atoi(modelStr.c_str() + 1), target, cls == "trigger_push"});
             }
         }
         for (const Trig& t : trigs) {
@@ -412,6 +413,17 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
             for (const auto& d : dests) if (d.first == t.target) { dest = &d.second; break; }
             if (!dest) continue;
             const unsigned char* m = lumpPtr(7) + (size_t)t.model * 40;
+            const auto& moff = tmp.modelOffsetsQ[(size_t)t.model];
+            if (t.push) {
+                BspData::JumpPad jp;
+                for (int a = 0; a < 3; a++) {
+                    jp.minsQ[a] = rdf32(m + a * 4) + moff[a];
+                    jp.maxsQ[a] = rdf32(m + 12 + a * 4) + moff[a];
+                    jp.targetQ[a] = dest->org[a];
+                }
+                tmp.jumpPads.push_back(jp);
+                continue;
+            }
             BspData::Teleporter tp;
             const auto& off = tmp.modelOffsetsQ[(size_t)t.model];
             for (int a = 0; a < 3; a++) {

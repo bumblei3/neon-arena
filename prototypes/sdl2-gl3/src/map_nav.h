@@ -26,6 +26,20 @@ struct MapTeleporter {
     Vec3 lo, hi;
     Vec3 dest;
     float destYaw = 0.0f;
+    float navCost = 0.5f;  // MapNav edge cost of the jump to dest
+    // Feet lower than this do not enter it (a raised jump pad is not
+    // walked onto from the floor beside it).
+    float minFeetY = -1e9f;
+};
+
+// A jump pad (Q3 trigger_push), game units: the trigger box, the launch
+// velocity and where an unsteered flight from its center comes down.
+struct MapJumpPad {
+    Vec3 lo, hi;
+    Vec3 vel;     // launch velocity from the trigger's center
+    Vec3 land;
+    float flightTime = 0.0f;  // seconds from launch to landing
+    float floorY = 0.0f;      // the pad's floor (feet height on it)
 };
 
 // Body box in game units (MapCollision: 15 u half width, 56 u tall).
@@ -36,16 +50,24 @@ constexpr float kTeleBodyHeight = 56.0f / 32.0f;
 // touches, or -1. margin widens the body sideways (the nav graph uses
 // half a cell: triggers are often thin slabs in front of a wall that no
 // cell center reaches).
+// The body standing at `feet` (widened by margin) touches the box.
+inline bool bodyTouches(const Vec3& lo, const Vec3& hi, const Vec3& feet, float margin = 0.0f) {
+    const float h = kTeleBodyHalf + margin;
+    if (feet.x + h < lo.x || feet.x - h > hi.x) return false;
+    if (feet.z + h < lo.z || feet.z - h > hi.z) return false;
+    return !(feet.y + kTeleBodyHeight < lo.y || feet.y > hi.y);
+}
+
 inline int teleporterAt(const std::vector<MapTeleporter>& tps, const Vec3& feet,
                         float margin = 0.0f) {
-    const float h = kTeleBodyHalf + margin;
-    for (size_t i = 0; i < tps.size(); i++) {
-        const MapTeleporter& t = tps[i];
-        if (feet.x + h < t.lo.x || feet.x - h > t.hi.x) continue;
-        if (feet.z + h < t.lo.z || feet.z - h > t.hi.z) continue;
-        if (feet.y + kTeleBodyHeight < t.lo.y || feet.y > t.hi.y) continue;
-        return (int)i;
-    }
+    for (size_t i = 0; i < tps.size(); i++)
+        if (bodyTouches(tps[i].lo, tps[i].hi, feet, margin)) return (int)i;
+    return -1;
+}
+
+inline int jumpPadAt(const std::vector<MapJumpPad>& pads, const Vec3& feet) {
+    for (size_t i = 0; i < pads.size(); i++)
+        if (bodyTouches(pads[i].lo, pads[i].hi, feet)) return (int)i;
     return -1;
 }
 
@@ -82,8 +104,9 @@ public:
 
     // Flood fill from the seeds (feet positions). Returns the node count;
     // stops growing at maxNodes (huge maps), the graph stays usable.
-    // Teleporters: walking into a trigger is an edge to the exit (via a
-    // portal node inside the trigger, so a path leads the bot into it),
+    // Teleporters (and jump pads, passed as teleporters whose dest is the
+    // landing spot): walking into a trigger is an edge to the exit (via
+    // a portal node inside the trigger, so a path leads the bot into it),
     // and the fill goes on from the exit.
     int build(const MapCollision& col, const std::vector<Vec3>& seeds, float killY,
               int maxNodes = 80000, const std::vector<MapTeleporter>* teleporters = nullptr);

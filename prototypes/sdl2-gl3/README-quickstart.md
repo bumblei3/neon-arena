@@ -12,9 +12,10 @@ lab prototype, not the OpenArena mod (the product lives in ../../README.md).
 
 `--arena-map` loads `maps/<name>.bsp` from the OpenArena pk3s
 (`/usr/share/games/openarena/baseoa` or `NEON_OA_BASE`). Bots route
-around walls and up stairs (walk graph built on load). Map mode has no
-savegames yet, and doors/lifts/jump pads/teleporters are not simulated:
-areas behind them stay out of the bots' reach.
+around walls and up stairs (walk graph built on load), through
+teleporters and over jump pads. Map mode has no savegames yet, and
+doors/lifts are not simulated: areas behind them stay out of the bots'
+reach.
 
 The main menu's MAP entry picks the map without the command line
 (flat arena or any OA map; N toggles the neon look). The choice is

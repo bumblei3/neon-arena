@@ -134,9 +134,13 @@ void updateBots(Game& game, float dt) {
             if (!bot.body.placed) bot.body.feet = bot.pos + Vec3(0, 0.5f, 0);
             float ex = bot.body.placed ? bot.pos.x - bot.body.feet.x : 0.0f;
             float ez = bot.body.placed ? bot.pos.z - bot.body.feet.z : 0.0f;
+            const bool flying = bot.body.launched;  // jump pad: no steering in the air
+            if (flying) stepX = stepZ = 0.0f;
             game.mapArena->collision().move(bot.body, stepX + ex, stepZ + ez, dt, false,
                                             JUMP_VELOCITY, PLAYER_GRAVITY);
             if (game.mapArena->teleport(bot.body)) bot.nav = NavAgent();  // re-plan from the exit
+            if (game.mapArena->jumpPad(bot.body) || (flying && !bot.body.launched))
+                bot.nav = NavAgent();  // launched / landed: re-plan from there
             if (bot.body.feet.y < game.mapArena->killY() ||
                 game.mapArena->nav().stranded(bot.nav, bot.body.feet, bot.body.grounded, dt)) {
                 bot.nav = NavAgent();

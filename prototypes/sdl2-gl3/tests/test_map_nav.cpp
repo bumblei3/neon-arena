@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include "../src/map_arena.h"
+#include "../src/config.h"
 
 static int passed = 0, failed = 0;
 
@@ -98,6 +99,113 @@ static BspData makeSplitMap(bool withTeleporter) {
         d.verts.insert(d.verts.end(), row, row + 10);
     }
     return d;
+}
+
+// West half with the spawn, a full divider at x 0..32 (256 high), and a
+// jump pad on the west floor aimed over it. kind 0: on the floor;
+// 1: on a 48 u block (too high to walk onto); 2: a thin trigger just
+// under the floor's surface (as on some OA maps).
+static BspData makePadMap(int kind) {
+    BspData d = makeSplitMap(false);
+    BspData::JumpPad jp;
+    float mins[3] = {-200, -20, 0}, maxs[3] = {-160, 20, 16};
+    if (kind == 1) {
+        addBox(d, -208, -28, 0, -152, 28, 48);  // the block
+        mins[2] = 48; maxs[2] = 64;
+    } else if (kind == 2) {
+        mins[2] = -8; maxs[2] = -4;
+    }
+    const float target[3] = {0, 0, 400};
+    for (int a = 0; a < 3; a++) { jp.minsQ[a] = mins[a]; jp.maxsQ[a] = maxs[a]; jp.targetQ[a] = target[a]; }
+    d.jumpPads.push_back(jp);
+    return d;
+}
+
+// Walks a bot along the graph to `goal` as bots.cpp does (no steering in
+// a pad flight, re-plan on launch and landing). True if it got there.
+static bool botWalk(const MapArena& arena, MapBody& bot, const Vec3& goal, bool& launched) {
+    NavAgent ag;
+    const float dt = 1.0f / 60.0f;
+    for (int f = 0; f < 60 * 30; f++) {
+        Vec3 s = arena.nav().steer(arena.collision(), ag, bot.feet, goal, true, dt);
+        float sx = s.x - bot.feet.x, sz = s.z - bot.feet.z, sd = std::sqrt(sx * sx + sz * sz);
+        float dx = 0, dz = 0;
+        if (sd > 1e-4f) { dx = sx / sd * 3.5f * dt; dz = sz / sd * 3.5f * dt; }
+        const bool flying = bot.launched;
+        if (flying) dx = dz = 0.0f;
+        arena.collision().move(bot, dx, dz, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+        if (arena.jumpPad(bot)) { launched = true; ag = NavAgent(); }
+        else if (flying && !bot.launched) ag = NavAgent();
+        float ex = bot.feet.x - goal.x, ez = bot.feet.z - goal.z;
+        if (std::sqrt(ex * ex + ez * ez) < 1.0f && std::fabs(bot.feet.y - goal.y) < 0.5f) return true;
+    }
+    return false;
+}
+
+static void testJumpPads() {
+    printf("\n[Jump pads]\n");
+    // Q3 AimAtTarget: the top of the arc is at the target.
+    Vec3 vel;
+    T("pad_velocity", MapArena::padVelocity(Vec3(0, 0, 0), Vec3(3, 5, -4), 20.0f, vel) &&
+                      std::fabs(vel.y * vel.y / (2 * 20.0f) - 5.0f) < 1e-3f &&
+                      std::fabs(vel.x * vel.y / 20.0f - 3.0f) < 1e-3f &&
+                      std::fabs(vel.z * vel.y / 20.0f + 4.0f) < 1e-3f);
+    T("pad_aimed_down_rejected", !MapArena::padVelocity(Vec3(0, 5, 0), Vec3(3, 4, 0), 20.0f, vel));
+
+    MapArena arena;
+    T("init_with_pad", arena.initFromData(makePadMap(0)));
+    T("pad_loaded", arena.jumpPads().size() == 1);
+    if (arena.jumpPads().size() != 1) return;
+    const MapJumpPad& p = arena.jumpPads()[0];
+    // The flight from the center clears the divider and comes down east.
+    T("pad_lands_east_of_divider", qX(p.land) > 40.0f && std::fabs(p.land.y) < 0.05f && p.flightTime > 1.0f);
+    const Vec3 eastPoint = q(320, 0, 0);
+    const int eastNode = arena.nav().nearestNode(eastPoint);
+    T("east_half_reached_over_the_pad", eastNode >= 0);
+
+    // jumpPad(): launches a body touching the trigger, once per climb.
+    MapBody b;
+    b.feet = q(-165, 10, 0);  // near the trigger's edge
+    b.placed = true;
+    b.grounded = true;
+    T("pad_launches", arena.jumpPad(b) && b.launched && !b.grounded && b.vy > 10.0f && b.vx > 0.0f);
+    const float vy = b.vy;
+    b.vy = vy * 0.5f;
+    T("no_relaunch_while_rising", !arena.jumpPad(b) && b.vy == vy * 0.5f);
+    MapBody away;
+    away.feet = q(-480, 0, 0);
+    away.placed = true;
+    T("no_launch_away_from_pad", !arena.jumpPad(away) && !away.launched);
+    // Launched from the edge it still comes down at the landing spot.
+    b.vy = vy;
+    for (int f = 0; f < 600 && b.launched; f++)
+        arena.collision().move(b, 0, 0, 1.0f / 60.0f, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+    float lx = b.feet.x - p.land.x, lz = b.feet.z - p.land.z;
+    T("edge_launch_lands_at_landing_spot", !b.launched && b.grounded && std::sqrt(lx * lx + lz * lz) < 0.6f);
+
+    // A bot walking from the west spawn to the east half takes the pad.
+    MapBody bot;
+    bot.feet = arena.nav().node(arena.nav().nearestNode(q(-480, 0, 0))).feet;
+    bot.placed = true;
+    bot.grounded = true;
+    bool launched = false;
+    T("bot_takes_the_pad", eastNode >= 0 && botWalk(arena, bot, arena.nav().node(eastNode).feet, launched) &&
+                           launched);
+
+    // A pad on a block too high to walk onto is not on the bots' way.
+    MapArena raised;
+    raised.initFromData(makePadMap(1));
+    T("raised_pad_loaded", raised.jumpPads().size() == 1);
+    T("raised_pad_not_walked_onto", raised.nav().nearestNode(eastPoint) < 0);
+
+    // A thin trigger just under the floor still launches a body on it.
+    MapArena sunken;
+    sunken.initFromData(makePadMap(2));
+    MapBody s;
+    s.feet = q(-180, 0, 0);
+    s.placed = true;
+    s.grounded = true;
+    T("sunken_trigger_launches", sunken.jumpPads().size() == 1 && sunken.jumpPad(s));
 }
 
 static void testTeleporters() {
@@ -292,6 +400,7 @@ int main() {
     T("partial_search_is_repeatable", again.size() == part.size());
 
     testTeleporters();
+    testJumpPads();
 
     printf("\n=== Results: %d passed, %d failed ===\n", passed, failed);
     return failed > 0 ? 1 : 0;

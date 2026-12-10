@@ -125,6 +125,7 @@ void PlayerSystem::update(Game& game, float dt) {
             game.player.yaw = exitYaw;  // face the way the exit points, as in Q3
             game.player.pos.y = game.playerBody.feet.y + game.playerHeight;  // no eye easing
         }
+        game.mapArena->jumpPad(game.playerBody);  // launch; the flight runs in move()
         const MapBody& b = game.playerBody;
         float targetY = b.feet.y + (crouchHeld ? CROUCH_HEIGHT : game.playerHeight);
         // Ease the eye up a stair step instead of popping; exact otherwise.
