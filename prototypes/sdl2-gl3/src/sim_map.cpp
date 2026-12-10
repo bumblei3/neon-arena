@@ -2,6 +2,7 @@
 #include "sim_map.h"
 #include "config.h"
 #include "md3.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -51,7 +52,11 @@ public:
         const MapCollision& col = arena_.collision();
         float tx = goal.x - body.feet.x, tz = goal.z - body.feet.z;
         float dist = std::sqrt(tx * tx + tz * tz);
-        Vec3 steer = arena_.nav().steer(col, nav, body.feet, goal, dist > 0.5f, dt);
+        // As bots.cpp: right below (or above) the goal on another floor is
+        // not there yet.
+        if (std::fabs(goal.y - body.feet.y) > 1.5f) dist = std::max(dist, 2.0f);
+        NavLeap leap;
+        Vec3 steer = arena_.nav().steer(col, nav, body.feet, goal, dist > 0.5f, dt, &leap);
         Vec3 hold;
         const bool liftRide = arena_.liftHold(body.feet, hold);
         if (liftRide) {  // as bots.cpp: ride in the middle
@@ -67,11 +72,15 @@ public:
             stepX = sx / sdist * s * dt;
             stepZ = sz / sdist * s * dt;
         }
-        const bool flying = body.launched;  // as bots.cpp: no steering in a pad flight
+        if (leap.go && body.grounded && !body.launched) {  // as bots.cpp: leap
+            MapNav::startLeap(body, leap);
+            stepX = stepZ = 0.0f;
+        }
+        const bool flying = body.launched;  // as bots.cpp: no steering in a pad flight or leap
         if (flying) stepX = stepZ = 0.0f;
         col.move(body, stepX, stepZ, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
         if (arena_.teleport(body)) nav = NavAgent();  // as bots.cpp: re-plan from the exit
-        if (arena_.jumpPad(body) || (flying && !body.launched)) nav = NavAgent();
+        if (arena_.jumpPad(body, true) || (flying && !body.launched)) nav = NavAgent();
         if (body.feet.y < arena_.killY() ||
             arena_.nav().stranded(nav, body.feet, body.grounded, dt)) {  // as bots.cpp
             body = MapBody();
@@ -85,7 +94,10 @@ public:
     void walkPlayer(MapBody& body, float dx, float dz, float dt) const override {
         arena_.collision().move(body, dx, dz, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
         arena_.teleport(body);
-        arena_.jumpPad(body);
+        // A pad flight lands where a bot's would (a straight-up pad onto
+        // its ledge, as a player steers it): the sim player has no air
+        // control and bounced on oa_minia's pad for good.
+        arena_.jumpPad(body, true);
         if (body.feet.y < arena_.killY() ||
             arena_.nav().stranded(playerStrand_, body.feet, body.grounded, dt)) {
             playerStrand_ = NavAgent();

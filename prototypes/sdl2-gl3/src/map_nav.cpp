@@ -1,6 +1,7 @@
 // map_nav.cpp - see map_nav.h
 #include "map_nav.h"
 #include "map_arena.h"
+#include "config.h"
 #include <algorithm>
 #include <cstdlib>
 #include <cmath>
@@ -13,7 +14,30 @@ namespace {
 constexpr float kSameFloor = 0.35f;
 // Arrival tolerance of a test walk at the neighbor's center (units).
 constexpr float kArrive = 0.05f;
+
+// Fly a launched body (no steering) until it lands; t = flight time.
+// False: still in the air after kLeapMaxTime.
+bool flyLeap(const MapCollision& col, MapBody& b, float& t) {
+    const float dt = 1.0f / 60.0f;  // the game's and the sim's frame
+    const int frames = (int)(MapNav::kLeapMaxTime / dt);
+    for (int i = 1; i <= frames; i++) {
+        col.move(b, 0.0f, 0.0f, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+        if (b.grounded) {
+            t = (float)i * dt;
+            return true;
+        }
+    }
+    return false;
+}
 }  // namespace
+
+void MapNav::startLeap(MapBody& b, const NavLeap& l) {
+    b.launched = true;
+    b.vx = l.vx;
+    b.vz = l.vz;
+    b.vy = JUMP_VELOCITY;
+    b.grounded = false;
+}
 
 void MapNav::clear() {
     nodes_.clear();
@@ -21,8 +45,10 @@ void MapNav::clear() {
     cells_.clear();
     g_.clear();
     parent_.clear();
+    parentLeap_.clear();
     stamp_.clear();
     gen_ = 0;
+    leapEdges_ = 0;
 }
 
 int MapNav::findInCell(int ix, int iz, float y, float tol) const {
@@ -82,6 +108,84 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
         return found ? addNode(best) : -1;
     };
 
+    // Leaps from node a (feet `from`) in direction (ux, uz): see map_nav.h.
+    // A landing counts when walking does not get there: up more than a
+    // stair step, or 2+ cells off at about the same height (a gap, a
+    // railing). The leap is then re-flown aimed at the landing cell's
+    // center, as steer() aims it, and kept only if that lands there too.
+    auto tryLeaps = [&](int a, const Vec3& from, float ux, float uz) {
+        for (float speed : kLeapSpeeds) {
+            MapBody b;
+            b.feet = from;
+            b.placed = true;
+            startLeap(b, NavLeap{true, ux * speed, uz * speed});
+            float t = 0.0f;
+            if (!flyLeap(col, b, t)) continue;
+            MapBody w;
+            w.feet = b.feet;
+            w.grounded = true;
+            w.placed = true;
+            if (!walkTo(col, w, cellCenter(cellOf(b.feet.x)), cellCenter(cellOf(b.feet.z)), kBuildStep, true) ||
+                !w.grounded)
+                continue;  // landed where no cell center is in reach
+            const Vec3 c = w.feet;
+            if (c.y < killY) continue;
+            // Floor under the middle, not just under the box's rim: a
+            // landing perched on a rail or a ledge's lip is missed by a
+            // bot a little off the start and drops it.
+            if (col.trace(c + Vec3(0.0f, 0.3f, 0.0f), c - Vec3(0.0f, 0.3f, 0.0f)) >= 1.0f) continue;
+            const float hx = c.x - from.x, hz = c.z - from.z;
+            const float hd = std::sqrt(hx * hx + hz * hz);
+            const float rise = c.y - from.y;
+            if (!(rise > 0.6f || (hd >= 1.9f && rise > -0.6f))) continue;
+            if (teleporters && teleporterAt(*teleporters, c, kCell * 0.5f) >= 0) continue;
+            // Aim at c: speed = distance / aim time. A body rising against a
+            // ledge's face loses ground, so the first aim (the flight time)
+            // can fall short: re-aim a few times, scaled by how far it got.
+            float aimT = t;
+            bool hit = false;
+            for (int tries = 0; tries < 4 && !hit; tries++) {
+                MapBody v;
+                v.feet = from;
+                v.placed = true;
+                startLeap(v, NavLeap{true, hx / aimT, hz / aimT});
+                float t2 = 0.0f;
+                if (!flyLeap(col, v, t2)) break;
+                hit = std::fabs(v.feet.x - c.x) <= 0.35f && std::fabs(v.feet.z - c.z) <= 0.35f &&
+                      std::fabs(v.feet.y - c.y) <= 0.3f;
+                if (hit) break;
+                const float got = ((v.feet.x - from.x) * hx + (v.feet.z - from.z) * hz) / hd;
+                if (got < 0.1f) break;
+                aimT *= std::max(0.5f, std::min(2.0f, got / hd));
+            }
+            if (!hit) continue;
+            // steer() launches from wherever the bot stands, up to 0.15 off
+            // the start: the leap must land from such starts too (narrow
+            // catwalks over a void otherwise drop bots out of the map).
+            bool robust = true;
+            for (int k = 0; k < 4 && robust; k++) {
+                const float ox = (k == 0 ? 0.12f : k == 1 ? -0.12f : 0.0f);
+                const float oz = (k == 2 ? 0.12f : k == 3 ? -0.12f : 0.0f);
+                MapBody v;
+                v.feet = from + Vec3(ox, 0.0f, oz);
+                v.placed = true;
+                if (col.bodyBlocked(v.feet + Vec3(0.0f, 0.05f, 0.0f))) continue;  // a wall there: no start
+                startLeap(v, NavLeap{true, (c.x - v.feet.x) / aimT, (c.z - v.feet.z) / aimT});
+                float t3 = 0.0f;
+                robust = flyLeap(col, v, t3) && std::fabs(v.feet.y - c.y) <= 0.3f &&
+                         std::fabs(v.feet.x - c.x) <= 0.5f && std::fabs(v.feet.z - c.z) <= 0.5f;
+            }
+            if (!robust) continue;
+            const int to = addNode(c);
+            if (to < 0 || to == a) continue;
+            bool dup = false;
+            for (const Edge& e : adj[(size_t)a]) dup |= e.to == to;
+            if (dup) continue;
+            adj[(size_t)a].push_back({to, hd + kLeapCost, aimT});
+            leapEdges_++;
+        }
+    };
+
     // Seeds: one node next to each spawn.
     for (const Vec3& s : seeds) addNear(s);
 
@@ -103,9 +207,10 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
             // an x-then-z L). Off a ledge it carries on level, like a bot
             // running off with its momentum; ending airborne = drop edge.
             walkTo(col, b, tx, tz, kBuildStep, false);
-            if (std::fabs(b.feet.x - tx) > kArrive || std::fabs(b.feet.z - tz) > kArrive)
-                continue;  // wall or corner in the way
+            const bool arrived = std::fabs(b.feet.x - tx) <= kArrive && std::fabs(b.feet.z - tz) <= kArrive;
             float len = std::sqrt(dx * dx + dz * dz);
+            if (!arrived || !b.grounded) tryLeaps(a, from, dx / len, dz / len);  // blocked or a ledge
+            if (!arrived) continue;  // wall or corner in the way
             Vec3 land = b.feet;
             float cost = len;
             if (!b.grounded) {
@@ -123,10 +228,13 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
             if (tp >= 0 && nodes_.size() > before) {
                 // New node inside a trigger: a portal whose one edge is
                 // the jump to the exit; the fill carries on from there.
+                // The node stays at the cell center the walk proved;
+                // steer() leads a bot from there on into the trigger
+                // (straight at the trigger's center from elsewhere ran
+                // bots into a teleporter's frame on oa_dm2).
                 nodes_[(size_t)to].portal = true;
                 const MapTeleporter& t = (*teleporters)[(size_t)tp];
-                nodes_[(size_t)to].feet.x = (t.lo.x + t.hi.x) * 0.5f;  // walk into it
-                nodes_[(size_t)to].feet.z = (t.lo.z + t.hi.z) * 0.5f;
+                nodes_[(size_t)to].into = Vec3((t.lo.x + t.hi.x) * 0.5f, land.y, (t.lo.z + t.hi.z) * 0.5f);
                 int exitNode = addNear((*teleporters)[(size_t)tp].dest);
                 if (exitNode >= 0 && exitNode != to) adj[(size_t)to].push_back({exitNode, t.navCost});
             }
@@ -175,17 +283,23 @@ int MapNav::nearestNode(const Vec3& pos, float maxDy, int rings) const {
     return best;
 }
 
-bool MapNav::findPath(int from, int to, std::vector<Vec3>& out) const {
+bool MapNav::findPath(int from, int to, std::vector<Vec3>& out, std::vector<float>* leaps,
+                      std::vector<int>* portals) const {
     out.clear();
+    if (leaps) leaps->clear();
+    if (portals) portals->clear();
     int n = (int)nodes_.size();
     if (from < 0 || to < 0 || from >= n || to >= n) return false;
     if (from == to) {
         out.push_back(nodes_[(size_t)to].feet);
+        if (leaps) leaps->push_back(0.0f);
+        if (portals) portals->push_back(nodes_[(size_t)to].portal ? to : -1);
         return true;
     }
     if ((int)g_.size() != n) {
         g_.assign((size_t)n, 0.0f);
         parent_.assign((size_t)n, -1);
+        parentLeap_.assign((size_t)n, 0.0f);
         stamp_.assign((size_t)n, 0);
         gen_ = 0;
     }
@@ -223,12 +337,19 @@ bool MapNav::findPath(int from, int to, std::vector<Vec3>& out) const {
             stamp_[(size_t)nb] = gen_;
             g_[(size_t)nb] = ng;
             parent_[(size_t)nb] = cur;
+            parentLeap_[(size_t)nb] = e[k].leapT;
             pq.push({ng + h(nb), nb});
         }
     }
     int end = found ? to : closest;
-    for (int c = end; c != from; c = parent_[(size_t)c]) out.push_back(nodes_[(size_t)c].feet);
+    for (int c = end; c != from; c = parent_[(size_t)c]) {
+        out.push_back(nodes_[(size_t)c].feet);
+        if (leaps) leaps->push_back(parentLeap_[(size_t)c]);
+        if (portals) portals->push_back(nodes_[(size_t)c].portal ? c : -1);
+    }
     std::reverse(out.begin(), out.end());
+    if (leaps) std::reverse(leaps->begin(), leaps->end());
+    if (portals) std::reverse(portals->begin(), portals->end());
     return found;
 }
 
@@ -281,7 +402,8 @@ bool MapNav::directOk(const MapCollision& col, const Vec3& from, const Vec3& to)
 }
 
 Vec3 MapNav::steer(const MapCollision& col, NavAgent& a, const Vec3& feet, const Vec3& goal,
-                   bool wantsToMove, float dt) const {
+                   bool wantsToMove, float dt, NavLeap* leap) const {
+    if (leap) *leap = NavLeap();
     // Stuck watchdog: barely moved for a second while trying to.
     a.stuckT += dt;
     if (a.forcePath > 0.0f) a.forcePath -= dt;
@@ -291,6 +413,9 @@ Vec3 MapNav::steer(const MapCollision& col, NavAgent& a, const Vec3& feet, const
             a.repath = 0.0f;
             a.forcePath = 2.0f;
             a.directT = 0.0f;
+            a.stuckCount++;
+        } else {
+            a.stuckCount = 0;
         }
         a.stuckT = 0.0f;
         a.stuckPos = feet;
@@ -303,6 +428,8 @@ Vec3 MapNav::steer(const MapCollision& col, NavAgent& a, const Vec3& feet, const
     }
     if (a.direct && a.forcePath <= 0.0f) {
         a.path.clear();
+        a.leap.clear();
+        a.portal.clear();
         a.idx = 0;
         return goal;
     }
@@ -313,19 +440,67 @@ Vec3 MapNav::steer(const MapCollision& col, NavAgent& a, const Vec3& feet, const
     // path ran out (that would search every frame while holding).
     if (a.repath <= 0.0f || gx * gx + gz * gz > 9.0f) {
         a.path.clear();
+        a.leap.clear();
+        a.portal.clear();
         a.idx = 0;
         int from = nearestNode(feet);
         a.onGraph = from >= 0;
         int to = nearestNode(goal, 3.0f, 4);
+        // Standing in a portal's cell (nearestNode skips those: they are
+        // only walked into) without having touched the trigger yet, and
+        // the nearest other node is not in a walk: the way on is into it.
+        // Planning from that node regardless routed a bot beside oa_dm2's
+        // teleporter through the wall. When it is in a walk the bot plans
+        // from there: just put out by a teleporter whose exit is beside
+        // the way back, it went straight back in, to and fro
+        // (am_galmevish).
+        const int own = findInCell(cellOf(feet.x), cellOf(feet.z), feet.y, 0.6f);
+        const bool inPortal = own >= 0 && nodes_[(size_t)own].portal &&
+                              (from < 0 || !walkable(col, feet, nodes_[(size_t)from].feet));
+        if (inPortal) {
+            from = own;
+            a.onGraph = true;
+        }
         bool reached = false;
-        if (from >= 0 && to >= 0) {
-            reached = findPath(from, to, a.path);  // partial if unreachable
+        a.intoPortal = false;
+        if (inPortal && to >= 0) {
+            reached = findPath(from, to, a.path, &a.leap, &a.portal);
+            a.intoPortal = true;  // in its cell already: straight on in
+            a.path.insert(a.path.begin(), nodes_[(size_t)own].feet);
+            a.leap.insert(a.leap.begin(), 0.0f);
+            a.portal.insert(a.portal.begin(), own);
+        } else if (from >= 0 && to >= 0) {
+            reached = findPath(from, to, a.path, &a.leap, &a.portal);  // partial if unreachable
             // Start at our own cell center unless it is already passed:
             // edges are only proven from centers.
+            // A bot already on the way along the first edge (on the line
+            // from the center to path[0]) has passed it: sending it back
+            // on every re-plan kept slow bots from ever getting off a
+            // ledge (a drop edge takes longer than the 0.4 s re-plan).
             const Vec3& c = nodes_[(size_t)from].feet;
             float cx = c.x - feet.x, cz = c.z - feet.z;
-            if (cx * cx + cz * cz > 0.2f * 0.2f && !walkable(col, feet, a.path.empty() ? c : a.path[0]))
+            bool onFirstEdge = false;
+            const bool leapFirst = !a.leap.empty() && a.leap[0] > 0.0f;
+            if (!a.path.empty() && !leapFirst) {
+                const float ex = a.path[0].x - c.x, ez = a.path[0].z - c.z;
+                const float len2 = ex * ex + ez * ez;
+                if (len2 > 1e-6f) {
+                    const float t = (-cx * ex - cz * ez) / len2;
+                    const float side = std::fabs(-cx * ez + cz * ex) / std::sqrt(len2);
+                    onFirstEdge = t > 0.0f && t <= 1.0f && side < 0.2f;
+                }
+            }
+            // A leap starts exactly at its cell center, as it was flown.
+            // Stuck on the way (a bot put back in at a spawn point on a
+            // stair, sleekgrinder): back to the center first, where the
+            // first edge was proven.
+            if ((cx * cx + cz * cz > 0.2f * 0.2f && !onFirstEdge &&
+                 !walkable(col, feet, a.path.empty() ? c : a.path[0])) ||
+                ((leapFirst || a.stuckCount > 0) && cx * cx + cz * cz > 0.08f * 0.08f)) {
                 a.path.insert(a.path.begin(), c);
+                a.leap.insert(a.leap.begin(), 0.0f);
+                a.portal.insert(a.portal.begin(), -1);
+            }
         }
         a.partial = !reached;
         a.goal = goal;
@@ -343,6 +518,20 @@ Vec3 MapNav::steer(const MapCollision& col, NavAgent& a, const Vec3& feet, const
         float wx = w.x - feet.x, wz = w.z - feet.z;
         float d2 = wx * wx + wz * wz;
         if (d2 > 0.35f * 0.35f) break;
+        if (a.portal[a.idx] >= 0) {
+            // At a portal: on into its trigger (below), which re-plans the
+            // bot from the exit; carried well above it (a lift at the top,
+            // a ledge over it): on to the exit waypoint.
+            if (feet.y > w.y + 0.8f) {
+                a.idx++;
+                continue;
+            }
+            break;
+        }
+        // Over a drop edge's end, still on the ledge above it, is not there:
+        // counting it reached sent bots on to the next waypoint, back under
+        // the ledge, and they walked to and fro on top.
+        if (std::fabs(w.y - feet.y) > 0.8f) break;
         bool last = a.idx + 1 >= a.path.size();
         if (d2 > 0.08f * 0.08f && !last && !walkable(col, feet, a.path[a.idx + 1])) break;
         a.idx++;
@@ -351,7 +540,35 @@ Vec3 MapNav::steer(const MapCollision& col, NavAgent& a, const Vec3& feet, const
     if (a.skipT <= 0.0f && a.idx + 1 < a.path.size()) {
         a.skipT = 0.1f;  // the test walk is the costly part of steering
         const Vec3& n = a.path[a.idx + 1];
-        if (std::fabs(n.y - feet.y) < 0.3f && walkable(col, feet, n)) a.idx++;
+        if (std::fabs(n.y - feet.y) < 0.3f && walkable(col, feet, n)) {
+            a.idx++;
+            a.leap[a.idx] = 0.0f;  // walking gets there after all
+        }
+    }
+    if (a.idx < a.path.size() && a.leap[a.idx] > 0.0f) {
+        // Leap: from its start (the previous waypoint; at idx 0 the bot
+        // stood on the start when it planned), aimed at the waypoint over
+        // the aim time it was proven with (Edge::leapT).
+        if (a.idx > 0) {
+            const Vec3& st = a.path[a.idx - 1];
+            const float sx = st.x - feet.x, sz = st.z - feet.z;
+            if (sx * sx + sz * sz > 0.15f * 0.15f) return st;
+        }
+        const Vec3& w = a.path[a.idx];
+        if (leap) {
+            leap->go = true;
+            leap->vx = (w.x - feet.x) / a.leap[a.idx];
+            leap->vz = (w.z - feet.z) / a.leap[a.idx];
+        }
+        return w;
+    }
+    if (a.idx < a.path.size() && a.portal[a.idx] >= 0) {
+        // Once at the portal's node, on into the trigger for good: leaving
+        // the 0.35 circle on the way in must not turn the bot back to it.
+        const Vec3& w = a.path[a.idx];
+        const float wx = w.x - feet.x, wz = w.z - feet.z;
+        if (wx * wx + wz * wz <= 0.35f * 0.35f && std::fabs(w.y - feet.y) <= 0.8f) a.intoPortal = true;
+        if (a.intoPortal) return nodes_[(size_t)a.portal[a.idx]].into;
     }
     if (a.idx < a.path.size()) return a.path[a.idx];
     // Path used up. A partial plan ends at the reachable point closest to

@@ -82,6 +82,11 @@ public:
         int shotsHit = 0;        // of those, shots that landed
         std::string mapName;     // --arena-map: the OA map the run played; empty = flat arena
         int waveTimeouts = 0;    // waves ended by the 120 s limit with bots left (stuck on a map)
+        // The last wave of the unbroken run of waves cleared by killing
+        // every bot, before the first timeout (= maxWaveReached when no
+        // wave timed out). The honest "how far did it get" on a map where
+        // bots can get stuck: a timed-out wave counts as cleared.
+        int maxWaveCleanlyCleared = 0;
         struct WaveStat {
             int wave = 0;
             int bots = 0;
@@ -90,6 +95,7 @@ public:
             int deaths = 0;
             float damageTaken = 0.0f;
             bool failed = false;  // the run ended in this wave (last entry only)
+            bool timedOut = false;  // 120 s ran out with bots left; counted as cleared
         };
         std::vector<WaveStat> waves;  // one entry per simulated wave, incl. the fatal one
     };

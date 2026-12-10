@@ -170,7 +170,8 @@ public:
     // launched) with the pad's Q3 climb, aimed at its landing spot; not
     // again while still rising from it. True if launched;
     // bots stop steering until they land and re-plan then.
-    bool jumpPad(MapBody& body) const;
+    // bot: aimed at the pad's botLand (MapJumpPad) instead of its land.
+    bool jumpPad(MapBody& body, bool bot = false) const;
     // Velocity a pad gives so the top of the arc is at `target`, from
     // `from` (Q3 AimAtTarget). False if the target is not above it.
     static bool padVelocity(const Vec3& from, const Vec3& target, float gravity, Vec3& vel);

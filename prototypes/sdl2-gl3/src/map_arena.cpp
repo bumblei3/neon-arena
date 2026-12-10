@@ -357,11 +357,18 @@ void MapCollision::move(MapBody& b, float dx, float dz, float dt, bool jump,
         if (blockedZ) b.vz = 0.0f;
     }
     if (blocked && b.grounded) {
-        float s[3] = {f[0], f[1], f[2] + kStepQ};
-        if (!feetBlockedQ(s)) {
+        // Lifted as far as the ceiling lets it, up to a step (Q3's
+        // PM_StepSlideMove traces up the same way): under a low ceiling a
+        // full step's lift was refused, so small moves stuck where a ramp
+        // runs under one (oa_dm3) while the graph's coarser test walk got
+        // through.
+        float s[3] = {f[0], f[1], f[2]};
+        slideAxisQ(s, 2, kStepQ);
+        const float lift = s[2] - f[2];
+        if (lift > 0.5f) {
             slideAxisQ(s, 0, dxQ);
             slideAxisQ(s, 1, dyQ);
-            slideAxisQ(s, 2, -kStepQ - 1.0f);  // back down onto the step
+            slideAxisQ(s, 2, -lift - 1.0f);  // back down onto the step
             float gainA = std::hypot(a[0] - f[0], a[1] - f[1]);
             float gainS = std::hypot(s[0] - f[0], s[1] - f[1]);
             if (gainS > gainA + 0.25f) { a[0] = s[0]; a[1] = s[1]; a[2] = s[2]; }
@@ -483,6 +490,65 @@ bool MapArena::initFromData(const BspData& data) {
         if (body.launched || body.feet.y <= kill) continue;
         jp.land = body.feet;
         jp.flightTime = t;
+        jp.botLand = jp.land;
+        jp.botFlightTime = t;
+        // jumpPad() aims a bot from wherever it touches the trigger: a
+        // drift landing counts only if that lands there from all over the
+        // trigger (oa_minia: from its corner, straight up under the ledge
+        // and back onto the pad, for good).
+        auto padLandsFromAnywhere = [&](const MapJumpPad& pad, const Vec3& to, float flight) {
+            // Out to where the body box first touches the trigger.
+            const float ex = (pad.hi.x - pad.lo.x) * 0.5f + kTeleBodyHalf - 0.05f;
+            const float ez = (pad.hi.z - pad.lo.z) * 0.5f + kTeleBodyHalf - 0.05f;
+            for (int k = 0; k < 5; k++) {
+                const float sx = k == 1 ? ex : k == 2 ? -ex : 0.0f;
+                const float sz = k == 3 ? ez : k == 4 ? -ez : 0.0f;
+                MapBody v;
+                v.feet = Vec3(center.x + sx, pad.floorY, center.z + sz);
+                if (col_.bodyBlocked(v.feet + Vec3(0.0f, 0.05f, 0.0f))) continue;
+                v.placed = true;
+                v.launched = true;
+                v.vy = pad.vel.y;
+                v.vx = (to.x - v.feet.x) / flight;
+                v.vz = (to.z - v.feet.z) / flight;
+                for (float vt = 0.0f; vt < 8.0f && v.launched && v.feet.y > kill; vt += dt)
+                    col_.move(v, 0.0f, 0.0f, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+                if (v.launched || std::fabs(v.feet.y - to.y) > 0.3f ||
+                    std::fabs(v.feet.x - to.x) > 0.5f || std::fabs(v.feet.z - to.z) > 0.5f)
+                    return false;
+            }
+            return true;
+        };
+        // Straight up and back onto the pad, or down beside it on its own
+        // floor: a player steers onto a ledge at the top. Fly it again with
+        // a sideways drift (16 headings, up to the player's air control)
+        // and give bots the highest ledge. (oacmpdm2's corner pads land
+        // 4.6 off on the same floor: bots there had no way out.)
+        const float hx = jp.land.x - center.x, hz = jp.land.z - center.z;
+        if (hx * hx + hz * hz < 1.5f * 1.5f || jp.land.y < jp.floorY + 0.6f) {
+            const float maxDrift = DEFAULT_PLAYER_SPEED * MapCollision::kAirControl;
+            for (float drift : {maxDrift * 0.5f, maxDrift}) {
+                for (int k = 0; k < 16; k++) {
+                    const float ang = (float)k * 6.2831853f / 16.0f;
+                    MapBody f;
+                    f.feet = Vec3(center.x, jp.floorY, center.z);
+                    f.placed = true;
+                    f.launched = true;
+                    f.vx = jp.vel.x + std::cos(ang) * drift;
+                    f.vy = jp.vel.y;
+                    f.vz = jp.vel.z + std::sin(ang) * drift;
+                    float ft = 0.0f;
+                    for (; ft < 8.0f && f.launched && f.feet.y > kill; ft += dt)
+                        col_.move(f, 0.0f, 0.0f, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+                    if (f.launched || f.feet.y <= kill || f.feet.y < jp.floorY + 0.6f) continue;
+                    if (f.feet.y > jp.botLand.y + 0.05f && padLandsFromAnywhere(jp, f.feet, ft)) {
+                        jp.botLand = f.feet;
+                        jp.botFlightTime = ft;
+                    }
+                }
+            }
+        }
+        jp.botWalksOver = bodyTouches(jp.lo, jp.hi, jp.botLand);
         jumpPads_.push_back(jp);
     }
     // Pickups: Q3 drops an item onto the floor below its origin (the
@@ -499,11 +565,12 @@ bool MapArena::initFromData(const BspData& data) {
     // costed by the flight time at about bot walking speed.
     std::vector<MapTeleporter> portals = teleporters_;
     for (const auto& jp : jumpPads_) {
+        if (jp.botWalksOver) continue;
         MapTeleporter mt;
         mt.lo = jp.lo;
         mt.hi = jp.hi;
-        mt.dest = jp.land;
-        mt.navCost = 0.5f + jp.flightTime * 4.0f;
+        mt.dest = jp.botLand;
+        mt.navCost = 0.5f + jp.botFlightTime * 4.0f;
         mt.minFeetY = jp.floorY - MapCollision::kStepQ / MAP_Q_PER_UNIT - 0.05f;  // a stair step below
         portals.push_back(mt);
     }
@@ -743,12 +810,13 @@ bool MapArena::padVelocity(const Vec3& from, const Vec3& target, float gravity, 
     return true;
 }
 
-bool MapArena::jumpPad(MapBody& body) const {
+bool MapArena::jumpPad(MapBody& body, bool bot) const {
     if (!body.placed) return false;
     const int i = jumpPadAt(jumpPads_, body.feet);
     if (i < 0) return false;
     if (body.launched && body.vy > 0.0f) return false;  // still rising from it
     const MapJumpPad& p = jumpPads_[(size_t)i];
+    if (bot && p.botWalksOver) return false;
     // Q3 uses the velocity aimed from the trigger's center wherever the
     // body touches it, so a body at the edge comes down off to the side
     // of the ledge. Here the climb is Q3's, but the sideways speed is
@@ -756,9 +824,11 @@ bool MapArena::jumpPad(MapBody& body) const {
     // nav graph's edge): every launch comes down there, never back on
     // the pad.
     body.vy = p.vel.y;
-    if (p.flightTime > 0.1f) {
-        body.vx = (p.land.x - body.feet.x) / p.flightTime;
-        body.vz = (p.land.z - body.feet.z) / p.flightTime;
+    const Vec3& land = bot ? p.botLand : p.land;
+    const float flight = bot ? p.botFlightTime : p.flightTime;
+    if (flight > 0.1f) {
+        body.vx = (land.x - body.feet.x) / flight;
+        body.vz = (land.z - body.feet.z) / flight;
     } else {
         body.vx = p.vel.x;
         body.vz = p.vel.z;
@@ -785,10 +855,10 @@ bool MapArena::load(const std::string& name, const std::vector<std::string>& pk3
     }
     for (int m : world_.data().unspawnedModels) world_.setModelHidden(m, true);
     name_ = name;
-    printf("map_arena: %s: %zu brushes, %zu spawns, extent %.1f, nav %d nodes / %d edges, "
-           "%zu movers, %zu lifts on the graph\n",
+    printf("map_arena: %s: %zu brushes, %zu spawns, extent %.1f, nav %d nodes / %d edges "
+           "(%d leaps), %zu movers, %zu lifts on the graph\n",
            name.c_str(), col_.brushCount(), spawns_.size(), extent_, nav_.nodeCount(),
-           nav_.edgeCount(), movers_.movers().size(), liftPortals_.size());
+           nav_.edgeCount(), nav_.leapEdgeCount(), movers_.movers().size(), liftPortals_.size());
     return true;
 }
 

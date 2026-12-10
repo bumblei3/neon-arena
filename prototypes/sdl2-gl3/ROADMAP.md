@@ -683,6 +683,49 @@
     fire once the player is at them. Scene options --view-mover N / --ride-mover N. Not modelled:
     func_bobbing, func_train, func_rotating, crush damage, mover sounds;
     bots do not press buttons.
+  - [x] **Bots get everywhere (2026-12-10)**: the map sim counted a
+    wave that timed out (bots left after 120 s, none able to reach the
+    player) as cleared. It now marks those waves (TIMEOUT in the wave
+    table) and reports `Max Wave w/o Timeout`, the last wave cleared by
+    kills before the first timeout; `NEON_SIM_DEBUG=1` prints where
+    everyone was, `NEON_SIM_SEED=n` runs another fixed seed. Fixes:
+    - Leaps: the graph build tries a jump (two run-up speeds) wherever
+      a walk is blocked or runs off a ledge, and keeps it as an edge
+      when it lands on a cell center that walking does not reach (up
+      more than a stair step, or 2+ cells across a gap or railing),
+      re-aimed until it lands there, from starts 0.12 off too, with
+      floor under the landing's middle. Bots jump them at the proven
+      speed (`NavLeap`, `MapNav::startLeap`).
+    - Steering: a bot already on its way along the first edge is not
+      sent back to its cell center on each re-plan (slow bots never got
+      off a ledge); a drop's end is not reached while still on the
+      ledge above it; a stuck bot goes back to the center, where its
+      edges were proven (bots put back in on a stair, sleekgrinder).
+    - Portals stay at the cell center the walk proved and lead on into
+      the trigger (`Node::into`); a bot in a portal cell with no walk to
+      another node goes in (oa_dm2: it was routed through the
+      teleporter's frame), one just put out beside the way back does
+      not (am_galmevish: to and fro).
+    - Jump pads that throw straight up, or down on their own floor:
+      bots are given the drift a player steers onto the highest ledge
+      in reach (16 headings, up to the air control), checked from
+      everywhere the body touches the trigger; with no ledge in reach
+      bots walk over the pad (they bounced on it for good). The sim
+      player lands like a bot.
+    - Bots right below or above the player keep coming (they stood
+      still under it, aggressor); a step up is lifted as far as a low
+      ceiling allows (Q3 does the same; small moves stuck on oa_dm3's
+      ramp); the sim player keeps flying when it stops walking in the
+      air (it hung in mid-air out of reach, cbctf1).
+    Measured on all 85 OA maps, 15 waves Arena `--realistic`, seeds
+    0-2 (255 runs), before -> after: wave timeouts 837 -> 302, runs with
+    a timeout 123 -> 56, maps with one 56 -> 31, summed clean waves
+    2009 -> 2546. Lifts 41/41 and doors 17/17 still pass. Left: water,
+    lava and slime are pits (45 maps have liquids; oa_dm7's lower floor
+    is a pool), bots fall off narrow catwalks (pxlfan, suspended).
+    Tests: test_map_nav (leaps, ledge drop, vertical and ledgeless
+    pads, portal cells, low-ceiling step), test_playtest
+    (sim_no_timeouts_flat).
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails
