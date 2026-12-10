@@ -48,7 +48,10 @@ static std::vector<unsigned char> makeBsp(bool withTeleporter = false) {
             // offsets it); a second trigger has no matching target.
             ents += "{\n\"classname\" \"trigger_teleport\"\n\"model\" \"*1\"\n\"origin\" \"5 0 0\"\n\"target\" \"t1\"\n}\n"
                     "{\n\"classname\" \"trigger_teleport\"\n\"model\" \"*1\"\n\"origin\" \"5 0 0\"\n\"target\" \"nowhere\"\n}\n"
-                    "{\n\"classname\" \"misc_teleporter_dest\"\n\"targetname\" \"t1\"\n\"origin\" \"300 400 40\"\n\"angle\" \"180\"\n}\n";
+                    "{\n\"classname\" \"misc_teleporter_dest\"\n\"targetname\" \"t1\"\n\"origin\" \"300 400 40\"\n\"angle\" \"180\"\n}\n"
+                    // A jump pad on the same brush model, aimed at a target_position.
+                    "{\n\"classname\" \"trigger_push\"\n\"model\" \"*1\"\n\"origin\" \"5 0 0\"\n\"target\" \"p1\"\n}\n"
+                    "{\n\"classname\" \"target_position\"\n\"targetname\" \"p1\"\n\"origin\" \"50 60 300\"\n}\n";
         }
         addLump(0, std::vector<unsigned char>(ents.begin(), ents.end()));
     }
@@ -151,6 +154,7 @@ int main() {
     T("lightmap_page", data.lightmapCount == 1);
     T("one_solid_brush", data.solidBrushes.size() == 1);
     T("no_teleporters_by_default", data.teleporters.empty());
+    T("no_jump_pads_by_default", data.jumpPads.empty());
 
     printf("\n[BSP Teleporters]\n");
     BspData tdata;
@@ -169,6 +173,15 @@ int main() {
                                 std::abs(tp.destQ[1] - 400.0f) < 0.001f &&
                                 std::abs(tp.destQ[2] - 40.0f) < 0.001f);
         T("destination_angle", std::abs(tp.destYawDeg - 180.0f) < 0.001f);
+    }
+    // trigger_push: a jump pad, not a teleporter.
+    T("one_jump_pad", tdata.jumpPads.size() == 1);
+    if (tdata.jumpPads.size() == 1) {
+        const auto& jp = tdata.jumpPads[0];
+        T("jump_pad_bounds", std::abs(jp.minsQ[0] - 15.0f) < 0.001f && std::abs(jp.maxsQ[2] - 64.0f) < 0.001f);
+        T("jump_pad_target", std::abs(jp.targetQ[0] - 50.0f) < 0.001f &&
+                             std::abs(jp.targetQ[1] - 60.0f) < 0.001f &&
+                             std::abs(jp.targetQ[2] - 300.0f) < 0.001f);
     }
 
     printf("\n[BSP Collision]\n");

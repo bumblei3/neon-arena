@@ -71,7 +71,10 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
                 Vec3 f(cellCenter(sx + ox), s.y + 0.5f, cellCenter(sz + oz));
                 if (!col.settle(f, 2.0f) || col.bodyBlocked(f)) continue;
                 if (col.trace(s + Vec3(0, 1.0f, 0), f + Vec3(0, 1.0f, 0)) < 1.0f) continue;
-                if (teleporters && teleporterAt(*teleporters, f, kCell * 0.5f) >= 0) continue;
+                if (teleporters) {
+                    const int t = teleporterAt(*teleporters, f, kCell * 0.5f);
+                    if (t >= 0 && f.y >= (*teleporters)[(size_t)t].minFeetY) continue;
+                }
                 float d = (f.x - s.x) * (f.x - s.x) + (f.z - s.z) * (f.z - s.z);
                 if (d < bestD) { bestD = d; best = f; found = true; }
             }
@@ -112,7 +115,8 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
             } else if (land.y > from.y + 0.05f) {
                 cost += (land.y - from.y) * 0.5f;  // climbing is a bit slower
             }
-            const int tp = teleporters ? teleporterAt(*teleporters, land, kCell * 0.5f) : -1;
+            int tp = teleporters ? teleporterAt(*teleporters, land, kCell * 0.5f) : -1;
+            if (tp >= 0 && land.y < (*teleporters)[(size_t)tp].minFeetY) tp = -1;  // below a raised pad
             const size_t before = nodes_.size();
             int to = addNode(land);
             if (to < 0 || to == a) continue;
@@ -124,7 +128,7 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
                 nodes_[(size_t)to].feet.x = (t.lo.x + t.hi.x) * 0.5f;  // walk into it
                 nodes_[(size_t)to].feet.z = (t.lo.z + t.hi.z) * 0.5f;
                 int exitNode = addNear((*teleporters)[(size_t)tp].dest);
-                if (exitNode >= 0 && exitNode != to) adj[(size_t)to].push_back({exitNode, 0.5f});
+                if (exitNode >= 0 && exitNode != to) adj[(size_t)to].push_back({exitNode, t.navCost});
             }
             adj[(size_t)a].push_back({to, cost});
         }

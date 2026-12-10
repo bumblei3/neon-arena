@@ -60,8 +60,11 @@ public:
             stepX = sx / sdist * s * dt;
             stepZ = sz / sdist * s * dt;
         }
+        const bool flying = body.launched;  // as bots.cpp: no steering in a pad flight
+        if (flying) stepX = stepZ = 0.0f;
         col.move(body, stepX, stepZ, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
         if (arena_.teleport(body)) nav = NavAgent();  // as bots.cpp: re-plan from the exit
+        if (arena_.jumpPad(body) || (flying && !body.launched)) nav = NavAgent();
         if (body.feet.y < arena_.killY() ||
             arena_.nav().stranded(nav, body.feet, body.grounded, dt)) {  // as bots.cpp
             body = MapBody();
@@ -75,6 +78,7 @@ public:
     void walkPlayer(MapBody& body, float dx, float dz, float dt) const override {
         arena_.collision().move(body, dx, dz, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
         arena_.teleport(body);
+        arena_.jumpPad(body);
         if (body.feet.y < arena_.killY() ||
             arena_.nav().stranded(playerStrand_, body.feet, body.grounded, dt)) {
             playerStrand_ = NavAgent();

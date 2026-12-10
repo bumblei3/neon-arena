@@ -48,6 +48,14 @@ struct BspData {
         float destYawDeg = 0.0f;
     };
     std::vector<Teleporter> teleporters;
+    // trigger_push volumes (jump pads) and the point they aim at: Q3
+    // launches the player so the top of its arc is at the target
+    // (target_position / info_notnull). Q3 coords.
+    struct JumpPad {
+        float minsQ[3], maxsQ[3];
+        float targetQ[3];
+    };
+    std::vector<JumpPad> jumpPads;
     std::vector<unsigned char> lightmapData;         // 128x128x3 pages concatenated
     int lightmapCount = 0;
 

@@ -619,7 +619,24 @@
     walk test: every bot reached the exit (aggressor 8 of 16 walked,
     am_galmevish 16/16 and oa_dm1 4/4 teleported). Not modelled: Q3's
     exit speed, telefrags, the teleporter sound and flash.
-  - [ ] Jump pads (51 maps), lifts/doors (35 maps), items.
+  - [x] **Jump pads (2026-12-10)**: `trigger_push` volumes and their
+    target are parsed from the BSP. Q3's AimAtTarget gives the climb
+    (top of the arc at the target, game gravity); the flight from the
+    trigger's center is simulated once on load to find the landing
+    spot, and a body touching the pad is aimed from where it is to that
+    spot (Q3's fixed velocity throws a body touching the edge off the
+    ledge, or straight up and back onto the pad). In the air the
+    momentum carries until landing (walls stop it only while falling,
+    so the pad's rim does not), the player steers a quarter, bots not
+    at all and re-plan on landing. The nav graph treats a pad as a
+    portal to its landing spot (cost by flight time); floor nodes more
+    than a stair step below a raised pad do not enter it, and thin
+    triggers under the pad's surface reach up to it. Real-map walk test
+    on 14 maps with 131 pads: 125 usable (6 aim down or never land), 89
+    walk starts, 80 launched, 86 reached the landing node (66 with the
+    Q3 velocity and the first draft). Not modelled: the pad sound,
+    Q3's air control and target_push.
+  - [ ] Lifts/doors (35 maps), items.
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails

@@ -1,5 +1,6 @@
 // map_arena.cpp - see map_arena.h
 #include "map_arena.h"
+#include "config.h"
 #include "md3.h"
 #include <algorithm>
 #include <cmath>
@@ -237,6 +238,10 @@ void MapCollision::move(MapBody& b, float dx, float dz, float dt, bool jump,
         b.vy = 0.0f;
         b.placed = true;
     }
+    if (b.launched) {  // jump pad flight: momentum plus a little steering
+        dx = b.vx * dt + dx * kAirControl;
+        dz = b.vz * dt + dz * kAirControl;
+    }
     float f[3];
     mapGameToQ(b.feet, f);
     const float dxQ = dx * MAP_Q_PER_UNIT, dyQ = -dz * MAP_Q_PER_UNIT;
@@ -244,8 +249,13 @@ void MapCollision::move(MapBody& b, float dx, float dz, float dt, bool jump,
     // Horizontal: slide per axis; if a grounded body is blocked, also try
     // the same move lifted by a stair step and keep whichever got farther.
     float a[3] = {f[0], f[1], f[2]};
-    bool blocked = slideAxisQ(a, 0, dxQ);
-    blocked = slideAxisQ(a, 1, dyQ) || blocked;
+    const bool blockedX = slideAxisQ(a, 0, dxQ);
+    const bool blockedZ = slideAxisQ(a, 1, dyQ);
+    const bool blocked = blockedX || blockedZ;
+    if (b.launched && b.vy <= 0.0f) {  // falling into a wall stops the flight on that axis;
+        if (blockedX) b.vx = 0.0f;       // rising, the pad's rim may block only the first frames
+        if (blockedZ) b.vz = 0.0f;
+    }
     if (blocked && b.grounded) {
         float s[3] = {f[0], f[1], f[2] + kStepQ};
         if (!feetBlockedQ(s)) {
@@ -281,6 +291,10 @@ void MapCollision::move(MapBody& b, float dx, float dz, float dt, bool jump,
             if (b.vy < 0.0f) b.grounded = true;
             b.vy = 0.0f;  // landed or bumped the ceiling
         }
+    }
+    if (b.grounded) {  // on the floor: a pad flight is over
+        b.launched = false;
+        b.vx = b.vz = 0.0f;
     }
     b.feet = mapQToGame(f[0], f[1], f[2]);
 }
@@ -320,7 +334,57 @@ bool MapArena::initFromData(const BspData& data) {
     }
     extent_ = ext > 0.0f ? ext + 4.0f : 40.0f;
     minY_ = minY < kBig ? minY : -100.0f;
-    nav_.build(col_, spawns_, killY(), 80000, &teleporters_);
+    // Jump pads: launch velocity toward the target, then fly the arc once
+    // (no steering) to find where it comes down. Pads that aim down, never
+    // land or drop out of the map are skipped.
+    jumpPads_.clear();
+    const float kill = killY();
+    for (const auto& p : data.jumpPads) {
+        MapJumpPad jp;
+        Vec3 a = mapQToGame(p.minsQ[0], p.minsQ[1], p.minsQ[2]);
+        Vec3 b = mapQToGame(p.maxsQ[0], p.maxsQ[1], p.maxsQ[2]);
+        jp.lo = Vec3(std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z));
+        jp.hi = Vec3(std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z));
+        const Vec3 center = (jp.lo + jp.hi) * 0.5f;
+        // Q3 aims the player's origin from the trigger's center; the feet
+        // follow the same arc.
+        const Vec3 target = mapQToGame(p.targetQ[0], p.targetQ[1], p.targetQ[2]);
+        if (!padVelocity(center, target, PLAYER_GRAVITY, jp.vel)) continue;
+        MapBody body;
+        body.feet = Vec3(center.x, jp.lo.y + 0.5f, center.z);
+        if (!col_.settle(body.feet, 4.0f)) continue;  // no pad floor under the trigger
+        // Some triggers are thin slabs just under the pad's surface: let
+        // them reach the floor a body stands on there.
+        jp.hi.y = std::max(jp.hi.y, body.feet.y + 0.1f);
+        jp.floorY = body.feet.y;
+        body.placed = true;
+        body.grounded = false;
+        body.launched = true;
+        body.vx = jp.vel.x;
+        body.vy = jp.vel.y;
+        body.vz = jp.vel.z;
+        const float dt = 1.0f / 60.0f;
+        float t = 0.0f;
+        for (; t < 8.0f && body.launched && body.feet.y > kill; t += dt)
+            col_.move(body, 0.0f, 0.0f, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+        if (body.launched || body.feet.y <= kill) continue;
+        jp.land = body.feet;
+        jp.flightTime = t;
+        jumpPads_.push_back(jp);
+    }
+    // The nav graph treats a pad like a teleporter to its landing spot,
+    // costed by the flight time at about bot walking speed.
+    std::vector<MapTeleporter> portals = teleporters_;
+    for (const auto& jp : jumpPads_) {
+        MapTeleporter mt;
+        mt.lo = jp.lo;
+        mt.hi = jp.hi;
+        mt.dest = jp.land;
+        mt.navCost = 0.5f + jp.flightTime * 4.0f;
+        mt.minFeetY = jp.floorY - MapCollision::kStepQ / MAP_Q_PER_UNIT - 0.05f;  // a stair step below
+        portals.push_back(mt);
+    }
+    nav_.build(col_, spawns_, killY(), 80000, &portals);
     return !spawns_.empty();
 }
 
@@ -340,6 +404,39 @@ bool MapArena::teleport(MapBody& body, float* yawOut) const {
     body.vy = 0.0f;
     body.grounded = true;
     if (yawOut) *yawOut = t.destYaw;
+    return true;
+}
+
+bool MapArena::padVelocity(const Vec3& from, const Vec3& target, float gravity, Vec3& vel) {
+    const float height = target.y - from.y;
+    if (height <= 0.0f || gravity <= 0.0f) return false;  // Q3 drops these pads too
+    const float time = std::sqrt(2.0f * height / gravity);  // to the top of the arc
+    vel = Vec3((target.x - from.x) / time, gravity * time, (target.z - from.z) / time);
+    return true;
+}
+
+bool MapArena::jumpPad(MapBody& body) const {
+    if (!body.placed) return false;
+    const int i = jumpPadAt(jumpPads_, body.feet);
+    if (i < 0) return false;
+    if (body.launched && body.vy > 0.0f) return false;  // still rising from it
+    const MapJumpPad& p = jumpPads_[(size_t)i];
+    // Q3 uses the velocity aimed from the trigger's center wherever the
+    // body touches it, so a body at the edge comes down off to the side
+    // of the ledge. Here the climb is Q3's, but the sideways speed is
+    // aimed from the body to where the flight from the center lands (the
+    // nav graph's edge): every launch comes down there, never back on
+    // the pad.
+    body.vy = p.vel.y;
+    if (p.flightTime > 0.1f) {
+        body.vx = (p.land.x - body.feet.x) / p.flightTime;
+        body.vz = (p.land.z - body.feet.z) / p.flightTime;
+    } else {
+        body.vx = p.vel.x;
+        body.vz = p.vel.z;
+    }
+    body.grounded = false;
+    body.launched = true;
     return true;
 }
 
@@ -369,6 +466,7 @@ void MapArena::shutdown() {
     world_.shutdown();
     spawns_.clear();
     teleporters_.clear();
+    jumpPads_.clear();
     nav_.clear();
     name_.clear();
 }
