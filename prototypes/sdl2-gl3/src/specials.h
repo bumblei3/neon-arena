@@ -3,6 +3,7 @@
 
 class Game;
 struct Entity;
+struct Vec3;
 enum class WeaponType;
 
 // --- Arena specials ---
@@ -21,7 +22,9 @@ void detonateTacNuke(Game& game);
 void activateCloak(Game& game);
 void breakCloak(Game& game);
 void grantKillCloak(Game& game);
-void notifyPlayerHit(Game& game, float damage);
+// from: world position the damage came from (bot, shot origin, nuke);
+// shown as a HUD hit-direction arc. nullptr: no direction.
+void notifyPlayerHit(Game& game, float damage, const Vec3* from = nullptr);
 void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, const char* feedOverride = nullptr);
 
 // --- Per-frame update for specials / cooldowns ---

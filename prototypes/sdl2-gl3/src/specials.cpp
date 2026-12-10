@@ -79,10 +79,11 @@ void grantKillCloak(Game& game) {
     game.ghostAmbushTimer = GhostRules::AMBUSH_WINDOW;
 }
 
-void notifyPlayerHit(Game& game, float damage) {
+void notifyPlayerHit(Game& game, float damage, const Vec3* from) {
     // MOD_SHIELD: brief invulnerability at wave start
     if (game.modifierState.shieldActive) return;
     game.player.health -= damage;
+    if (from) game.hitDirs.add(game.player.pos.x, game.player.pos.z, from->x, from->z, damage);
     game.waveStats.damageTaken(damage);
     game.tookDamageThisWave = true;
     if (game.nukePaintTimer > 0.0f) cancelNukePaint(game);
@@ -259,7 +260,8 @@ void detonateTacNuke(Game& game) {
     if (g_audio) g_audio->playExplosionAt(game.nukeX, game.nukeZ, game.player.pos.x, game.player.pos.z);
 
     if (GhostRules::inNukeRadius(game.player.pos.x, game.player.pos.z, game.nukeX, game.nukeZ)) {
-        notifyPlayerHit(game, GhostRules::NUKE_SELF_DAMAGE);
+        const Vec3 nukeAt(game.nukeX, 0.5f, game.nukeZ);
+        notifyPlayerHit(game, GhostRules::NUKE_SELF_DAMAGE, &nukeAt);
     }
 
     for (int i = 0; i < (int)game.bots.size(); i++) {

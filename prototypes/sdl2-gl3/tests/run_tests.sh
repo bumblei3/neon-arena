@@ -47,7 +47,7 @@ setup_sdl() {
 setup_sdl
 
 # Build-Artefakte immer aufraeumen, auch wenn das Skript abbricht.
-TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest test_hud_space test_movement test_map_arena test_map_nav test_wave_stats test_user_paths"
+TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest test_hud_space test_hit_direction test_movement test_map_arena test_map_nav test_wave_stats test_user_paths"
 cleanup() { rm -f $TEST_BINS; }
 trap cleanup EXIT
 
@@ -88,6 +88,15 @@ g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_hud_space test_hud_space.cpp
 echo ""
 echo "=== Running HUD Space Tests ==="
 ./test_hud_space
+
+# --- HUD hit-direction arcs (header-only) ---
+echo ""
+echo "=== Building Hit Direction Tests ==="
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_hit_direction test_hit_direction.cpp
+
+echo ""
+echo "=== Running Hit Direction Tests ==="
+./test_hit_direction
 
 # --- View-relative movement (header-only) ---
 echo ""

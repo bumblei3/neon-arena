@@ -10,6 +10,7 @@
 #include "audio_manager.h"
 #include "spatial_hash.h"
 #include "savegame.h"
+#include "hit_direction.h"
 #include "wave_stats.h"
 #include "arena_weapons.h"
 #include "achievements.h"
@@ -295,7 +296,7 @@ public:
     friend bool spendGhostEnergy(Game& game, float amount);
     friend void breakCloak(Game& game);
     friend void grantKillCloak(Game& game);
-    friend void notifyPlayerHit(Game& game, float damage);
+    friend void notifyPlayerHit(Game& game, float damage, const Vec3* from);
     friend void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, const char* feedOverride);
     
     friend void renderHUD(Game& game);
@@ -531,6 +532,7 @@ private:
     bool showUpgradeMenu = false;
     bool showPerfOverlay = false; // F1 toggle (perf_profiler HUD)
     float hitmarkerTimer = 0.0f;  // crosshair hit feedback (hud.cpp)
+    HitDirection::Set hitDirs;    // where damage came from (hud.cpp arcs)
     float viewmodelKick = 0.0f;   // weapon recoil animation (weapons.cpp)
     int upgradeSelection = 0;
     const int maxUpgradeLevel = ArenaWeapons::UPGRADE_MAX_LEVEL;

@@ -152,6 +152,40 @@ void renderHUD(Game& game) {
         for (auto& d : diag) game.renderer_->drawLineLoop(d, 2, hmColor);
     }
 
+    // Hit direction: a red arc on a ring round the crosshair, pointing at
+    // where the damage came from (top = ahead, bottom = behind). It tracks
+    // the source's world position, so it swings round as the player turns.
+    {
+        const float ringY = 0.30f, thickY = 0.05f;   // HUD box is 16:9 over -1..1,
+        const float xScale = 9.0f / 16.0f;           // so circles squeeze x by 9/16
+        const float halfArc = 0.30f;                 // rad either side of the source
+        const int segs = 8;
+        for (const auto& ind : game.hitDirs.items) {
+            if (!ind.active()) continue;
+            const float a = HitDirection::screenAngle(game.player.pos.x, game.player.pos.z,
+                                                      game.player.yaw, ind.srcX, ind.srcZ);
+            // Stays near full brightness for most of its life, then fades.
+            const float f = ind.fade();
+            const float bright = fminf(1.0f, f * 2.0f) * (0.5f + 0.5f * ind.strength);
+            for (int s = 0; s < segs; s++) {
+                const float t0 = (float)s / segs, t1 = (float)(s + 1) / segs;
+                const float a0 = a - halfArc + 2.0f * halfArc * t0;
+                const float a1 = a - halfArc + 2.0f * halfArc * t1;
+                // Brightest in the middle, tapering to the arc's ends.
+                const float mid = 1.0f - fabsf((t0 + t1) - 1.0f);
+                const Vec3 col = Vec3(1.0f, 0.22f, 0.15f) * (bright * (0.55f + 0.45f * mid));
+                const float r0 = ringY, r1 = ringY + thickY;
+                Vertex seg[] = {
+                    Vertex(Vec3(sinf(a0) * r0 * xScale, cosf(a0) * r0, -0.02f), col),
+                    Vertex(Vec3(sinf(a0) * r1 * xScale, cosf(a0) * r1, -0.02f), col),
+                    Vertex(Vec3(sinf(a1) * r1 * xScale, cosf(a1) * r1, -0.02f), col),
+                    Vertex(Vec3(sinf(a1) * r0 * xScale, cosf(a1) * r0, -0.02f), col),
+                };
+                game.renderer_->drawQuad(seg);
+            }
+        }
+    }
+
     // Health bar (bottom left)
     float hbWidth = 0.4f;
     float hbHeight = 0.03f;
