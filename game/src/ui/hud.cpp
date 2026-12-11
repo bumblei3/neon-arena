@@ -522,6 +522,9 @@ void resetUpgrades(Game& game) {
     game.upgradeSelection = 0;
     game.ocOffers[0] = game.ocOffers[1] = -1;
     game.shopStats = ShopStats();  // a new run drops an open shop visit
+    game.moveSounds = MovementSounds();  // no footstep from the old position
+    game.heartbeatT = 0.0f;
+    game.lastHurtSoundTime = -1.0f;
 }
 
 void applyUpgrade(Game& game, int selection) {

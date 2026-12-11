@@ -65,9 +65,9 @@ map_items       |                                                        |      
 movement        |                                                        |           |
 game_state      |                                                        |           |
 spatial_hash    |                                                        |           |
-audio           | audio/audio_manager                                    | sdl mixer |
-music           | audio/music_generator audio/audio_polish audio/audio_manager | sdl mixer |
-audio_polish    | audio/audio_polish audio/audio_manager                 | sdl mixer |
+audio           | audio/audio_manager audio/sfx_synth                                    | sdl mixer |
+music           | audio/music_generator audio/audio_polish audio/audio_manager audio/sfx_synth | sdl mixer |
+audio_polish    | audio/audio_polish audio/audio_manager audio/sfx_synth | sdl mixer |
 savegame        | core/savegame gameplay/achievements gameplay/overclock world/cover | sdl |
 integration     |                                                        |           |
 particle_ecs    | render/particle_ecs                                    |           |
@@ -90,6 +90,7 @@ balancing       | gameplay/balancing                                     |      
 playtest        | sim/playtest gameplay/balancing                        |           |
 perf_profiler   | core/perf_profiler                                     |           |
 frame_pacing    |                                                        |           |
+sfx_synth       | audio/sfx_synth                                        |           |
 achievements    | gameplay/achievements                                  |           |
 unlocks         | gameplay/achievements                                  |           |
 '

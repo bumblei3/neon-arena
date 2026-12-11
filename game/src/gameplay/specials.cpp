@@ -112,6 +112,10 @@ void notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::Hit
     if (from) game.hitDirs.add(game.player.pos.x, game.player.pos.z, from->x, from->z, damage);
     damage = MapItems::absorb(game.armor, damage);  // map pickups: armor takes 2/3
     game.player.health -= damage;
+    if (g_audio && damage > 0.0f && game.gameTime - game.lastHurtSoundTime >= kHurtSoundGap) {
+        g_audio->playSFX("player_hurt");
+        game.lastHurtSoundTime = game.gameTime;
+    }
     game.lastHit = DeathCause::LastHit();
     game.lastHit.valid = true;
     game.lastHit.cause = cause;
