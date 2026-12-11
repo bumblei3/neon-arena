@@ -10,12 +10,18 @@ bool PerfProfiler::frameInProgress = false;
 PerfProfiler::FrameMetrics PerfProfiler::frames[MAX_FRAMES];
 int PerfProfiler::frameCount = 0;
 int PerfProfiler::writeIndex = 0;
+long long PerfProfiler::lastFrameStartUs = 0;
 uint32_t PerfProfiler::currentFrameIndex = 0;
 long long PerfProfiler::sectionStart[8] = {0};
 uint32_t PerfProfiler::sectionActive = 0;
 char PerfProfiler::sectionNames[8][32] = {{0}};
 int PerfProfiler::sectionCount = 0;
 bool PerfProfiler::ringBuffer = false;
+
+static long long nowMicros() {
+    return (long long)std::chrono::duration_cast<std::chrono::microseconds>(
+               std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 void PerfProfiler::Histogram::add(float ms) {
     int bucket = (int)(ms / bucketWidth);
@@ -45,11 +51,12 @@ void PerfProfiler::Histogram::print() {
 
 void PerfProfiler::Summary::print() {
     printf("\n=== Performance Summary ===\n");
-    printf("  Avg FPS:      %.1f\n", avgFps);
+    printf("  Avg FPS:      %.1f  (frames shown per second)\n", avgFps);
     printf("  Min FPS:      %.1f\n", minFps);
     printf("  Max FPS:      %.1f\n", maxFps);
-    printf("  Avg Frame:    %.2f ms\n", avgFrameMs);
+    printf("  Avg Frame:    %.2f ms  (frame to frame)\n", avgFrameMs);
     printf("  P99 Frame:    %.2f ms\n", p99FrameMs);
+    printf("  Avg Work:     %.2f ms  (update + render, without the pacing wait)\n", avgWorkMs);
     printf("  Avg Draws:    %.0f\n", avgDrawCalls);
     printf("  Total Frames: %u\n", totalFrames);
     printf("  Total Draws:  %u\n", totalDrawCalls);
@@ -58,10 +65,12 @@ void PerfProfiler::Summary::print() {
 
 void PerfProfiler::beginFrame() {
     if (!recording) return;
-    if (frameCount >= MAX_FRAMES) return;
     if (frameInProgress) return; // Already in a frame
-    
-    int idx = frameCount;
+
+    const long long nowUs = nowMicros();
+    int idx = writeIndex;
+    frames[idx].intervalMs = lastFrameStartUs ? (float)(nowUs - lastFrameStartUs) / 1000.0f : -1.0f;
+    lastFrameStartUs = nowUs;
     frames[idx].frameIndex = currentFrameIndex++;
     frames[idx].totalMs = 0;
     frames[idx].gameLogicMs = 0;
@@ -78,7 +87,7 @@ void PerfProfiler::endFrame() {
     if (!recording) return;
     if (!frameInProgress) return; // No matching beginFrame
     
-    int idx = frameCount;
+    int idx = writeIndex;
 
     // Auto-close sections left open by early returns (menu/pause/game-over
     // branches in Game::render call endFrame without endSection).
@@ -91,11 +100,10 @@ void PerfProfiler::endFrame() {
     // Calculate total
     frames[idx].totalMs = frames[idx].gameLogicMs + frames[idx].renderMs + 
                           frames[idx].gpuWaitMs + frames[idx].presentMs;
-    if (frames[idx].totalMs > 0) {
-        frames[idx].fps = 1000.0f / frames[idx].totalMs;
-    }
-    
-    frameCount++;
+    frames[idx].fps = frames[idx].intervalMs > 0 ? 1000.0f / frames[idx].intervalMs : 0.0f;
+
+    writeIndex = (writeIndex + 1) % MAX_FRAMES;
+    if (frameCount < MAX_FRAMES) frameCount++;
     frameInProgress = false;
 }
 
@@ -123,8 +131,8 @@ void PerfProfiler::endSection(const char* name) {
             float elapsed = (float)(now - sectionStart[i]) / 1000.0f;
             
             // Add to current frame
-            if (frameCount < MAX_FRAMES) {
-                int idx = frameCount;
+            if (frameInProgress) {
+                int idx = writeIndex;
                 if (strcmp(name, "game") == 0) frames[idx].gameLogicMs += elapsed;
                 else if (strcmp(name, "render") == 0) frames[idx].renderMs += elapsed;
                 else if (strcmp(name, "gpu") == 0) frames[idx].gpuWaitMs += elapsed;
@@ -138,8 +146,8 @@ void PerfProfiler::endSection(const char* name) {
 }
 
 void PerfProfiler::addDrawCalls(uint32_t count, uint32_t triangles) {
-    if (!recording || frameCount >= MAX_FRAMES) return;
-    int idx = frameCount;
+    if (!recording || !frameInProgress) return;
+    int idx = writeIndex;
     frames[idx].drawCalls += count;
     frames[idx].triangleCount += triangles;
 }
@@ -148,33 +156,42 @@ PerfProfiler::Summary PerfProfiler::computeSummary() {
     Summary s = {};
     if (frameCount == 0) return s;
     
-    float totalFrameMs = 0;
-    float minFps = 9999;
-    float maxFps = 0;
-    float allFrames[MAX_FRAMES];
+    // FPS and frame times from the wall-clock interval between frames (the
+    // pacing wait included): that is what the screen shows. They used to
+    // come from the work time alone, so a paced 60 Hz game read ~390 FPS.
+    // Frames without an interval (the first) are left out of those.
+    static float allFrames[MAX_FRAMES];
+    double intervalSum = 0, workSum = 0;
+    float minFps = 0, maxFps = 0;
+    int nInterval = 0;
     uint32_t totalDraws = 0;
-    
+
     for (int i = 0; i < frameCount; i++) {
-        totalFrameMs += frames[i].totalMs;
-        if (frames[i].fps < minFps) minFps = frames[i].fps;
-        if (frames[i].fps > maxFps) maxFps = frames[i].fps;
-        allFrames[i] = frames[i].totalMs;
+        workSum += frames[i].totalMs;
         totalDraws += frames[i].drawCalls;
+        if (frames[i].intervalMs < 0.0f) continue;
+        intervalSum += frames[i].intervalMs;
+        if (nInterval == 0 || frames[i].fps < minFps) minFps = frames[i].fps;
+        if (nInterval == 0 || frames[i].fps > maxFps) maxFps = frames[i].fps;
+        allFrames[nInterval++] = frames[i].intervalMs;
     }
-    
-    s.avgFrameMs = totalFrameMs / frameCount;
+
+    s.avgWorkMs = (float)(workSum / frameCount);
+    s.avgFrameMs = nInterval ? (float)(intervalSum / nInterval) : 0.0f;
     s.avgFps = (s.avgFrameMs > 0.0f) ? 1000.0f / s.avgFrameMs : 0.0f;
     s.minFps = minFps;
     s.maxFps = maxFps;
-    s.totalFrames = frameCount;
+    s.totalFrames = currentFrameIndex;
     s.totalDrawCalls = totalDraws;
     s.avgDrawCalls = (float)totalDraws / frameCount;
-    
+
     // P99 frame time
-    std::sort(allFrames, allFrames + frameCount);
-    int p99Idx = (int)(frameCount * 0.99f);
-    if (p99Idx >= frameCount) p99Idx = frameCount - 1;
-    s.p99FrameMs = allFrames[p99Idx];
+    if (nInterval) {
+        std::sort(allFrames, allFrames + nInterval);
+        int p99Idx = (int)(nInterval * 0.99f);
+        if (p99Idx >= nInterval) p99Idx = nInterval - 1;
+        s.p99FrameMs = allFrames[p99Idx];
+    }
     
     return s;
 }
@@ -185,7 +202,7 @@ void PerfProfiler::computeHistogram(Histogram& hist) {
     memset(hist.buckets, 0, sizeof(hist.buckets));
     
     for (int i = 0; i < frameCount; i++) {
-        hist.add(frames[i].totalMs);
+        if (frames[i].intervalMs >= 0.0f) hist.add(frames[i].intervalMs);
     }
 }
 
@@ -203,6 +220,7 @@ void PerfProfiler::printHistogram() {
 void PerfProfiler::reset() {
     frameCount = 0;
     writeIndex = 0;
+    lastFrameStartUs = 0;
     currentFrameIndex = 0;
     sectionActive = 0;
     sectionCount = 0;

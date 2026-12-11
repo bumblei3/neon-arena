@@ -526,6 +526,21 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   a local build (5x down, A, up: Railgun Overclock bought, 2 points
   left, selection back on row 5); no real pad tested. Not done: the
   main menu and other pages still need the keyboard.
+- [x] **Phase 1z15 — Honest run numbers (2026-12-11)**: two oddities
+  from the user's first real runs on am_galmevish. (1) Arena wave 4 had
+  5 kills in 3.6 s and no shot: the Nuclear Blast (E), which kills every
+  bot, bosses included, every 30 s. WaveStats now logs kills without a
+  weapon hit (kills_noshot: nuke, tac-nuke, chain reaction) and the
+  specials used (specials=nuke:1,timeslow:2); tools/wave_stats.py shows
+  both. The sim uses no specials, so waves that leaned on them stand out
+  when it is refit. Checked in the game: a nuke at wave start logged
+  kills_noshot=2 specials=nuke:1. (2) The summary read ~390 FPS on a
+  60 Hz paced game: PerfProfiler took FPS from the work time alone and
+  stopped after 8192 frames (~2 min; the F1 overlay froze then). It
+  now measures the wall-clock interval between frames, keeps a ring of
+  the newest 8192, and reports the work time apart (Avg Work); F1 shows
+  FPS and WORK. Measured under Xvfb: 59.8 FPS, 6.2 ms work. Open: the
+  arena nuke also wipes bosses (the ghost tac-nuke only damages them).
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

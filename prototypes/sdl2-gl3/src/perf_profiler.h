@@ -19,7 +19,9 @@ public:
         float presentMs;        // present/vsync
         uint32_t drawCalls;
         uint32_t triangleCount;
-        float fps;              // 1000 / totalMs
+        float fps;              // shown rate: 1000 / intervalMs (0 without an interval)
+        float intervalMs;       // wall clock since the previous frame began,
+                                // frame pacing wait included (-1 on the first)
     };
     
     struct Histogram {
@@ -35,9 +37,10 @@ public:
     };
     
     struct Summary {
-        float avgFps;
+        float avgFps;           // frames shown per second (from intervals)
         float minFps;
         float maxFps;
+        float avgWorkMs;        // update + render per frame, without the pacing wait
         float p99FrameMs;
         float avgFrameMs;
         float avgDrawCalls;
@@ -63,7 +66,11 @@ public:
     // Get metrics
     static const FrameMetrics* getFrames() { return frames; }
     static int getFrameCount() { return frameCount; }
-    static const FrameMetrics& getLastFrame() { return frames[frameCount - 1]; }
+    // Last finished frame. The buffer is a ring: once full it keeps the
+    // newest MAX_FRAMES (it used to stop, which froze the F1 overlay after
+    // ~2 minutes and left the summary with the first 2 minutes only).
+    static const FrameMetrics& getLastFrame() { return frames[(writeIndex + MAX_FRAMES - 1) % MAX_FRAMES]; }
+    static uint32_t getTotalFrames() { return currentFrameIndex; }
     
     // Analysis
     static Summary computeSummary();
@@ -89,6 +96,7 @@ private:
     static int writeIndex;
     static uint32_t currentFrameIndex;
     static long long sectionStart[8];
+    static long long lastFrameStartUs;  // 0 = no frame yet
     static uint32_t sectionActive;
     static char sectionNames[8][32];
     static int sectionCount;

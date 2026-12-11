@@ -50,7 +50,7 @@ def parse_line(line):
         k, v = tok.split("=", 1)
         if k.endswith("_shots") or k.endswith("_hits"):
             rec[k] = [int(x) for x in v.split(",")]
-        elif k in ("wave", "kills", "downs", "resumed"):
+        elif k in ("wave", "kills", "downs", "resumed", "kills_noshot"):
             rec[k] = int(v)
         elif k in ("time", "dmg_taken"):
             rec[k] = float(v)
@@ -85,7 +85,8 @@ def main(argv):
         return 1
 
     print(f"{len(recs)} waves from {args.log}\n")
-    print("wave result   loadout map          time  kills downs  dmg  " + "  ".join(f"{w:>6}" for w in WEAPONS))
+    print("wave result   loadout map          time  kills noshot downs  dmg  " + "  ".join(f"{w:>6}" for w in WEAPONS)
+          + "  specials")
     for r in recs:
         rates = []
         for w in WEAPONS:
@@ -93,7 +94,8 @@ def main(argv):
             rates.append(pct(h, s).rjust(6))
         print(f"{r.get('wave', 0):4} {r.get('result', '?'):8} {r.get('loadout', '?'):7} "
               f"{r.get('map', '?')[:12]:12} {r.get('time', 0):5.0f} {r.get('kills', 0):6} "
-              f"{r.get('downs', 0):5} {r.get('dmg_taken', 0):4.0f}  " + "  ".join(rates))
+              f"{r.get('kills_noshot', 0):6} {r.get('downs', 0):5} {r.get('dmg_taken', 0):4.0f}  " + "  ".join(rates)
+              + "  " + r.get("specials", ""))
 
     tot = {w: ([0, 0, 0], [0, 0, 0]) for w in WEAPONS}
     for r in recs:

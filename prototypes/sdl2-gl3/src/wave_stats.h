@@ -26,7 +26,19 @@ public:
     void tick(float dt) { if (active_) time_ += dt; }
     void shot(Weapon w, int bin);
     void hit(Weapon w, int bin);
-    void kill() { if (active_) kills_++; }
+    // A kill; noShot: it came without a weapon hit (Nuclear Blast, Tac-Nuke,
+    // Chain Reaction), logged as kills_noshot. A wave of kills without
+    // shots read like a bug in the log before.
+    void kill(bool noShot = false) {
+        if (!active_) return;
+        kills_++;
+        if (noShot) noShotKills_++;
+    }
+    // Specials used, logged as specials=nuke:1,timeslow:2 (the sim uses
+    // none, so waves that leaned on them stand out when it is refit).
+    enum Special { NUKE, TIME_SLOW, SHIELD, SCANNER, EMP, TAC_NUKE, CLOAK, NUM_SPECIALS };
+    void special(Special s) { if (active_ && s >= 0 && s < NUM_SPECIALS) specials_[s]++; }
+    int specialCount(Special s) const { return specials_[s]; }
     // Damage by kind, logged as dmg_melee/dmg_shot/dmg_other when some was
     // taken: where real play loses health the sim may not.
     enum DamageKind { MELEE, SHOT, OTHER, NUM_DAMAGE_KINDS };
@@ -53,7 +65,8 @@ private:
     int wave_ = 0;
     std::string loadout_, map_;
     float time_ = 0.0f;
-    int kills_ = 0, downs_ = 0;
+    int kills_ = 0, downs_ = 0, noShotKills_ = 0;
+    int specials_[NUM_SPECIALS] = {};
     float damage_ = 0.0f;
     float byKind_[NUM_DAMAGE_KINDS] = {};
     int shots_[NUM_WEAPONS][NUM_BINS] = {};

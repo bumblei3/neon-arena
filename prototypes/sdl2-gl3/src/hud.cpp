@@ -493,7 +493,7 @@ void renderHUD(Game& game) {
     if (game.showPerfOverlay && PerfProfiler::getFrameCount() > 0) {
         const auto& fm = PerfProfiler::getLastFrame();
         char l1[64], l2[64], l3[64];
-        snprintf(l1, sizeof(l1), "FPS %.0f  FRAME %.2f MS", fm.fps, fm.totalMs);
+        snprintf(l1, sizeof(l1), "FPS %.0f  WORK %.2f MS", fm.fps, fm.totalMs);
         snprintf(l2, sizeof(l2), "GAME %.2f  RENDER %.2f MS", fm.gameLogicMs, fm.renderMs);
         snprintf(l3, sizeof(l3), "DRAWS %u  TRIS %u", fm.drawCalls, fm.triangleCount);
         Vertex panel[] = {

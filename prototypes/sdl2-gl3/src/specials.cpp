@@ -19,6 +19,7 @@ void activateNuclearBlast(Game& game) {
     if (game.loadout != Loadout::ARENA) return;
     if (game.nuclearBlastCooldown > 0.0f) return;
     game.specialsUsed++;
+    game.waveStats.special(WaveStats::NUKE);
 
     // Unified kill path (kills/score/combo/splitters/achievements
     // all count, as with every other weapon). Snapshot the count:
@@ -36,6 +37,7 @@ void activateTimeSlow(Game& game) {
     if (game.loadout != Loadout::ARENA) return;
     if (game.timeSlowCooldown > 0.0f) return;
     game.specialsUsed++;
+    game.waveStats.special(WaveStats::TIME_SLOW);
 
     game.timeSlowTimer = 3.0f;
     game.timeSlowCooldown = game.timeSlowMaxCooldown;
@@ -45,6 +47,7 @@ void activateShield(Game& game) {
     if (game.loadout != Loadout::ARENA) return;
     if (game.shieldCooldown > 0.0f) return;
     game.specialsUsed++;
+    game.waveStats.special(WaveStats::SHIELD);
 
     game.shieldCooldown = game.shieldMaxCooldown;
     // System Crash (overclock bug): the shield may fail; cooldown spent.
@@ -135,7 +138,7 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
     game.kills++;
     if (weapon == WeaponType::RAILGUN) game.railKillsTotal++;
     else if (weapon == WeaponType::LIGHTNING_GUN) game.lightningKillsTotal++;
-    game.waveStats.kill();
+    game.waveStats.kill(feedOverride != nullptr);  // nuke, tac-nuke, chain reaction
     game.killStreak++;
     addScore(game, 10);
     game.hitmarkerTimer = 0.35f; // kill: slightly longer hitmarker
@@ -281,6 +284,7 @@ void activateScannerSweep(Game& game) {
     if (game.loadout != Loadout::GHOST) return;
     if (!GhostRules::canActivate(game.ghostEnergy, game.SCANNER_COST, game.scannerCooldown)) return;
     if (!spendGhostEnergy(game, game.SCANNER_COST)) return;
+    game.waveStats.special(WaveStats::SCANNER);
 
     game.scannerTimer = GhostRules::SCANNER_VISUAL;
     game.scannerCooldown = game.scannerMaxCooldown;
@@ -300,6 +304,7 @@ void activateEMPBlast(Game& game) {
     if (game.loadout != Loadout::GHOST) return;
     if (!GhostRules::canActivate(game.ghostEnergy, game.EMP_COST, game.empCooldown)) return;
     if (!spendGhostEnergy(game, game.EMP_COST)) return;
+    game.waveStats.special(WaveStats::EMP);
 
     game.empTimer = GhostRules::EMP_VISUAL;
     game.empCooldown = game.empMaxCooldown;
@@ -332,6 +337,7 @@ void activateTacNuke(Game& game) {
     if (game.nukePaintTimer > 0.0f || game.nukeInboundTimer > 0.0f) return;
     if (!GhostRules::canActivate(game.ghostEnergy, game.NUKE_COST, game.nukeCooldown)) return;
     if (!spendGhostEnergy(game, game.NUKE_COST)) return;
+    game.waveStats.special(WaveStats::TAC_NUKE);
 
     Vec3 forward(
         sinf(game.player.yaw) * cosf(game.player.pitch),
@@ -390,6 +396,7 @@ void activateCloak(Game& game) {
     if (game.loadout != Loadout::GHOST) return;
     if (!GhostRules::canActivate(game.ghostEnergy, game.CLOAK_COST, game.cloakCooldown)) return;
     if (!spendGhostEnergy(game, game.CLOAK_COST)) return;
+    game.waveStats.special(WaveStats::CLOAK);
 
     game.cloakTimer = GhostRules::CLOAK_DURATION;
     game.cloakCooldown = game.cloakMaxCooldown;
