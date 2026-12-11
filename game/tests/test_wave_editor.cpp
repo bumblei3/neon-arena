@@ -275,6 +275,26 @@ void testClamping() {
         remove(old);
     }
 
+    // ...and the removed globals bossEvery / difficultyCurve / speedPenalty
+    // (never used by the game) are skipped while maxBots still loads.
+    {
+        const char* old = "test_wave_editor_old_global.json";
+        FILE* f = fopen(old, "w");
+        fprintf(f, "{\"global\": {\"maxBots\": 11, \"bossEvery\": 4, \"difficultyCurve\": 1.50, "
+                   "\"speedPenalty\": 0.20, \"totalWaves\": 30}, "
+                   "\"waves\": [{\"wave\": 3, \"botCount\": 5, \"overridden\": true}]}");
+        fclose(f);
+        int keepMax = WaveEditor::getGlobal().maxBots;
+        TEST("old_globals_load", WaveEditor::load(old));
+        TEST("old_globals_maxBots_kept", WaveEditor::getGlobal().maxBots == 11);
+        bool ok = false;
+        for (auto& e : WaveEditor::getEntries())
+            if (e.wave == 3) ok = e.botCount == 5 && e.overridden;
+        TEST("old_globals_waves_kept", ok);
+        WaveEditor::getGlobal().maxBots = keepMax;
+        remove(old);
+    }
+
     // Test maxBots cap
     WaveEditor::getGlobal().maxBots = 20;
     WaveEditor::cmdSet(1, "botCount", "100");
