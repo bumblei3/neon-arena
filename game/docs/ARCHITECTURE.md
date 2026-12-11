@@ -1,0 +1,56 @@
+# NeonArena — architecture and design notes
+
+Reference for the SDL3 game. Status and open work: [../ROADMAP.md](../ROADMAP.md).
+
+## Architecture
+
+- All game logic is in `Game` class — modules are friend-accessed for free functions
+- `g_audio` / `g_music` are globals defined in main.cpp, accessed via extern in game.h
+- Particle ECS uses SoA layout (8192 fixed capacity, no realloc)
+- SpatialHash is used for bot-player and projectile-bot collision broadphase
+- Particle system and spatial hash are heap-allocated in Game::init()
+- **New**: `AchievementSystem::AchievementProgress` stored in `Game`, saved with savegame
+- **New**: `OverclockManager::useCount` tracks Overclock applications for achievements
+- **New**: `EchoSystem::triggerCount` tracks Echo activations for achievements
+
+## Ghost kit (StarCraft-style)
+
+This describes the **SDL3 game** only. OpenArena Ghost is
+documented in `../../mod/docs/GHOST_REFERENCE.md` (Cloak 5s lump, EMP self-AoE,
+Nuke calldown, Detector wave 8; no Scanner, no ambush 2× yet).
+
+Pick **Start Ghost** in the main menu (separate loadout from Arena).
+
+### Weapons
+| Weapon | Damage | Cooldown | Notes |
+|--------|--------|----------|-------|
+| Ghost Sniper | 200 (400 ambush) | miss 1.5s / hit 1.5s / kill 0.8s | Hitscan, RMB ADS, marked targets have wider hit radius |
+
+### Specials (Ghost kit)
+| Special | Cost | Cooldown | Effect |
+|---------|------|----------|--------|
+| Scanner Sweep (G) | 25 | 15s | Ping radius 25m; stealth marked 5s, others 3s |
+| EMP Blast (H) | 35 | 25s | Stun 1.5s + wipe enemy projectiles in 15m |
+| Tac Nuke (N/I) | 80 | 45s | 1.5s stand-still paint + 4s inbound; trash dies, boss 400 dmg; bots flee |
+| Cloak (J) | 40 | 20s | 5s invisible; bots hunt last-known pos; break on shot / damage / 2m / detector |
+
+Arena kit keeps E/R/F (Nuke / Time Slow / Shield) and Rail/LG/Plasma.
+
+### Stealth Bot (Bot Type 5)
+- **Spawn**: Wave 6+, every 5th bot
+- **Behavior**: Fast, erratic movement, semi-invisible (15% opacity without scanner)
+- **Detection**: Scanner mark. Hidden on Ghost minimap until marked.
+- **Health**: 60% of Flanker base, 1.4x speed multiplier
+
+### Detector Bot (Bot Type 6)
+- **Spawn**: Wave 8+, one per wave (plus on boss waves)
+- **Behavior**: Shooter-like, red 12m detection cone
+- **Counter**: Reveals cloak, 4s swarm call on the real player position
+- Boss Phase 3+ ignores cloak even without a detector
+
+### Ghost loop
+- Start with 40 energy, regen 3/s — nuke needs 80, so farm kills first
+- Cloak → reposition → sniper (ambush 2×) → kill grants 2s cloak + energy
+- Mid-wave climax: stand still, paint laser, bots scatter, nuke lands
+- Paint cancels if you move, take damage, or a detector breaks cloak
+- Energy is not spent if the ability is on cooldown
