@@ -410,10 +410,8 @@ void Game::renderGameOver() {
         Vertex(Vec3(0.45f, 0.18f, 0), Vec3(0.5f, 0.15f, 0.15f)),
     };
     renderer_->drawLineLoop(divider, 2, Vec3(0.5f, 0.15f, 0.15f));
-    // What killed the player (solo: coop downs are revived, the last hit
-    // there need not be the fatal one), then the health they entered
-    // that wave with.
-    if (!coopActive && lastHit.valid) {
+    // What killed the player, then the health they entered that wave with.
+    if (lastHit.valid) {
         std::string cause = tr("KILLED BY ", "GETOETET VON ");
         cause += DeathCause::causeName(lastHit.cause, german);
         if (lastHit.hasDirection && lastHit.cause != DeathCause::HitCause::Nuke) {

@@ -125,7 +125,7 @@ bool MapValidator::checkPlayerSpawns(const MapData& map, ValidationResult& r) {
     }
     
     if (maxDist < MIN_SPAWN_DISTANCE_PLAYER && pspawns.size() > 1) {
-        r.addWarning("Player spawns very close: %.1f (coop may be chaotic)", maxDist);
+        r.addWarning("Player spawns very close: %.1f", maxDist);
     }
     
     // Check if any player spawn is at center

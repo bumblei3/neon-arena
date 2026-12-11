@@ -1,6 +1,7 @@
 // game.cpp - Game logic implementation with wave survival gameplay
 #include "game.h"
 #include "overclock_rules.h"
+#include "gamepad.h"
 #include "bot_spawn_helpers.h"
 #include "user_paths.h"
 #include "config.h"
@@ -388,7 +389,7 @@ void Game::loadOptions() {
         }
         fclose(f);
     }
-    CoopManager::getGamepad().deadzone = padDeadzone;
+    GamepadInput::get().deadzone = padDeadzone;
     applyAudioOptions();
     if (fullscreen && window_) SDL_SetWindowFullscreen(window_, true);
 }
@@ -489,7 +490,7 @@ bool Game::init(SDL_Window* window) {
     PerfProfiler::startRecording();
 
     SDL_SetWindowRelativeMouseMode(window_, true);
-    CoopManager::init();
+    GamepadInput::init();
     loadHighScore(*this);
     AchievementSystem::loadFile(achievementProgress, UserPaths::file("achievements.dat").c_str());
     setupArena();
@@ -533,7 +534,7 @@ void Game::shutdown() {
         mapArena = nullptr;
     }
     if (!renderer_ && !particleSystem && !spatialHash && !overclock && !echoSystem) return;
-    CoopManager::shutdown();
+    GamepadInput::shutdown();
     if (spatialHash) {
         delete spatialHash;
         spatialHash = nullptr;
@@ -884,7 +885,7 @@ void Game::update(float dt) {
         state = GameState::GAME_OVER;
         finishWaveStats("failed");
         if (g_music) g_music->playScene(MusicScene::GAME_OVER);
-        if (echoSystem) { echoSystem->stopRecording(); echoSystem->play(); }
+        if (echoSystem) echoSystem->stopRecording();
         SavegameManager::remove();
         return;
     }
@@ -907,7 +908,6 @@ void Game::update(float dt) {
     }
     if (!waveStats.active()) beginWaveStats(true);  // resumed mid-wave (savegame)
     waveStats.tick(dt);
-    updateCoop(dt);
     updateGameplay(dt);
     updateEchoSystem(dt);
     updateSpatialHash();
@@ -918,13 +918,6 @@ void Game::update(float dt) {
     updatePostProcessing(dt);
     checkWaveComplete();
     checkPlayerDeath();
-    checkRevive();
-}
-
-void Game::updateCoop(float dt) {
-    if (!coopActive) return;
-    CoopManager::update(dt);
-    CoopManager::updatePlayer2(*this, dt);
 }
 
 void Game::updateGameplay(float dt) {
@@ -991,11 +984,20 @@ void Game::updateEchoSystem(float dt) {
     // (player_system.cpp); it used to multiply playerSpeed and then reset
     // it to the default, which also wiped MOVE SPEED and Adrenaline.
     float unusedSpeed = playerSpeed;
-    echoSystem->checkPlayerBoost(player.pos.x, player.pos.y, player.pos.z, unusedSpeed);
+    if (echoSystem->checkPlayerBoost(player.pos.x, player.pos.y, player.pos.z, unusedSpeed))
+        printf("Echo: boost (wave %d)\n", wave);
 
+    // A bot that walks into the echo is stunned (it used to be a visual
+    // effect only).
     for (int i = 0; i < (int)bots.size(); i++) {
-        if (bots[i].alive) {
-            echoSystem->checkBotCollision(bots[i].pos.x, bots[i].pos.y, bots[i].pos.z, i);
+        if (!bots[i].alive) continue;
+        const Vec3 c = botHitCenter(bots[i]);
+        if (echoSystem->checkBotCollision(c.x, c.y, c.z, i)) {
+            BotAI::setState(bots[i].aiState, BotAI::State::STUNNED);
+            bots[i].aiState.stunDuration = EchoSystem::BOT_STUN_DURATION;
+            bots[i].aiState.stateTimer = 0.0f;
+            addKillFeed(*this, "ECHO STUN", Vec3(0.4f, 0.9f, 1.0f));
+            printf("Echo: bot stunned (wave %d)\n", wave);
         }
     }
 
@@ -1097,11 +1099,8 @@ void Game::checkWaveComplete() {
 
     waveComplete = true;
     finishWaveStats("cleared");
-    // Top health up to half (arena_weapons.h); a downed coop partner is
-    // revived by its own rules, not here.
+    // Top health up to half (arena_weapons.h).
     if (player.health > 0) player.health = ArenaWeapons::healthAfterWaveClear(player.health, maxHealth);
-    if (coopActive && player2.health > 0)
-        player2.health = ArenaWeapons::healthAfterWaveClear(player2.health, maxHealth);
     waveBreak = 0;
     killStreak = 0;
     if (echoSystem) echoSystem->stopRecording();
@@ -1137,72 +1136,13 @@ void Game::checkPlayerDeath() {
     if (player.health > 0) return;
     bool wasGameOver = gameOver;
 
-    if (coopActive) {
-        if (player2.health <= 0) {
-            gameOver = true;
-            saveHighScore(*this);
-            saveAchievements();
-            printf("Game Over! Waves survived: %d, Kills: %d/%d\n", wave - 1, kills, player2Kills);
-        } else {
-            player.alive = false;
-            if (!CoopManager::getRevive().playerDown) {
-                CoopManager::getRevive().playerDown = true;
-                waveStats.down();
-                printf("Player 1 DOWN! Player 2 has 5 seconds to revive!\n");
-            }
-        }
-    } else {
-        if (!wasGameOver) waveStats.down();
-        gameOver = true;
-        saveHighScore(*this);
-        saveAchievements();
-        printf("Game Over! Waves survived: %d, Kills: %d\n", wave - 1, kills);
-    }
-
-    if (coopActive && player2.health <= 0 && player.health > 0) {
-        player2.alive = false;
-        if (!CoopManager::getRevive().playerDown) {
-            CoopManager::getRevive().playerDown = true;
-            waveStats.down();
-            printf("Player 2 DOWN! Player 1 has 5 seconds to revive!\n");
-        }
-    }
+    if (!wasGameOver) waveStats.down();
+    gameOver = true;
+    saveHighScore(*this);
+    saveAchievements();
+    printf("Game Over! Waves survived: %d, Kills: %d\n", wave - 1, kills);
 
     if (gameOver && !wasGameOver && g_audio) g_audio->playGameOver();
-}
-
-void Game::checkRevive() {
-    if (!coopActive) return;
-    auto& rev = CoopManager::getRevive();
-    if (!rev.playerDown) return;
-
-    float dist = distance(player.pos, player2.pos);
-    if (rev.reviving) {
-        // Reviver must stay in range, otherwise the revive is interrupted.
-        if (dist > rev.reviveRange) {
-            CoopManager::cancelRevive();
-            printf("Revive interrupted!\n");
-            return;
-        }
-        if (rev.reviveTimer > 0.0f) return;
-        if (!player.alive) {
-            CoopManager::completeRevive(*this);
-            printf("Player 1 REVIVED!\n");
-        } else if (!player2.alive) {
-            player2.alive = true;
-            player2.health = maxHealth * 0.5f;
-            player2.pos = player.pos + Vec3(2.0f, 0, 2.0f);
-            rev.playerDown = false;
-            rev.reviving = false;
-            rev.reviveTimer = 0.0f;
-            printf("Player 2 REVIVED!\n");
-        }
-        return;
-    }
-
-    if (dist < rev.reviveRange) {
-        CoopManager::startRevive();
-    }
 }
 
 void Game::updateMapMovers(float dt) {
@@ -1481,18 +1421,11 @@ void Game::render() {
     Vec3 eye, center;
     float fov;
     
-    if (coopActive) {
-        // Shared screen camera: center between both players
-        CoopManager::calculateSharedCamera(eye, center, fov,
-            player.pos, player2.pos, arenaSize,
-            (float)renderer_->getWidth() / renderer_->getHeight());
-    } else {
-        eye = player.pos;
-        center = eye + forward;
-        fov = ((loadout == Loadout::GHOST && adsHeld)
-            ? GhostRules::ADS_FOV
-            : GhostRules::HIP_FOV) * fovScale;
-    }
+    eye = player.pos;
+    center = eye + forward;
+    fov = ((loadout == Loadout::GHOST && adsHeld)
+        ? GhostRules::ADS_FOV
+        : GhostRules::HIP_FOV) * fovScale;
     
     Vec3 up(0, 1, 0);
     Mat4 view = Mat4::lookAt(eye, center, up);
@@ -1503,7 +1436,7 @@ void Game::render() {
     renderer_->setProjection(proj);
     renderer_->setViewPos(eye);
     
-    renderer_->setBloomIntensity(bloomIntensity * (coopActive ? 1.5f : 1.0f));
+    renderer_->setBloomIntensity(bloomIntensity);
 
     renderer_->beginFrame();
     renderer_->clear(0.02f, 0.02f, 0.05f, 1.0f);
@@ -1516,6 +1449,7 @@ void Game::render() {
     renderPowerUps(*this);
     renderMapItems(*this);
     renderSpecialEffects(*this);
+    renderEchoGhost();
     renderViewModel3D();
 
     renderer_->endFrame();
@@ -1755,4 +1689,33 @@ void Game::buyOverclocks(const char* idList) {
 
 void Game::saveAchievements() {
     AchievementSystem::saveFile(achievementProgress, UserPaths::file("achievements.dat").c_str());
+}
+
+void Game::renderEchoGhost() {
+    // A wire column where the player was at this point of the last wave:
+    // rings at the feet and the eye, four struts. Touch it for a speed
+    // boost; a bot that walks into it is stunned.
+    if (!echoSystem || !echoSystem->isActive()) return;
+    const EchoGhost& g = echoSystem->getGhost();
+    if (!g.active || g.alpha <= 0.0f) return;
+    const Vec3 col = Vec3(0.3f, 0.9f, 1.0f) * (0.35f + 0.65f * g.alpha);
+    const float r = 0.45f;
+    const float top = g.posY + 0.2f, bottom = g.posY - playerHeight;
+    const int N = 12;
+    for (float y : {bottom, top, (bottom + top) * 0.5f}) {
+        Vertex ring[N];
+        for (int i = 0; i < N; i++) {
+            const float a = (float)i / N * 6.2831853f + gameTime;
+            ring[i] = Vertex(Vec3(g.posX + cosf(a) * r, y, g.posZ + sinf(a) * r), col);
+        }
+        renderer_->drawLineLoop(ring, N, col);
+    }
+    for (int i = 0; i < 4; i++) {
+        const float a = i * 1.5707963f + gameTime;
+        Vertex strut[] = {
+            Vertex(Vec3(g.posX + cosf(a) * r, bottom, g.posZ + sinf(a) * r), col),
+            Vertex(Vec3(g.posX + cosf(a) * r, top, g.posZ + sinf(a) * r), col),
+        };
+        renderer_->drawLineLoop(strut, 2, col);
+    }
 }

@@ -1,5 +1,6 @@
 // test_modifier.cpp - Standalone tests for the Wave-Survival Modifier System
 #include <cstdio>
+#include <initializer_list>
 #include <cassert>
 #include <cstring>
 #include "modifier.h"
@@ -97,6 +98,19 @@ void testModifierSelection() {
     // We'll just verify both have modifiers
     MOD_TEST("daily_offset_1_has_mod", state1.slot1 != MOD_NONE);
     MOD_TEST("daily_offset_2_has_mod", state2.slot1 != MOD_NONE);
+
+    // Random picks never land on the modifiers without an effect
+    bool clean = true;
+    for (int off = 0; off < 30; off++)
+        for (int w = 5; w < 60; w++) {
+            ModifierState st;
+            memset(&st, 0, sizeof(st));
+            SelectModifiers(st, w, off);
+            for (ModifierType m : {st.slot1, st.slot2})
+                if (m == MOD_LOWGRAV || m == MOD_MIRROR || m == MOD_CHAOS || m == MOD_MIMIC) clean = false;
+            if (w >= 8 && st.slot1 == st.slot2) clean = false;
+        }
+    MOD_TEST("pool_skips_dead_modifiers", clean);
 }
 
 void testSynergies() {

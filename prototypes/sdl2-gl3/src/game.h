@@ -29,7 +29,6 @@
 #include "player_system.h"
 #include "menu_system.h"
 #include "bot_ai.h"
-#include "coop.h"
 #include "audio_polish.h"
 #include "wave_editor.h"
 #include "ghost_rules.h"
@@ -345,7 +344,6 @@ public:
     friend void generateCoverBlocks(Game& game);
     friend class OverclockManager;
     friend class EchoSystem;
-    friend class CoopManager;
     friend class TestGame; // Unit tests
     friend void handleUpgradeInput(Game& game, SDL_Event& event);
     friend void applyUpgrade(Game& game, int selection);
@@ -368,6 +366,7 @@ private:
     void renderMenu();
     void renderViewModel();
     void renderViewModel3D();
+    void renderEchoGhost();  // last wave's run, replayed (echo.h)
     void renderOptions();
     void renderHelp();
     void renderPauseMenu();
@@ -377,7 +376,6 @@ private:
     void resetGame();
 
     void updateGameplay(float dt);
-    void updateCoop(float dt);
     void updateEchoSystem(float dt);
     void updateSpatialHash();
     void updateAudio(float dt);
@@ -386,7 +384,6 @@ private:
     void updatePostProcessing(float dt);
     void checkWaveComplete();
     void checkPlayerDeath();
-    void checkRevive();
     void handleKeyDown(SDL_Event& event);
     void handleKeyUp(SDL_Event& event);
     void handleMouseMotion(SDL_Event& event);
@@ -418,7 +415,7 @@ private:
     float playerVy = 0.0f;          // jump vertical velocity
     bool playerGrounded = true;     // jump/gravity state (player_system)
     float mouseSensitivity = 0.002f;
-    float bloomIntensity = 0.8f; // options menu; coop multiplies by 1.5
+    float bloomIntensity = 0.8f; // options menu
     float sfxVolume = 1.0f;      // options menu → AudioManager SFX category
     float musicVolume = 0.5f;    // options menu → MusicGenerator master level
     bool invertY = false;        // options menu: flip mouse/pad pitch sign
@@ -635,15 +632,6 @@ private:
     Vec3 achievementPopupColor;
     std::vector<AchievementSystem::ID> pendingAchievements;
 
-    // === Coop ===
-    bool coopActive = false;
-    Entity player2;
-    int player2Kills = 0;
-    float player2ShootCooldown = 0.0f;
-    bool player2Shoot = false;
-    Vec3 coopCameraEye;
-    Vec3 coopCameraTarget;
-    float coopCameraFov = 60.0f;
 
     // === Modifiers ===
     ModifierState modifierState;

@@ -6,6 +6,7 @@
 // and hud.cpp read it directly.
 #include "input_system.h"
 #include "game.h"
+#include "gamepad.h"
 #include "config.h"
 #include "specials.h"
 #include "weapons.h"
@@ -97,7 +98,7 @@ void InputSystem::pollEvents(Game& game) {
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH) game.shootRequested = false;
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) game.keys[SDL_SCANCODE_SPACE] = false;
         } else if (event.type == SDL_EVENT_GAMEPAD_ADDED || event.type == SDL_EVENT_GAMEPAD_REMOVED) {
-            CoopManager::handleDeviceEvent(event);
+            GamepadInput::handleDeviceEvent(event);
         }
     }
 }
@@ -376,13 +377,13 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
     if (event.key.key == SDLK_LEFT && game.menuSelection == 7) {
         game.padDeadzone -= 1000;
         if (game.padDeadzone < 0) game.padDeadzone = 0;
-        CoopManager::getGamepad().deadzone = game.padDeadzone;
+        GamepadInput::get().deadzone = game.padDeadzone;
         game.saveOptions();
     }
     if (event.key.key == SDLK_RIGHT && game.menuSelection == 7) {
         game.padDeadzone += 1000;
         if (game.padDeadzone > 16000) game.padDeadzone = 16000;
-        CoopManager::getGamepad().deadzone = game.padDeadzone;
+        GamepadInput::get().deadzone = game.padDeadzone;
         game.saveOptions();
     }
     if (event.key.key == SDLK_LEFT && game.menuSelection == 8) {

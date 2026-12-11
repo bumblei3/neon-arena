@@ -47,7 +47,7 @@ setup_sdl() {
 setup_sdl
 
 # Build-Artefakte immer aufraeumen, auch wenn das Skript abbricht.
-TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_coop test_perf_profiler test_achievements test_playtest test_hud_space test_hit_direction test_death_cause test_tutorial test_map_items test_damage_boost test_movement test_map_arena test_map_nav test_map_movers test_wave_stats test_last_bots test_underwater test_user_paths"
+TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_map_validator test_replay_recorder test_balancing test_gamepad test_perf_profiler test_achievements test_playtest test_hud_space test_hit_direction test_death_cause test_tutorial test_map_items test_damage_boost test_movement test_map_arena test_map_nav test_map_movers test_wave_stats test_last_bots test_underwater test_user_paths"
 cleanup() { rm -f $TEST_BINS; }
 trap cleanup EXIT
 
@@ -366,10 +366,10 @@ echo ""
 echo "=== Building Balancing Tests ==="
 g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_balancing test_balancing.cpp ../src/balancing.cpp
 
-# --- Coop Tests ---
+# --- Gamepad Input Tests ---
 echo ""
-echo "=== Building Coop Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_coop test_coop.cpp ../src/coop.cpp $SDL_LIBS
+echo "=== Building Gamepad Tests ==="
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_gamepad test_gamepad.cpp ../src/gamepad.cpp $SDL_LIBS
 
 # --- Playtest Simulation Tests ---
 echo ""
@@ -377,8 +377,8 @@ echo "=== Building Playtest Tests ==="
 g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_playtest test_playtest.cpp ../src/playtest.cpp ../src/balancing.cpp
 
 echo ""
-echo "=== Running Coop Tests ==="
-./test_coop
+echo "=== Running Gamepad Tests ==="
+./test_gamepad
 
 echo ""
 echo "=== Running Balancing Tests ==="

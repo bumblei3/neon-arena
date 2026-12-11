@@ -65,19 +65,23 @@ void SelectModifiers(ModifierState& state, int wave, int dailyOffset,
             state.slot2 = (ModifierType)forceMod2;
         }
     } else {
-        // Random selection with daily offset rotation
-        // Pool: MOD_GLASS (1) through MOD_SHIELD (15), excluding MOD_NONE (0)
-        int poolSize = MOD_POOL_SIZE - 1; // 15 modifiers
-        int idx = (dailyOffset + wave * 7) % poolSize;
-        state.slot1 = (ModifierType)(1 + idx);
+        // Random selection with daily offset rotation over the modifiers
+        // that act in the game (feature audit 2026-12-11): Low Gravity,
+        // Mirror, Chaos and Mimic set fields nothing reads, so they are
+        // left out until they are built (force hooks still reach them).
+        static const ModifierType pool[] = {
+            MOD_GLASS, MOD_SWARM, MOD_DOUBLEPTS, MOD_TIMEWARP, MOD_VAMPIRE, MOD_FRENZY,
+            MOD_OVERSHIELD, MOD_REGEN, MOD_SURGE, MOD_FROST, MOD_SHIELD,
+        };
+        const int poolSize = (int)(sizeof(pool) / sizeof(pool[0]));
+        int idx = ((dailyOffset + wave * 7) % poolSize + poolSize) % poolSize;
+        state.slot1 = pool[idx];
 
         // Second modifier from wave 8 onward (different from slot 1)
         if (wave >= 8) {
-            int idx2 = (dailyOffset + wave * 13 + 3) % poolSize;
-            state.slot2 = (ModifierType)(1 + idx2);
-            if (state.slot2 == state.slot1) {
-                state.slot2 = (ModifierType)(1 + (idx2 + 1) % poolSize);
-            }
+            int idx2 = ((dailyOffset + wave * 13 + 3) % poolSize + poolSize) % poolSize;
+            if (idx2 == idx) idx2 = (idx2 + 1) % poolSize;
+            state.slot2 = pool[idx2];
         }
     }
 
