@@ -98,6 +98,7 @@ inline void initBotAI(Entity& bot) {
             break;
     }
     bot.aiState.state = BotAI::State::IDLE;
+    bot.attackCooldown = randomFirstAttackDelay();  // no volley on spawn
 }
 
 inline void getBotMaxHealth(int wave, int botType, float& outMaxHealth) {

@@ -1,5 +1,6 @@
 // specials.cpp - Arena specials + Ghost energy/abilities
 #include "specials.h"
+#include "balancing.h"
 #include "game.h"
 #include "score.h"
 #include "bots.h"
@@ -243,6 +244,7 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
             mini.health = 30.0f + game.wave * 3;
             mini.moveSpeed = deadSpeed * 1.3f;
             mini.splitters = splitters - 1;
+            mini.attackCooldown = randomFirstAttackDelay();  // as a spawn
             game.bots.push_back(mini);
         }
     }

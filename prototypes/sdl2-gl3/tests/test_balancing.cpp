@@ -25,6 +25,15 @@ int main() {
     float d10 = db.getDifficulty(10);
     assert(d10 >= d1);
     printf("[PASS] balancing_difficulty_monotonic\n");
-    printf("=== Balancing Tests: 4 passed, 0 failed ===\n");
+    // First attack after a spawn: 0.5-1.5 s, clamped (no volley on spawn).
+    assert(std::abs(firstAttackDelay(0.0f) - 0.5f) < 1e-6f);
+    assert(std::abs(firstAttackDelay(1.0f) - 1.5f) < 1e-6f);
+    assert(std::abs(firstAttackDelay(-3.0f) - 0.5f) < 1e-6f && std::abs(firstAttackDelay(7.0f) - 1.5f) < 1e-6f);
+    for (int i = 0; i < 200; i++) {
+        const float d = randomFirstAttackDelay();
+        assert(d >= 0.5f && d <= 1.5f);
+    }
+    printf("[PASS] balancing_first_attack_delay\n");
+    printf("=== Balancing Tests: 5 passed, 0 failed ===\n");
     return 0;
 }

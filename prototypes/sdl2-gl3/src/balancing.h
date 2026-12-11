@@ -1,11 +1,27 @@
 // balancing.h - Balancing data for weapons, bots, and waves
 #pragma once
+#include <cstdlib>
 #include <vector>
 #include <cmath>
 
 // Shared bot HP curve: Arena and the playtest sim use the same 6%/wave
 // growth (tuned for the 50-wave goal; was 10%/wave in the runtime).
 inline float botHealthMultiplier(int wave) { return 1.0f + wave * 0.06f; }
+
+// Seconds before a bot's first attack after it appears (wave spawn,
+// splitter mini, continued savegame); r01 in [0, 1) spreads them so a
+// wave does not fire as one volley. Bots used to start with no cooldown:
+// every shooter in range fired on its first frame (45-60 damage in the
+// first second of a late wave, one run lost to it). The sim's bots start
+// with a full type cooldown (1-2 s), so this also narrows that gap.
+constexpr float kFirstAttackMin = 0.5f;
+constexpr float kFirstAttackSpread = 1.0f;
+inline float firstAttackDelay(float r01) {
+    if (r01 < 0.0f) r01 = 0.0f;
+    if (r01 > 1.0f) r01 = 1.0f;
+    return kFirstAttackMin + kFirstAttackSpread * r01;
+}
+inline float randomFirstAttackDelay() { return firstAttackDelay((float)(rand() % 1000) / 1000.0f); }
 
 // Bosses get this on top of the shared curve. Runtime spawns
 // (bot_spawn_helpers.h) and the playtest sim both read it, so the sim's
