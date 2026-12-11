@@ -20,6 +20,8 @@ public:
     // Starts a wave. `resumed`: the wave was already running (savegame),
     // so its numbers cover only part of it.
     void begin(int wave, const std::string& loadout, const std::string& map, bool resumed = false);
+    // Difficulty of the run ("easy" unless set); written as difficulty= when not easy.
+    void setDifficulty(const std::string& d) { difficulty_ = d; }
     bool active() const { return active_; }
     int wave() const { return wave_; }
 
@@ -62,6 +64,7 @@ public:
 private:
     bool active_ = false;
     bool resumed_ = false;
+    std::string difficulty_ = "easy";
     int wave_ = 0;
     std::string loadout_, map_;
     float time_ = 0.0f;

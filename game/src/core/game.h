@@ -21,6 +21,7 @@
 #include "gameplay/achievements.h"
 #include "audio/music_generator.h"
 #include "audio/movement_sounds.h"
+#include "gameplay/difficulty.h"
 #include "render/particle_ecs.h"
 #include "gameplay/wave_config.h"
 #include "gameplay/overclock.h"
@@ -459,8 +460,9 @@ private:
     float padLookScale = 1.0f;   // options menu: gamepad look multiplier
     float fovScale = 1.0f;       // options menu: 0.8..1.5x on HIP/ADS FOV
     // Options page rows after the fixed ones (0..9 sensitivity..language).
-    static constexpr int OPT_FULLSCREEN = 10, OPT_FPS_CAP = 11, OPT_BINDINGS = 12, OPT_BACK = 13, OPT_ROWS = 14;
+    static constexpr int OPT_FULLSCREEN = 10, OPT_FPS_CAP = 11, OPT_DIFFICULTY = 12, OPT_BINDINGS = 13, OPT_BACK = 14, OPT_ROWS = 15;
     bool fullscreen = true;      // default on; F11 / Alt+Enter, persisted as "fullscreen"
+    int difficulty = 0;          // options menu: Difficulty (difficulty.h); 0 = EASY, the game as it always played
     int fpsCap = 0;              // options menu: 0 = AUTO (monitor), else 60/120/144/240 (frame_pacing.h)
     float maxHealth = 100.0f;
     Loadout loadout = Loadout::ARENA;

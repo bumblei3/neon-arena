@@ -405,6 +405,13 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         game.fpsCap = stepFpsCap(game.fpsCap, event.key.key == SDLK_RIGHT ? +1 : -1);
         game.saveOptions();
     }
+    // Difficulty row: LEFT/RIGHT step EASY / NORMAL / HARD (next wave on)
+    if (game.menuSelection == Game::OPT_DIFFICULTY &&
+        (event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT)) {
+        game.difficulty = (int)stepDifficulty(difficultyFromInt(game.difficulty),
+                                              event.key.key == SDLK_RIGHT ? +1 : -1);
+        game.saveOptions();
+    }
     if (event.key.key == SDLK_UP) {
         game.menuSelection--;
         if (game.menuSelection < 0) game.menuSelection = Game::OPT_ROWS - 1;

@@ -59,10 +59,12 @@ void WaveSystem::spawnWave(Game& game) {
     WaveConfig config = WaveEditor::configWithOverrides(game.wave);
 
     if (config.isBossWave) {
-        spawnBossWave(game, game.wave, config.bossCount, config.minionCount);
+        spawnBossWave(game, game.wave, config.bossCount,
+                      scaledBotCount(config.minionCount, difficultyFromInt(game.difficulty)));
     } else {
         // MOD_SWARM: double drone count
         int count = config.baseBotCount * (game.modifierState.swarmActive ? 2 : 1);
+        count = scaledBotCount(count, difficultyFromInt(game.difficulty));  // opt-in difficulty
         spawnNormalWave(game, game.wave, count);
     }
     // MOD_GLASS: non-boss drones die to a single hit
@@ -120,7 +122,7 @@ void WaveSystem::spawnBossWave(Game& game, int wave_num, int boss_count, int min
             initBotAI(bot);
         }
         // WaveEditor override factors (1.0 unless the wave is overridden)
-        bot.health *= config.healthFactor;
+        bot.health *= config.healthFactor * difficultyScale(difficultyFromInt(game.difficulty)).health;
         bot.moveSpeed *= config.speedFactor;
         game.bots.push_back(bot);
     }
@@ -185,7 +187,7 @@ void WaveSystem::spawnNormalWave(Game& game, int wave_num, int bot_count) {
             bot.moveSpeed = speed;
         }
         // WaveEditor override factors (1.0 unless the wave is overridden)
-        bot.health *= config.healthFactor;
+        bot.health *= config.healthFactor * difficultyScale(difficultyFromInt(game.difficulty)).health;
         bot.moveSpeed *= config.speedFactor;
         applyBotModifiers(bot, config.modifiers);
         initBotAI(bot);

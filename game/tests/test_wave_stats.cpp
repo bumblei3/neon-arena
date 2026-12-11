@@ -64,6 +64,18 @@ int main() {
     T("no_kinds_without_damage", !has(line, "dmg_melee"));
     T("previous_counts_gone", !has(line, "sniper_") && has(line, " lg_shots=0,1,0 lg_hits=0,0,0"));
 
+    printf("\n[Difficulty]\n");
+    w.begin(2, "arena", "");
+    line = w.end("cleared");
+    T("easy_not_written", !has(line, "difficulty"));
+    w.begin(2, "arena", "");
+    w.setDifficulty("hard");
+    line = w.end("cleared");
+    T("hard_written", has(line, " difficulty=hard"));
+    w.begin(3, "arena", "");
+    line = w.end("cleared");
+    T("begin_resets_to_easy", !has(line, "difficulty"));
+
     printf("\n[Damage Kinds]\n");
     w.begin(1, "arena", "oa_dm7");
     w.damageTaken(10.0f, WaveStats::MELEE);

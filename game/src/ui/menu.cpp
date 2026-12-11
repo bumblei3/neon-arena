@@ -256,116 +256,129 @@ void Game::renderOptions() {
         float wx = -0.40f + menuText_.getTextWidth(label, 1.0f) + 0.11f;
         return wx < 0.14f ? 0.14f : wx;
     };
+    // Text values: as valX, but pulled left so a long value (NORMAL)
+    // still ends inside the panel.
+    auto valXText = [&](const char* label, const char* value) {
+        const float right = 0.42f - menuText_.getTextWidth(value, 1.0f);
+        const float x = valX(label);
+        return x > right ? right : x;
+    };
 
     // Sensitivity. Value bars sit at mid-glyph height (label y + 0.025;
     // y is the text baseline): they used to hang 0.03 below it, on the
     // next row.
     Vec3 sensColor = (menuSelection == 0) ? selColor : normColor;
-    menuText_.drawText(tr("SENSITIVITY: ", "EMPINDLICHKEIT: "), -0.40f, 0.3f, 1.0f, sensColor);
+    menuText_.drawText(tr("SENSITIVITY: ", "EMPFINDLICHK.: "), -0.40f, 0.33f, 1.0f, sensColor);
     // Show value bar
     float sensPct = mouseSensitivity / 0.005f;
-    float sensX = valX(tr("SENSITIVITY: ", "EMPINDLICHKEIT: "));
+    float sensX = valX(tr("SENSITIVITY: ", "EMPFINDLICHK.: "));
     Vertex sensBar[] = {
-        Vertex(Vec3(sensX, 0.325f, 0), sensColor),
-        Vertex(Vec3(sensX + sensPct * (0.40f - sensX), 0.325f, 0), sensColor),
+        Vertex(Vec3(sensX, 0.355f, 0), sensColor),
+        Vertex(Vec3(sensX + sensPct * (0.40f - sensX), 0.355f, 0), sensColor),
     };
     renderer_->drawLineLoop(sensBar, 2, sensColor);
 
     // Bloom intensity (value bar like sensitivity; LEFT/RIGHT adjusts)
     Vec3 bloomColor = (menuSelection == 1) ? selColor : normColor;
-    menuText_.drawText("BLOOM: ", -0.40f, 0.2355f, 1.0f, bloomColor);
+    menuText_.drawText("BLOOM: ", -0.40f, 0.27f, 1.0f, bloomColor);
     float bloomPct = bloomIntensity / 2.0f;
     float bloomX = valX("BLOOM: ");
     Vertex bloomBar[] = {
-        Vertex(Vec3(bloomX, 0.2605f, 0), bloomColor),
-        Vertex(Vec3(bloomX + bloomPct * (0.40f - bloomX), 0.2605f, 0), bloomColor),
+        Vertex(Vec3(bloomX, 0.295f, 0), bloomColor),
+        Vertex(Vec3(bloomX + bloomPct * (0.40f - bloomX), 0.295f, 0), bloomColor),
     };
     renderer_->drawLineLoop(bloomBar, 2, bloomColor);
 
     // SFX volume (AudioManager SFX category)
     Vec3 sfxColor = (menuSelection == 2) ? selColor : normColor;
-    menuText_.drawText("SFX: ", -0.40f, 0.171f, 1.0f, sfxColor);
+    menuText_.drawText("SFX: ", -0.40f, 0.21f, 1.0f, sfxColor);
     float sfxX = valX("SFX: ");
     Vertex sfxBar[] = {
-        Vertex(Vec3(sfxX, 0.196f, 0), sfxColor),
-        Vertex(Vec3(sfxX + sfxVolume * (0.40f - sfxX), 0.196f, 0), sfxColor),
+        Vertex(Vec3(sfxX, 0.235f, 0), sfxColor),
+        Vertex(Vec3(sfxX + sfxVolume * (0.40f - sfxX), 0.235f, 0), sfxColor),
     };
     renderer_->drawLineLoop(sfxBar, 2, sfxColor);
 
     // Music volume (MusicGenerator master level)
     Vec3 musicColor = (menuSelection == 3) ? selColor : normColor;
-    menuText_.drawText(tr("MUSIC: ", "MUSIK: "), -0.40f, 0.1065f, 1.0f, musicColor);
+    menuText_.drawText(tr("MUSIC: ", "MUSIK: "), -0.40f, 0.15f, 1.0f, musicColor);
     float musicX = valX(tr("MUSIC: ", "MUSIK: "));
     Vertex musicBar[] = {
-        Vertex(Vec3(musicX, 0.1315f, 0), musicColor),
-        Vertex(Vec3(musicX + musicVolume * (0.40f - musicX), 0.1315f, 0), musicColor),
+        Vertex(Vec3(musicX, 0.175f, 0), musicColor),
+        Vertex(Vec3(musicX + musicVolume * (0.40f - musicX), 0.175f, 0), musicColor),
     };
     renderer_->drawLineLoop(musicBar, 2, musicColor);
 
     // Field of view scale (80-150% of the hip/ADS base FOV)
     Vec3 fovColor = (menuSelection == 4) ? selColor : normColor;
-    menuText_.drawText("FOV: ", -0.40f, 0.042f, 1.0f, fovColor);
+    menuText_.drawText("FOV: ", -0.40f, 0.09f, 1.0f, fovColor);
     float fovPct = (fovScale - 0.8f) / 0.7f;
     float fovX = valX("FOV: ");
     Vertex fovBar[] = {
-        Vertex(Vec3(fovX, 0.067f, 0), fovColor),
-        Vertex(Vec3(fovX + fovPct * (0.40f - fovX), 0.067f, 0), fovColor),
+        Vertex(Vec3(fovX, 0.115f, 0), fovColor),
+        Vertex(Vec3(fovX + fovPct * (0.40f - fovX), 0.115f, 0), fovColor),
     };
     renderer_->drawLineLoop(fovBar, 2, fovColor);
 
     // Invert mouse/pad Y look
     Vec3 invColor = (menuSelection == 5) ? selColor : normColor;
-    menuText_.drawText(tr("INVERT Y: ", "Y-INVERTIEREN: "), -0.40f, -0.0225f, 1.0f, invColor);
-    menuText_.drawText(invertY ? "ON" : "OFF", valX(tr("INVERT Y: ", "Y-INVERTIEREN: ")), -0.0225f, 1.0f, invColor);
+    menuText_.drawText(tr("INVERT Y: ", "Y UMKEHREN: "), -0.40f, 0.03f, 1.0f, invColor);
+    menuText_.drawText(invertY ? tr("ON", "AN") : tr("OFF", "AUS"), valX(tr("INVERT Y: ", "Y UMKEHREN: ")), 0.03f, 1.0f, invColor);
 
     // Ghost ADS: hold RMB or toggle on click
     Vec3 adsColor = (menuSelection == 6) ? selColor : normColor;
-    menuText_.drawText(tr("ADS MODE: ", "ADS MODUS: "), -0.40f, -0.087f, 1.0f, adsColor);
-    menuText_.drawText(adsToggle ? tr("TOGGLE", "KLICK") : tr("HOLD", "HALT"), valX(tr("ADS MODE: ", "ADS MODUS: ")), -0.087f, 1.0f, adsColor);
+    menuText_.drawText(tr("ADS MODE: ", "ADS MODUS: "), -0.40f, -0.03f, 1.0f, adsColor);
+    menuText_.drawText(adsToggle ? tr("TOGGLE", "KLICK") : tr("HOLD", "HALT"), valX(tr("ADS MODE: ", "ADS MODUS: ")), -0.03f, 1.0f, adsColor);
 
     // Gamepad stick deadzone (raw SDL axis units)
     Vec3 padDeadColor = (menuSelection == 7) ? selColor : normColor;
-    menuText_.drawText(tr("PAD DEADZONE: ", "PAD TOTZONE: "), -0.40f, -0.1515f, 1.0f, padDeadColor);
+    menuText_.drawText(tr("PAD DEADZONE: ", "PAD TOTZONE: "), -0.40f, -0.09f, 1.0f, padDeadColor);
     float padDeadPct = (float)padDeadzone / 16000.0f;
     float padDeadX = valX(tr("PAD DEADZONE: ", "PAD TOTZONE: "));
     Vertex padDeadBar[] = {
-        Vertex(Vec3(padDeadX, -0.1265f, 0), padDeadColor),
-        Vertex(Vec3(padDeadX + padDeadPct * (0.40f - padDeadX), -0.1265f, 0), padDeadColor),
+        Vertex(Vec3(padDeadX, -0.065f, 0), padDeadColor),
+        Vertex(Vec3(padDeadX + padDeadPct * (0.40f - padDeadX), -0.065f, 0), padDeadColor),
     };
     renderer_->drawLineLoop(padDeadBar, 2, padDeadColor);
 
     // Gamepad look sensitivity multiplier
     Vec3 padLookColor = (menuSelection == 8) ? selColor : normColor;
-    menuText_.drawText(tr("PAD LOOK: ", "PAD-BLICK: "), -0.40f, -0.216f, 1.0f, padLookColor);
+    menuText_.drawText(tr("PAD LOOK: ", "PAD-BLICK: "), -0.40f, -0.15f, 1.0f, padLookColor);
     float padLookPct = (padLookScale - 0.3f) / 2.7f;
     float padLookX = valX(tr("PAD LOOK: ", "PAD-BLICK: "));
     Vertex padLookBar[] = {
-        Vertex(Vec3(padLookX, -0.191f, 0), padLookColor),
-        Vertex(Vec3(padLookX + padLookPct * (0.40f - padLookX), -0.191f, 0), padLookColor),
+        Vertex(Vec3(padLookX, -0.125f, 0), padLookColor),
+        Vertex(Vec3(padLookX + padLookPct * (0.40f - padLookX), -0.125f, 0), padLookColor),
     };
     renderer_->drawLineLoop(padLookBar, 2, padLookColor);
 
     // Menu language (DE strings are ASCII-only: the baked atlas and
     // the bitmap HUD font have no umlaut glyphs, hence AE/OE/UE)
     Vec3 langColor = (menuSelection == 9) ? selColor : normColor;
-    menuText_.drawText(tr("LANGUAGE: ", "SPRACHE: "), -0.40f, -0.2805f, 1.0f, langColor);
-    menuText_.drawText(german ? "DE" : "EN", valX(tr("LANGUAGE: ", "SPRACHE: ")), -0.2805f, 1.0f, langColor);
+    menuText_.drawText(tr("LANGUAGE: ", "SPRACHE: "), -0.40f, -0.21f, 1.0f, langColor);
+    menuText_.drawText(german ? "DE" : "EN", valX(tr("LANGUAGE: ", "SPRACHE: ")), -0.21f, 1.0f, langColor);
 
     // Fullscreen (same as F11 / Alt+Enter; borderless desktop fullscreen)
     Vec3 fsColor = (menuSelection == OPT_FULLSCREEN) ? selColor : normColor;
-    menuText_.drawText(tr("FULLSCREEN: ", "VOLLBILD: "), -0.40f, -0.345f, 1.0f, fsColor);
-    menuText_.drawText(fullscreen ? tr("ON", "AN") : tr("OFF", "AUS"), valX(tr("FULLSCREEN: ", "VOLLBILD: ")), -0.345f, 1.0f, fsColor);
+    menuText_.drawText(tr("FULLSCREEN: ", "VOLLBILD: "), -0.40f, -0.27f, 1.0f, fsColor);
+    menuText_.drawText(fullscreen ? tr("ON", "AN") : tr("OFF", "AUS"), valX(tr("FULLSCREEN: ", "VOLLBILD: ")), -0.27f, 1.0f, fsColor);
 
     // FPS cap (AUTO = monitor refresh rate; frame_pacing.h)
     Vec3 capColor = (menuSelection == OPT_FPS_CAP) ? selColor : normColor;
-    menuText_.drawText(tr("FPS CAP: ", "FPS-LIMIT: "), -0.40f, -0.4095f, 1.0f, capColor);
+    menuText_.drawText(tr("FPS CAP: ", "FPS-LIMIT: "), -0.40f, -0.33f, 1.0f, capColor);
     std::string capText = fpsCap ? std::to_string(fpsCap) : std::string("AUTO");
-    menuText_.drawText(capText, valX(tr("FPS CAP: ", "FPS-LIMIT: ")), -0.4095f, 1.0f, capColor);
+    menuText_.drawText(capText, valX(tr("FPS CAP: ", "FPS-LIMIT: ")), -0.33f, 1.0f, capColor);
+
+    // Difficulty (EASY = the game as it always played; difficulty.h)
+    Vec3 diffColor = (menuSelection == OPT_DIFFICULTY) ? selColor : normColor;
+    menuText_.drawText(tr("DIFFICULTY: ", "STUFE: "), -0.40f, -0.39f, 1.0f, diffColor);
+    const char* diffName = difficultyName(difficultyFromInt(difficulty), german);
+    menuText_.drawText(diffName, valXText(tr("DIFFICULTY: ", "STUFE: "), diffName), -0.39f, 1.0f, diffColor);
 
     // Key-bindings sub-page entry
     Vec3 kbColor = (menuSelection == OPT_BINDINGS) ? selColor : normColor;
-    menuText_.drawText(tr("KEY BINDINGS: ", "TASTEN: "), -0.40f, -0.474f, 1.0f, kbColor);
-    menuText_.drawText(">>", valX(tr("KEY BINDINGS: ", "TASTEN: ")), -0.474f, 1.0f, kbColor);
+    menuText_.drawText(tr("KEY BINDINGS: ", "TASTEN: "), -0.40f, -0.45f, 1.0f, kbColor);
+    menuText_.drawText(">>", valX(tr("KEY BINDINGS: ", "TASTEN: ")), -0.45f, 1.0f, kbColor);
 
     // Back
     Vec3 backColor = (menuSelection == OPT_BACK) ? selColor : normColor;
