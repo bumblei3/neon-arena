@@ -89,7 +89,7 @@ Starten mit: `scripts/start-quake3e.sh --arena <name>` (z.B. `--arena catacombs`
 - [Architektur](docs/ARCHITECTURE.md) — Code-Struktur, Modul-Grenzen, Build-System
 - [Test-Suite](tests/TESTS.md) — Headless-Suite (123 Tests: 1–125 inkl. 9b, ohne 85–87)
 - [Engine-Integration](docs/ENGINE_INTEGRATION.md) — Quake3e, Renderer, Bloom, Installation
-- [SDL2-GL3-Prototyp](prototypes/sdl2-gl3/README-quickstart.md) — Eigenständiger SDL2/OpenGL-Prototyp (Quickstart, Build, Tools); Status und Roadmap in [prototypes/sdl2-gl3/ROADMAP.md](prototypes/sdl2-gl3/ROADMAP.md)
+- [SDL2-GL3-Prototyp](prototypes/sdl2-gl3/README-quickstart.md) — Eigenständiger SDL3/OpenGL-Prototyp (Quickstart, Build, Tools); Status und Roadmap in [prototypes/sdl2-gl3/ROADMAP.md](prototypes/sdl2-gl3/ROADMAP.md)
 
 ## Schnellstart (Spieler)
 

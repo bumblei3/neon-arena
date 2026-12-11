@@ -6,6 +6,7 @@
 #include "powerups.h"
 #include "specials.h"
 #include "score.h"
+#include "balancing.h"
 #include <cstdio>
 #include <cstring>
 
@@ -310,6 +311,9 @@ bool SavegameManager::load(Game& game, const std::string& path) {
         readVal(f, bot.botType);
         readVal(f, bot.moveSpeed);
         readVal(f, bot.splitters);
+        // Not saved: a continued wave starts like a fresh spawn instead
+        // of every shooter firing on the first frame.
+        bot.attackCooldown = randomFirstAttackDelay();
     }
 
     // Projectiles

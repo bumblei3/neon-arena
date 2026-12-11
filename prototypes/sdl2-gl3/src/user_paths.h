@@ -1,7 +1,7 @@
 #pragma once
 
 // Where the game keeps per-user files (options, savegame, highscore,
-// replay, wave stats). They used to sit in the working directory, so
+// achievements, wave stats). They used to sit in the working directory, so
 // starting the game from another folder (desktop entry, build-release/)
 // lost the options and the savegame.
 //

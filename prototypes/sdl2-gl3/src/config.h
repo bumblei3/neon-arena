@@ -118,10 +118,6 @@ constexpr int AUDIO_RATE = 44100;
 constexpr int AUDIO_CHANNELS = 2;
 constexpr int AUDIO_CHUNKSIZE = 2048;
 
-// --- Replay ---
-constexpr int REPLAY_MAX_EVENTS = 10000;
-constexpr float REPLAY_TICK_RATE = 1.0f / 60.0f;
-
 // --- Perf Profiler ---
 constexpr int PERF_MAX_SAMPLES = 300;
 constexpr float PERF_UPDATE_INTERVAL = 0.5f;

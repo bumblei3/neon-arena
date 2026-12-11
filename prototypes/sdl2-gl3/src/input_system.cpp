@@ -12,9 +12,6 @@
 #include "specials.h"
 #include "weapons.h"
 #include "savegame.h"
-#include "replay_recorder.h"
-#include "user_paths.h"
-#include "wave_editor.h"
 #include <cstdio>
 
 // Cycle Arena weapons (mouse wheel / pad D-pad). Ghost has a single
@@ -221,37 +218,6 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
         game.state = GameState::PAUSED;
         SDL_SetWindowRelativeMouseMode(game.window_, false);
         if (!game.tutorialActive) SavegameManager::save(game);
-    }
-    if (event.key.key == SDLK_F9) {
-        if (ReplayRecorder::isPlaying()) {
-            ReplayRecorder::stopPlayback();
-        } else if (ReplayRecorder::isRecording()) {
-            ReplayRecorder::stop();
-            if (ReplayRecorder::saveToFile(UserPaths::file("replay.nrp").c_str())) {
-                printf("Replay saved: %d events (replay.nrp)\n", ReplayRecorder::getEventCount());
-            }
-        } else {
-            ReplayRecorder::start();
-        }
-    }
-    if (event.key.key == SDLK_F8) {
-        if (ReplayRecorder::isPlaying()) {
-            ReplayRecorder::stopPlayback();
-        } else if (!ReplayRecorder::isRecording()) {
-            // Fresh session (nothing recorded yet): fall back to the
-            // replay saved by F9 in a previous session.
-            if (ReplayRecorder::getEventCount() == 0 &&
-                ReplayRecorder::loadFromFile(UserPaths::file("replay.nrp").c_str())) {
-                printf("Replay loaded: %d events (replay.nrp)\n", ReplayRecorder::getEventCount());
-            }
-            if (ReplayRecorder::getEventCount() > 0) {
-                ReplayRecorder::startPlayback();
-            }
-        }
-    }
-    if (event.key.key == SDLK_F10) {
-        WaveEditor::isVisible() = !WaveEditor::isVisible();
-        WaveEditor::renderEditor();
     }
     if (event.key.key == SDLK_F1) {
         game.showPerfOverlay = !game.showPerfOverlay;
