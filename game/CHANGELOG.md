@@ -1347,3 +1347,9 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   counts them. The sim does not buy them. Checked under Xvfb: rows
   drawn, NEW OFFERS bought by keyboard (`bought=reroll`, 3 -> 2 points).
   Tests: test_shop_rows.
+- **Correction: the maps are not harder (2026-12-11)**: the entry
+  "Real runs read" above said map runs are far harder (deaths in waves
+  1-5). Those deaths all come from runs before the melee fix (lines
+  without `dmg_melee`), which are not usable for balancing. The map runs
+  since the fix took 2-28 damage a wave and ended by quitting, not dying.
+  ROADMAP item 1 corrected; item 4 now points at the shop point sinks.
