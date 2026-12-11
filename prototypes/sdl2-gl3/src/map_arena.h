@@ -271,6 +271,8 @@ public:
     // here, or shoot a shootable button and carry on).
     bool botErrand(NavAgent& a, const Vec3& feet, Vec3& goal, float dt);
     static constexpr float kErrandMaxTime = 20.0f;
+    // A mover roaming further than this (Q3 units) is not in the nav graph.
+    static constexpr float kRoamNavQ = 16.0f;
     static constexpr float kErrandWalkSpeed = 2.0f;  // pace the door is held open for (u/s)
 
     // Half-size of an origin-centered square containing the map; used as

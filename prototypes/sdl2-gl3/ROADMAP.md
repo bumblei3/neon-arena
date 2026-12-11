@@ -17,14 +17,16 @@
   menu, `--arena-map NAME`): BSP rendering with textures, Q3 movement
   and collision, bots routing on a nav graph (walk, drop, leap, jump
   pad, teleporter, lift edges; unstick hop), jump pads, teleporters,
-  pickups, doors / lifts / buttons (bots press them too), water / slime / lava (swimming,
+  pickups, doors / lifts / buttons (bots press them too), bobbing
+  platforms and trains, water / slime / lava (swimming,
   drowning, underwater view), help finding the last bots of a wave.
 
 **Open, by value**
 1. Wave difficulty on maps: real runs from before the melee fix (PR
    #17) are not usable; refit `--realistic` to new real runs (Arena and
    Ghost), then retune.
-2. Movers still static: bobbing platforms, trains, rotating parts.
+2. Rotating parts (fan maps) still static; bots do not ride trains on
+   purpose.
 3. Stuck spots left in the sim: a nook beside pul1duel-oa's pad; the sim
    player wedged on ps9ctf and oa_dm2; bots on oa_dm2's lift *27;
    am_spacecont's button door.
@@ -906,6 +908,22 @@
     lift, as on main), am_spacecont's door is still out of reach. Tests:
     test_map_movers (graph through the door, button errand and hold,
     far side, passing a button).
+  - [x] **Bobbing platforms and trains (2026-12-11)**: func_bobbing and
+    func_train stood still. Now they move as in Q3: bobbing parts swing
+    along their axis (height, speed, phase; oa_shine's floating islands,
+    oacmpdm4's platform, cbctf1's 1088-unit ferry, oa_shouse's fireballs),
+    trains run their path_corner chain (speed and wait per corner; oa_dm2,
+    oa_ctf4ish's sky bridge). Players and bots on them ride along, bodies
+    in their way are pushed; a body pinned against a wall makes them hold
+    still (Q3 would crush it). Those that roam further than 16 Q3 units
+    are left out of the nav graph (bots do not plan over them); small
+    wobblers (oa_koth2, 3-8 units) stay in. Not done: func_rotating (two
+    fan maps; needs rotated collision); bots riding trains on purpose.
+    Checks: a body on each one stays on for 12 s (cbctf1, oa_dm2, oa_shine,
+    oacmpdm4, oa_ctf4ish); doors/lifts still 17/17 and 41/41; full sim
+    unchanged (sum-max 3345 -> 3347). Tests: test_map_movers (sine swing,
+    rider, held by a pinned body, train corners / wait / loop, use()
+    ignored, out of the nav graph).
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails

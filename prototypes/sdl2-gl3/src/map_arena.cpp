@@ -575,7 +575,10 @@ bool MapArena::initFromData(const BspData& data) {
     movers_.build(data);
     for (const auto& m : movers_.movers()) {
         col_.setModelActive(m.model, true);
-        col_.setModelNavOpen(m.model, m.autoOpen);
+        // Bobbing parts and trains that get far from where the graph would
+        // see them are left out of it: bots do not plan over or around
+        // them (they get carried or pushed like anyone).
+        col_.setModelNavOpen(m.model, m.autoOpen || m.roamQ() > kRoamNavQ);
     }
     // Doors worked by buttons: open in the graph's view, as bots go and
     // press a button for them (botErrand).
@@ -1127,6 +1130,7 @@ bool MapArena::updateMovers(float dt, const std::vector<MoverBody>& bodies) {
             continue;
         }
         m.frac = nf;
+        m.clockT += dt;  // a bobbing one's swing goes on (held, it waits)
         world_.setModelOffset(m.model, newOff);
         for (size_t b = 0; b < bodies.size(); b++) {
             if (!push[b]) continue;

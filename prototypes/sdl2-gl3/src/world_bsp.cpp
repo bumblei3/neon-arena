@@ -439,10 +439,11 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
             const std::string cls = entValue(block, "classname");
             const bool brushEnt = cls == "func_door" || cls == "func_plat" ||
                                   cls == "func_button" || cls == "func_static" ||
+                                  cls == "func_bobbing" || cls == "func_train" ||
                                   cls == "trigger_multiple";
             const bool spawns = spawnsInFfa(block);
             if (mi > 0 && !spawns) tmp.unspawnedModels.push_back(mi);
-            if ((brushEnt && mi > 0) || cls == "trigger_relay") {
+            if ((brushEnt && mi > 0) || cls == "trigger_relay" || cls == "path_corner") {
                 if (spawns) {
                     BspData::MoverEntity me;
                     me.classname = cls;
