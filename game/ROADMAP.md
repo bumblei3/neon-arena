@@ -58,9 +58,10 @@
 - Sim: `--playtest 15 --realistic --arena-map MAP [--ghost]`, with
   `NEON_SIM_SEED=n` for other seeds and `NEON_SIM_DEBUG=1` for the
   stuck bots of each timed-out wave (`TIMEOUT` lines).
-- Real runs: one `WaveStats:` line per wave in
+- Real runs: one `WaveStats:` line per wave and one `ShopStats:` line
+  per shop visit (offers, purchases, points left, time) in
   `~/.local/share/neon-arena/neon-wave-stats.log` (damage split into
-  melee / shot / other); `tools/wave_stats.py` reads it.
+  melee / shot / other); `tools/wave_stats.py` reads both.
 - Frame spikes: `NEON_SPIKES=1` logs frames over 40 ms.
 - Tests: `cd tests && ./run_tests.sh` ("=== ALL TESTS PASSED ===").
 - Headless: xvfb-run with `SDL_VIDEO_DRIVER=x11`, `WAYLAND_DISPLAY`
