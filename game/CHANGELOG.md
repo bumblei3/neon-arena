@@ -1288,3 +1288,17 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   closer together to fit it. Checked under Xvfb: the row is drawn, LEFT /
   RIGHT step and save it. Xvfb reports 60 Hz, so the timer path is
   covered by the tests only. Tests: test_frame_pacing.
+- **Music synth rebuilt (2026-12-11)**: the music was one 8-note loop
+  per scene (bass, square arp, a sine "kick"), mono, reset its oscillator
+  phase on every beat (a click per beat) and sat around -35 dBFS, barely
+  audible. Now a 16-step sequencer with a 4-bar chord progression per
+  scene (menu Am-F-C-G 96 BPM, game Dm-Bb-F-C 124, boss Cm-Ab-Fm-G 140,
+  game over Am-F-Dm-E 72), drums (pitch-swept kick, snare, closed and
+  open hats, a snare fill closing each phrase), a detuned-saw bass through
+  a resonant filter with envelope, a pulse arp with a ping-pong delay, a
+  stereo pad, kick sidechain on bass and pad, band-limited oscillators.
+  Intensity brings hats and arp in and opens the filters; scene changes
+  fade out and back in instead of cutting. Level: gameplay about
+  -17 dBFS RMS at full music volume, under the effects. Same API, no
+  audio files. Tests: test_music (scenes, stereo, no clipping,
+  deterministic, scene fade).

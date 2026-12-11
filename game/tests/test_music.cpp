@@ -114,6 +114,70 @@ void testMusicGenerator() {
         MUSIC_TEST("freq_C4_is_261", std::abs(freqC4 - 261.63f) < 0.1f);
     }
 
+    // Scene arrangements: tempo rises from menu to boss, game over is slowest
+    {
+        const auto& menu = MusicGenerator::sceneDef(MusicScene::MENU);
+        const auto& play = MusicGenerator::sceneDef(MusicScene::GAMEPLAY);
+        const auto& boss = MusicGenerator::sceneDef(MusicScene::BOSS);
+        const auto& over = MusicGenerator::sceneDef(MusicScene::GAME_OVER);
+        MUSIC_TEST("tempo_menu_lt_gameplay_lt_boss", menu.bpm < play.bpm && play.bpm < boss.bpm);
+        MUSIC_TEST("tempo_gameover_slowest", over.bpm < menu.bpm);
+        MUSIC_TEST("gameplay_has_backbeat", play.snare != 0 && play.kick != 0);
+    }
+
+    // Renders: stereo, not clipping at full blast, deterministic
+    {
+        const int sr = 44100, frames = sr * 3;
+        auto render = [&](MusicScene scene, float vol, float in) {
+            MusicGenerator gen;
+            gen.init(sr);
+            gen.setVolume(vol);
+            gen.setIntensity(in);
+            gen.playScene(scene);
+            std::vector<int16_t> buf(frames * 2, 0);
+            gen.renderSamples(buf.data(), frames);
+            return buf;
+        };
+        auto boss = render(MusicScene::BOSS, 1.0f, 1.0f);
+        int clipped = 0;
+        bool stereo = false;
+        for (int i = 0; i < frames; i++) {
+            if (std::abs((int)boss[i * 2]) >= 32700) clipped++;
+            if (boss[i * 2] != boss[i * 2 + 1]) stereo = true;
+        }
+        MUSIC_TEST("output_is_stereo", stereo);
+        MUSIC_TEST("boss_full_volume_does_not_clip", clipped == 0);
+        MUSIC_TEST("render_is_deterministic", render(MusicScene::BOSS, 1.0f, 1.0f) == boss);
+
+        auto silent = render(MusicScene::GAMEPLAY, 0.0f, 1.0f);
+        bool allZero = true;
+        for (int16_t s : silent) if (s != 0) { allZero = false; break; }
+        MUSIC_TEST("volume_zero_is_silent", allZero);
+    }
+
+    // Scene changes fade through silence instead of cutting
+    {
+        const int sr = 44100;
+        MusicGenerator gen;
+        gen.init(sr);
+        gen.setVolume(1.0f);
+        gen.playScene(MusicScene::GAMEPLAY);
+        std::vector<int16_t> buf(sr * 4 * 2, 0);
+        gen.renderSamples(buf.data(), sr * 4);      // fade in, then steady
+        gen.playScene(MusicScene::BOSS);
+        std::vector<int16_t> sw(sr * 2, 0);
+        gen.renderSamples(sw.data(), sr);            // the switch
+        auto rms = [](const std::vector<int16_t>& b, int from, int n) {
+            double e = 0;
+            for (int i = from; i < from + n; i++) e += (double)b[i * 2] * b[i * 2];
+            return std::sqrt(e / n);
+        };
+        const double steady = rms(buf, sr * 3, sr);
+        const double dip = rms(sw, (int)(sr * 0.40), sr / 50);  // around the switch point
+        MUSIC_TEST("scene_switch_dips", dip < steady * 0.25);
+        MUSIC_TEST("scene_switch_reports_new_scene", gen.getCurrentScene() == MusicScene::BOSS);
+    }
+
     printf("\n[Music Generator Results] Passed: %d, Failed: %d\n", musicPassed, musicFailed);
 }
 
