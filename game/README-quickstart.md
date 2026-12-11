@@ -49,7 +49,13 @@ neonarena-game-visual-check). Scene options, usable by hand:
 `--upgrades` (open the wave-clear shop), `--overclock 0,0,5` (buy
 overclocks by id at the start, ignoring the locks), `--options`,
 `--map-select`, `--achievements` (open that menu page),
-`--hurt-zone N` (drop into the map's trigger_hurt N).
+`--hurt-zone N` (drop into the map's trigger_hurt N), `--view-mover N`
+/ `--ride-mover N` (look at map mover N, a door, lift or button, or
+stand on it), `--view-liquid N` / `--swim-liquid N` (look at liquid N
+or float in it), `--tutorial` / `--tutorial-step N` (start the tutorial,
+or at step N).
+The default binary is `build/neon-arena`; for another build dir pass
+`--binary build-sdl3/neon-arena`.
 
 ## Playtest stats
 
@@ -78,17 +84,19 @@ installer/).
 
 ## Controls
 
-Keys can be rebound in Options > Key bindings.
+Keys can be rebound in Options > Key bindings (0 there restores the
+defaults). The fixed extra keys (Q, 4, N) work besides the bindings.
 
 Arena:
 - WASD/arrows move, mouse aim, LMB fire, 1/2/3 or wheel weapons
-  (Railgun/Lightning/Plasma), SHIFT sprint, CTRL crouch, SPACE jump
+  (Railgun/Lightning/Plasma; Q also picks Lightning), SHIFT sprint,
+  CTRL crouch, SPACE jump
 - Specials: E Nuclear Blast (every 30 s; drones die, a boss takes 400),
   R Time Slow, F Shield
 - Wave-clear shop: UP/DOWN select, ENTER buy, TAB next wave
 
 Ghost (StarCraft-style kit):
-- G Scanner, H EMP, N/I Tac Nuke, J Cloak, RMB ADS scope
+- G Scanner, H EMP, N/I Tac Nuke, J Cloak, RMB ADS scope; 1 or 4 sniper
 
 Gamepad: left stick move, right stick aim, A fire, B jump, d-pad
 left/right weapons, START next wave; in the shop d-pad select, A buy,
@@ -96,6 +104,7 @@ START next wave. The main menu still needs the keyboard.
 
 Both:
 - ESC pause (saves the run on the flat arena; Continue in the menu),
+  Q in the pause menu back to the main menu,
   F11 / Alt+Enter fullscreen
 - F1 performance overlay: FPS actually shown and the work time per
   frame (update + render, without the pacing wait). Frames are paced
@@ -122,9 +131,11 @@ CMakeLists.txt, tools/CMakeLists.txt and tests/run_tests.sh pick that
 prefix up automatically, and the binary finds the libraries via RPATH
 (no LD_LIBRARY_PATH needed). Then:
 
-    mkdir -p build && cd build
-    cmake .. -DCMAKE_BUILD_TYPE=Release
-    make -j$(nproc)
+    cmake -S . -B build-sdl3 -DCMAKE_BUILD_TYPE=Release
+    cmake --build build-sdl3 -j$(nproc)
+    build-sdl3/neon-arena
+
+Any build dir name works; CI and `tests/visual_check.py` use `build/`.
 
 An existing build dir configured against another SDL3 needs its cached
 paths dropped once: `cmake -S . -B build -U CMAKE_PREFIX_PATH -U 'SDL3*'`.
@@ -147,7 +158,8 @@ Windows (MSVC, dependencies via the vcpkg manifest in this folder):
 Tests: `bash tests/run_tests.sh` from the game folder.
 Headless balance sim: `./neon-arena --playtest 20` (Arena) or
 `./neon-arena --playtest 20 --ghost` (Ghost sniper sim).
-`--max-deaths N` runs until N deaths instead of the default 3, so
+`--max-deaths N` runs until N deaths instead of the default 1 (one
+death ends a solo run, as in the game), so
 longer curves can be measured (`--playtest 50 --max-deaths 10`).
 `--modifiers` additionally models the implemented wave modifiers
 (SPEED_BOOST, SHIELD, REGENERATION, SPLITTER, FROST, FRENZY, VAMPIRE,
@@ -158,7 +170,11 @@ mask for every wave instead of using the curve (0x01 SPEED_BOOST,
 0x40 VAMPIRE, 0x80 TIMELAPSE) — useful for isolated balance tests.
 `--arena-map <name>` runs the sim on an OpenArena map (walls, sight
 lines, bot paths; `--realistic` for the human-like aim and reaction
-preset). A wave whose bots cannot reach the player in 120 s ends there
+preset: `--accuracy 60 --reaction 2 --kite-speed 1`, any of them given
+as well overrides it; `--reaction S` is the time to line up each new
+target, `--kite-speed V` how fast the player backs away from close bots,
+`--no-items` ignores the map's pickups). `--playtest-ghost N` is short
+for `--playtest N --ghost`. A wave whose bots cannot reach the player in 120 s ends there
 and counts as cleared; the report then shows how many waves timed out
 and `Max Wave w/o Timeout`, the last wave before the first timeout,
 which is the number to trust on that map. `NEON_SIM_DEBUG=1` prints

@@ -1247,3 +1247,10 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   replay/build entries dropped). ROADMAP milestones ticked where the
   work was already done (menus, DE/EN, icon and desktop file); perk
   persistence marked as replaced by overclock unlocks.
+- **Docs checked against the code (2026-12-11)**: README-quickstart said
+  `--max-deaths` defaults to 3; it is 1. Documented the sim flags
+  `--reaction`, `--kite-speed`, `--no-items`, `--playtest-ghost` and what
+  `--realistic` sets, the scene flags for movers, liquids and the
+  tutorial, the fixed extra keys (Q, 4, N; Q in pause back to the menu;
+  0 resets the bindings) and one build dir name across the docs. Links,
+  file names, env vars and the Ghost kit table matched.
