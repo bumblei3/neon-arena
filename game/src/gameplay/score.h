@@ -1,4 +1,4 @@
-// score.h - Score system for neon arena prototype
+// score.h - Score system
 #pragma once
 #include "core/game.h"
 

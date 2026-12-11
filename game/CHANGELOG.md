@@ -1231,3 +1231,11 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   input/ and sim/; includes name the area (`"world/map_arena.h"`).
   CMakeLists, tests/run_tests.sh and the tools follow; no code changes.
   The table is in docs/ARCHITECTURE.md.
+- **"Prototype" names dropped (2026-12-11)**: workflow `game.yml` (was
+  prototype-gl3.yml), CI artifacts `neonarena-game-*`, packages
+  `neonarena-<v>-linux-x86_64.tar.gz`, `NeonArena-<v>-x86_64.AppImage`,
+  `neonarena-<v>-windows-setup.exe`; desktop file, icons and installer
+  script `neon-arena.*`; installer and menu title "NeonArena"; startup
+  banner `=== NEON ARENA ===`. Kept on purpose: the user options file
+  `neon-prototype-options.cfg` (renaming it would reset everyone's
+  options) and the installer's AppId (upgrades keep their folder).

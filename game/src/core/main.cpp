@@ -1,4 +1,4 @@
-// main.cpp - SDL3 + OpenGL 4.3+ Core Profile Prototype
+// main.cpp - NeonArena entry point (SDL3 + OpenGL 4.3 Core Profile)
 #include <SDL3/SDL.h>
 #include <GL/glew.h>
 #include "render/gl_loader.h"
@@ -345,7 +345,7 @@ int main(int argc, char* argv[]) {
         printf("  G scan   H EMP   N/I nuke   J cloak   TAB next wave   ESC pause\n");
         printf("\n");
     } else {
-        printf("\n=== NEON ARENA - OpenGL Prototype ===\n");
+        printf("\n=== NEON ARENA ===\n");
         fflush(stdout); // startup log must survive a later kill (CI smoke)
         printf("Controls:\n");
         printf("  WASD - Move\n");

@@ -1,4 +1,4 @@
-// score.cpp - Score system implementation for neon arena prototype
+// score.cpp - Score system implementation
 #include "gameplay/score.h"
 #include "core/user_paths.h"
 #include <algorithm>

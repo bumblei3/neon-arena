@@ -1,6 +1,6 @@
 // neon-bsp-info - inspect OpenArena/Quake3 pk3 archives and BSP maps
 //
-// First step of OA compatibility for the prototype (ROADMAP: Stufe 0):
+// First step of OA compatibility for the game (ROADMAP: Stufe 0):
 // prove we can read the data side — list .bsp maps inside a pk3, parse
 // the BSP38 header/lumps, and summarize entities, shaders and bounds.
 // Rendering/collision come in later steps; this tool only reads.

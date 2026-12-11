@@ -1,4 +1,4 @@
-// Tests für NeonArena SDL2-GL3 Prototyp
+// Tests für NeonArena (SDL3-Spiel)
 // Umfassende Unit-Tests für alle Spielogik-Features
 #include <cstdio>
 #include <cmath>
@@ -408,7 +408,7 @@ TEST(game_over_resets_state) {
 }
 
 int main() {
-    printf("\n=== NeonArena SDL2-GL3 Prototyp Tests ===\n\n");
+    printf("\n=== NeonArena Tests ===\n\n");
 
     printf("[Spawn Tests]\n");
     RUN_TEST(spawn_wave_creates_correct_number_of_bots);

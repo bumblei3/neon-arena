@@ -43,7 +43,7 @@ Screenshots fixed scenes under Xvfb (menus, each weapon firing, Ghost,
 looking down/up/right, oa_dm1 with and without the neon look), checks
 that none is blank and that mouse pitch is not inverted, and writes
 `build/visual-check/contact.png` to look over. Runs in CI too (artifact
-neonarena-prototype-visual-check). Scene options, usable by hand:
+neonarena-game-visual-check). Scene options, usable by hand:
 `--arena` (Arena run on the flat arena, no menu), `--look <dx> <dy>`
 (turn like a mouse motion, dy > 0 = down), `--weapon 1..3`, `--fire`,
 `--upgrades` (open the wave-clear shop), `--overclock 0,0,5` (buy
@@ -69,11 +69,11 @@ Needs: SDL3, SDL3_mixer, GLEW, OpenGL 4.3 driver (Mesa is fine),
 PulseAudio for sound (falls back silently without it). For the tools
 additionally zlib.
 
-Prebuilt packages come from CI (Prototype SDL3-GL3 workflow):
+Prebuilt packages come from CI (`game` workflow, .github/workflows/game.yml):
 Linux tarball and AppImage, a Windows artifact with neon-arena.exe,
 the runtime DLLs and the tools (neon-tools, neon-bsp-info,
 neon-bsp-view) beside them, and a Windows installer
-(neonarena-prototype-<version>-windows-setup.exe, sources in
+(neonarena-<version>-windows-setup.exe, sources in
 installer/).
 
 ## Controls
@@ -133,7 +133,7 @@ Runs natively on Wayland and on X11 (the startup log prints
 `Video driver: wayland|x11`); `SDL_VIDEO_DRIVER=x11` is no longer needed.
 
 Tools (neon-tools, neon-bsp-info, neon-bsp-view), from the
-prototype folder:
+game folder:
 
     cmake -S tools -B build-tools
     cmake --build build-tools -j$(nproc)
@@ -144,7 +144,7 @@ Windows (MSVC, dependencies via the vcpkg manifest in this folder):
     cmake --build build-win --config Release
     build-win\Release\neon-arena.exe --playtest 20   # headless smoke test
 
-Tests: `bash tests/run_tests.sh` from this prototype folder.
+Tests: `bash tests/run_tests.sh` from the game folder.
 Headless balance sim: `./neon-arena --playtest 20` (Arena) or
 `./neon-arena --playtest 20 --ghost` (Ghost sniper sim).
 `--max-deaths N` runs until N deaths instead of the default 3, so

@@ -7,18 +7,18 @@ on:
     paths-ignore:
       - '*.md'
       - '**/*.md'
-      # The SDL3 game (game/) has its own workflow (prototype-gl3.yml) and is
+      # The SDL3 game (game/) has its own workflow (game.yml) and is
       # not part of the mod build or its tests.
       - 'game/**'
-      - '.github/workflows/prototype-gl3.yml'
+      - '.github/workflows/game.yml'
   pull_request:
     paths-ignore:
       - '*.md'
       - '**/*.md'
-      # The SDL3 game (game/) has its own workflow (prototype-gl3.yml) and is
+      # The SDL3 game (game/) has its own workflow (game.yml) and is
       # not part of the mod build or its tests.
       - 'game/**'
-      - '.github/workflows/prototype-gl3.yml'
+      - '.github/workflows/game.yml'
   workflow_dispatch:
 
 permissions: read-all

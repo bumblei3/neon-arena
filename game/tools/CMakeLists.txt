@@ -36,7 +36,7 @@ add_executable(neon-bsp-view src/bsp_view.cpp)
 target_include_directories(neon-bsp-view PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(neon-bsp-view PRIVATE OpenGL::GL SDL3::SDL3 GLEW::GLEW ZLIB::ZLIB)
 # Windows: SDL_main.h renames main -> SDL_main; SDL3main provides the real
-# entry point (same pattern as the main prototype target).
+# entry point (same pattern as the main game target).
 if(TARGET SDL3::SDL3main)
     target_link_libraries(neon-bsp-view PRIVATE SDL3::SDL3main)
 elseif(WIN32)

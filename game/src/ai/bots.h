@@ -1,4 +1,4 @@
-// bots.h - Bot logic for neon arena prototype
+// bots.h - Bot logic
 // Wave spawning moved to wave_system.h (WaveSystem); bots.h keeps the
 // update/render free functions.
 #pragma once

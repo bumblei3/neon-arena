@@ -1,4 +1,4 @@
-// game.h - Game logic for neon arena prototype
+// game.h - Game logic
 #pragma once
 #include <SDL3/SDL.h>
 #include <SDL3_mixer/SDL_mixer.h>

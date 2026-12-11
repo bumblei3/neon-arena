@@ -1,6 +1,6 @@
 # NEON ARENA
 
-[![game](https://github.com/bumblei3/neon-arena/actions/workflows/prototype-gl3.yml/badge.svg)](https://github.com/bumblei3/neon-arena/actions/workflows/prototype-gl3.yml)
+[![game](https://github.com/bumblei3/neon-arena/actions/workflows/game.yml/badge.svg)](https://github.com/bumblei3/neon-arena/actions/workflows/game.yml)
 
 **Wave-Survival-Shooter im Neon-Look:** Railgun und Lightning Gun gegen
 endlose Bot-Wellen, Bosse, Upgrade-Shop und Overclocks. Gespielt wird in

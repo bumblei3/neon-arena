@@ -1,4 +1,4 @@
-// hud.h - HUD rendering functions for neon arena prototype
+// hud.h - HUD rendering functions
 #pragma once
 #include "core/game.h"
 

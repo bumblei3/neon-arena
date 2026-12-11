@@ -1,4 +1,4 @@
-// weapons.h - Weapon system for neon arena prototype
+// weapons.h - Weapon system
 #pragma once
 #include "core/game.h"
 

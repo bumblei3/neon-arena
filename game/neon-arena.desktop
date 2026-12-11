@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NeonArena
+Comment=Neon wave-survival shooter (SDL3/OpenGL)
+Exec=neon-arena
+Icon=neon-arena
+Terminal=false
+Categories=Game;

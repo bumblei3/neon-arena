@@ -1,7 +1,7 @@
 #!/bin/bash
-# Build a Linux AppImage for the prototype with linuxdeploy (+ SDL plugin).
+# Build a Linux AppImage for the game with linuxdeploy (+ SDL plugin).
 # Downloads the linuxdeploy tools once into ~/.cache/neon-linuxdeploy.
-# Output: game/dist/NeonArena_Prototype-<version>-x86_64.AppImage
+# Output: game/dist/NeonArena-<version>-x86_64.AppImage
 set -euo pipefail
 
 SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,7 +11,7 @@ DIST_DIR="$SRC_DIR/dist"
 APPDIR="$DIST_DIR/appdir"
 TOOLS_DIR="${LINUXDEPLOY_CACHE:-$HOME/.cache/neon-linuxdeploy}"
 
-echo "Building NeonArena prototype v${VERSION} (AppImage)"
+echo "Building NeonArena v${VERSION} (AppImage)"
 CMAKE_ARGS=(-DCMAKE_BUILD_TYPE=Release)
 if [ -n "${NEON_VCPKG_ROOT:-}" ]; then
   CMAKE_ARGS+=(-DCMAKE_TOOLCHAIN_FILE="$NEON_VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
@@ -27,12 +27,12 @@ mkdir -p "$APPDIR/usr/bin" \
          "$APPDIR/usr/share/applications" \
          "$APPDIR/usr/share/icons/hicolor/256x256/apps"
 cp "$BUILD_DIR/neon-arena" "$APPDIR/usr/bin/neon-arena"
-cp "$SRC_DIR/neon-arena-prototype.desktop" "$APPDIR/usr/share/applications/"
-cp "$SRC_DIR/assets/neon-arena-prototype.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/"
-mkdir -p "$APPDIR/usr/share/neon-arena-prototype/fonts"
-cp "$SRC_DIR/assets/fonts/menu_atlas.png" "$APPDIR/usr/share/neon-arena-prototype/fonts/"
-mkdir -p "$APPDIR/usr/share/doc/neon-arena-prototype"
-cp "$SRC_DIR/README-quickstart.md" "$APPDIR/usr/share/doc/neon-arena-prototype/README.md"
+cp "$SRC_DIR/neon-arena.desktop" "$APPDIR/usr/share/applications/"
+cp "$SRC_DIR/assets/neon-arena.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/"
+mkdir -p "$APPDIR/usr/share/neon-arena/fonts"
+cp "$SRC_DIR/assets/fonts/menu_atlas.png" "$APPDIR/usr/share/neon-arena/fonts/"
+mkdir -p "$APPDIR/usr/share/doc/neon-arena"
+cp "$SRC_DIR/README-quickstart.md" "$APPDIR/usr/share/doc/neon-arena/README.md"
 
 mkdir -p "$TOOLS_DIR"
 LD="$TOOLS_DIR/linuxdeploy-x86_64.AppImage"

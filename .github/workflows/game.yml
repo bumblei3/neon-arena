@@ -4,17 +4,17 @@ on:
   push:
     paths:
       - 'game/**'
-      - '.github/workflows/prototype-gl3.yml'
+      - '.github/workflows/game.yml'
   pull_request:
     paths:
       - 'game/**'
-      - '.github/workflows/prototype-gl3.yml'
+      - '.github/workflows/game.yml'
   workflow_dispatch:
 
 permissions: read-all
 
 concurrency:
-  group: prototype-gl3-${{ github.ref }}
+  group: game-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -29,7 +29,7 @@ jobs:
       uses: actions/cache@v6
       with:
         path: /var/cache/apt/archives
-        key: apt-${{ runner.os }}-${{ hashFiles('.github/workflows/prototype-gl3.yml') }}
+        key: apt-${{ runner.os }}-${{ hashFiles('.github/workflows/game.yml') }}
         restore-keys: apt-${{ runner.os }}-
 
     - name: Install dependencies
@@ -118,17 +118,17 @@ jobs:
     - name: Package AppImage
       run: bash game/scripts/package-appimage.sh
 
-    - name: Upload prototype package
+    - name: Upload Linux package
       uses: actions/upload-artifact@v4
       with:
-        name: neonarena-prototype-linux
+        name: neonarena-game-linux
         path: game/dist/*.tar.gz
         if-no-files-found: error
 
     - name: Upload AppImage
       uses: actions/upload-artifact@v4
       with:
-        name: neonarena-prototype-appimage
+        name: neonarena-game-appimage
         path: game/dist/*.AppImage
         if-no-files-found: error
 
@@ -143,7 +143,7 @@ jobs:
         # anything else means the game exited/crashed during startup.
         if [ "$code" -ne 124 ]; then echo "::error::neon-arena exited early (code $code)"; exit 1; fi
         sed -i 's/\x1b\[[0-9;]*m//g' smoke.log
-        grep -q "NEON ARENA - OpenGL Prototype" smoke.log
+        grep -q "=== NEON ARENA ===" smoke.log
         grep -q "Balance: DPS" smoke.log      # balancing DB loaded at init
         grep -q "Frame pacing:" smoke.log     # reached the main loop
         echo "headless smoke run passed (startup reached, still running at timeout)"
@@ -180,7 +180,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v4
       with:
-        name: neonarena-prototype-visual-check
+        name: neonarena-game-visual-check
         path: game/visual-check/
         retention-days: 7
         if-no-files-found: ignore
@@ -253,10 +253,10 @@ jobs:
         Copy-Item game/assets/fonts/menu_atlas.png dist-win/fonts/
         Get-ChildItem dist-win | Select-Object Name, Length
 
-    - name: Upload Windows prototype
+    - name: Upload Windows build
       uses: actions/upload-artifact@v4
       with:
-        name: neonarena-prototype-windows
+        name: neonarena-game-windows
         path: dist-win
         if-no-files-found: error
 
@@ -270,10 +270,10 @@ jobs:
     steps:
     - uses: actions/checkout@v7
 
-    - name: Download Windows prototype
+    - name: Download Windows build
       uses: actions/download-artifact@v4
       with:
-        name: neonarena-prototype-windows
+        name: neonarena-game-windows
         path: game/dist-win-source
 
     - name: Install Inno Setup
@@ -285,14 +285,14 @@ jobs:
       run: |
         $v = (Get-Content game/VERSION -Raw).Trim()
         echo "version=$v" >> $env:GITHUB_ENV
-        Write-Host "Prototype version: $v"
+        Write-Host "Game version: $v"
 
     - name: Compile Setup.exe
       shell: pwsh
       run: |
         $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
         if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
-        & $iscc "/DMyAppVersion=$env:version" "/DSourceDir=$env:GITHUB_WORKSPACE\game\dist-win-source" game\installer\neon-arena-prototype.iss
+        & $iscc "/DMyAppVersion=$env:version" "/DSourceDir=$env:GITHUB_WORKSPACE\game\dist-win-source" game\installer\neon-arena.iss
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         Get-ChildItem game/dist/*-Setup.exe | Select-Object Name, Length
 
@@ -315,6 +315,6 @@ jobs:
     - name: Upload Setup.exe
       uses: actions/upload-artifact@v4
       with:
-        name: neonarena-prototype-windows-setup
+        name: neonarena-game-windows-setup
         path: game/dist/*-Setup.exe
         if-no-files-found: error
