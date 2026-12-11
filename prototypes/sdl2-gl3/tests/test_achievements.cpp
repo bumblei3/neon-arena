@@ -186,6 +186,25 @@ void testSkillAchievements() {
     TEST("overclocked", p.isUnlocked(AS::ID::OVERCLOCKED));
 }
 
+// === Test progress shown on the achievements page ===
+
+void testProgress() {
+    printf("\n[Progress Tests]\n");
+    AS::AchievementProgress p;
+    for (int i = 0; i < 37; i++) AS::recordKill(p, killWith(AS::Weapon::LIGHTNING));
+    int cur = -1, goal = -1;
+    TEST("kill_100_progress", AS::progressOf(p, AS::ID::KILL_100, cur, goal) && cur == 37 && goal == 100);
+    TEST("lightning_progress", AS::progressOf(p, AS::ID::LIGHTNING_MASTER, cur, goal) && cur == 37);
+    TEST("rail_progress_zero", AS::progressOf(p, AS::ID::RAILGUN_MASTER, cur, goal) && cur == 0);
+    TEST("wave_has_no_counter", !AS::progressOf(p, AS::ID::WAVE_10, cur, goal));
+    for (int i = 0; i < 80; i++) AS::recordKill(p, killWith(AS::Weapon::OTHER));
+    TEST("progress_capped_at_goal", AS::progressOf(p, AS::ID::KILL_100, cur, goal) && cur == 100);
+    AS::WaveEvent w = waveAt(6, 0, true, true);
+    w.fusion = 2; AS::recordWaveClear(p, w);
+    w.fusion = 7; AS::recordWaveClear(p, w);
+    TEST("fusion_progress", AS::progressOf(p, AS::ID::FUSION_DISCOVERER, cur, goal) && cur == 2 && goal == 10);
+}
+
 // === Test achievements.dat (kept across runs) ===
 
 void testFile() {
@@ -296,6 +315,7 @@ int main() {
     testWaveAchievements();
     testCombatAchievements();
     testSkillAchievements();
+    testProgress();
     testFile();
     testSaveLoad();
     testTotalCount();

@@ -304,6 +304,7 @@ int main(int argc, char* argv[]) {
         // --map-select: open the menu on the map page (screenshot checks).
         else if (strcmp(argv[i], "--map-select") == 0) game.openMapSelect();
         else if (strcmp(argv[i], "--options") == 0) game.openOptions();
+        else if (strcmp(argv[i], "--achievements") == 0) game.openAchievements();
         else if (strcmp(argv[i], "--upgrades") == 0) upgradeShop = true;
     }
     // --arena-map <name>: waves on maps/<name>.bsp from the OA pk3s,

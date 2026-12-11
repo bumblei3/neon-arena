@@ -127,6 +127,17 @@ void InputSystem::handleKeyDown(Game& game, SDL_Event& event) {
         handlePlayingKeyDown(game, event);
     } else if (game.state == GameState::OPTIONS) {
         handleOptionsKeyDown(game, event);
+    } else if (game.state == GameState::ACHIEVEMENTS) {
+        const int rows = (int)AchievementSystem::ID::COUNT;
+        const SDL_Keycode k = event.key.key;
+        if (k == SDLK_UP || k == SDLK_W) game.achSelection = (game.achSelection + rows - 1) % rows;
+        else if (k == SDLK_DOWN || k == SDLK_S) game.achSelection = (game.achSelection + 1) % rows;
+        else if (k == SDLK_PAGEUP) game.achSelection = std::max(0, game.achSelection - 6);
+        else if (k == SDLK_PAGEDOWN) game.achSelection = std::min(rows - 1, game.achSelection + 6);
+        else if (k == SDLK_ESCAPE || k == SDLK_RETURN || k == SDLK_SPACE) {
+            game.state = GameState::MENU;
+            game.updateMenuItems();
+        }
     } else if (game.state == GameState::HELP) {
         if (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_RETURN ||
             event.key.key == SDLK_SPACE) {

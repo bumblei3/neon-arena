@@ -49,7 +49,8 @@ enum class GameState {
     PAUSED,
     GAME_OVER,
     WAVE_COMPLETE,
-    MAP_SELECT   // menu page: flat arena or an OpenArena map
+    MAP_SELECT,  // menu page: flat arena or an OpenArena map
+    ACHIEVEMENTS // menu page: achievements, progress, overclock unlocks
 };
 
 // AudioManager
@@ -223,6 +224,9 @@ public:
     std::string chosenMap;
     std::vector<std::string> mapList;  // OA maps in the pk3s, filled on first use
     int mapSelection = 0;              // MAP page row, 0 = flat arena
+    int achSelection = 0;              // ACHIEVEMENTS page row
+    // --achievements: open the menu on the achievements page (screenshots).
+    void openAchievements() { state = GameState::ACHIEVEMENTS; achSelection = 0; }
     std::string mapStatus;
     bool mapNeon = true;  // neon look for map textures (N on the MAP page)
     bool applyMapChoice();
@@ -248,6 +252,7 @@ public:
     void applySceneOptions(bool look, float dx, float dy, int weaponNum, bool fire);
     void handleMapSelectKey(SDL_Event& event);
     void renderMapSelect();
+    void renderAchievements();
     void renderLoading(const std::string& what);
     // Swap the frame; with --screenshot, save frame N as PNG and quit.
     std::string screenshotPath;
