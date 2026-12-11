@@ -177,13 +177,13 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
     writeVal(f, game.plasmaFireRate);
     writeVal(f, game.lightningChainCount);
     writeVal(f, game.shieldMaxCooldown);
-    writeVal(f, game.splitterVirusLevel);
-    writeVal(f, game.splitterFriendlyFire);
+    writeVal(f, game.chainBlastLevel);
+    writeVal(f, game.chainBlastHurtsPlayer);
     writeVal(f, game.scoreMultiplierFloat);
     writeVal(f, game.scoreDecayRate);
     writeVal(f, game.phaseShiftKills);
-    writeVal(f, game.phaseGlitchChance);
-    writeVal(f, game.railgunFeedbackChance);
+    writeVal(f, game.phaseFireLock);
+    writeVal(f, game.railMissDamage);
     writeVal(f, game.plasmaOverheatPenalty);
     writeVal(f, game.lightningBacklashChance);
     writeVal(f, game.shieldCrashChance);
@@ -199,6 +199,9 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
             writeVal(f, a.level);
         }
     }
+    // Appended after the overclock list (2026-12-11): saves from before
+    // end here and keep the default 1.0.
+    writeVal(f, game.railDamageMult);
 
     fclose(f);
     return true;
@@ -333,11 +336,11 @@ bool SavegameManager::load(Game& game, const std::string& path) {
         float empCooldown = 0, nukeCooldown = 0, nukePaintTimer = 0;
         float nukeInboundTimer = 0, empStunTimer = 0;
         float plasmaFireRate = 0, shieldMaxCooldown = 0;
-        int lightningChainCount = 0, splitterVirusLevel = 0;
-        bool splitterFriendlyFire = false;
+        int lightningChainCount = 0, chainBlastLevel = 0;
+        bool chainBlastHurtsPlayer = false;
         float scoreMultiplierFloat = 0, scoreDecayRate = 0;
         int phaseShiftKills = 0;
-        float phaseGlitchChance = 0, railgunFeedbackChance = 0;
+        float phaseFireLock = 0, railMissDamage = 0;
         float plasmaOverheatPenalty = 0, lightningBacklashChance = 0;
         float shieldCrashChance = 0;
         int ocUses = 0;
@@ -349,9 +352,9 @@ bool SavegameManager::load(Game& game, const std::string& path) {
         rd(empCooldown); rd(nukeCooldown); rd(nukePaintTimer);
         rd(nukeInboundTimer); rd(empStunTimer);
         rd(plasmaFireRate); rd(lightningChainCount); rd(shieldMaxCooldown);
-        rd(splitterVirusLevel); rd(splitterFriendlyFire);
+        rd(chainBlastLevel); rd(chainBlastHurtsPlayer);
         rd(scoreMultiplierFloat); rd(scoreDecayRate); rd(phaseShiftKills);
-        rd(phaseGlitchChance); rd(railgunFeedbackChance);
+        rd(phaseFireLock); rd(railMissDamage);
         rd(plasmaOverheatPenalty); rd(lightningBacklashChance); rd(shieldCrashChance);
         rd(ocUses); rd(ocGlitch); rd(ocCount);
         std::vector<ActiveUpgrade> ocActive;
@@ -383,17 +386,20 @@ bool SavegameManager::load(Game& game, const std::string& path) {
             game.plasmaFireRate = plasmaFireRate;
             game.lightningChainCount = lightningChainCount;
             game.shieldMaxCooldown = shieldMaxCooldown;
-            game.splitterVirusLevel = splitterVirusLevel;
-            game.splitterFriendlyFire = splitterFriendlyFire;
+            game.chainBlastLevel = chainBlastLevel;
+            game.chainBlastHurtsPlayer = chainBlastHurtsPlayer;
             game.scoreMultiplierFloat = scoreMultiplierFloat;
             game.scoreDecayRate = scoreDecayRate;
             game.phaseShiftKills = phaseShiftKills;
-            game.phaseGlitchChance = phaseGlitchChance;
-            game.railgunFeedbackChance = railgunFeedbackChance;
+            game.phaseFireLock = phaseFireLock;
+            game.railMissDamage = railMissDamage;
             game.plasmaOverheatPenalty = plasmaOverheatPenalty;
             game.lightningBacklashChance = lightningBacklashChance;
             game.shieldCrashChance = shieldCrashChance;
             if (game.overclock) game.overclock->restoreState(ocActive, ocUses, ocGlitch);
+            float railDamageMult = 1.0f;
+            if (readVal(f, railDamageMult) && railDamageMult > 0.0f && railDamageMult < 10.0f)
+                game.railDamageMult = railDamageMult;
         }
     }
 

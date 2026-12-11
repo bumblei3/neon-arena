@@ -98,6 +98,8 @@ void PlayerSystem::update(Game& game, float dt) {
 
     float speedMult = ModifierSpeedScale(game.modifierState) * FusionPlayerSpeedScale(game.currentFusion);
     if (game.cloakTimer > 0.0f) speedMult *= game.cloakSpeedBoost;
+    if (game.echoSystem && game.echoSystem->isBoostActive())  // touched the echo
+        speedMult *= game.echoSystem->getBoostMultiplier();
     if (game.keys[SDL_SCANCODE_LSHIFT] || game.keys[SDL_SCANCODE_RSHIFT])
         speedMult *= SPRINT_MULTIPLIER;
     // Crouch (Ctrl/C hold): lower eye height, half speed. No hitbox
@@ -218,19 +220,21 @@ void PlayerSystem::update(Game& game, float dt) {
                           game.player.pos.y - (crouchHeld ? CROUCH_HEIGHT : game.playerHeight));
     }
 
-    if (game.shootRequested && game.currentWeapon == WeaponType::RAILGUN) {
+    // Phase Lock (overclock): no shooting while Phase Shift runs.
+    const bool canFire = !(game.phaseFireLock > 0.0f && game.phaseShiftTimer > 0.0f);
+    if (canFire && game.shootRequested && game.currentWeapon == WeaponType::RAILGUN) {
         fireRailgun(game);
     }
     if (game.holdFire) game.shootRequested = true;
     // Lightning fires on LMB / pad A like every weapon (the help says
     // "LMB fire"); RMB still works as before. It used to be RMB only.
-    if ((game.shootRequested || game.shootLightning) && game.currentWeapon == WeaponType::LIGHTNING_GUN) {
+    if (canFire && (game.shootRequested || game.shootLightning) && game.currentWeapon == WeaponType::LIGHTNING_GUN) {
         fireLightning(game);
     }
-    if (game.shootRequested && game.currentWeapon == WeaponType::PLASMA_RIFLE) {
+    if (canFire && game.shootRequested && game.currentWeapon == WeaponType::PLASMA_RIFLE) {
         firePlasma(game);
     }
-    if (game.shootRequested && game.currentWeapon == WeaponType::GHOST_SNIPER && game.loadout == Loadout::GHOST) {
+    if (canFire && game.shootRequested && game.currentWeapon == WeaponType::GHOST_SNIPER && game.loadout == Loadout::GHOST) {
         fireGhost(game);
     }
 

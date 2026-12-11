@@ -116,6 +116,7 @@ struct Projectile {
     float damage;
     int sourceType = -1;  // enemy shots: bot type that fired it (game-over cause)
     int statBin = -1;  // WaveStats distance band of a player shot (-1: not counted)
+    bool railMissCosts = false;  // player 1's rail shot: a miss feeds Feedback Loop
 
     Projectile() : pos(0,0,0), prevPos(0,0,0), dir(0,0,0), speed(50.0f), life(2.0f), fromPlayer(false), weapon(WeaponType::RAILGUN), damage(50.0f) {}
     Projectile(Vec3 p, Vec3 d, bool player, WeaponType w = WeaponType::RAILGUN, float dmg = 50.0f)
@@ -237,7 +238,11 @@ public:
         waveBreak = 0;
         showUpgradeMenu = true;
         upgradePoints = 3;
+        rollOverclockOffers();
     }
+    // --overclock 0,0,5 (with --arena/--ghost): buy these overclocks at
+    // the start, one level per entry (checks and quick tries).
+    void buyOverclocks(const char* idList);
     // Scripted scenes (main.cpp --look/--weapon/--fire): turn the view
     // like a mouse motion, pick an Arena weapon (1..3), hold the trigger.
     // Only while a run is playing.
@@ -329,6 +334,8 @@ public:
     friend void grantKillCloak(Game& game);
     friend void notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::HitCause cause);
     friend void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, const char* feedOverride);
+    friend void chainBlast(Game& game, Vec3 at);
+    friend void railMissFeedback(Game& game);
     
     friend void renderHUD(Game& game);
     friend void renderMinimap(Game& game);
@@ -593,17 +600,25 @@ private:
     float itemSpin = 0.0f;
 
     // === Bug Effects ===
-    float railgunFeedbackChance = 0.0f;
+    float railMissDamage = 0.0f;
     float plasmaOverheatPenalty = 0.0f;
     float lightningBacklashChance = 0.0f;
     float shieldCrashChance = 0.0f;
-    int splitterVirusLevel = 0;
-    bool splitterFriendlyFire = false;
+    int chainBlastLevel = 0;
+    bool chainBlastHurtsPlayer = false;
     float scoreMultiplierFloat = 1.0f;
     float scoreDecayRate = 0.0f;
-    float phaseGlitchChance = 0.0f;
+    float phaseFireLock = 0.0f;
     int phaseShiftKills = 0;
     float phaseShiftTimer = 0.0f;
+    // Overclock state (overclock_rules.h): rail/sniper damage factor,
+    // plasma heat, score leak carry, this shop's two offers (-1: none).
+    float railDamageMult = 1.0f;
+    float plasmaHeat = 0.0f;
+    float scoreLeakCarry = 0.0f;
+    int ocOffers[2] = {-1, -1};
+    bool inChainBlast = false;  // a burst kill does not burst again
+    void rollOverclockOffers();
 
     // === Achievements ===
     AchievementSystem::AchievementProgress achievementProgress;

@@ -37,9 +37,10 @@ int main() {
     TEST("name_slime_de", eq(causeName(HitCause::Slime, true), "SCHLEIM"));
     TEST("name_drown", eq(causeName(HitCause::Drown, false), "DROWNED") &&
                        eq(causeName(HitCause::Drown, true), "ERTRUNKEN"));
+    TEST("name_overclock", eq(causeName(HitCause::Overclock, false), "YOUR OWN OVERCLOCK"));
     // Menu font is ASCII upper case: no umlauts, no lower case.
     bool ascii = true;
-    for (int c = 0; c <= (int)HitCause::Drown; c++)
+    for (int c = 0; c <= (int)HitCause::Overclock; c++)
         for (bool de : {false, true})
             for (const char* p = causeName((HitCause)c, de); *p; p++)
                 if ((unsigned char)*p > 127 || (*p >= 'a' && *p <= 'z')) ascii = false;

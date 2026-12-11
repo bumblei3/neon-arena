@@ -3,6 +3,8 @@
 #include "game.h"
 #include "specials.h"
 #include "ghost_rules.h"
+#include "overclock_rules.h"
+#include "score.h"
 #include <cmath>
 #include <algorithm>
 
@@ -89,12 +91,21 @@ void Game::renderViewModel() {
     }
 }
 
+// Feedback Loop (overclock bug): a railgun or sniper shot that hit no
+// bot costs railMissDamage HP. Rail projectiles report it from
+// Game::checkCollisions / updateProjectiles, the sniper from fireGhost.
+void railMissFeedback(Game& game) {
+    if (game.railMissDamage <= 0.0f) return;
+    notifyPlayerHit(game, game.railMissDamage, nullptr, DeathCause::HitCause::Overclock);
+    printf("Overclock: Feedback Loop -%.0f HP (health %.0f)\n", game.railMissDamage, game.player.health);
+}
+
 void fireRailgun(Game& game) {
     if (game.railgunCooldown > 0.0f) return;
     game.railgunCooldown = game.railgunFireRate;
     game.viewmodelKick = 1.0f;
 
-    float damage = ArenaWeapons::railDamage(game.railgunLevel);
+    float damage = ArenaWeapons::railDamage(game.railgunLevel) * game.railDamageMult;
 
     Vec3 forward(
         sinf(game.player.yaw) * cosf(game.player.pitch),
@@ -104,6 +115,7 @@ void fireRailgun(Game& game) {
     Vec3 muzzlePos = game.player.pos + forward * 0.5f;
     game.projectiles.push_back(Projectile(muzzlePos, forward, true, WeaponType::RAILGUN, damage));
     game.projectiles.back().statBin = WaveStats::distBin(game.aimTargetDistance());
+    game.projectiles.back().railMissCosts = true;
     game.waveStats.shot(WaveStats::RAIL, game.projectiles.back().statBin);
     if (g_audio) g_audio->playShoot();
 }
@@ -111,6 +123,12 @@ void fireRailgun(Game& game) {
 void firePlasma(Game& game) {
     if (game.plasmaCooldown > 0.0f) return;
     game.plasmaCooldown = game.plasmaFireRate;
+    // Overheat (overclock bug): a quick burst locks the rifle.
+    if (game.plasmaOverheatPenalty > 0.0f && OverclockRules::plasmaShotOverheats(game.plasmaHeat)) {
+        game.plasmaCooldown = game.plasmaOverheatPenalty;
+        addKillFeed(game, "PLASMA OVERHEAT", Vec3(1.0f, 0.4f, 0.1f));
+        printf("Overclock: Overheat, plasma locked %.1fs\n", game.plasmaOverheatPenalty);
+    }
     game.viewmodelKick = 1.0f;
 
     Vec3 forward(
@@ -131,7 +149,7 @@ void fireGhost(Game& game) {
 
     bool ambush = game.cloakTimer > 0.0f || game.ghostAmbushActive;
     // railgunLevel is the sniper level in a Ghost run (shop slot 0)
-    float damage = GhostRules::sniperDamage(ambush, game.railgunLevel);
+    float damage = GhostRules::sniperDamage(ambush, game.railgunLevel) * game.railDamageMult;
     const int statBin = WaveStats::distBin(game.aimTargetDistance());
     game.waveStats.shot(WaveStats::SNIPER, statBin);
 
@@ -188,6 +206,7 @@ void fireGhost(Game& game) {
 
     if (!hit) {
         game.ghostCooldown = GhostRules::sniperLockout(false, false);
+        railMissFeedback(game);
         return;
     }
 
@@ -240,6 +259,14 @@ void fireLightning(Game& game) {
                                                            : (targets[0]->pos - game.player.pos).length());
     game.waveStats.shot(WaveStats::LIGHTNING, statBin);
     if (!targets.empty()) game.waveStats.hit(WaveStats::LIGHTNING, statBin);
+    // Backlash (overclock bug): a beam that found a target may shock you.
+    if (!targets.empty() && game.lightningBacklashChance > 0.0f &&
+        (rand() % 10000) < (int)(10000.0f * OverclockRules::backlashChancePerBeam(
+                                     game.lightningBacklashChance, game.lightningFireRate))) {
+        notifyPlayerHit(game, OverclockRules::BACKLASH_DAMAGE, nullptr, DeathCause::HitCause::Overclock);
+        addKillFeed(game, "BACKLASH", Vec3(0.5f, 0.7f, 1.0f));
+        printf("Overclock: Backlash (health %.0f)\n", game.player.health);
+    }
 
     if (!targets.empty()) {
         Vec3 lightningColor(0.5f, 0.7f, 1.0f);

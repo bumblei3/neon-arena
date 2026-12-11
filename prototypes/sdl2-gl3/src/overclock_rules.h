@@ -1,0 +1,133 @@
+#pragma once
+// overclock_rules.h - numbers and pure rules of the Overclock upgrades.
+//
+// Every overclock has a buff and a bug (a drawback). They are offered in
+// the wave-clear shop below the four base upgrades (hud.cpp): two random
+// offers per shop, from the overclocks that fit the loadout and are not
+// at their max level. One point each. OverclockManager (overclock.cpp)
+// applies them to Game; the game code reads the Game fields named below.
+//
+// The --playtest sim does not buy overclocks: it stays comparable with
+// real runs that never take one.
+
+namespace OverclockRules {
+
+enum Id {
+    RAIL = 0,     // Railgun Overclock / Feedback Loop
+    PLASMA,       // Plasma Overdrive / Overheat
+    CHAIN,        // Lightning Chain+ / Backlash
+    ADRENALINE,   // Adrenaline Rush / Fragile
+    SHIELD,       // Shield Glitch / System Crash
+    BLAST,        // Chain Reaction / Friendly Fire
+    RISKY,        // Risky Multiplier / Score Leak
+    PHASE,        // Phase Shift / Phase Lock
+    COUNT
+};
+
+// Railgun Overclock: railgun and Ghost sniper damage x1.3 per level
+// (Game::railDamageMult). Feedback Loop: a shot that hits no bot costs
+// 5 HP per level (Game::railMissDamage).
+constexpr float RAIL_DAMAGE_STEP = 1.3f;
+constexpr float RAIL_MISS_DAMAGE = 5.0f;
+
+// Plasma Overdrive: plasma cooldown x0.85 per level. Overheat: every shot
+// adds one heat, heat cools by PLASMA_HEAT_DECAY per second; at
+// PLASMA_HEAT_MAX the rifle locks for 1 s per level
+// (Game::plasmaOverheatPenalty) and the heat resets. At level 1 (a shot
+// every 0.425 s) that is about 6 s of steady fire, at level 3 about 3.5 s.
+constexpr float PLASMA_COOLDOWN_STEP = 0.85f;
+constexpr float PLASMA_HEAT_MAX = 8.0f;
+constexpr float PLASMA_HEAT_DECAY = 1.0f;
+constexpr float PLASMA_OVERHEAT_LOCK = 1.0f;
+
+// Lightning Chain+: +1 chained target per level. Backlash: while the beam
+// is on a target it shocks the player for BACKLASH_DAMAGE, on average
+// BACKLASH_RATE times a second per level (Game::lightningBacklashChance
+// holds that rate; each beam rolls rate x its cooldown, 20 beams a second).
+constexpr float BACKLASH_RATE = 0.25f;
+constexpr float BACKLASH_DAMAGE = 6.0f;
+
+// Adrenaline Rush: move speed x1.15 per level. Fragile: max HP x0.9.
+constexpr float ADRENALINE_SPEED_STEP = 1.15f;
+constexpr float FRAGILE_HP_STEP = 0.90f;
+
+// Shield Glitch: shield cooldown x0.75 per level. System Crash: 10 % per
+// level that the shield fails to come up; the cooldown is spent anyway
+// (Game::shieldCrashChance).
+constexpr float SHIELD_COOLDOWN_STEP = 0.75f;
+constexpr float SHIELD_CRASH_CHANCE = 0.10f;
+
+// Chain Reaction: a killed bot bursts, BLAST_DAMAGE per level to the
+// other bots within BLAST_RADIUS (Game::chainBlastLevel). A burst kill
+// does not burst again. Friendly Fire: the player takes
+// BLAST_SELF_DAMAGE when within the radius (Game::chainBlastHurtsPlayer).
+constexpr float BLAST_DAMAGE = 25.0f;
+constexpr float BLAST_RADIUS = 7.0f;
+constexpr float BLAST_SELF_DAMAGE = 10.0f;
+
+// Risky Multiplier: score x1.5 per level (Game::scoreMultiplierFloat).
+// Score Leak: lose SCORE_LEAK points per second per level
+// (Game::scoreDecayRate, points per second).
+constexpr float RISKY_SCORE_STEP = 1.5f;
+constexpr float SCORE_LEAK = 5.0f;
+
+// Phase Shift: invulnerable PHASE_TIME per level after a kill
+// (Game::phaseShiftKills = level). Phase Lock: no shooting while phased
+// (Game::phaseFireLock).
+constexpr float PHASE_TIME = 0.5f;
+
+inline bool availableFor(int id, bool ghost) {
+    if (id < 0 || id >= COUNT) return false;
+    if (!ghost) return true;
+    // Ghost has the sniper (rail slot), no plasma, lightning or shield.
+    return id == RAIL || id == ADRENALINE || id == BLAST || id == RISKY || id == PHASE;
+}
+
+// Plasma heat after one shot; returns true when this shot overheats
+// (the caller locks the rifle and resets the heat).
+// Backlash chance of one beam: the per-second rate spread over the beams.
+inline float backlashChancePerBeam(float ratePerSec, float beamCooldown) {
+    float p = ratePerSec * beamCooldown;
+    return p > 1.0f ? 1.0f : p;
+}
+
+inline bool plasmaShotOverheats(float& heat) {
+    heat += 1.0f;
+    if (heat >= PLASMA_HEAT_MAX) { heat = 0.0f; return true; }
+    return false;
+}
+inline float plasmaHeatCool(float heat, float dt) {
+    heat -= PLASMA_HEAT_DECAY * dt;
+    return heat < 0.0f ? 0.0f : heat;
+}
+
+// Score leak with a fractional carry: returns whole points to take off
+// this frame, keeps the rest in carry (the old code cast each frame's
+// 0.01 points to int and never took anything).
+inline int scoreLeak(float pointsPerSec, float dt, float& carry) {
+    if (pointsPerSec <= 0.0f) return 0;
+    carry += pointsPerSec * dt;
+    int whole = (int)carry;
+    carry -= (float)whole;
+    return whole;
+}
+
+// Two distinct shop offers. eligible[i]: overclock i fits the loadout
+// and is below its max level. r1, r2: any non-negative random ints.
+// Writes -1 where there is nothing left to offer.
+inline void rollOffers(const bool eligible[COUNT], int r1, int r2, int out[2]) {
+    int pool[COUNT];
+    int n = 0;
+    for (int i = 0; i < COUNT; i++)
+        if (eligible[i]) pool[n++] = i;
+    out[0] = out[1] = -1;
+    if (n == 0) return;
+    int a = r1 % n;
+    out[0] = pool[a];
+    if (n == 1) return;
+    int b = r2 % (n - 1);
+    if (b >= a) b++;
+    out[1] = pool[b];
+}
+
+}  // namespace OverclockRules
