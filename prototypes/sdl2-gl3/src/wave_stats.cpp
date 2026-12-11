@@ -36,6 +36,14 @@ std::string WaveStats::end(const char* result) {
              wave_, result, loadout_.c_str(), map_.c_str(), time_, kills_, downs_, damage_);
     std::string line = buf;
     if (resumed_) line += " resumed=1";
+    if (noShotKills_ > 0) line += " kills_noshot=" + std::to_string(noShotKills_);
+    static const char* specialNames[NUM_SPECIALS] = {"nuke", "timeslow", "shield", "scanner", "emp", "tacnuke", "cloak"};
+    std::string sp;
+    for (int s = 0; s < NUM_SPECIALS; s++) {
+        if (!specials_[s]) continue;
+        sp += (sp.empty() ? " specials=" : ",") + std::string(specialNames[s]) + ":" + std::to_string(specials_[s]);
+    }
+    line += sp;
     if (damage_ > 0.0f) {
         snprintf(buf, sizeof(buf), " dmg_melee=%.0f dmg_shot=%.0f dmg_other=%.0f", byKind_[MELEE], byKind_[SHOT],
                  byKind_[OTHER]);

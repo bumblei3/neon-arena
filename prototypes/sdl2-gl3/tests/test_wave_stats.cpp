@@ -72,6 +72,21 @@ int main() {
     line = w.end("failed");
     T("kinds_add_up", has(line, " dmg_taken=52 dmg_melee=15 dmg_shot=7 dmg_other=30"));
 
+    printf("\n[Specials and kills without a shot]\n");
+    w.begin(4, "arena", "am_galmevish");
+    w.kill();
+    for (int i = 0; i < 5; i++) w.kill(true);  // Nuclear Blast
+    w.special(WaveStats::NUKE);
+    w.special(WaveStats::TIME_SLOW);
+    w.special(WaveStats::TIME_SLOW);
+    line = w.end("cleared");
+    T("noshot_kills", has(line, " kills=6 ") && has(line, " kills_noshot=5"));
+    T("specials_listed", has(line, " specials=nuke:1,timeslow:2"));
+    w.begin(5, "arena", "am_galmevish");
+    line = w.end("cleared");
+    T("specials_reset", !has(line, "specials=") && !has(line, "kills_noshot"));
+    T("inactive_special_ignored", w.specialCount(WaveStats::NUKE) == 0);
+
     printf("\n[Log File]\n");
     const char* path = "test_wave_stats.log";
     remove(path);
