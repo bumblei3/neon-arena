@@ -32,21 +32,21 @@
 1. Wave difficulty. **The flat Arena stays easy on purpose**: the
    player likes it that way (decided 2026-12-11, after a run to wave 38
    with most waves cleared in 5-35 s). Do not retune the default
-   against that. A harder setting is an opt-in difficulty option
-   (planned). The maps are far harder than the flat arena (deaths in
-   waves 1-5 on oa_dm7 and am_galmevish); Ghost is hard at the wave-5
-   boss. `--realistic` refit to these runs is still open (discount waves
-   with `specials=nuke`). Runs from before the melee fix (PR #17) are not
-   usable.
+   against that. Harder play is the opt-in DIFFICULTY option (NORMAL /
+   HARD). Map runs since the melee fix are easy too (2-28 damage a
+   wave, no deaths; the runs ended by quitting); the map deaths in the
+   log all predate that fix. `--realistic` refit to the new runs is
+   still open (discount waves with `specials=nuke`). Runs from before the
+   melee fix (PR #17; lines without `dmg_melee`) are not usable.
 2. Rotating parts (fan maps) still static; bots do not ride trains on
    purpose.
 3. Stuck spots left in the sim: a nook beside pul1duel-oa's pad; the sim
    player wedged on ps9ctf and oa_dm2; bots on oa_dm2's lift *27;
    am_spacecont's button door.
-4. Upgrade points pile up: late in a run nothing is left to buy (base
-   upgrades capped), 40 of 44 shop visits ended with points left, up to
-   362 unspent at wave 37. Give points a use again. (Overclocks are
-   bought since the shop waits for TAB: 26 in the 2026-12-11 runs.)
+4. Upgrade points: since 2026-12-11 the shop has FULL HEAL and NEW
+   OFFERS (1 point each) for once the base upgrades are maxed. Next real
+   runs: check with `tools/wave_stats.py` ("point sinks") that they get
+   used.
 5. Left from the feature audit (CHANGELOG.md, "Feature audit"): build Low Gravity /
    Mirror / Chaos / Mimic and put them back in the pool; Surge's
    tougher drones, Frost's frosty drones; the glitch meter; the
