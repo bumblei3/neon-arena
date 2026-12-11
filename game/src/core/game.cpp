@@ -883,7 +883,7 @@ void Game::update(float dt) {
     }
 
     if (waveComplete) {
-        waveBreak += dt;
+        waveBreak = advanceWaveBreak(waveBreak, dt, showUpgradeMenu, upgradePoints);
         if (waveBreak >= nextWaveDelay) nextWave();
         return;
     }
