@@ -1108,6 +1108,7 @@ void Game::checkWaveComplete() {
     upgradePoints += ArenaWeapons::upgradePointsForWave(wave) * ModifierPointsScale(modifierState);
     showUpgradeMenu = true;
     rollOverclockOffers();
+    openShopStats();
     {
         AchievementSystem::WaveEvent e;
         e.wave = wave;
@@ -1306,6 +1307,7 @@ void Game::nextWave() {
     // The shop closes with the break. When the break timed out instead
     // of TAB, the (hidden) menu stayed up all wave: TAB skipped the live
     // wave, SPACE could not jump and Enter bought upgrades mid-fight.
+    finishShopStats();
     showUpgradeMenu = false;
     waveSystem.nextWave(*this);
     beginWaveStats(false);
@@ -1610,6 +1612,24 @@ void Game::beginWaveStats(bool resumed) {
     waveStartHealth = player.health;  // after the wave-clear heal (game-over panel)
     waveStats.begin(wave, loadout == Loadout::GHOST ? "ghost" : "arena",
                     mapArena ? mapArena->name() : std::string(), resumed);
+}
+
+void Game::openShopStats() {
+    if (!overclock) return;
+    const auto& defs = overclock->getUpgrades();
+    shopStats.open(wave, loadout == Loadout::GHOST ? "ghost" : "arena", upgradePoints,
+                   ocOffers[0] >= 0 ? defs[ocOffers[0]].name : std::string(),
+                   ocOffers[1] >= 0 ? defs[ocOffers[1]].name : std::string(),
+                   SDL_GetTicks() / 1000.0);
+}
+
+void Game::finishShopStats() {
+    std::string line = shopStats.close(upgradePoints, SDL_GetTicks() / 1000.0);
+    if (line.empty()) return;
+    printf("%s\n", line.c_str());
+    const std::string statsPath = UserPaths::file("neon-wave-stats.log");
+    if (!WaveStats::appendLine(statsPath, line))
+        fprintf(stderr, "shop stats: cannot write %s\n", statsPath.c_str());
 }
 
 void Game::finishWaveStats(const char* result) {

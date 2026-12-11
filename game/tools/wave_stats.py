@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Summarize neon-wave-stats.log and estimate --accuracy for the sim.
 
-The game appends one "WaveStats:" line per wave (src/wave_stats.cpp):
+The game appends one "WaveStats:" line per wave (src/sim/wave_stats.cpp):
 shots and hits per weapon in three distance bands (near, mid, far) that
 match the sim's aim model (PlaytestSimulator::hitChance in
 src/playtest.cpp):
@@ -13,6 +13,10 @@ src/playtest.cpp):
 
 So the near-band hit rate of the aimed weapons estimates A directly,
 and the far/near ratio checks the assumed falloff (model: 0.6).
+
+It also appends one "ShopStats:" line per wave-clear shop visit
+(src/sim/shop_stats.h): overclock offers, purchases, points left and
+time spent. They are summarized at the end.
 
 Usage: wave_stats.py [log] [--loadout arena|ghost] [--map NAME]
 
@@ -59,6 +63,37 @@ def parse_line(line):
     return rec
 
 
+def parse_shop(line):
+    if not line.startswith("ShopStats:"):
+        return None
+    rec = {}
+    for tok in line.split()[1:]:
+        if "=" in tok:
+            k, v = tok.split("=", 1)
+            rec[k] = v
+    for k in ("wave", "points", "left"):
+        rec[k] = int(rec.get(k, 0))
+    rec["time"] = float(rec.get("time", 0))
+    rec["bought"] = [] if rec.get("bought", "-") == "-" else rec["bought"].split(",")
+    rec["offers"] = [o for o in rec.get("offers", "-|-").split("|") if o != "-"]
+    return rec
+
+
+def print_shop(shops):
+    print(f"\nshop visits: {len(shops)}")
+    if not shops:
+        print("  none logged yet (logged since 2026-12-11)")
+        return
+    offered = sum(1 for r in shops if r["offers"])
+    oc = [b[3:] for r in shops for b in r["bought"] if b.startswith("oc:")]
+    base = [b for r in shops for b in r["bought"] if not b.startswith("oc:")]
+    print(f"  overclocks offered in {offered} visits, bought {len(oc)}" + (f": {', '.join(oc)}" if oc else ""))
+    counts = {b: base.count(b) for b in sorted(set(base))}
+    print("  base upgrades bought: " + (", ".join(f"{k} {v}" for k, v in counts.items()) or "none"))
+    unspent = sum(1 for r in shops if r["left"] > 0)
+    print(f"  visits that left points unspent: {unspent}; average time in the shop {sum(r['time'] for r in shops) / len(shops):.1f} s")
+
+
 def pct(h, s):
     return f"{100.0 * h / s:5.1f}%" if s else "    -"
 
@@ -72,12 +107,15 @@ def main(argv):
 
     try:
         with open(args.log, encoding="utf-8") as f:
-            recs = [r for r in (parse_line(l.strip()) for l in f) if r]
+            lines = [l.strip() for l in f]
+        recs = [r for r in map(parse_line, lines) if r]
+        shops = [r for r in map(parse_shop, lines) if r]
     except OSError as e:
         print(f"cannot read {args.log}: {e}", file=sys.stderr)
         return 1
     if args.loadout:
         recs = [r for r in recs if r.get("loadout") == args.loadout]
+        shops = [r for r in shops if r.get("loadout") == args.loadout]
     if args.map:
         recs = [r for r in recs if r.get("map") == args.map]
     if not recs:
@@ -138,6 +176,8 @@ def main(argv):
     if ls:
         print("  lightning is left out: the beam locks onto any bot in range, so its rate measures")
         print("  how often a bot was in range, not aim")
+    if not args.map:  # shop lines carry no map
+        print_shop(shops)
     return 0
 
 
