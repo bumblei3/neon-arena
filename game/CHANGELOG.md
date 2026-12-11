@@ -1314,3 +1314,11 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   health that quickens towards death. The lightning gun no longer plays
   an explosion with every shot. Still no audio files. Tests:
   test_sfx_synth.
+- **Real runs read, easy Arena kept (2026-12-11)**: the player's
+  session with the new shop reached wave 38 in the flat Arena, most
+  waves cleared in 5-35 s. The player finds it almost too easy and likes
+  it that way: the default difficulty stays, harder play becomes an
+  opt-in option. The shop fix (waits for TAB) works: 26 overclocks
+  bought, where earlier runs bought none. New finding: upgrade points
+  pile up with nothing left to buy (40 of 44 visits left points, 362
+  unspent at wave 37). Map runs are far harder (deaths in waves 1-5).

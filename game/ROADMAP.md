@@ -29,21 +29,24 @@
   a wave.
 
 **Open, by value**
-1. Wave difficulty: the first usable real runs (2026-12-11) say Arena
-   is too easy (flat arena: waves 1-12 cleared in 3-10 s each) and
-   Ghost hard at the wave-5 boss. Refit `--realistic` to them (discount
-   waves with `specials=nuke`), then retune. Runs from before the melee
-   fix (PR #17) are not usable.
+1. Wave difficulty. **The flat Arena stays easy on purpose**: the
+   player likes it that way (decided 2026-12-11, after a run to wave 38
+   with most waves cleared in 5-35 s). Do not retune the default
+   against that. A harder setting is an opt-in difficulty option
+   (planned). The maps are far harder than the flat arena (deaths in
+   waves 1-5 on oa_dm7 and am_galmevish); Ghost is hard at the wave-5
+   boss. `--realistic` refit to these runs is still open (discount waves
+   with `specials=nuke`). Runs from before the melee fix (PR #17) are not
+   usable.
 2. Rotating parts (fan maps) still static; bots do not ride trains on
    purpose.
 3. Stuck spots left in the sim: a nook beside pul1duel-oa's pad; the sim
    player wedged on ps9ctf and oa_dm2; bots on oa_dm2's lift *27;
    am_spacecont's button door.
-4. No overclock was bought in the user's runs. Likely cause: the shop
-   closed itself after 3 s. Since 2026-12-11 it waits for TAB / pad
-   START while points are left, and shop visits are logged
-   (`ShopStats:`). Next real runs: check that overclocks get bought; if
-   not, the offers themselves are the problem.
+4. Upgrade points pile up: late in a run nothing is left to buy (base
+   upgrades capped), 40 of 44 shop visits ended with points left, up to
+   362 unspent at wave 37. Give points a use again. (Overclocks are
+   bought since the shop waits for TAB: 26 in the 2026-12-11 runs.)
 5. Left from the feature audit (CHANGELOG.md, "Feature audit"): build Low Gravity /
    Mirror / Chaos / Mimic and put them back in the pool; Surge's
    tougher drones, Frost's frosty drones; the glitch meter; the
@@ -73,9 +76,10 @@
   game and sim share one HP curve (`botHealthMultiplier`, 6 %/wave),
   `kBossHealthMult` 1.0 and the 15-bot wave cap; the sim models
   modifiers (`--modifiers`), aim (`--accuracy`) and real-run behaviour
-  (`--realistic`). Real runs (2026-12-11): Arena too easy, Ghost hard at
-  the wave-5 boss, so the next step is refitting `--realistic` (see "At
-  a glance", item 1). Full log: CHANGELOG.md, "Phase 2 — Balance pass".
+  (`--realistic`). Real runs (2026-12-11): flat Arena easy, which is
+  kept on purpose (the player likes it); Ghost and the maps hard. Next:
+  refit `--realistic`, tune only opt-in difficulty and the maps (see
+  "At a glance", item 1). Full log: CHANGELOG.md, "Phase 2 — Balance pass".
 
 ### Milestone 4: Input & Controls ✅ DONE (touch deferred)
 - [x] Gamepad detection (SDL3 Gamepad API)
