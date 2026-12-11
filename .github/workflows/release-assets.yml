@@ -245,7 +245,7 @@ jobs:
           submodules: recursive
 
       - name: Download Portable Package
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: neonarena-installer
           path: mod/portable-zip
@@ -333,7 +333,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Download release assets
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           path: assets-to-attach
           pattern: neonarena-*

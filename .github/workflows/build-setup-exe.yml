@@ -31,7 +31,7 @@ jobs:
           submodules: recursive
 
       - name: Download Portable Package
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: neonarena-installer
           path: mod/portable-zip
