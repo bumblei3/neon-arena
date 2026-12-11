@@ -5,6 +5,7 @@
 // shootRequested, adsHeld, mouseSensitivity) stays on Game — updatePlayer()
 // and hud.cpp read it directly.
 #include "input/input_system.h"
+#include "core/frame_pacing.h"
 #include "core/game.h"
 #include "input/gamepad.h"
 #include "ui/hud.h"
@@ -397,6 +398,12 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         (event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT ||
          event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE)) {
         game.setFullscreen(!game.fullscreen);
+    }
+    // FPS cap row: LEFT/RIGHT step AUTO / 60 / 120 / 144 / 240
+    if (game.menuSelection == Game::OPT_FPS_CAP &&
+        (event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT)) {
+        game.fpsCap = stepFpsCap(game.fpsCap, event.key.key == SDLK_RIGHT ? +1 : -1);
+        game.saveOptions();
     }
     if (event.key.key == SDLK_UP) {
         game.menuSelection--;

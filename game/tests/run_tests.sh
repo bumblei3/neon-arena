@@ -89,6 +89,7 @@ gamepad         | input/gamepad                                          | sdl  
 balancing       | gameplay/balancing                                     |           |
 playtest        | sim/playtest gameplay/balancing                        |           |
 perf_profiler   | core/perf_profiler                                     |           |
+frame_pacing    |                                                        |           |
 achievements    | gameplay/achievements                                  |           |
 unlocks         | gameplay/achievements                                  |           |
 '
