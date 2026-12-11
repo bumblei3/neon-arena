@@ -560,6 +560,17 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   -> 12.2 s, its bots were stuck on the void floor). Tests: map_arena
   hurt zones (loaded, lethal vs slow trap, lookup, nav keeps off),
   death_cause names.
+- [x] **Phase 1z18 — Continue crash (2026-12-11)**: the user's game
+  crashed (SIGSEGV) about 15 s after start: Continue loaded a savegame
+  whose kill feed had been written as raw bytes, std::string pointers
+  included, and renderKillFeed read a dangling one. Any save made while
+  a kill feed line was on screen did it (here: quit in wave 6 right
+  after the wave began). The kill feed is no longer saved (an empty
+  list keeps the layout); old saves skip its bytes on load; writeVec /
+  readVec now static_assert a trivially copyable type (the other saved
+  lists are). Reproduced under gdb with a copy of the user's savegame
+  (Continue -> crash in renderKillFeed), fixed: the same save continues
+  wave 6 (resumed=1).
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
