@@ -1353,3 +1353,17 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   without `dmg_melee`), which are not usable for balancing. The map runs
   since the fix took 2-28 damage a wave and ended by quitting, not dying.
   ROADMAP item 1 corrected; item 4 now points at the shop point sinks.
+- **Juggernaut boss (2026-12-11)**: boss waves now take turns between boss
+  kinds (`bossKindForWave` in `ai/juggernaut.h`): wave 5, 15, ... keep the
+  Warden (the old four-phase shooter), wave 10, 20, ... bring the
+  Juggernaut. It does not shoot: it walks at the player, stops and winds
+  up for 1.2 s (glows, a red lane on the ground shows where it will go,
+  an engine sound revs up), charges at 26 units/s for up to 32 units and
+  then stands stunned for 2.8 s (cyan ring over its head, a slam sound),
+  taking double damage. The aim locks 0.45 s before the charge, so a
+  side-step dodges it; a charge that connects deals 25 (scaled by the
+  difficulty option), once. Walls and the arena edge end a charge early.
+  The first charge waits 4 s, so it never comes while the wave banner
+  is up; the banner names the boss ("JUGGERNAUT INCOMING!"). New sounds
+  jugg_windup / jugg_slam. `--start-wave N` jumps a scripted `--arena`
+  run to wave N. test_juggernaut (21 tests).

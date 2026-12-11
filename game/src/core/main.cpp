@@ -258,6 +258,7 @@ int main(int argc, char* argv[]) {
     bool takeItem = false;  // --tutorial (1) / --tutorial-step N: start the tutorial there
     float lookDx = 0.0f, lookDy = 0.0f;
     int weaponNum = 0;
+    int startWave = 0;
     const char* arenaMap = nullptr;
     bool upgradeShop = false;
     const char* overclockList = nullptr;
@@ -294,6 +295,8 @@ int main(int argc, char* argv[]) {
             haveLook = true;
         }
         else if (strcmp(argv[i], "--weapon") == 0 && i + 1 < argc) weaponNum = atoi(argv[++i]);
+        // --start-wave N: a scripted run jumps to wave N (boss checks).
+        else if (strcmp(argv[i], "--start-wave") == 0 && i + 1 < argc) startWave = atoi(argv[++i]);
         else if (strcmp(argv[i], "--fire") == 0) holdFire = true;
         // --overclock 0,0,5: buy these overclocks at the start, one level
         // per entry (ids: overclock_rules.h; checks and quick tries).
@@ -336,6 +339,7 @@ int main(int argc, char* argv[]) {
         printf("\n=== NEON ARENA — TUTORIAL ===\n");
     } else if (arenaRun && !ghost && !arenaMap) {
         game.startNewRun(Loadout::ARENA);
+        game.jumpToWave(startWave);
         printf("\n=== NEON ARENA — ARENA RUN ===\n");
     }
     if (ghost) {

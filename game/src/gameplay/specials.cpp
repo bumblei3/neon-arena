@@ -274,7 +274,7 @@ void chainBlast(Game& game, Vec3 at) {
         if (game.mapArena && game.mapArena->collision().trace(at + Vec3(0, 0.5f, 0),
                                                               b.pos + Vec3(0, 0.5f, 0)) < 1.0f)
             continue;  // a wall between
-        b.health -= dmg;
+        b.health -= dmg * bossDamageTakenScale(b);
         burstHits++;
         if (b.health <= 0.0f) killIdx.push_back(i);
     }

@@ -19,7 +19,7 @@ int main() {
     for (const char* need : {"rail", "sniper", "plasma", "lightning", "explosion", "hit", "kill",
                              "player_hurt", "heartbeat", "footstep", "jump", "land", "powerup",
                              "boss_warning", "wave_complete", "game_over", "menu_click", "upgrade",
-                             "achievement"})
+                             "achievement", "jugg_windup", "jugg_slam"})
         if (!uniq.count(need)) { printf("  missing %s\n", need); fails++; }
 
     bool allOk = true, allQuietEnd = true;

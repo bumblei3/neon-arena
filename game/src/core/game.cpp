@@ -1293,7 +1293,7 @@ void Game::checkCollisions() {
                 c.y = fmaxf(c.y - hh, fminf(c.y + hh, it->pos.y));
                 if (distance(it->pos, c) < 1.5f * botHitRadiusFactor(bot)) {
                     if (it->statBin >= 0) waveStats.hit(weaponStat(it->weapon), it->statBin);
-                    bot.health -= it->damage * playerDamageScale();
+                    bot.health -= it->damage * playerDamageScale() * bossDamageTakenScale(bot);
                     hitmarkerTimer = 0.25f;
                     if (bot.health <= 0) {
                         bool ambush = cloakTimer > 0.0f || ghostAmbushActive;
