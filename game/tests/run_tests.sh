@@ -91,6 +91,7 @@ playtest        | sim/playtest gameplay/balancing                        |      
 perf_profiler   | core/perf_profiler                                     |           |
 frame_pacing    |                                                        |           |
 sfx_synth       | audio/sfx_synth                                        |           |
+difficulty      |                                                        |           |
 achievements    | gameplay/achievements                                  |           |
 unlocks         | gameplay/achievements                                  |           |
 '

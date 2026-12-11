@@ -294,7 +294,8 @@ void updateBots(Game& game, float dt) {
                 }
                 if (reach) {
                     notifyPlayerHit(game, 10.0f * FusionBotDamageScale(game.currentFusion) *
-                                              EarlyWaveBotDamageScale(game.wave), &bot.pos,
+                                              EarlyWaveBotDamageScale(game.wave) *
+                                              difficultyScale(difficultyFromInt(game.difficulty)).damage, &bot.pos,
                                     DeathCause::causeForBotType(bot.botType));
                     bot.attackCooldown = 1.0f * fireRateMult;
                 }

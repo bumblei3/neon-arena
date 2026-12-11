@@ -36,6 +36,7 @@ std::string WaveStats::end(const char* result) {
              wave_, result, loadout_.c_str(), map_.c_str(), time_, kills_, downs_, damage_);
     std::string line = buf;
     if (resumed_) line += " resumed=1";
+    if (difficulty_ != "easy") line += " difficulty=" + difficulty_;
     if (noShotKills_ > 0) line += " kills_noshot=" + std::to_string(noShotKills_);
     static const char* specialNames[NUM_SPECIALS] = {"nuke", "timeslow", "shield", "scanner", "emp", "tacnuke", "cloak"};
     std::string sp;

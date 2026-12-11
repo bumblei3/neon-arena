@@ -392,6 +392,8 @@ void Game::loadOptions() {
                 fullscreen = value > 0.5f;
             } else if (strcmp(key, "fps_cap") == 0) {
                 fpsCap = sanitizeFpsCap((int)value);
+            } else if (strcmp(key, "difficulty") == 0) {
+                difficulty = (int)difficultyFromInt((int)value);
             } else {
                 for (int i = 0; i < BIND_COUNT; i++) {
                     if (strcmp(key, BIND_KEYS[i]) == 0) {
@@ -435,6 +437,7 @@ void Game::saveOptions() {
     fprintf(f, "fov_scale %.2f\n", fovScale);
     fprintf(f, "fullscreen %.0f\n", fullscreen ? 1.0f : 0.0f);
     fprintf(f, "fps_cap %d\n", fpsCap);
+    fprintf(f, "difficulty %d\n", difficulty);
     fprintf(f, "arena_map %s\n", chosenMap.empty() ? "-" : chosenMap.c_str());
     fprintf(f, "map_neon %.0f\n", mapNeon ? 1.0f : 0.0f);
     fclose(f);
@@ -1308,7 +1311,8 @@ void Game::checkCollisions() {
                 // The shot came from back along its path.
                 const Vec3 shotFrom = player.pos - it->dir * 10.0f;
                 notifyPlayerHit(*this, it->damage * FusionBotDamageScale(currentFusion) *
-                                           EarlyWaveBotDamageScale(wave), &shotFrom,
+                                           EarlyWaveBotDamageScale(wave) *
+                                           difficultyScale(difficultyFromInt(difficulty)).damage, &shotFrom,
                                 DeathCause::causeForBotType(it->sourceType));
                 hit = true;
             }
@@ -1635,6 +1639,7 @@ void Game::beginWaveStats(bool resumed) {
     waveStartHealth = player.health;  // after the wave-clear heal (game-over panel)
     waveStats.begin(wave, loadout == Loadout::GHOST ? "ghost" : "arena",
                     mapArena ? mapArena->name() : std::string(), resumed);
+    waveStats.setDifficulty(difficultyKey(difficultyFromInt(difficulty)));
 }
 
 void Game::openShopStats() {

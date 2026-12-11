@@ -1322,3 +1322,16 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   bought, where earlier runs bought none. New finding: upgrade points
   pile up with nothing left to buy (40 of 44 visits left points, 362
   unspent at wave 37). Map runs are far harder (deaths in waves 1-5).
+- **Difficulty option (2026-12-11)**: the player likes the flat Arena
+  easy, so the default stays exactly as it played; harder play is opt-in.
+  Options row DIFFICULTY: EASY (default, every factor 1) / NORMAL / HARD
+  (`gameplay/difficulty.h`): bot health x1.35 / x1.8, damage bots deal
+  x1.3 / x1.6, bots per wave x1.2 / x1.4 (also past the 15-bot cap; boss
+  minions too). Saved as `difficulty`; WaveStats lines carry
+  `difficulty=` when not easy, and `tools/wave_stats.py --difficulty`
+  filters by it. The sim always runs at EASY. Options panel: rows
+  tighter again; German labels shortened (EMPFINDLICHK., Y UMKEHREN,
+  STUFE) after values ran past the panel, Y invert now shows AN/AUS, and
+  the typo EMPINDLICHKEIT is gone. Checked under Xvfb: row drawn in EN
+  and DE, arrow keys step and save it, wave 1 spawns 2 bots at EASY and
+  3 at HARD. Tests: test_difficulty, test_wave_stats (difficulty).

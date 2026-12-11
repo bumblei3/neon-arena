@@ -103,6 +103,8 @@ def main(argv):
     ap.add_argument("log", nargs="?", default=default_log())
     ap.add_argument("--loadout", choices=("arena", "ghost"))
     ap.add_argument("--map")
+    ap.add_argument("--difficulty", choices=("easy", "normal", "hard"),
+                    help="only waves played at this difficulty (lines without one are easy)")
     args = ap.parse_args(argv)
 
     try:
@@ -118,6 +120,8 @@ def main(argv):
         shops = [r for r in shops if r.get("loadout") == args.loadout]
     if args.map:
         recs = [r for r in recs if r.get("map") == args.map]
+    if args.difficulty:
+        recs = [r for r in recs if r.get("difficulty", "easy") == args.difficulty]
     if not recs:
         print("no WaveStats lines (play a few waves first)")
         return 1
