@@ -65,8 +65,6 @@ add_executable(neon-arena
     src/playtest.cpp
     src/audio_polish.cpp
     src/wave_editor.cpp
-    src/map_validator.cpp
-    src/replay_recorder.cpp
     src/perf_profiler.cpp
     src/achievements.cpp
     src/score.cpp

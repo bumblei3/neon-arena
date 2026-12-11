@@ -14,10 +14,8 @@
 #include "hud.h"
 #include "perf_profiler.h"
 #include "last_bots.h"
-#include "map_validator.h"
 #include "wave_editor.h"
 #include "balancing.h"
-#include "replay_recorder.h"
 #include "menu_system.h"
 #include "md3.h"
 #include "screenshot.h"
@@ -515,11 +513,6 @@ bool Game::init(SDL_Window* window) {
         WaveEditor::load("waves.json");
     }
     {
-        MapValidator::MapData m = MapValidator::generateDefaultMap("neon_arena", 50.0f);
-        MapValidator::ValidationResult vr = MapValidator::validate(m);
-        MapValidator::printReport(vr);
-    }
-    {
         auto r = BalancingDB::get().analyze();
         printf("Balance: DPS w1=%.1f w10=%.1f | TTK w1=%.2fs w10=%.2fs | survival w10=%.1fs w20=%.1fs\n",
             r.totalDpsP1, r.totalDpsP10, r.timeToKillW1, r.timeToKillW10, r.survivalScoreW10, r.survivalScoreW20);
@@ -611,22 +604,6 @@ void Game::run() {
         update(dt);
         PerfProfiler::endSection("game");
         const Uint64 tUpdate = SDL_GetTicksNS();
-        if (ReplayRecorder::isRecording()) {
-            ReplayRecorder::recordEvent(ReplayRecorder::InputType::MOVE,
-                                        player.pos.x, player.pos.z, 0);
-        }
-        if (ReplayRecorder::isPlaying()) {
-            ReplayRecorder::InputEvent ev;
-            if (ReplayRecorder::getNextEvent(ev) &&
-                ev.type == ReplayRecorder::InputType::MOVE) {
-                player.pos.x = ev.x;
-                player.pos.z = ev.y;
-            }
-            if (!ReplayRecorder::isPlaying()) {
-                printf("Replay playback finished\n");
-                fflush(stdout);
-            }
-        }
         render();
 
         Uint64 frameTime = SDL_GetTicksNS() - now;

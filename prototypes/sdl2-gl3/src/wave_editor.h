@@ -9,8 +9,10 @@
 
 struct WaveConfig;
 
-// WaveEditor: Per-wave configuration editor for NeonArena
-// Allows tuning: bot count, modifiers, boss waves, spawn patterns
+// WaveEditor: per-wave overrides read from waves.json (written by the
+// neon-tools editor): bot count, boss/minions, modifiers, HP and speed
+// factors. The in-game F10 console view and the spawn/reward fields
+// (never applied) were removed 2026-12-11.
 // Loads/Saves JSON (minimal parser, no external deps)
 
 class WaveEditor {
@@ -23,11 +25,6 @@ public:
         bool isBoss = false;
         int bossCount = 0;
         int minionCount = 0;
-        int spawnRadius = 35;        // Arena radius for spawning (0 = default)
-        float spawnAngleOffset = 0;  // Offset for angular spawn distribution
-        bool spawnFromCenter = false; // Bots spawn from center outward
-        int pointsReward = 0;        // Points awarded for clearing wave
-        int upgradeReward = 0;       // Upgrade points awarded
         
         // Modifier flags (bitmask, see EnemyModifier)
         uint32_t modifiers = 0;
@@ -63,23 +60,11 @@ public:
     // actually spawns from; waves without an override are unchanged.
     static WaveConfig configWithOverrides(int wave);
     
-    // Editor UI helpers
-    static void updateEditor();
-    static void renderEditor();
-    
-    // Editor state
-    static bool& isVisible() { return showEditor; }
-    static bool& isGlobalVisible() { return showGlobal; }
-    static int& currentWave() { return currentEditWave; }
-    
-    // Commands for interactive mode
+    // Editing API (tests; waves.json comes from neon-tools)
     static void cmdSet(int wave, const char* field, const char* value);
     static void cmdAdd(int wave);
     static void cmdRemove(int wave);
     static void cmdGenerate(int count);
-    static void cmdList();
-    static void cmdShow(int wave);
-    static void cmdHelp();
     
     static std::string modifierFlagsToString(uint32_t flags);
     static uint32_t stringToModifierFlags(const char* s);
@@ -87,9 +72,6 @@ public:
 private:
     static std::vector<WaveConfigEntry> entries;
     static GlobalConfig global;
-    static int currentEditWave;
-    static bool showEditor;
-    static bool showGlobal;
     
     static void loadDefaults();
     static int findEntry(int wave);

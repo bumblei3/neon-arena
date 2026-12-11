@@ -75,7 +75,7 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
 | Tac-Nuke flash | ⚠ | the nuke works; its screen flash timer is never drawn |
 | Rival ghost | — | fields only (Milestone 5, not built) |
 | Power-ups, Ghost specials, EMP, cloak, combo, fusions | ✅ | |
-| Replay recorder, wave editor, map validator, perf overlay | ? | not checked yet |
+| Replay recorder, wave editor, map validator, perf overlay | partly hollow | 1z15 (perf), 1z20 (removed / reduced) |
 
 
 
@@ -109,9 +109,7 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
 | Menu | menu.cpp/h | ✅ Active | Framed panel menu (title/items/controls inside the panel, highlight-bar selection) + Q: Quit to menu from pause |
 | Balancing | balancing.cpp/h | ✅ Active | Balance DB; startup report + --playtest simulation |
 | Achievements | achievements.cpp/h | ✅ Active | 25 achievements, hook into kills/waves/combat |
-| MapValidator | map_validator.cpp/h | ✅ Active | Validates default arena at startup (report in log); also standalone CLI tool |
-| PerfProfiler | perf_profiler.cpp/h | ✅ Active | Per-frame recording in the game loop, summary printed on exit |
-| ReplayRecorder | replay_recorder.cpp/h | ✅ Active | F9 records/saves replay.nrp, F8 plays back in the game loop and loads the saved file when the session buffer is empty |
+| PerfProfiler | perf_profiler.cpp/h | ✅ Active | Per-frame ring buffer in the game loop (F1 overlay), summary printed on exit |
 | Texture | texture.cpp/h | ✅ Active | stb_image loading |
 | Shader | shader.cpp/h | ✅ Active | GL shader compilation |
 | Text | text.cpp/h | ✅ Active | Bitmap font rendering |
@@ -578,6 +576,32 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   lists are). Reproduced under gdb with a copy of the user's savegame
   (Continue -> crash in renderKillFeed), fixed: the same save continues
   wave 6 (resumed=1).
+- [x] **Phase 1z19 — No volley on spawn (2026-12-11)**: in three runs in a
+  row the user took 15-60 shot damage in the first second of a wave
+  (once dead 0.5 s into wave 13): a bot's attack cooldown started at 0,
+  so shooters in range fired together on their first frame (also after
+  a Continue: the cooldown is not saved). Now a bot's first attack waits
+  0.5-1.5 s (firstAttackDelay in balancing.h) after a wave spawn, a
+  splitter mini or a Continue; the sim's bots already start with a full
+  type cooldown. Measured on wave 13, 8 seeds, worst damage within
+  0.1 s in the first 3.5 s: 42 avg / 45 worst before, 30 / 35 after
+  (1.0-2.5 s was worse: 34 / 50). Damage within 0.5 s barely moves
+  (61 -> 55): bots need ~1 s to reach attack range, so the delay breaks
+  up the single-frame volley rather than the opening pressure.
+- [x] **Phase 1z20 — Hollow tools removed (2026-12-11)**, end of the
+  feature audit: ReplayRecorder (F9/F8) recorded only the player's x/z
+  and moved the player along it while the wave ran live: removed.
+  The in-game MapValidator checked a map it generated itself, not the
+  arena or an OA map (its warnings described nothing played): removed
+  (tools/ keeps its own validator; real maps log hurt zones and spawns
+  at load since 1z16). WaveEditor: the F10 console view and the spawn /
+  reward fields (spawnRadius, spawnAngleOffset, spawnFromCenter,
+  pointsReward, upgradeReward; never applied) removed; waves.json keeps
+  working (bot count, boss/minions, modifiers, HP/speed factors; older
+  files with the removed fields still load). Found, not changed: the
+  waves.json globals bossEvery, difficultyCurve and speedPenalty do
+  nothing either (totalWaves and maxBots do). Help screen and startup
+  text lose the F9/F8 lines. -1600 lines.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

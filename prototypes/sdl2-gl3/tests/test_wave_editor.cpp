@@ -188,7 +188,7 @@ void testOverrideConfig() {
     TEST("single_edit_modifiers_formula", cfg12.modifiers == formula12.modifiers);
 
     WaveConfig formula10 = generateWaveConfig(10);
-    WaveEditor::cmdSet(10, "points", "500");
+    WaveEditor::cmdSet(10, "speedMult", "1.0");  // an edit that keeps the shape
     WaveConfig cfg10 = WaveEditor::configWithOverrides(10);
     TEST("single_edit_boss_wave_shape",
          cfg10.isBossWave == formula10.isBossWave &&
@@ -250,16 +250,31 @@ void testClamping() {
     // Set invalid values
     WaveEditor::cmdSet(1, "botCount", "-5");
     WaveEditor::cmdSet(1, "healthMult", "-1.0");
-    WaveEditor::cmdSet(1, "spawnRadius", "999");
     
     for (auto& e : WaveEditor::getEntries()) {
         if (e.wave == 1) {
             TEST("clamp_botCount_nonneg", e.botCount >= 0);
             TEST("clamp_healthMin", e.healthMultiplier >= 0.1f);
-            TEST("clamp_spawnRadius", e.spawnRadius <= 100);
         }
     }
     
+    // waves.json from before 2026-12-11 still carries the removed spawn /
+    // reward fields (booleans included): they are skipped, the rest loads.
+    {
+        const char* old = "test_wave_editor_old.json";
+        FILE* f = fopen(old, "w");
+        fprintf(f, "{\"waves\": [{\"wave\": 7, \"botCount\": 9, \"spawnRadius\": 50, "
+                   "\"spawnAngleOffset\": 1.5, \"spawnFromCenter\": true, \"pointsReward\": 700, "
+                   "\"upgradeReward\": 3, \"bossCount\": 0, \"overridden\": true}]}");
+        fclose(f);
+        TEST("old_fields_load", WaveEditor::load(old));
+        bool ok = false;
+        for (auto& e : WaveEditor::getEntries())
+            if (e.wave == 7) ok = e.botCount == 9 && e.overridden;
+        TEST("old_fields_skipped_rest_kept", ok);
+        remove(old);
+    }
+
     // Test maxBots cap
     WaveEditor::getGlobal().maxBots = 20;
     WaveEditor::cmdSet(1, "botCount", "100");

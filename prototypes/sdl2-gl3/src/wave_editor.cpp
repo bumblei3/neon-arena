@@ -8,9 +8,6 @@
 
 std::vector<WaveEditor::WaveConfigEntry> WaveEditor::entries;
 WaveEditor::GlobalConfig WaveEditor::global;
-int WaveEditor::currentEditWave = 1;
-bool WaveEditor::showEditor = false;
-bool WaveEditor::showGlobal = false;
 
 const char* WaveEditor::MODIFIER_NAMES[] = {
     "NONE", "SPEED_BOOST", "SHIELD", "REGENERATION", "SPLITTER",
@@ -37,11 +34,6 @@ static WaveEditor::WaveConfigEntry defaultEntry(int w) {
     e.isBoss = cfg.isBossWave;
     e.bossCount = cfg.bossCount;
     e.minionCount = cfg.minionCount;
-    e.spawnRadius = 35;
-    e.spawnAngleOffset = 0;
-    e.spawnFromCenter = false;
-    e.pointsReward = w * 100;
-    e.upgradeReward = 1 + w / 3;
     e.modifiers = static_cast<uint32_t>(cfg.modifiers);
     return e;
 }
@@ -93,10 +85,6 @@ void WaveEditor::clampEntry(WaveConfigEntry& e) {
     if (e.speedMultiplier < 0.1f) e.speedMultiplier = 0.1f;
     if (e.bossCount < 0) e.bossCount = 0;
     if (e.minionCount < 0) e.minionCount = 0;
-    if (e.spawnRadius < 0) e.spawnRadius = 0;
-    if (e.spawnRadius > 100) e.spawnRadius = 100;
-    if (e.pointsReward < 0) e.pointsReward = 0;
-    if (e.upgradeReward < 0) e.upgradeReward = 0;
 }
 
 // === Generation ===
@@ -108,51 +96,6 @@ int WaveEditor::generateWaveConfig(int currentWave) {
 }
 
 // === Editor UI ===
-
-void WaveEditor::updateEditor() {
-    if (!showEditor) return;
-    // Update logic for smooth transitions
-}
-
-void WaveEditor::renderEditor() {
-    if (!showEditor) return;
-    
-    if (entries.empty()) loadDefaults();
-    
-    printf("\n\033[1;36m=== WAVE EDITOR ===\033[0m\n");
-    printf("Editing Wave %d | Global: maxBots=%d bossEvery=%d diffCurve=%.1f totalWaves=%d\n",
-           currentEditWave, global.maxBots, global.bossEvery, global.difficultyCurve, global.totalWaves);
-    
-    int idx = findEntry(currentEditWave);
-    if (idx >= 0) {
-        auto& e = entries[idx];
-        printf("  Bot Count:    %d\n", e.botCount);
-        printf("  Health Mult:  %.2f\n", e.healthMultiplier);
-        printf("  Speed Mult:   %.2f\n", e.speedMultiplier);
-        printf("  Is Boss:      %s\n", e.isBoss ? "yes" : "no");
-        printf("  Boss Count:   %d\n", e.bossCount);
-        printf("  Minions:      %d\n", e.minionCount);
-        printf("  Spawn Radius: %d\n", e.spawnRadius);
-        printf("  Spawn Angle:  %.1f\n", e.spawnAngleOffset);
-        printf("  Spawn Center: %s\n", e.spawnFromCenter ? "yes" : "no");
-        printf("  Points:       %d\n", e.pointsReward);
-        printf("  Upgrades:     %d\n", e.upgradeReward);
-        printf("  Modifiers:    %s\n", modifierFlagsToString(e.modifiers).c_str());
-    } else {
-        printf("  [No entry for wave %d — use 'add %d']\n", currentEditWave, currentEditWave);
-    }
-    
-    if (showGlobal) {
-        printf("\n\033[1;33m--- GLOBAL CONFIG ---\033[0m\n");
-        printf("  Max Bots:         %d\n", global.maxBots);
-        printf("  Boss Every:       %d waves\n", global.bossEvery);
-        printf("  Difficulty Curve: %.2f\n", global.difficultyCurve);
-        printf("  Speed Penalty:    %.2f\n", global.speedPenalty);
-        printf("  Total Waves:      %d\n", global.totalWaves);
-    }
-    
-    printf("\033[1;36m====================\033[0m\n\n");
-}
 
 // === Interactive Commands ===
 
@@ -171,11 +114,6 @@ void WaveEditor::cmdSet(int wave, const char* field, const char* value) {
     else if (strcmp(field, "isBoss") == 0) e.isBoss = (strcmp(value, "true") == 0 || strcmp(value, "1") == 0);
     else if (strcmp(field, "bossCount") == 0) e.bossCount = atoi(value);
     else if (strcmp(field, "minions") == 0) e.minionCount = atoi(value);
-    else if (strcmp(field, "spawnRadius") == 0) e.spawnRadius = atoi(value);
-    else if (strcmp(field, "spawnAngle") == 0) e.spawnAngleOffset = (float)atof(value);
-    else if (strcmp(field, "spawnCenter") == 0) e.spawnFromCenter = (strcmp(value, "true") == 0 || strcmp(value, "1") == 0);
-    else if (strcmp(field, "points") == 0) e.pointsReward = atoi(value);
-    else if (strcmp(field, "upgrades") == 0) e.upgradeReward = atoi(value);
     else if (strcmp(field, "modifiers") == 0) e.modifiers = stringToModifierFlags(value);
     else {
         printf("Unknown field: %s\n", field);
@@ -222,44 +160,6 @@ void WaveEditor::cmdGenerate(int count) {
     global.totalWaves = count;
     loadDefaults();
     printf("Generated %d waves.\n", count);
-}
-
-void WaveEditor::cmdList() {
-    printf("\n\033[1;36m%-5s %-6s %-8s %-8s %-5s %-5s %-5s %-6s %-5s\033[0m\n",
-           "Wave", "Bots", "HP Mult", "Spd Mult", "Boss", "Boss#", "Min", "Pts", "Upgr");
-    printf("------------------------------------------------------------------------\n");
-    for (auto& e : entries) {
-        printf("%-5d %-6d %-8.2f %-8.2f %-5s %-5d %-5d %-6d %-5d\n",
-               e.wave, e.botCount, e.healthMultiplier, e.speedMultiplier,
-               e.isBoss ? "Y" : "N", e.bossCount, e.minionCount,
-               e.pointsReward, e.upgradeReward);
-    }
-    printf("\n");
-}
-
-void WaveEditor::cmdShow(int wave) {
-    currentEditWave = wave;
-    renderEditor();
-}
-
-void WaveEditor::cmdHelp() {
-    printf("\n\033[1;36mWave Editor Commands:\033[0m\n");
-    printf("  set <wave> <field> <value>  — Set a field value\n");
-    printf("  add <wave>                  — Add a wave entry\n");
-    printf("  remove <wave>               — Remove a wave entry\n");
-    printf("  generate <count>            — Regenerate all waves\n");
-    printf("  list                        — List all waves\n");
-    printf("  show <wave>                 — Show wave details\n");
-    printf("  global                      — Toggle global config display\n");
-    printf("  save <filename>             — Save to JSON file\n");
-    printf("  load <filename>             — Load from JSON file\n");
-    printf("  defaults                    — Load default wave config\n");
-    printf("  quit                        — Exit editor\n");
-    printf("\n\033[1;33mFields:\033[0m botCount, healthMult, speedMult, isBoss, bossCount,\n");
-    printf("  minions, spawnRadius, spawnAngle, spawnCenter, points, upgrades, modifiers\n");
-    printf("\n\033[1;33mModifier flags:\033[0m SPEED_BOOST, SHIELD, REGENERATION, SPLITTER,\n");
-    printf("  FROST, FRENZY, VAMPIRE, TIMELAPSE (comma-separated or hex like 0x0F)\n");
-    printf("\n");
 }
 
 // === JSON Parsing ===
@@ -487,14 +387,6 @@ bool WaveEditor::parseJSON(const char* filename) {
                     }
                     else if (wkey == "bossCount") { p = parseInt(p, e.bossCount); }
                     else if (wkey == "minionCount") { p = parseInt(p, e.minionCount); }
-                    else if (wkey == "spawnRadius") { p = parseInt(p, e.spawnRadius); }
-                    else if (wkey == "spawnAngleOffset") { p = parseNumber(p, val); e.spawnAngleOffset = val; }
-                    else if (wkey == "spawnFromCenter") {
-                        if (*p == 't') { e.spawnFromCenter = true; p += 4; }
-                        else { e.spawnFromCenter = false; p += 5; }
-                    }
-                    else if (wkey == "pointsReward") { p = parseInt(p, e.pointsReward); }
-                    else if (wkey == "upgradeReward") { p = parseInt(p, e.upgradeReward); }
                     else if (wkey == "modifiers") {
                         std::string modStr;
                         p = parseString(p, modStr);
@@ -571,11 +463,6 @@ bool WaveEditor::writeJSON(const char* filename) {
         fprintf(f, "      \"isBoss\": %s,\n", e.isBoss ? "true" : "false");
         fprintf(f, "      \"bossCount\": %d,\n", e.bossCount);
         fprintf(f, "      \"minionCount\": %d,\n", e.minionCount);
-        fprintf(f, "      \"spawnRadius\": %d,\n", e.spawnRadius);
-        fprintf(f, "      \"spawnAngleOffset\": %.1f,\n", e.spawnAngleOffset);
-        fprintf(f, "      \"spawnFromCenter\": %s,\n", e.spawnFromCenter ? "true" : "false");
-        fprintf(f, "      \"pointsReward\": %d,\n", e.pointsReward);
-        fprintf(f, "      \"upgradeReward\": %d,\n", e.upgradeReward);
         fprintf(f, "      \"modifiers\": \"%s\",\n", modifierFlagsToString(e.modifiers).c_str());
         fprintf(f, "      \"overridden\": %s\n", e.overridden ? "true" : "false");
         fprintf(f, "    }%s\n", (i < (int)entries.size() - 1) ? "," : "");
