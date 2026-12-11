@@ -39,9 +39,10 @@
 3. Stuck spots left in the sim: a nook beside pul1duel-oa's pad; the sim
    player wedged on ps9ctf and oa_dm2; bots on oa_dm2's lift *27;
    am_spacecont's button door.
-4. Overclock purchases are not logged, and none showed in the user's
-   runs: log them, then ask whether the offers or the shop layout are
-   the problem.
+4. No overclock was bought in the user's runs. Shop visits are logged
+   now (`ShopStats:` lines), and the likely cause showed up on the way:
+   the shop closes itself after 3 s (`nextWaveDelay`) and starts the next
+   wave, too short to read six rows. Decide how long it stays open.
 5. Left from the feature audit (CHANGELOG.md, "Feature audit"): build Low Gravity /
    Mirror / Chaos / Mimic and put them back in the pool; Surge's
    tougher drones, Frost's frosty drones; the glitch meter; the

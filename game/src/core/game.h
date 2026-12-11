@@ -16,6 +16,7 @@
 #include "ui/tutorial.h"
 #include "world/map_items.h"
 #include "sim/wave_stats.h"
+#include "sim/shop_stats.h"
 #include "gameplay/arena_weapons.h"
 #include "gameplay/achievements.h"
 #include "audio/music_generator.h"
@@ -246,6 +247,7 @@ public:
         showUpgradeMenu = true;
         upgradePoints = 3;
         rollOverclockOffers();
+        openShopStats();
     }
     // --overclock 0,0,5 (with --arena/--ghost): buy these overclocks at
     // the start, one level per entry (checks and quick tries).
@@ -461,6 +463,7 @@ private:
     // Per-wave playtest stats (shots/hits per weapon and distance band),
     // one line per wave appended to neon-wave-stats.log.
     WaveStats waveStats;
+    ShopStats shopStats;  // one ShopStats line per wave-clear shop visit
     void beginWaveStats(bool resumed);
     void finishWaveStats(const char* result);  // cleared / failed / quit
     // Distance from the player to the bot nearest the view direction
@@ -627,6 +630,8 @@ private:
     unsigned ocUnlockedAtRunStart = 0;  // Unlocks::unlockedMask when the run began
     bool inChainBlast = false;  // a burst kill does not burst again
     void rollOverclockOffers();
+    void openShopStats();    // starts logging a shop visit (after rollOverclockOffers)
+    void finishShopStats();  // closes the shop visit, appends its line
 
     // === Achievements ===
     AchievementSystem::AchievementProgress achievementProgress;

@@ -1254,3 +1254,13 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   tutorial, the fixed extra keys (Q, 4, N; Q in pause back to the menu;
   0 resets the bindings) and one build dir name across the docs. Links,
   file names, env vars and the Ghost kit table matched.
+- **Shop visits logged (2026-12-11)**: each wave-clear shop visit appends
+  a `ShopStats:` line to neon-wave-stats.log (src/sim/shop_stats.h): wave,
+  loadout, points before and after, seconds open, the two overclock
+  offers and what was bought (`oc:` for overclocks); also for the
+  `--upgrades` scene. tools/wave_stats.py summarizes them (offers seen,
+  overclocks and base upgrades bought, visits with points left, average
+  time). Checked by driving the shop with xdotool under Xvfb: base and
+  overclock purchases are logged. Found on the way: the shop closes
+  itself after 3 s (`nextWaveDelay`), so every visit reads `time=3.0`
+  unless TAB comes first. Tests: test_wave_stats (Shop Stats).

@@ -521,6 +521,7 @@ void resetUpgrades(Game& game) {
     game.showUpgradeMenu = false;
     game.upgradeSelection = 0;
     game.ocOffers[0] = game.ocOffers[1] = -1;
+    game.shopStats = ShopStats();  // a new run drops an open shop visit
 }
 
 void applyUpgrade(Game& game, int selection) {
@@ -567,8 +568,14 @@ void applyUpgrade(Game& game, int selection) {
             const int before = game.overclock->getLevel(id);
             game.overclock->applyUpgrade(game, id);
             bought = game.overclock->getLevel(id) > before;
+            if (bought) game.shopStats.bought(game.overclock->getUpgrades()[id].name, true);
             break;
         }
+    }
+    if (bought && selection < 4) {
+        static const char* rows[4] = {"weapon", "lightning", "health", "speed"};
+        game.shopStats.bought(selection == 0 && game.loadout == Loadout::GHOST ? "sniper"
+                              : selection == 0 ? "rail" : rows[selection]);
     }
     if (bought && g_audio) g_audio->playUpgrade();
 }

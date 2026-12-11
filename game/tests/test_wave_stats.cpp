@@ -3,6 +3,7 @@
 #include <cstring>
 #include <string>
 #include "../src/sim/wave_stats.h"
+#include "../src/sim/shop_stats.h"
 #include "../src/sim/playtest.h"
 
 static int passed = 0, failed = 0;
@@ -98,6 +99,25 @@ int main() {
     T("file_content", n == 4 && strcmp(buf, "a\nb\n") == 0);
     remove(path);
     T("bad_path_fails", !WaveStats::appendLine("/nonexistent-dir/x.log", "a"));
+
+    printf("\n[Shop Stats]\n");
+    ShopStats shop;
+    T("closed_shop_no_line", shop.close(0, 1.0).empty());
+    shop.bought("health");  // ignored while closed
+    shop.open(4, "arena", 3, "Glass Cannon", "", 10.0);
+    shop.bought("health");
+    shop.bought("Glass Cannon", true);
+    line = shop.close(1, 22.5);
+    printf("    %s\n", line.c_str());
+    T("shop_header", has(line, "ShopStats: wave=4 loadout=arena points=3 left=1 time=12.5"));
+    T("shop_offers", has(line, " offers=Glass_Cannon|-"));
+    T("shop_bought", has(line, " bought=health,oc:Glass_Cannon"));
+    T("shop_closes_once", shop.close(1, 30.0).empty());
+    shop.open(5, "ghost", 2, "Overdrive", "Feedback Loop", 0.0);
+    T("shop_reopen_resets", shop.overclocksBought() == 0);
+    line = shop.close(2, 4.0);
+    T("shop_nothing_bought", has(line, " bought=-") && has(line, "offers=Overdrive|Feedback_Loop"));
+    T("shop_not_wavestats", line.rfind("WaveStats:", 0) != 0);
 
     printf("\n=== Wave stats tests: %d passed, %d failed ===\n", passed, failed);
     return failed ? 1 : 0;
