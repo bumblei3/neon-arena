@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=NeonArena Prototype
-Comment=SDL2/OpenGL wave-survival prototype sketch
-Exec=neon-arena
-Icon=neon-arena-prototype
-Terminal=false
-Categories=Game;

@@ -1,4 +1,4 @@
-// audio_manager.h - Audio management for neon arena prototype
+// audio_manager.h - Audio management
 #pragma once
 #include <SDL3_mixer/SDL_mixer.h>
 #include <string>

@@ -1,4 +1,4 @@
-// menu.cpp - Menu system for neon arena prototype
+// menu.cpp - Menu system
 #include "gameplay/unlocks.h"
 #include <cctype>
 #include <cmath>
@@ -517,7 +517,7 @@ void Game::renderHelp() {
     menuText_.drawTextCentered(tr("G SCAN - H EMP - N NUKE", "G SCAN - H EMP - N ATOM"), -0.20f, 0.55f, bodyC);
     menuText_.drawTextCentered(tr("J CLOAK - RMB ADS SCOPE", "J TARNUNG - RMB ZIELFERNROHR"), -0.26f, 0.55f, bodyC);
 
-    menuText_.drawTextCentered("NEONARENA PROTOTYPE - SDL3/GL3", -0.40f, 0.55f, Vec3(0.45f, 0.5f, 0.6f));
+    menuText_.drawTextCentered("NEONARENA - SDL3/GL3", -0.40f, 0.55f, Vec3(0.45f, 0.5f, 0.6f));
     menuText_.drawTextCentered(tr("ESC: BACK", "ESC: ZURUECK"), -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     present();

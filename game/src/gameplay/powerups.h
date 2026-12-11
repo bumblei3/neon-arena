@@ -1,4 +1,4 @@
-// powerups.h - Power-up system for neon arena prototype
+// powerups.h - Power-up system
 #pragma once
 #include "core/game.h"
 

@@ -1,15 +1,15 @@
 #!/bin/bash
-# Build the prototype out-of-source and pack a runnable Linux tarball.
-# Output: game/dist/neonarena-prototype-<version>-linux-x86_64.tar.gz
+# Build the game out-of-source and pack a runnable Linux tarball.
+# Output: game/dist/neonarena-<version>-linux-x86_64.tar.gz
 set -euo pipefail
 
 SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="$(tr -d '[:space:]' < "$SRC_DIR/VERSION")"
 BUILD_DIR="${BUILD_DIR:-$SRC_DIR/build-release}"
 DIST_DIR="$SRC_DIR/dist"
-PKG="neonarena-prototype-${VERSION}-linux-x86_64"
+PKG="neonarena-${VERSION}-linux-x86_64"
 
-echo "Packaging NeonArena prototype v${VERSION} (out-of-source build in ${BUILD_DIR})"
+echo "Packaging NeonArena v${VERSION} (out-of-source build in ${BUILD_DIR})"
 CMAKE_ARGS=(-DCMAKE_BUILD_TYPE=Release)
 if [ -n "${NEON_VCPKG_ROOT:-}" ]; then
   CMAKE_ARGS+=(-DCMAKE_TOOLCHAIN_FILE="$NEON_VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"

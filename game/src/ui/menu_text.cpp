@@ -56,8 +56,8 @@ std::vector<std::string> atlasCandidates() {
     std::string baseStr = base ? base : "";
     paths.push_back(baseStr + "assets/fonts/menu_atlas.png");                    // tarball / repo build dir
     paths.push_back(baseStr + "fonts/menu_atlas.png");                           // flat windows staging
-    paths.push_back(baseStr + "../share/neon-arena-prototype/fonts/menu_atlas.png"); // AppImage usr/bin -> usr/share
-    paths.push_back("assets/fonts/menu_atlas.png");                              // cwd = prototype dir (dev/CI)
+    paths.push_back(baseStr + "../share/neon-arena/fonts/menu_atlas.png"); // AppImage usr/bin -> usr/share
+    paths.push_back("assets/fonts/menu_atlas.png");                              // cwd = game dir (dev/CI)
     paths.push_back("game/assets/fonts/menu_atlas.png");          // cwd = repo root
     return paths;
 }

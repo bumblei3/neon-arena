@@ -1,4 +1,4 @@
-// config.h - Central constants for NeonArena Prototype
+// config.h - Central constants for NeonArena
 #pragma once
 
 // --- Display ---

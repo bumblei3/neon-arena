@@ -1,5 +1,5 @@
-; NeonArena Prototype — Windows Installer (Phase 5b-ii)
-; Build with Inno Setup:  iscc /DMyAppVersion=0.1 neon-arena-prototype.iss
+; NeonArena — Windows Installer (Phase 5b-ii)
+; Build with Inno Setup:  iscc /DMyAppVersion=0.1 neon-arena.iss
 ;
 ; Expected layout: the CI windows artifact (neon-arena.exe, the tools
 ; exes and all runtime DLLs, flat) staged under SourceDir, which
@@ -16,21 +16,21 @@
 
 [Setup]
 AppId={{A7E5C2D1-9B4F-4E8A-B3C6-5D2F1A8E7B4D}
-AppName=NeonArena Prototype
+AppName=NeonArena
 AppVersion={#MyAppVersion}
 AppPublisher=bumblei3
 AppPublisherURL=https://github.com/bumblei3/neon-arena
 AppSupportURL=https://github.com/bumblei3/neon-arena/issues
 AppUpdatesURL=https://github.com/bumblei3/neon-arena/releases
-DefaultDirName={autopf}\NeonArenaPrototype
-DefaultGroupName=NeonArena Prototype
+DefaultDirName={autopf}\NeonArena
+DefaultGroupName=NeonArena
 AllowNoIcons=yes
 OutputDir=..\dist
-OutputBaseFilename=neonarena-prototype-{#MyAppVersion}-windows-setup
+OutputBaseFilename=neonarena-{#MyAppVersion}-windows-setup
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
-SetupIconFile=..\assets\neon-arena-prototype.ico
+SetupIconFile=..\assets\neon-arena.ico
 UninstallDisplayIcon={app}\neon-arena.exe
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -50,9 +50,9 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Source: "..\README-quickstart.md"; DestDir: "{app}"; Flags: ignoreversion; DestName: "README.txt"
 
 [Icons]
-Name: "{group}\NeonArena Prototype"; Filename: "{app}\neon-arena.exe"; WorkingDir: "{app}"; IconFilename: "{app}\neon-arena.exe"
-Name: "{group}\{cm:UninstallProgram,NeonArena Prototype}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\NeonArena Prototype"; Filename: "{app}\neon-arena.exe"; WorkingDir: "{app}"; IconFilename: "{app}\neon-arena.exe"; Tasks: desktopicon
+Name: "{group}\NeonArena"; Filename: "{app}\neon-arena.exe"; WorkingDir: "{app}"; IconFilename: "{app}\neon-arena.exe"
+Name: "{group}\{cm:UninstallProgram,NeonArena}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\NeonArena"; Filename: "{app}\neon-arena.exe"; WorkingDir: "{app}"; IconFilename: "{app}\neon-arena.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\neon-arena.exe"; Description: "{cm:LaunchProgram,NeonArena Prototype}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\neon-arena.exe"; Description: "{cm:LaunchProgram,NeonArena}"; Flags: nowait postinstall skipifsilent

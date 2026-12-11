@@ -1,4 +1,4 @@
-// md3.h - MD3 player-model loading/rendering for the prototype bots.
+// md3.h - MD3 player-model loading/rendering for the bots.
 //
 // Adapted from the bsp-view tool's MD3 loader (tools/src/bsp_view.cpp,
 // stages 1b-iv-c-iii/iv): first complete player model (lower+upper+head)

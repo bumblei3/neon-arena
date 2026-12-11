@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build SDL3 + SDL3_mixer from source into a durable per-user prefix for
-# local prototype builds. Mirrors the "Build SDL3 + SDL3_mixer from source"
-# step in .github/workflows/prototype-gl3.yml (same branches), so a local
+# local game builds. Mirrors the "Build SDL3 + SDL3_mixer from source"
+# step in .github/workflows/game.yml (same branches), so a local
 # build links the same versions CI tests against.
 #
 # Why: Ubuntu ships no SDL3_mixer package (and on some releases no

@@ -1,8 +1,8 @@
-# NEON ARENA - SDL3 + OpenGL 3.3+ Core Profile Prototype
+# NEON ARENA - SDL3 + OpenGL 4.3 Core Profile
 # Modern OpenGL with shaders, VBOs, VAOs and bloom post-processing
 
 cmake_minimum_required(VERSION 3.16)
-project(neon-arena-gl3 LANGUAGES CXX)
+project(neon-arena LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

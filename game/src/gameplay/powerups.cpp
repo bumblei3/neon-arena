@@ -1,4 +1,4 @@
-// powerups.cpp - Power-up system implementation for neon arena prototype
+// powerups.cpp - Power-up system implementation
 #include "gameplay/powerups.h"
 #include <algorithm>
 

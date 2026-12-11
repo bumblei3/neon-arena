@@ -1,4 +1,4 @@
-// particle.h - Particle system for neon arena prototype
+// particle.h - Particle system
 #pragma once
 #include "core/game_math.h"
 

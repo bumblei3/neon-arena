@@ -1,12 +1,12 @@
 #!/bin/bash
-# Test runner for NeonArena SDL2-GL3 Prototype
+# Test runner for NeonArena (SDL3 game)
 set -e
 
 cd "$(dirname "$0")"
 
 # --- SDL3 / SDL3_mixer ------------------------------------------------
 # CI builds both from source into a prefix and exports PKG_CONFIG_PATH
-# (see .github/workflows/prototype-gl3.yml). Locally the same prefix can
+# (see .github/workflows/game.yml). Locally the same prefix can
 # be pointed at with SDL3_PREFIX; if it is unset, the prefix from
 # scripts/setup-sdl3-local.sh (~/.local/opt/neon-sdl3) is used, then a
 # legacy source build in /tmp/sdl3root/usr.
