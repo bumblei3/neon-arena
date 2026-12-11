@@ -5,7 +5,9 @@
 // sound) and releases drones: small, fast, fragile melee bots. The
 // drones are capped, and when the Hive dies all of its drones die with
 // it, so the way through the fight is to push past the swarm to the
-// Hive. Its health is lower than the other bosses'.
+// Hive. Its health is lower than the other bosses'. Its brood is
+// finite (kBrood) and each drone burns out after kDroneLife; once spent, it stops keeping its distance and comes
+// in (harmless itself), so a fight never turns into an endless swarm.
 #pragma once
 #include <cmath>
 
@@ -17,12 +19,14 @@ constexpr float kFirstSummon = 3.5f;    // s before the first pulse (after the b
 constexpr float kSummonEvery = 6.0f;    // s between pulses
 constexpr float kTell = 1.0f;           // s of pulsing before the drones come out
 constexpr int kDronesPerSummon = 2;
-constexpr int kMaxDrones = 4;           // alive at once (before the difficulty option)
+constexpr int kMaxDrones = 3;           // alive at once (before the difficulty option)
+constexpr int kBrood = 6;               // drones one Hive can release in all
+constexpr float kDroneLife = 10.0f;     // s a drone lives before it burns out
 constexpr float kDroneHealthScale = 0.4f;  // of a fast bot's health
 constexpr float kDroneDamageScale = 0.5f;  // of a melee hit: pests, not killers
-constexpr float kHealthScale = 0.75f;   // of the boss health
-constexpr float kNear = 16.0f;          // closer: back off
-constexpr float kFar = 28.0f;           // farther: close in
+constexpr float kHealthScale = 0.6f;   // of the boss health
+constexpr float kNear = 10.0f;          // closer: back off
+constexpr float kFar = 16.0f;           // farther: close in
 constexpr float kSpeed = 4.0f;          // units/s
 constexpr float kOrbit = 0.6f;          // share of the speed spent circling
 
@@ -33,7 +37,11 @@ struct State {
     float orbitDir = 1.0f;   // +1 / -1: which way it circles
     float flipT = 0.0f;
     bool started = false;
+    int released = 0;        // drones released so far (of kBrood)
 };
+
+// Brood spent: no more drones; the Hive stops holding back.
+inline bool spent(const State& s) { return s.released >= kBrood; }
 
 struct Step {
     float vx = 0.0f, vz = 0.0f;  // movement (the Hive always overrides the normal AI)
@@ -74,12 +82,14 @@ inline Step update(State& s, float dt, float hx, float hz, float px, float pz,
         if (s.tellT >= kTell) {
             s.telling = false;
             s.t = kSummonEvery;
-            const int room = maxDrones - aliveDrones;
+            int room = maxDrones - aliveDrones;
+            if (room > kBrood - s.released) room = kBrood - s.released;
             out.summon = room < kDronesPerSummon ? (room > 0 ? room : 0) : kDronesPerSummon;
+            s.released += out.summon;
         }
     } else {
         s.t -= dt;
-        if (s.t <= 0.0f) {
+        if (s.t <= 0.0f && !spent(s)) {
             if (aliveDrones < maxDrones) {
                 s.telling = true;
                 s.tellT = 0.0f;

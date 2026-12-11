@@ -44,6 +44,16 @@ void updateBots(Game& game, float dt) {
         if (b.botType == 4 && b.bossKind == (int)BossKind::HIVE) hiveAlive = true;
         if (b.hiveDrone) hiveDrones++;
     }
+    for (auto& b : game.bots) {  // drones burn out (hive.h kDroneLife)
+        if (!b.alive || !b.hiveDrone) continue;
+        b.droneLife -= dt;
+        if (b.droneLife <= 0.0f) {
+            b.alive = false;
+            b.deathTimer = 0.0f;
+            spawnExplosion(game, b.pos, Vec3(0.8f, 1.0f, 0.2f), 8);
+            hiveDrones--;
+        }
+    }
     if (!hiveAlive && hiveDrones > 0) {
         for (auto& b : game.bots) {
             if (!b.alive || !b.hiveDrone) continue;
@@ -140,6 +150,7 @@ void updateBots(Game& game, float dt) {
                 d.type = 1;
                 d.botType = 3;  // fast melee
                 d.hiveDrone = true;
+                d.droneLife = Hive::kDroneLife;
                 float h, sp;
                 getBalancedBotStats(game.wave, 3, h, sp);
                 d.health = h * Hive::kDroneHealthScale * difficultyScale(difficultyFromInt(game.difficulty)).health;
@@ -234,7 +245,9 @@ void updateBots(Game& game, float dt) {
             stepX = jstep.vx * dt;
             stepZ = jstep.vz * dt;
         }
-        if (hive && !LastBots::forceHunt(game.lastBotsT)) {  // last one left: it comes for the player
+        if (hive && !LastBots::forceHunt(game.lastBotsT) && !Hive::spent(bot.hive)) {
+            // Holds back while it has drones to release; brood spent or
+            // one of the last bots: it comes for the player (normal AI).
             stepX = hstep.vx * dt;
             stepZ = hstep.vz * dt;
         }

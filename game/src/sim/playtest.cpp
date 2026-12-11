@@ -153,6 +153,37 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     int kills = 0;
     float totalDamageDealt = 0;
     float totalDamageTaken = 0;
+    // A hit outside the normal bot attack (the Juggernaut's charge), on
+    // the same path as notifyPlayerHit: armor first.
+    auto hurtPlayer = [&](float dmg) {
+        const float hit = MapItems::absorb(armor, dmg);
+        result.armorAbsorbed += dmg - hit;
+        player.health -= hit;
+        totalDamageTaken += hit;
+        if (player.health <= 0) {
+            player.alive = false;
+            result.deaths++;
+        }
+    };
+    // A boss moving by its own velocity (Juggernaut charge, Hive orbit);
+    // notes when a charge is stopped short (a wall, the arena edge).
+    auto moveBossBy = [&](SimBot& b, float vx, float vz) {
+        const float want = std::sqrt(vx * vx + vz * vz) * dt;
+        const float bx = b.posX, bz = b.posZ;
+        if (want < 1e-5f) return;
+        if (map) {
+            const float k = 0.5f / (want / dt);
+            map->walkBot(b.body, b.nav, b.body.feet + Vec3(vx * k, 0, vz * k), want / dt, dt);
+            b.posX = b.body.feet.x;
+            b.posZ = b.body.feet.z;
+        } else {
+            b.posX = fmaxf(-44.0f, fminf(44.0f, b.posX + vx * dt));
+            b.posZ = fmaxf(-44.0f, fminf(44.0f, b.posZ + vz * dt));
+        }
+        const float mx = b.posX - bx, mz = b.posZ - bz;
+        b.juggBlocked = std::sqrt(mx * mx + mz * mz) < 0.4f * want;
+    };
+    auto simJuggBlocked = [](const SimBot& b) { return b.juggBlocked; };
     
     // Weapon stats from DB
     // Arena weapon numbers: arena_weapons.h (shared with the game).
@@ -171,6 +202,11 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     // modifier profile is forced (tests/CLI).
     const bool modsActive = modifiers || forcedMods != EnemyModifier::NONE;
     float currentBotDamageScale = 1.0f;
+    bool hiveDied = false;
+    // Damage the player deals to a bot: doubled on a stunned Juggernaut.
+    auto bossTakes = [](const SimBot& b) {
+        return (b.type == 4 && b.bossKind == (int)BossKind::JUGGERNAUT) ? Juggernaut::damageTakenScale(b.jugg) : 1.0f;
+    };
 
     // Single kill path for railgun/lightning/plasma so kill accounting
     // (alive-time, boss intervals) cannot drift between weapons.
@@ -183,6 +219,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         if (b.type == 4) {
             int idx = (wave - 1) / 5;
             if (idx >= 0 && idx < 10) result.bossKills[idx]++;
+            if (b.bossKind == (int)BossKind::HIVE) hiveDied = true;  // its drones die next frame
         }
         if (modsActive && b.splitters > 0) {
             // SPLITTER: on death the game spawns `splitters` mini-bots
@@ -382,6 +419,10 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 if (waveMods & EnemyModifier::SPLITTER) bot.splitters = 2;
             }
             bot.attackDamage *= currentBotDamageScale;
+            if (bot.type == 4) {  // boss waves take turns, as in wave_system.cpp
+                bot.bossKind = (int)bossKindForWave(wave);
+                if (bot.bossKind == (int)BossKind::HIVE) bot.health *= Hive::kHealthScale;
+            }
             bot.maxHealth = std::max(bot.maxHealth, bot.health);
             bot.baseAttackCooldown = bot.attackCooldown;
             bot.moveSpeed *= botSpeedScale;
@@ -411,6 +452,16 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
             const float arenaShrink = shrinkRate * (gameTime - waveStartTime);
             const float playerLimit = fmaxf(15.0f, 45.0f - arenaShrink);
             
+            // Hive boss (hive.h): its drones die with it.
+            int hiveDrones = 0;
+            for (auto& b : bots) {
+                if (!b.alive || !b.hiveDrone) continue;
+                b.droneLife -= dt;
+                if (hiveDied || b.droneLife <= 0.0f) { b.alive = false; b.deathTime = gameTime; }
+                else hiveDrones++;
+            }
+            hiveDied = false;
+
             // Update bots
             for (auto& bot : bots) {
                 if (!bot.alive) continue;
@@ -458,7 +509,52 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 float playerDist = std::sqrt((player.posX - bot.posX) * (player.posX - bot.posX) +
                                              (player.posZ - bot.posZ) * (player.posZ - bot.posZ));
 
-                if (map) {
+                // Juggernaut and Hive take over movement (juggernaut.h,
+                // hive.h; the same state machines the game runs).
+                const bool jugg = bot.type == 4 && bot.bossKind == (int)BossKind::JUGGERNAUT;
+                const bool hive = bot.type == 4 && bot.bossKind == (int)BossKind::HIVE;  // never shoots
+                bool bossMoved = false;
+                if (jugg) {
+                    const float bx = bot.posX, bz = bot.posZ;
+                    const bool blocked = bot.jugg.phase == Juggernaut::Phase::CHARGE && simJuggBlocked(bot);
+                    Juggernaut::Step js = Juggernaut::update(bot.jugg, dt, bx, bz, huntX, huntZ, blocked);
+                    if (js.hitPlayer && player.alive && playerDist <= Juggernaut::kHitRadius + 0.5f)
+                        hurtPlayer(Juggernaut::kChargeDamage * currentBotDamageScale);
+                    if (js.overrideMove) {
+                        moveBossBy(bot, js.vx, js.vz);
+                        bossMoved = true;
+                    }
+                } else if (hive && !Hive::spent(bot.hive)) {
+                    Hive::Step hs = Hive::update(bot.hive, dt, bot.posX, bot.posZ, huntX, huntZ,
+                                                 hiveDrones, Hive::kMaxDrones);
+                    for (int k = 0; k < hs.summon; k++) {
+                        SimBot d;
+                        d.type = 3;
+                        d.hiveDrone = true;
+                        d.droneLife = Hive::kDroneLife;
+                        d.posX = bot.posX + (map ? 0.0f : (k ? 2.0f : -2.0f));
+                        d.posZ = bot.posZ;
+                        d.body.feet = Vec3(d.posX, bot.body.feet.y + 0.5f, d.posZ);
+                        d.health = (flankerBot->baseHealth + flankerBot->healthPerWave * wave) *
+                                   waveCfg.healthMultiplier * Hive::kDroneHealthScale;
+                        d.maxHealth = d.health;
+                        d.moveSpeed = flankerBot->moveSpeed * waveCfg.speedMultiplier * botSpeedScale;
+                        d.attackCooldown = 0.8f;
+                        d.baseAttackCooldown = flankerBot->attackCooldown;
+                        d.attackRange = flankerBot->attackRange;
+                        d.attackDamage = flankerBot->attackDamage * currentBotDamageScale * Hive::kDroneDamageScale;
+                        d.spawnTime = gameTime;
+                        d.alive = true;
+                        pendingSplitters.push_back(d);
+                        hiveDrones++;
+                    }
+                    moveBossBy(bot, hs.vx, hs.vz);
+                    bossMoved = true;
+                }
+
+                if (bossMoved) {
+                    // moved above
+                } else if (map) {
                     // Along the map's walkable graph, on the player's
                     // floor (evading a nuke: on the bot's own floor).
                     const bool evading = ghost && player.nukeInboundTimer > 0.0f;
@@ -491,6 +587,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // player, so cloaking still protects a player who moved
                 // away, but not one standing at the last-known spot.
                 if (player.alive && dist < bot.attackRange && playerDist < bot.attackRange &&
+                    !jugg && !hive &&  // they charge / summon instead of shooting
                     canSee(bot)) {  // map walls stop bot shots too
                     bot.attackCooldown -= dt;
                     if (bot.attackCooldown <= 0.0f) {
@@ -822,7 +919,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                         } else {
                             float dmg = GhostRules::sniperDamage(ambush, result.railgunLevel) *
                                         GhostRules::comboDamageMultiplier(player.comboCount) *
-                                        playerDmgScale;
+                                        playerDmgScale * bossTakes(*target);
                             target->health -= dmg;
                             totalDamageDealt += dmg;
                             result.ghostDamageDealt += dmg;
@@ -853,7 +950,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     aimed && player.railgunCooldown <= 0.0f && target && nearestDist < 50.0f) {
                     player.railgunCooldown = ArenaWeapons::RAIL_COOLDOWN;
                     if (shotHits(nearestDist)) {
-                        float dmg = ArenaWeapons::railDamage(result.railgunLevel) * playerDmgScale;
+                        float dmg = ArenaWeapons::railDamage(result.railgunLevel) * playerDmgScale * bossTakes(*target);
                         target->health -= dmg;
                         totalDamageDealt += dmg;
                         if (target->health <= 0) killBot(*target);
@@ -884,9 +981,10 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     std::vector<size_t> killIdx;
                     for (int c = 0; c < ArenaWeapons::LIGHTNING_CHAINS && c < (int)inRange.size(); c++) {
                         SimBot* b = inRange[(size_t)c].second;
-                        b->health -= dmg;
-                        totalDamageDealt += dmg;
-                        result.lightningDamageDealt += dmg;
+                        const float bd = dmg * bossTakes(*b);
+                        b->health -= bd;
+                        totalDamageDealt += bd;
+                        result.lightningDamageDealt += bd;
                         if (b->health <= 0) killIdx.push_back((size_t)(b - &bots[0]));
                     }
                     for (size_t idx : killIdx)
@@ -901,7 +999,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     aimed && player.plasmaCooldown <= 0.0f && target && target->alive && nearestDist < 50.0f) {
                     player.plasmaCooldown = ArenaWeapons::PLASMA_COOLDOWN;
                     if (shotHits(nearestDist)) {
-                        float dmg = ArenaWeapons::PLASMA_DAMAGE * playerDmgScale;
+                        float dmg = ArenaWeapons::PLASMA_DAMAGE * playerDmgScale * bossTakes(*target);
                         target->health -= dmg;
                         totalDamageDealt += dmg;
                         result.plasmaDamageDealt += dmg;

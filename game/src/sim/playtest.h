@@ -1,5 +1,7 @@
 // playtest.h - Headless playtest simulation
 #pragma once
+#include "ai/juggernaut.h"
+#include "ai/hive.h"
 #include "gameplay/balancing.h"
 #include "gameplay/wave_config.h"
 #include "world/map_arena.h"  // MapBody, NavAgent (header-only use)
@@ -148,6 +150,12 @@ private:
         float stunTimer = 0;  // Ghost runs only (EMP)
         MapBody body;         // map runs only: feet, gravity
         NavAgent nav;         // map runs only: path along the walkable graph
+        int bossKind = 0;     // BossKind (boss_kind.h), type 4 only
+        Juggernaut::State jugg;
+        Hive::State hive;
+        bool hiveDrone = false;
+        float droneLife = 0.0f;
+        bool juggBlocked = false;  // last step of a charge was stopped by a wall or the edge
     };
     
     struct SimPlayer {

@@ -30,7 +30,7 @@ int main() {
         TEST("summons_pair", got == kDronesPerSummon);
         t = untilSummon(s, 2, kMaxDrones, got);
         TEST("next_summon_time", std::fabs(t - (kSummonEvery + kTell)) < 0.05f);
-        TEST("fills_to_cap", got == 2);
+        TEST("fills_to_cap", got == (kMaxDrones - 2 < kDronesPerSummon ? kMaxDrones - 2 : kDronesPerSummon));
     }
     {   // At the cap it does not pulse; one slot free: one drone.
         State s; int got;
@@ -59,7 +59,7 @@ int main() {
         TEST("backs_off_when_near", near.vz > 0.0f);
         Step far = update(s, dt, 0, 50, 0, 0, 0, 4);
         TEST("closes_in_when_far", far.vz < 0.0f);
-        Step mid = update(s, dt, 0, 20, 0, 0, 0, 4);
+        Step mid = update(s, dt, 0, (kNear + kFar) * 0.5f, 0, 0, 0, 4);
         TEST("circles_in_band", std::fabs(mid.vz) < 1e-4f && std::fabs(mid.vx) > 1.0f);
         TEST("speed_capped", std::sqrt(near.vx * near.vx + near.vz * near.vz) <= kSpeed + 1e-3f);
     }
@@ -72,6 +72,12 @@ int main() {
             if (i > 120 * 5 && (d < kNear - 1.0f || d > kFar + 1.0f)) ok = false;
         }
         TEST("stays_in_band", ok);
+    }
+    {   // The brood runs out: 6 drones in all, then no more pulses.
+        State s; int got, total = 0;
+        for (int i = 0; i < 10; i++) { untilSummon(s, 0, kMaxDrones, got); total += got; }
+        TEST("brood_total", total == kBrood);
+        TEST("brood_spent", spent(s) && !s.telling);
     }
     TEST("drones_fragile", kDroneHealthScale <= 0.5f);
     TEST("drones_weak", kDroneDamageScale <= 0.5f);

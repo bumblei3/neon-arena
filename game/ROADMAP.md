@@ -96,9 +96,9 @@
 - [ ] Multiple arena maps (procedural generation)
 - [x] Boss variety: boss waves take turns (`bossKindForWave`, ai/juggernaut.h).
   Done: Warden (the old four-phase shooter, wave 5, 20, ...), Juggernaut
-  (charger, wave 10, 25, ...), Hive (summoner, wave 15, 30, ...). Open:
-  the sim (`--playtest`) still models every boss as the Warden; a
-  savegame loaded mid-Hive-wave forgets which bots are its drones.
+  (charger, wave 10, 25, ...), Hive (summoner, wave 15, 30, ...). The sim
+  (`--playtest`) runs the same Juggernaut and Hive state machines;
+  over 8 seeds the rotation is as easy as Warden-only (see CHANGELOG).
 - [x] Wave modifier system (fusion effects)
 - [ ] Rival ghost integration (compete vs recorded runs)
 - [ ] ~~Full coop features~~ — coop removed 2026-12-11 (could not be

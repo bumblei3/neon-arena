@@ -7,7 +7,9 @@
 class Game;
 
 // Savegame Format Version (für Kompatibilität)
-constexpr int SAVEGAME_VERSION = 1;
+// 2: bots also carry hiveDrone + droneLife (the Hive boss's drones).
+// Version 1 files still load (their drones become plain bots).
+constexpr int SAVEGAME_VERSION = 2;
 constexpr const char* SAVEGAME_MAGIC = "NEONARENA";
 
 class SavegameManager {
