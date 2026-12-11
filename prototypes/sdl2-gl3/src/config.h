@@ -90,6 +90,12 @@ constexpr int BOT_MAX_SKILL = 5;
 
 // --- Special Cooldowns ---
 constexpr float SPECIAL_NUKE_COOLDOWN = 30.0f;
+// Arena Nuclear Blast: drones die, a boss takes a fixed hit, as from the
+// Ghost tac-nuke (GhostRules::NUKE_BOSS_DAMAGE): ~30% of a wave-5 boss,
+// ~20% at wave 10. It used to kill bosses too, so a boss wave fell to
+// one key press every 30 s.
+constexpr float NUCLEAR_BLAST_BOSS_DAMAGE = 400.0f;
+inline float nuclearBlastDamageFor(bool isBoss) { return isBoss ? NUCLEAR_BLAST_BOSS_DAMAGE : 1e9f; }
 constexpr float SPECIAL_TIME_SLOW_COOLDOWN = 20.0f;
 constexpr float SPECIAL_SHIELD_COOLDOWN = 15.0f;
 // Time Slow (Arena R): bots run at this fraction of real time for 3 s.
