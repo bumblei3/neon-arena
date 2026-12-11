@@ -1264,3 +1264,12 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   overclock purchases are logged. Found on the way: the shop closes
   itself after 3 s (`nextWaveDelay`), so every visit reads `time=3.0`
   unless TAB comes first. Tests: test_wave_stats (Shop Stats).
+- **Shop waits for TAB (2026-12-11)**: the wave-clear shop closed itself
+  after 3 s (`nextWaveDelay`) and started the next wave; with six rows
+  of buffs and drawbacks to read, no overclock was ever bought. While
+  the shop is open with points left, the break now holds
+  (`advanceWaveBreak`, wave_config.h) until TAB / pad START; after the
+  last point is spent the usual 3 s run. Checked in the game (xdotool
+  under Xvfb): open 8.5 s until TAB with points left; 3 points spent in
+  under a second, next wave 3 s later. The sim does not model the break,
+  so its numbers are unchanged. Tests: test_wave_config (wave break).

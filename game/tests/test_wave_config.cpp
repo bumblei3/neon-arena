@@ -121,6 +121,16 @@ void testWaveConfig() {
         WAVE_TEST("wave_25_health_mult", cfg.healthMultiplier == botHealthMultiplier(25));
     }
     
+    // Wave break: the shop with points left holds it, then the delay runs.
+    {
+        WAVE_TEST("break_runs_without_shop", advanceWaveBreak(1.0f, 0.5f, false, 3) == 1.5f);
+        WAVE_TEST("break_held_by_shop_with_points", advanceWaveBreak(2.9f, 0.5f, true, 1) == 0.0f);
+        WAVE_TEST("break_runs_when_points_spent", advanceWaveBreak(0.0f, 0.5f, true, 0) == 0.5f);
+        float t = 0.0f;
+        for (int i = 0; i < 600; i++) t = advanceWaveBreak(t, 0.016f, true, 2);  // ~10 s in the shop
+        WAVE_TEST("shop_never_times_out_with_points", t < 3.0f);
+    }
+
     printf("\n[Wave Config Results] Passed: %d, Failed: %d\n", waveTestsPassed, waveTestsFailed);
 }
 

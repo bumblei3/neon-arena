@@ -96,7 +96,9 @@ Arena:
   CTRL crouch, SPACE jump
 - Specials: E Nuclear Blast (every 30 s; drones die, a boss takes 400),
   R Time Slow, F Shield
-- Wave-clear shop: UP/DOWN select, ENTER buy, TAB next wave
+- Wave-clear shop: UP/DOWN select, ENTER buy, TAB next wave. It stays
+  open while you have points left; once they are spent, the next wave
+  starts after 3 s.
 
 Ghost (StarCraft-style kit):
 - G Scanner, H EMP, N/I Tac Nuke, J Cloak, RMB ADS scope; 1 or 4 sniper

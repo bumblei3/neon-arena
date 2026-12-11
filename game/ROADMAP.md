@@ -39,10 +39,11 @@
 3. Stuck spots left in the sim: a nook beside pul1duel-oa's pad; the sim
    player wedged on ps9ctf and oa_dm2; bots on oa_dm2's lift *27;
    am_spacecont's button door.
-4. No overclock was bought in the user's runs. Shop visits are logged
-   now (`ShopStats:` lines), and the likely cause showed up on the way:
-   the shop closes itself after 3 s (`nextWaveDelay`) and starts the next
-   wave, too short to read six rows. Decide how long it stays open.
+4. No overclock was bought in the user's runs. Likely cause: the shop
+   closed itself after 3 s. Since 2026-12-11 it waits for TAB / pad
+   START while points are left, and shop visits are logged
+   (`ShopStats:`). Next real runs: check that overclocks get bought; if
+   not, the offers themselves are the problem.
 5. Left from the feature audit (CHANGELOG.md, "Feature audit"): build Low Gravity /
    Mirror / Chaos / Mimic and put them back in the pool; Surge's
    tougher drones, Frost's frosty drones; the glitch meter; the
@@ -57,9 +58,10 @@
 - Sim: `--playtest 15 --realistic --arena-map MAP [--ghost]`, with
   `NEON_SIM_SEED=n` for other seeds and `NEON_SIM_DEBUG=1` for the
   stuck bots of each timed-out wave (`TIMEOUT` lines).
-- Real runs: one `WaveStats:` line per wave in
+- Real runs: one `WaveStats:` line per wave and one `ShopStats:` line
+  per shop visit (offers, purchases, points left, time) in
   `~/.local/share/neon-arena/neon-wave-stats.log` (damage split into
-  melee / shot / other); `tools/wave_stats.py` reads it.
+  melee / shot / other); `tools/wave_stats.py` reads both.
 - Frame spikes: `NEON_SPIKES=1` logs frames over 40 ms.
 - Tests: `cd tests && ./run_tests.sh` ("=== ALL TESTS PASSED ===").
 - Headless: xvfb-run with `SDL_VIDEO_DRIVER=x11`, `WAYLAND_DISPLAY`

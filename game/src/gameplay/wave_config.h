@@ -11,6 +11,15 @@
 // its endless formula stops at 15 before the 8-default runtime cap).
 constexpr int kMaxBotsPerWave = 15;
 
+// The break after a cleared wave: the next wave starts by itself once it
+// reaches the delay (Game::nextWaveDelay, 3 s). While the shop is open
+// with points left it holds at 0 and waits for TAB / pad START; 3 s was
+// too short to read the shop, and no overclock was ever bought. After
+// the last point is spent the usual delay runs from there.
+inline float advanceWaveBreak(float waveBreak, float dt, bool shopOpen, int points) {
+    return (shopOpen && points > 0) ? 0.0f : waveBreak + dt;
+}
+
 // Enemy modifiers that can be applied to waves (bit flags)
 enum EnemyModifier : uint32_t {
     NONE = 0,
