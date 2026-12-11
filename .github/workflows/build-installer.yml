@@ -128,6 +128,8 @@ jobs:
             BASE="$TREE/usr/share/games/openarena/baseoa"
           else
             for i in 1 2 3; do
+              # the runner's preinstalled Microsoft repo (403 since 2026-12-11) breaks update; nothing here comes from it
+              sudo rm -f /etc/apt/sources.list.d/microsoft*
               timeout 120 sudo apt-get -qq -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
               timeout 240 sudo apt-get -qq -y -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install openarena && break
               echo "::warning::apt attempt $i failed, retrying"
