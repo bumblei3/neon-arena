@@ -93,6 +93,7 @@ frame_pacing    |                                                        |      
 sfx_synth       | audio/sfx_synth                                        |           |
 difficulty      |                                                        |           |
 juggernaut      |                                                        |           |
+hive            |                                                        |           |
 shop_rows       |                                                        |           |
 achievements    | gameplay/achievements                                  |           |
 unlocks         | gameplay/achievements                                  |           |

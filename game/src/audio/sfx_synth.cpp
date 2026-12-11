@@ -223,6 +223,15 @@ const std::vector<Def>& defs() {
             tone(b, 0.05f, 1760, 1700, 0.9f, 0.08f, 0.45f, 3);
             return finish(b, 0.8f);
         }},
+        {"hive_summon", [] {  // Hive tell: a swelling buzz that bursts into chirps
+            Buf b(1.3f, 33);
+            for (float f : {110.0f, 113.5f, 220.5f})
+                tone(b, 0, f, f * 1.5f, 1.0f, 0.25f, 3.0f, 1, 0.8f);
+            noise(b, 0, 800, 3000, 1.0f, 0.1f, 3.0f, false, 0.8f);
+            for (int k = 0; k < 4; k++)
+                tone(b, 1.0f + k * 0.05f, 1800.0f + 300.0f * k, 2600.0f + 300.0f * k, 0.04f, 0.2f, 0.05f, 3);
+            return finish(b, 0.65f);
+        }},
         {"wave_complete", [] {  // major arpeggio up with sparkle
             Buf b(0.8f, 26);
             notes(b, {72, 76, 79, 84, 88}, 0.07f, 0.45f, 0.25f, 3);
