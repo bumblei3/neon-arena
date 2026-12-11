@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cmath>
 #include "../src/ghost_rules.h"
+#include "../src/config.h"
 #include "../src/game_math.h"
 
 static int passed = 0, failed = 0;
@@ -106,6 +107,14 @@ int main() {
         GhostRules::nukeDamageFor(true) < 750.0f);
     T("trash_dies_to_nuke",
         GhostRules::nukeDamageFor(false) >= 1000.0f);
+    // Arena Nuclear Blast: same boss hit as the tac-nuke; a wave-5 boss
+    // ((750 + 55*5) * 1.3 = 1332 HP) survives it, drones do not.
+    T("arena_nuke_boss_hit_as_tac_nuke",
+        nuclearBlastDamageFor(true) == GhostRules::NUKE_BOSS_DAMAGE);
+    T("arena_nuke_boss_survives",
+        nuclearBlastDamageFor(true) < (750.0f + 55.0f * 5.0f) * 1.3f);
+    T("arena_nuke_kills_drones",
+        nuclearBlastDamageFor(false) >= 10000.0f);
     T("point_in_radius",
         GhostRules::inNukeRadius(0, 0, 0, 0));
     T("point_outside_radius",

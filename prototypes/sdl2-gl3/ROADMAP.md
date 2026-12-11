@@ -560,6 +560,13 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   -> 12.2 s, its bots were stuck on the void floor). Tests: map_arena
   hurt zones (loaded, lethal vs slow trap, lookup, nav keeps off),
   death_cause names.
+- [x] **Phase 1z17 — Arena nuke spares bosses (2026-12-11)**: the
+  Nuclear Blast (E, every 30 s) killed every bot, bosses included, so a
+  boss wave fell to one key press. Now drones die and a boss takes 400
+  (NUCLEAR_BLAST_BOSS_DAMAGE in config.h, the Ghost tac-nuke's boss hit:
+  ~30% of a wave-5 boss, ~20% at wave 10). User's call, 2026-12-11.
+  Checked in the game: a nuke in boss wave 5 killed the 2 minions, the
+  boss lived. Tests: test_ghost arena nuke rule.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
