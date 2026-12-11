@@ -7,6 +7,7 @@
 #include "input_system.h"
 #include "game.h"
 #include "gamepad.h"
+#include "hud.h"
 #include "config.h"
 #include "specials.h"
 #include "weapons.h"
@@ -81,6 +82,19 @@ void InputSystem::pollEvents(Game& game) {
                 game.mouseY += (float)v / 32767.0f * 4.0f;
             }
         } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+            // Wave-clear shop: d-pad picks a row, A buys, START goes on
+            // (the pad could only skip the shop before).
+            if (game.showUpgradeMenu && game.state == GameState::PLAYING) {
+                const auto b = event.gbutton.button;
+                if (b == SDL_GAMEPAD_BUTTON_DPAD_UP) moveUpgradeSelection(game, -1);
+                else if (b == SDL_GAMEPAD_BUTTON_DPAD_DOWN) moveUpgradeSelection(game, 1);
+                else if (b == SDL_GAMEPAD_BUTTON_SOUTH) applyUpgrade(game, game.upgradeSelection);
+                else if (b == SDL_GAMEPAD_BUTTON_START) {
+                    game.showUpgradeMenu = false;
+                    game.nextWave();
+                }
+                continue;  // no shot, jump or weapon change in the shop
+            }
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH) {
                 game.shootRequested = true;
                 if (game.gamepad_) SDL_RumbleGamepad(game.gamepad_, 0x4000, 0x4000, 80);

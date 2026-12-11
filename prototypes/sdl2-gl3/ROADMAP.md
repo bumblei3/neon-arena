@@ -506,6 +506,15 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   the next shop read 5/8. Tests: test_unlocks (start set, one
   achievement each, inverse map, wave 5 / 100 kills / multikill, all
   open in the end).
+- [x] **Phase 1z14 — Shop on the gamepad (2026-12-11)**: the pad could
+  only skip the wave-clear shop (START). Now the d-pad moves the
+  selection, A buys, START goes on; in the shop A no longer fires and
+  the d-pad no longer changes weapons. Keyboard and pad share
+  moveUpgradeSelection (hud.cpp); the shop's help line shows the pad
+  buttons when a pad is connected. Checked with synthetic pad events in
+  a local build (5x down, A, up: Railgun Overclock bought, 2 points
+  left, selection back on row 5); no real pad tested. Not done: the
+  main menu and other pages still need the keyboard.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

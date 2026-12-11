@@ -346,6 +346,7 @@ public:
     friend class EchoSystem;
     friend class TestGame; // Unit tests
     friend void handleUpgradeInput(Game& game, SDL_Event& event);
+    friend void moveUpgradeSelection(Game& game, int dir);
     friend void applyUpgrade(Game& game, int selection);
     friend void resetUpgrades(Game& game);
 

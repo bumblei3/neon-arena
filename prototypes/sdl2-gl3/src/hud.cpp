@@ -573,17 +573,17 @@ void applyUpgrade(Game& game, int selection) {
     if (bought && g_audio) g_audio->playUpgrade();
 }
 
-void handleUpgradeInput(Game& game, SDL_Event& event) {
-    // Rows 0-3: base upgrades; 4-5: overclock offers (when there are any).
+// Move the shop selection by dir rows, wrapping. Rows 0-3: base
+// upgrades; 4-5: overclock offers (when there are any). Keyboard UP/DOWN
+// and the pad's d-pad both come here.
+void moveUpgradeSelection(Game& game, int dir) {
     const int rows = game.ocOffers[1] >= 0 ? 6 : game.ocOffers[0] >= 0 ? 5 : 4;
-    if (event.key.key == SDLK_UP) {
-        game.upgradeSelection--;
-        if (game.upgradeSelection < 0) game.upgradeSelection = rows - 1;
-    }
-    if (event.key.key == SDLK_DOWN) {
-        game.upgradeSelection++;
-        if (game.upgradeSelection >= rows) game.upgradeSelection = 0;
-    }
+    game.upgradeSelection = ((game.upgradeSelection + dir) % rows + rows) % rows;
+}
+
+void handleUpgradeInput(Game& game, SDL_Event& event) {
+    if (event.key.key == SDLK_UP) moveUpgradeSelection(game, -1);
+    if (event.key.key == SDLK_DOWN) moveUpgradeSelection(game, 1);
     // TAB continues (was SPACE, which is also jump: hopping between
     // waves skipped the shop and started the next wave).
     if (event.key.key == SDLK_RETURN || event.key.key == SDLK_TAB) {
@@ -700,7 +700,9 @@ void renderUpgradeMenu(Game& game) {
     }
 
     // Controls
-    game.menuText_.drawTextCentered("UP/DOWN: SELECT  ENTER: BUY  TAB: NEXT WAVE", -0.86f, 0.6f, Vec3(0.3f, 0.3f, 0.4f));
+    game.menuText_.drawTextCentered(game.gamepad_ ? "D-PAD: SELECT  A: BUY  START: NEXT WAVE"
+                                                  : "UP/DOWN: SELECT  ENTER: BUY  TAB: NEXT WAVE",
+                                    -0.86f, 0.6f, Vec3(0.3f, 0.3f, 0.4f));
 
     game.present();
 }
