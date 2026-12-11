@@ -117,7 +117,7 @@ void fireRailgun(Game& game) {
     game.projectiles.back().statBin = WaveStats::distBin(game.aimTargetDistance());
     game.projectiles.back().railMissCosts = true;
     game.waveStats.shot(WaveStats::RAIL, game.projectiles.back().statBin);
-    if (g_audio) g_audio->playShoot();
+    if (g_audio) g_audio->playSFX("rail");
 }
 
 void firePlasma(Game& game) {
@@ -140,7 +140,7 @@ void firePlasma(Game& game) {
     game.projectiles.push_back(Projectile(muzzlePos, forward, true, WeaponType::PLASMA_RIFLE, game.plasmaDamage));
     game.projectiles.back().statBin = WaveStats::distBin(game.aimTargetDistance());
     game.waveStats.shot(WaveStats::PLASMA, game.projectiles.back().statBin);
-    if (g_audio) g_audio->playShoot();
+    if (g_audio) g_audio->playSFX("plasma");
 }
 
 void fireGhost(Game& game) {
@@ -202,7 +202,7 @@ void fireGhost(Game& game) {
 
     Vec3 impact = muzzlePos + dir * impactT;
     game.lightningArcs.push_back(LightningArc(muzzlePos, impact, Vec3(0.2f, 0.6f, 1.0f), 0.35f, 6));
-    if (g_audio) g_audio->playShoot();
+    if (g_audio) g_audio->playSFX("sniper");
 
     if (!hit) {
         game.ghostCooldown = GhostRules::sniperLockout(false, false);
@@ -242,7 +242,7 @@ void fireLightning(Game& game) {
     if (game.lightningCooldown > 0.0f) return;
     game.lightningCooldown = game.lightningFireRate;
     game.viewmodelKick = 1.0f;
-    if (g_audio) g_audio->playExplosion();
+    // Was explosion + lightning on every shot: the boom buried the zap.
     if (g_audio) g_audio->playLightning();
 
     Vec3 forward(

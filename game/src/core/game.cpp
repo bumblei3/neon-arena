@@ -1030,6 +1030,17 @@ void Game::updateAudio(float dt) {
         AudioPolish::setListenerPosition(player.pos.x, player.pos.z);
         AudioPolish::update(dt, aliveBots, wave, bossActive, arenaSize > ARENA_MAX_SIZE);
         if (g_music) g_music->setIntensity(AudioPolish::getIntensity());
+        // Low health: a heartbeat that quickens as health drops.
+        const float beat = heartbeatInterval(player.health, maxHealth);
+        if (beat > 0.0f && !gameOver) {
+            heartbeatT -= dt;
+            if (heartbeatT <= 0.0f) {
+                g_audio->playSFX("heartbeat");
+                heartbeatT = beat;
+            }
+        } else {
+            heartbeatT = 0.0f;
+        }
     }
 }
 

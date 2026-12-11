@@ -1302,3 +1302,15 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   -17 dBFS RMS at full music volume, under the effects. Same API, no
   audio files. Tests: test_music (scenes, stereo, no clipping,
   deterministic, scene fade).
+- **Sound effects rebuilt (2026-12-11)**: every effect was one sine
+  sweep (with a little noise for some), all weapons shared one shot
+  sound, and moving or taking damage made no sound at all. Effects are now
+  layered (transient, tonal body, noise or ring tail) in
+  `audio/sfx_synth.cpp`: rail, sniper, plasma and lightning each have
+  their own shot; explosion, hit, kill, power-up, boss alarm, wave clear,
+  game over, menu, upgrade and achievement are redone. New: footsteps,
+  jump and landing (`audio/movement_sounds.h`), a hurt sound when the
+  player takes damage (at most every 0.15 s), and a heartbeat below 30 %
+  health that quickens towards death. The lightning gun no longer plays
+  an explosion with every shot. Still no audio files. Tests:
+  test_sfx_synth.

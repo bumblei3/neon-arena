@@ -1,6 +1,7 @@
 // audio_manager.cpp - Audio manager with procedural sound generation
 // Backend: SDL3_mixer 2.x (MIX_Mixer/MIX_Track API).
 #include "audio/audio_manager.h"
+#include "audio/sfx_synth.h"
 #include <cmath>
 #include <algorithm>
 #include <cstdio>
@@ -344,18 +345,14 @@ SoundHandle AudioManager::addGeneratedSound(MIX_Audio* audio, const std::string&
 }
 
 void AudioManager::generateAllSounds() {
-    addGeneratedSound(generateSound(2, 0.15f, 2000.0f, 200.0f, 0.8f), "shoot");
-    addGeneratedSound(generateSound(2, 0.3f, 1000.0f, 100.0f, 0.9f), "lightning");
-    addGeneratedSound(generateSound(2, 0.5f, 200.0f, 50.0f, 1.0f), "explosion");
-    addGeneratedSound(generateSound(3, 0.08f, 800.0f, 200.0f, 0.7f), "hit");
-    addGeneratedSound(generateSound(1, 0.2f, 400.0f, 800.0f, 0.6f), "kill");
-    addGeneratedSound(generateSound(0, 0.3f, 300.0f, 1200.0f, 0.7f), "powerup");
-    addGeneratedSound(generateSound(1, 1.0f, 200.0f, 600.0f, 0.9f), "boss_warning");
-    addGeneratedSound(generateSound(1, 0.5f, 400.0f, 1000.0f, 0.7f), "wave_complete");
-    addGeneratedSound(generateSound(0, 0.8f, 400.0f, 100.0f, 0.8f), "game_over");
-    addGeneratedSound(generateSound(3, 0.05f, 1000.0f, 500.0f, 0.5f), "menu_click");
-    addGeneratedSound(generateSound(1, 0.4f, 500.0f, 1500.0f, 0.7f), "upgrade");
-    addGeneratedSound(generateSound(0, 0.5f, 400.0f, 2000.0f, 0.8f), "achievement");
+    // Layered effects (sfx_synth.cpp): weapons, hits, movement, game flow.
+    if (mixer_) {
+        SDL_AudioSpec spec{SDL_AUDIO_S16, 1, SfxSynth::kRate};
+        for (const std::string& name : SfxSynth::names()) {
+            const std::vector<int16_t> pcm = SfxSynth::render(name);
+            addGeneratedSound(MIX_LoadRawAudio(mixer_, pcm.data(), pcm.size() * sizeof(int16_t), &spec), name);
+        }
+    }
     // Liquids (map mode, underwater.h): in/out splash, going under, the
     // gasp on coming up after drowning.
     addGeneratedSound(generateSound(4, 0.45f, 3500.0f, 300.0f, 0.8f), "splash");
@@ -366,7 +363,7 @@ void AudioManager::generateAllSounds() {
         auto it = sfxMap.find(name);
         return it == sfxMap.end() ? INVALID_SOUND : it->second;
     };
-    sndShoot = handleOf("shoot");
+    sndShoot = handleOf("rail");
     sndLightning = handleOf("lightning");
     sndExplosion = handleOf("explosion");
     sndHit = handleOf("hit");

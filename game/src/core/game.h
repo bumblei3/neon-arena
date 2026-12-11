@@ -20,6 +20,7 @@
 #include "gameplay/arena_weapons.h"
 #include "gameplay/achievements.h"
 #include "audio/music_generator.h"
+#include "audio/movement_sounds.h"
 #include "render/particle_ecs.h"
 #include "gameplay/wave_config.h"
 #include "gameplay/overclock.h"
@@ -425,6 +426,9 @@ private:
     float playerSpeed = 10.0f;
     float playerHeight = 1.7f;
     float playerVy = 0.0f;          // jump vertical velocity
+    MovementSounds moveSounds;      // footstep / jump / landing timing
+    float lastHurtSoundTime = -1.0f;  // gameTime of the last "player_hurt"
+    float heartbeatT = 0.0f;        // countdown to the next low-health beat
     bool playerGrounded = true;     // jump/gravity state (player_system)
     float mouseSensitivity = 0.002f;
     float bloomIntensity = 0.8f; // options menu

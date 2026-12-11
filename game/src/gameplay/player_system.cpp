@@ -239,6 +239,18 @@ void PlayerSystem::update(Game& game, float dt) {
                           game.player.pos.y - (crouchHeld ? CROUCH_HEIGHT : game.playerHeight));
     }
 
+    // Footsteps, jump and landing (movement_sounds.h)
+    {
+        const bool swimming = game.mapArena && game.playerBody.waterLevel >= 2;
+        const MovementSounds::Events ev = game.moveSounds.update(
+            game.player.pos.x, game.player.pos.z, game.playerGrounded, game.playerVy, swimming);
+        if (g_audio) {
+            if (ev.jump) g_audio->playSFX("jump");
+            if (ev.land) g_audio->playSFX("land");
+            if (ev.step) g_audio->playSFX("footstep");
+        }
+    }
+
     // Phase Lock (overclock): no shooting while Phase Shift runs.
     const bool canFire = !(game.phaseFireLock > 0.0f && game.phaseShiftTimer > 0.0f);
     if (canFire && game.shootRequested && game.currentWeapon == WeaponType::RAILGUN) {

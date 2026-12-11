@@ -43,6 +43,7 @@ add_executable(neon-arena
     src/core/game.cpp
     src/render/stb_image_impl.cpp
     src/audio/audio_manager.cpp
+    src/audio/sfx_synth.cpp
     src/world/spatial_hash.cpp
     src/core/savegame.cpp
     src/audio/music_generator.cpp
