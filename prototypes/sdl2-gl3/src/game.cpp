@@ -1349,7 +1349,7 @@ void Game::render() {
     PerfProfiler::beginSection("render");
     // Menus show no underwater tint (updatePostProcessing runs in play).
     if (renderer_ && (state == GameState::MENU || state == GameState::OPTIONS || state == GameState::HELP ||
-                      state == GameState::MAP_SELECT))
+                      state == GameState::MAP_SELECT || state == GameState::ACHIEVEMENTS))
         renderer_->setUnderLiquid(0);
     if (state == GameState::MENU) {
         renderMenu();
@@ -1365,6 +1365,12 @@ void Game::render() {
 
     if (state == GameState::HELP) {
         renderHelp();
+        PerfProfiler::endFrame();
+        return;
+    }
+
+    if (state == GameState::ACHIEVEMENTS) {
+        renderAchievements();
         PerfProfiler::endFrame();
         return;
     }

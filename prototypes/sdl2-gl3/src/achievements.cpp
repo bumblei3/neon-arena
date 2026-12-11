@@ -101,6 +101,26 @@ void AchievementSystem::recordWaveClear(AchievementProgress& p, const WaveEvent&
     if (seen >= FUSION_TYPES) unlock(p, ID::FUSION_DISCOVERER);
 }
 
+bool AchievementSystem::progressOf(const AchievementProgress& p, ID id, int& current, int& goal) {
+    switch (id) {
+        case ID::KILL_100:         current = p.kills; goal = 100; break;
+        case ID::KILL_1000:        current = p.kills; goal = 1000; break;
+        case ID::RAILGUN_MASTER:   current = p.railKills; goal = 100; break;
+        case ID::LIGHTNING_MASTER: current = p.lightningKills; goal = 100; break;
+        case ID::PLASMA_MASTER:    current = p.plasmaKills; goal = 100; break;
+        case ID::HEADSHOT_100:     current = p.precisionKills; goal = 100; break;
+        case ID::FUSION_DISCOVERER: {
+            current = 0;
+            for (int f = 1; f <= FUSION_TYPES; f++) current += (p.fusionsSeen >> f) & 1u;
+            goal = FUSION_TYPES;
+            break;
+        }
+        default: return false;
+    }
+    if (current > goal) current = goal;
+    return true;
+}
+
 void AchievementSystem::checkSkillAchievements(AchievementProgress& p, int echoCount, int overclockCount) {
     initAchievements();
     if (echoCount >= 10) unlock(p, ID::ECHO_CHAMPIOON);

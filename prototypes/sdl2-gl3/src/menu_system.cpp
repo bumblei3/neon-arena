@@ -26,6 +26,7 @@ void MenuSystem::updateItems(Game& game) {
     add(MA_TUTORIAL, game.tr("Tutorial", "Tutorial"));
     add(MA_MAP, std::string(game.tr("Map: ", "Karte: ")) + mapChoiceLabel(game.chosenMap, game.german));
     add(MA_OPTIONS, game.tr("Options", "Optionen"));
+    add(MA_ACHIEVEMENTS, game.tr("Achievements", "Erfolge"));
     add(MA_HELP, game.tr("Help", "Hilfe"));
     add(MA_QUIT, game.tr("Quit", "Beenden"));
     if (game.menuSelection >= (int)game.menuItems.size()) game.menuSelection = 0;
@@ -79,6 +80,9 @@ void MenuSystem::handleInput(Game& game, SDL_Event& event) {
             game.menuSelection = 0; // always enter options on the first row
             game.bindingPage = false;
             game.bindingCapture = -1;
+            break;
+        case MA_ACHIEVEMENTS:
+            game.openAchievements();
             break;
         case MA_HELP:
             game.state = GameState::HELP;
