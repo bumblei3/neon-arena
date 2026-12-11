@@ -273,7 +273,8 @@ Der Tag-Push triggert:
 ## Sonstiges
 
 - Seit 2026-12-10 wird im SDL3-Prototyp (`prototypes/sdl2-gl3`) entwickelt; der OA-Mod
-  steht auf v0.91. Die alte SDL2-Skizze (`prototypes/sdl2`) ist eingefroren.
+  steht auf v0.91. Die frühere SDL2-Skizze und der Vulkan-Versuch wurden am 2026-12-11
+  entfernt (in der git-Historie noch vorhanden).
 - `patches/quake3e-controller.patch` und die `BASEGAME`-Zeile gelten nur für den
   Quake3e-Engine-Build, nicht für den Mod. Eine Datei `engine-quake3e-oa.patch` gibt es nicht.
 - Patches in `patches/` (0*.patch, 1*.patch, 2*.patch, g_neonwave.c) sind historisch
