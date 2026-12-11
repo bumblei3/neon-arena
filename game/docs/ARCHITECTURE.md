@@ -2,6 +2,27 @@
 
 Reference for the SDL3 game. Status and open work: [../ROADMAP.md](../ROADMAP.md).
 
+## Source layout
+
+`src/` is sorted by area; includes name the area from `src/`
+(`#include "world/map_arena.h"`).
+
+| Folder | What lives there |
+|---|---|
+| `core/` | `main`, the `Game` class, config, math, savegame, user paths, perf profiler |
+| `render/` | renderer, shaders, text, particles, MD3 models, screenshots, image loading |
+| `world/` | BSP maps, map mode (movers, items, nav graph), sim map, cover, spatial hash, underwater |
+| `ai/` | bot AI and bot spawning, last-bots help |
+| `gameplay/` | weapons, specials, Ghost rules, waves, modifiers, overclocks, echo, score, achievements, unlocks, balancing |
+| `ui/` | menus, menu font, HUD, tutorial |
+| `audio/` | sound effects, audio polish, generated music |
+| `input/` | keyboard/mouse input, gamepad |
+| `sim/` | the headless `--playtest` sim and the wave stats log |
+| `vendor/` | third-party headers (stb_image) |
+
+`Game` is one class whose member functions are spread over several of
+these folders (bots, weapons, specials, HUD, menus, waves ...).
+
 ## Architecture
 
 - All game logic is in `Game` class — modules are friend-accessed for free functions
