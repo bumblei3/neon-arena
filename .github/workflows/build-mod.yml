@@ -4,21 +4,21 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths-ignore:
-      - '*.md'
-      - '**/*.md'
-      # The SDL3 game (game/) has its own workflow (game.yml) and is
-      # not part of the mod build or its tests.
-      - 'game/**'
-      - '.github/workflows/game.yml'
+    # The mod is archived (v0.91): build and test only when it changes.
+    # Tag pushes ignore path filters, so v* tags still run.
+    paths:
+      - 'mod/**'
+      - '!mod/**/*.md'
+      - '.gitmodules'
+      - '.github/workflows/build-mod.yml'
   pull_request:
-    paths-ignore:
-      - '*.md'
-      - '**/*.md'
-      # The SDL3 game (game/) has its own workflow (game.yml) and is
-      # not part of the mod build or its tests.
-      - 'game/**'
-      - '.github/workflows/game.yml'
+    # The mod is archived (v0.91): build and test only when it changes.
+    # Tag pushes ignore path filters, so v* tags still run.
+    paths:
+      - 'mod/**'
+      - '!mod/**/*.md'
+      - '.gitmodules'
+      - '.github/workflows/build-mod.yml'
   workflow_dispatch:
 
 permissions: read-all

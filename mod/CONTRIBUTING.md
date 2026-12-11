@@ -190,7 +190,7 @@ Voraussetzung: QVMs in `~/.openarena/neonarena/vm/` (aus `build-mod.sh` oder CI-
 ## CI
 
 `.github/workflows/build-mod.yml`:
-- Push auf `main`, Tag `v*` und `workflow_dispatch` → Build + **volle Suite** (8 parallele Chunks, 0–7).
+- Push auf `main` und PRs **nur bei Änderungen unter `mod/`** (seit 2026-12-11), Tag `v*` und `workflow_dispatch` → Build + **volle Suite** in parallelen Chunks. `test-full.yml` läuft nur noch von Hand.
 - `verify_catalog.py` als Pre-Flight vor der Suite.
 - Bei Tag-Push: GAMEVERSION-Gate (`NeonArena-<tag>` muss mit `g_local.h` übereinstimmen).
 - Tag-Release: GitHub-Release mit `neonarena.pk3` + `neonarena-qvm.pk3`.

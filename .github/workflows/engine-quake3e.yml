@@ -12,10 +12,12 @@ name: engine-quake3e
 # The engine build only depends on the pinned upstream commit below, the
 # controller patch and this file, so it runs only when those change (and
 # on tags: GitHub does not evaluate path filters for tag pushes, so every
-# v* tag still gets its own engine run for release-assets.yml). The weekly
-# run keeps a fresh artifact within the 30-day retention window, because
+# v* tag still gets its own engine run for release-assets.yml).
 # build-installer.yml falls back to the latest successful main run when a
-# commit has no engine run of its own.
+# commit has no engine run of its own, and artifacts expire after 30 days.
+# The weekly run that kept one fresh is gone (the mod is archived): before
+# a mod change on main, start this workflow by hand if its last run is
+# older than that.
 on:
   push:
     branches: [main]
@@ -23,8 +25,6 @@ on:
     paths:
       - 'mod/patches/**'
       - '.github/workflows/engine-quake3e.yml'
-  schedule:
-    - cron: '0 4 * * 1'
   workflow_dispatch:
 
 env:

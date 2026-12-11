@@ -76,7 +76,7 @@
   the wave-5 boss, so the next step is refitting `--realistic` (see "At
   a glance", item 1). Full log: CHANGELOG.md, "Phase 2 — Balance pass".
 
-### Milestone 4: Input & Controls 📋 PLANNED
+### Milestone 4: Input & Controls ✅ DONE (touch deferred)
 - [x] Gamepad detection (SDL3 Gamepad API)
 - [x] Gamepad input mapping (sticks/buttons)
 - [x] Aim assist for controllers
@@ -85,7 +85,9 @@
 
 ### Milestone 5: Content & Progression 📋 PLANNED
 - [ ] Full weapon unlock system
-- [ ] Perk/upgrade persistence across sessions
+- [x] ~~Perk/upgrade persistence across sessions~~: replaced by overclock
+  unlocks across runs (Phase 1z12); permanent stat boosts ruled out
+  2026-12-11, they would skew the real runs used for tuning
 - [ ] Multiple arena maps (procedural generation)
 - [ ] Boss variety (5th-8th boss types from oa-gamecode)
 - [x] Wave modifier system (fusion effects)
@@ -94,10 +96,14 @@
   started); a new coop would start from scratch
 
 ### Milestone 6: Polish & Release 📋 PLANNED
-- [ ] Proper menu system (settings, credits, level select)
-- [ ] Options: graphics, controls, accessibility (audio volumes done: Phase 1g in CHANGELOG.md)
-- [ ] Localization (DE, EN)
+- [x] Proper menu system: options, help/credits (Phase 3b), map select
+  (map mode stage 4), achievements page (Phase 1z13)
+- [ ] Options: accessibility still open; done: audio volumes (Phase 1g),
+  bloom (1b), fullscreen, key and pad bindings (1w, 1v)
+- [x] Localization DE/EN for the menus (Phase 1x; HUD labels and logs
+  stay English, the fonts have no umlauts)
 - [x] Main menu background (animated arena preview)
 - [ ] Splash screen + intro
-- [ ] Icon + desktop integration
+- [x] Icon + desktop integration (`neon-arena.desktop`, icons in
+  `assets/`, used by the AppImage and the Windows installer)
 - [x] Packaging: AppImage, Windows installer (Setup.exe)
