@@ -46,360 +46,123 @@ setup_sdl() {
 }
 setup_sdl
 
-# Build-Artefakte immer aufraeumen, auch wenn das Skript abbricht.
-TEST_BINS="test_wave_config test_modifier test_game test_game_state test_spatial_hash test_audio test_savegame test_music test_audio_polish test_integration test_overclock test_echo test_bot_ai test_ghost test_md3 test_world_bsp test_wave_editor test_balancing test_gamepad test_perf_profiler test_achievements test_unlocks test_playtest test_hud_space test_hit_direction test_death_cause test_tutorial test_map_items test_damage_boost test_movement test_map_arena test_map_nav test_map_movers test_wave_stats test_last_bots test_underwater test_user_paths"
-cleanup() { rm -f $TEST_BINS; }
+# --- Test table ---------------------------------------------------------
+# One line per test, in run order: name | game sources | needs | run args
+#   needs: sdl (SDL3), mixer (SDL3_mixer, skipped without it), gl (GLEW/GL/zlib)
+# Each game source is compiled once (phase 1), every test binary is built
+# in parallel (phase 2), then the tests run one after another (phase 3).
+# TEST_JOBS overrides the parallelism (default: number of CPUs).
+TESTS='
+wave_config     |                                                        |           |
+modifier        | gameplay/modifier                                      |           |
+game            |                                                        |           |
+hud_space       |                                                        |           |
+hit_direction   |                                                        |           |
+death_cause     |                                                        |           |
+tutorial        |                                                        |           |
+damage_boost    |                                                        |           |
+map_items       |                                                        |           |
+movement        |                                                        |           |
+game_state      |                                                        |           |
+spatial_hash    |                                                        |           |
+audio           | audio/audio_manager                                    | sdl mixer |
+music           | audio/music_generator audio/audio_polish audio/audio_manager | sdl mixer |
+audio_polish    | audio/audio_polish audio/audio_manager                 | sdl mixer |
+savegame        | core/savegame gameplay/achievements gameplay/overclock world/cover | sdl |
+integration     |                                                        |           |
+particle_ecs    | render/particle_ecs                                    |           |
+overclock       |                                                        |           |
+echo            | gameplay/echo                                          |           |
+bot_ai          | ai/bot_ai                                              |           |
+ghost           |                                                        |           |
+md3             | render/md3                                             | sdl gl    |
+world_bsp       | world/world_bsp                                        | sdl gl    |
+map_arena       | world/map_arena world/map_movers render/md3 world/map_nav world/world_bsp | sdl gl |
+map_nav         | world/map_arena world/map_movers render/md3 world/map_nav world/world_bsp | sdl gl |
+map_movers      | world/map_arena world/map_movers render/md3 world/map_nav world/world_bsp | sdl gl |
+wave_stats      | sim/wave_stats                                         |           |
+last_bots       |                                                        |           |
+underwater      |                                                        |           |
+user_paths      |                                                        | sdl       | env;pref
+wave_editor     | gameplay/wave_editor                                   |           |
+gamepad         | input/gamepad                                          | sdl       |
+balancing       | gameplay/balancing                                     |           |
+playtest        | sim/playtest gameplay/balancing                        |           |
+perf_profiler   | core/perf_profiler                                     |           |
+achievements    | gameplay/achievements                                  |           |
+unlocks         | gameplay/achievements                                  |           |
+'
+
+JOBS="${TEST_JOBS:-$(nproc 2>/dev/null || echo 4)}"
+CXX_BASE="g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src"
+WORK="$(mktemp -d)"
+TEST_BINS=""
+cleanup() { rm -rf "$WORK"; [ -n "$TEST_BINS" ] && rm -f $TEST_BINS; true; }
 trap cleanup EXIT
 
-echo "=== Building Tests ==="
+# Parse the table; tests that need the mixer are dropped without it.
+NAMES=(); declare -A SRCS NEEDS ARGS
+while IFS='|' read -r name srcs needs args; do
+    name=$(echo $name); [ -z "$name" ] && continue
+    needs=$(echo $needs)
+    if [[ " $needs " == *" mixer "* ]] && [ -z "$SDL_MIXER_LIBS" ]; then
+        echo "=== Skipping $name (sdl3-mixer nicht verfuegbar) ==="; continue
+    fi
+    NAMES+=("$name"); SRCS[$name]=$(echo $srcs); NEEDS[$name]=$needs; ARGS[$name]=$(echo $args)
+    TEST_BINS="$TEST_BINS test_$name"
+done <<< "$TESTS"
 
-# --- 1. Wave Config Tests (standalone, no game.h) ---
-echo ""
-echo "=== Building Wave Config Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_wave_config test_wave_config.cpp -I../src
+# Runs "label<TAB>command" lines with $JOBS in parallel; on a failure,
+# prints that command's output and stops.
+run_parallel() {
+    local list="$1" failed=0
+    printf '%s\n' "$list" | xargs -d '\n' -P "$JOBS" -I{} bash -c '
+        label="${1%%	*}"; cmd="${1#*	}"
+        if ! eval "$cmd" > "$2/$label.log" 2>&1; then touch "$2/$label.failed"; fi
+    ' _ {} "$WORK"
+    for f in "$WORK"/*.failed; do
+        [ -e "$f" ] || continue
+        failed=1; label=$(basename "$f" .failed)
+        echo "=== BUILD FAILED: $label ===" >&2; cat "$WORK/$label.log" >&2
+    done
+    [ $failed = 0 ] || exit 1
+}
 
-echo ""
-echo "=== Running Wave Config Tests ==="
-./test_wave_config
+echo "=== Building Tests ($JOBS parallel) ==="
+# Phase 1: every game source once.
+declare -A SEEN; OBJ_CMDS=""
+for name in "${NAMES[@]}"; do
+    for src in ${SRCS[$name]}; do
+        [ -n "${SEEN[$src]:-}" ] && continue; SEEN[$src]=1
+        obj="$WORK/${src//\//_}.o"
+        OBJ_CMDS+="obj_${src//\//_}	$CXX_BASE $SDL_CFLAGS -c ../src/$src.cpp -o $obj"$'\n'
+    done
+done
+[ -n "$OBJ_CMDS" ] && run_parallel "${OBJ_CMDS%$'\n'}"
 
-# --- 2. Modifier System Tests ---
-echo ""
-echo "=== Building Modifier Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_modifier test_modifier.cpp ../src/gameplay/modifier.cpp
+# Phase 2: every test binary, linked against those objects.
+BIN_CMDS=""
+for name in "${NAMES[@]}"; do
+    objs=""; for src in ${SRCS[$name]}; do objs+=" $WORK/${src//\//_}.o"; done
+    libs=""; needs=" ${NEEDS[$name]} "
+    [[ "$needs" == *" sdl "* ]] && libs+=" $SDL_LIBS"
+    [[ "$needs" == *" mixer "* ]] && libs+=" $SDL_MIXER_LIBS"
+    [[ "$needs" == *" gl "* ]] && libs+=" -lGLEW -lGL -lz"
+    BIN_CMDS+="test_$name	$CXX_BASE $SDL_CFLAGS -o test_$name test_$name.cpp$objs$libs"$'\n'
+done
+run_parallel "${BIN_CMDS%$'\n'}"
 
-echo ""
-echo "=== Running Modifier Tests ==="
-./test_modifier
-
-# --- 3. Unit Tests (mock-based) ---
-echo ""
-echo "=== Building Unit Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_game test_game.cpp
-
-echo ""
-echo "=== Running Unit Tests ==="
-./test_game
-
-# --- HUD projection (header-only, no GL) ---
-echo ""
-echo "=== Building HUD Space Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_hud_space test_hud_space.cpp
-
-echo ""
-echo "=== Running HUD Space Tests ==="
-./test_hud_space
-
-# --- HUD hit-direction arcs (header-only) ---
-echo ""
-echo "=== Building Hit Direction Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_hit_direction test_hit_direction.cpp
-
-echo ""
-echo "=== Running Hit Direction Tests ==="
-./test_hit_direction
-
-# --- Game-over death cause (header-only) ---
-echo ""
-echo "=== Building Death Cause Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_death_cause test_death_cause.cpp
-
-echo ""
-echo "=== Running Death Cause Tests ==="
-./test_death_cause
-
-# --- Tutorial steps (header-only) ---
-echo ""
-echo "=== Building Tutorial Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_tutorial test_tutorial.cpp
-
-echo ""
-echo "=== Running Tutorial Tests ==="
-./test_tutorial
-
-# --- DMG BOOST scale (header-only) ---
-echo ""
-echo "=== Building Damage Boost Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_damage_boost test_damage_boost.cpp
-
-echo ""
-echo "=== Running Damage Boost Tests ==="
-./test_damage_boost
-
-# --- Map pickups (header-only) ---
-echo ""
-echo "=== Building Map Item Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_map_items test_map_items.cpp
-
-echo ""
-echo "=== Running Map Item Tests ==="
-./test_map_items
-
-# --- View-relative movement (header-only) ---
-echo ""
-echo "=== Building Movement Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_movement test_movement.cpp
-
-echo ""
-echo "=== Running Movement Tests ==="
-./test_movement
-
-# --- 3. Game State Feature Tests (splitter, HUD) ---
-echo ""
-echo "=== Building Game State Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_game_state test_game_state.cpp
-
-echo ""
-echo "=== Running Game State Tests ==="
-./test_game_state
-
-# --- 4. Spatial Hash Tests ---
-echo ""
-echo "=== Building Spatial Hash Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_spatial_hash test_spatial_hash.cpp -I../src
-
-echo ""
-echo "=== Running Spatial Hash Tests ==="
-./test_spatial_hash
-
-# --- 5. Audio Manager Logic Tests (real AudioManager, pure math paths) ---
-if [ -n "$SDL_MIXER_LIBS" ]; then
+# Phase 3: run them in table order.
+for name in "${NAMES[@]}"; do
     echo ""
-    echo "=== Building Audio Tests ==="
-    g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio test_audio.cpp ../src/audio/audio_manager.cpp $SDL_LIBS $SDL_MIXER_LIBS
+    echo "=== Running test_$name ==="
+    if [ -n "${ARGS[$name]}" ]; then
+        IFS=';' read -ra runs <<< "${ARGS[$name]}"
+        for a in "${runs[@]}"; do ./test_$name $a; done
+    else
+        ./test_$name
+    fi
+done
 
-    echo ""
-    echo "=== Running Audio Tests ==="
-    ./test_audio
-
-    # --- 7. Music Generator Tests ---
-    echo ""
-    echo "=== Building Music Tests ==="
-    g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_music test_music.cpp ../src/audio/music_generator.cpp ../src/audio/audio_polish.cpp ../src/audio/audio_manager.cpp $SDL_LIBS $SDL_MIXER_LIBS
-
-    echo ""
-    echo "=== Running Music Tests ==="
-    ./test_music
-
-    # --- 7b. Audio Polish Tests ---
-    echo ""
-    echo "=== Building Audio Polish Tests ==="
-    g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio_polish test_audio_polish.cpp ../src/audio/audio_polish.cpp ../src/audio/audio_manager.cpp $SDL_LIBS $SDL_MIXER_LIBS
-
-    echo ""
-    echo "=== Running Audio Polish Tests ==="
-    ./test_audio_polish
-else
-    echo ""
-    echo "=== Skipping Audio Tests (sdl3-mixer nicht verfuegbar) ==="
-fi
-
-# --- 6. Savegame Tests ---
-echo ""
-echo "=== Building Savegame Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_savegame test_savegame.cpp ../src/core/savegame.cpp ../src/gameplay/achievements.cpp ../src/gameplay/overclock.cpp ../src/world/cover.cpp $SDL_LIBS
-
-echo ""
-echo "=== Running Savegame Tests ==="
-./test_savegame
-
-# --- 7. Integration Tests (Module-Level) ---
-echo ""
-echo "=== Building Integration Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_integration test_integration.cpp
-
-echo ""
-echo "=== Running Integration Tests ==="
-./test_integration
-
-# --- 8. Particle ECS Tests ---
-echo ""
-echo "=== Building Particle ECS Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_particle_ecs test_particle_ecs.cpp ../src/render/particle_ecs.cpp
-
-echo ""
-echo "=== Running Particle ECS Tests ==="
-./test_particle_ecs
-
-# --- 9. Overclock Upgrade Tests ---
-echo ""
-echo "=== Building Overclock Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -o test_overclock test_overclock.cpp
-
-echo ""
-echo "=== Running Overclock Tests ==="
-./test_overclock
-
-# --- 10. Echo System Tests ---
-echo ""
-echo "=== Building Echo Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_echo test_echo.cpp ../src/gameplay/echo.cpp
-
-echo ""
-echo "=== Running Echo Tests ==="
-./test_echo
-
-# --- 11. Bot AI Tests ---
-echo ""
-echo "=== Building Bot AI Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_bot_ai test_bot_ai.cpp ../src/ai/bot_ai.cpp
-
-echo ""
-echo "=== Running Bot AI Tests ==="
-./test_bot_ai
-
-# --- Ghost rules ---
-echo ""
-echo "=== Building Ghost Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_ghost test_ghost.cpp
-
-echo ""
-echo "=== Running Ghost Tests ==="
-./test_ghost
-
-# --- MD3 model parser (synthetic fixture, no GL context needed) ---
-echo ""
-echo "=== Building MD3 Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_md3 test_md3.cpp ../src/render/md3.cpp $SDL_LIBS -lGLEW -lGL -lz
-
-echo ""
-echo "=== Running MD3 Tests ==="
-./test_md3
-
-# --- World BSP parser/collision (synthetic fixture, no GL needed) ---
-echo ""
-echo "=== Building World BSP Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_world_bsp test_world_bsp.cpp ../src/world/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
-
-echo ""
-echo "=== Running World BSP Tests ==="
-./test_world_bsp
-
-# --- Map arena (BSP collision/movement/spawns, synthetic map, no GL) ---
-echo ""
-echo "=== Building Map Arena Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_arena test_map_arena.cpp ../src/world/map_arena.cpp ../src/world/map_movers.cpp ../src/render/md3.cpp ../src/world/map_nav.cpp ../src/world/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
-
-echo ""
-echo "=== Running Map Arena Tests ==="
-./test_map_arena
-
-# --- Map nav (walk graph, A*, partial paths; synthetic map, no GL) ---
-echo ""
-echo "=== Building Map Nav Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_nav test_map_nav.cpp ../src/world/map_arena.cpp ../src/world/map_movers.cpp ../src/render/md3.cpp ../src/world/map_nav.cpp ../src/world/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
-
-echo ""
-echo "=== Running Map Nav Tests ==="
-./test_map_nav
-
-# --- Map movers (doors, lifts, buttons, triggers; synthetic map, no GL) ---
-echo ""
-echo "=== Building Map Mover Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_movers test_map_movers.cpp ../src/world/map_arena.cpp ../src/world/map_movers.cpp ../src/render/md3.cpp ../src/world/map_nav.cpp ../src/world/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
-
-echo ""
-echo "=== Running Map Mover Tests ==="
-./test_map_movers
-
-# --- Wave stats (per-wave playtest log; pure, no SDL) ---
-echo ""
-echo "=== Building Wave Stats Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_wave_stats test_wave_stats.cpp ../src/sim/wave_stats.cpp
-
-echo ""
-echo "=== Running Wave Stats Tests ==="
-./test_wave_stats
-
-# --- Last bots of a wave (HUD arrows, hunt; pure, no SDL) ---
-echo ""
-echo "=== Building Last Bots Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_last_bots test_last_bots.cpp
-
-echo ""
-echo "=== Running Last Bots Tests ==="
-./test_last_bots
-
-# --- Under water (air, drowning, splash moments; pure, no SDL) ---
-echo ""
-echo "=== Building Underwater Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_underwater test_underwater.cpp
-
-echo ""
-echo "=== Running Underwater Tests ==="
-./test_underwater
-
-# --- User paths (options/savegame location; SDL pref path) ---
-echo ""
-echo "=== Building User Paths Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_user_paths test_user_paths.cpp $SDL_LIBS
-
-echo ""
-echo "=== Running User Paths Tests ==="
-./test_user_paths env
-./test_user_paths pref
-
-# --- 12. Wave Editor Tests ---
-echo ""
-echo "=== Building Wave Editor Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_wave_editor test_wave_editor.cpp ../src/gameplay/wave_editor.cpp
-
-echo ""
-echo "=== Running Wave Editor Tests ==="
-./test_wave_editor
-
-
-# --- Balancing Tests ---
-echo ""
-echo "=== Building Balancing Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_balancing test_balancing.cpp ../src/gameplay/balancing.cpp
-
-# --- Gamepad Input Tests ---
-echo ""
-echo "=== Building Gamepad Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_gamepad test_gamepad.cpp ../src/input/gamepad.cpp $SDL_LIBS
-
-# --- Playtest Simulation Tests ---
-echo ""
-echo "=== Building Playtest Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_playtest test_playtest.cpp ../src/sim/playtest.cpp ../src/gameplay/balancing.cpp
-
-echo ""
-echo "=== Running Gamepad Tests ==="
-./test_gamepad
-
-echo ""
-echo "=== Running Balancing Tests ==="
-./test_balancing
-
-echo ""
-echo "=== Running Playtest Tests ==="
-./test_playtest
-
-# --- 15. Perf Profiler Tests ---
-echo ""
-echo "=== Building Perf Profiler Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_perf_profiler test_perf_profiler.cpp ../src/core/perf_profiler.cpp
-
-echo ""
-echo "=== Running Perf Profiler Tests ==="
-./test_perf_profiler
-
-# --- 16. Achievement System Tests ---
-echo ""
-echo "=== Building Achievement Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_achievements test_achievements.cpp ../src/gameplay/achievements.cpp
-
-echo ""
-echo "=== Running Achievement Tests ==="
-./test_achievements
-
-echo ""
-echo "=== Building Unlocks Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_unlocks test_unlocks.cpp ../src/gameplay/achievements.cpp
-echo "=== Running Unlocks Tests ==="
-./test_unlocks
-
-# --- Cleanup + Summary (EXIT-Trap laeuft auch bei Fehlern) ---
-cleanup
 echo ""
 echo "=== ALL TESTS PASSED ==="
