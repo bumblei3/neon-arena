@@ -541,6 +541,25 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   the newest 8192, and reports the work time apart (Avg Work); F1 shows
   FPS and WORK. Measured under Xvfb: 59.8 FPS, 6.2 ms work. Open: the
   arena nuke also wipes bosses (the ghost tac-nuke only damages them).
+- [x] **Phase 1z16 — Pits and hurt zones (2026-12-11)**: the user got
+  stuck in a trench: am_galmevish's middle pit is 512 x 512 u and ~380 u
+  deep (a jump reaches 45 u); in Q3 its floor is a trigger_hurt (dmg
+  9999) that kills, and the game ignored trigger_hurt. 29 of the 85 OA
+  maps have them. Now read (world_bsp: bounds, dmg, spawnflag 16 slow,
+  START_OFF skipped). Lethal ones (dmg >= 100, a pit's or the void's
+  floor) put the player back at a spawn for 25 HP (MapArena::kFallPenalty;
+  Q3 kills; cause FELL / ABGESTUERZT) and bots back at a bot spawn; the
+  nav graph keeps off them like lava. Smaller ones (traps) hurt as Q3:
+  dmg every 100 ms, once a second if slow (cause TRAP / FALLE). Checked:
+  `--hurt-zone N` (new) drops the player into zone N; on am_galmevish it
+  came back at a spawn with 75 HP. Nav graphs on all 29 maps against
+  main: 22 unchanged, 2 a few nodes less, 5 space maps lost their void
+  floors (cbctf1 48464 -> 7938 nodes, oa_ctf2, oa_ctf2old, oa_ctf4ish,
+  delta), no spawn lies in a lethal zone (logged at load). Sim, 5 waves
+  each: same or close on those 5; oa_ctf4ish no longer times out (147.6
+  -> 12.2 s, its bots were stuck on the void floor). Tests: map_arena
+  hurt zones (loaded, lethal vs slow trap, lookup, nav keeps off),
+  death_cause names.
 - [x] **Phase 1z17 — Arena nuke spares bosses (2026-12-11)**: the
   Nuclear Blast (E, every 30 s) killed every bot, bosses included, so a
   boss wave fell to one key press. Now drones die and a boss takes 400

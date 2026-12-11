@@ -88,7 +88,7 @@ public:
         if (arena_.teleport(body)) nav = NavAgent();  // as bots.cpp: re-plan from the exit
         if (arena_.jumpPad(body, true) || (flying && !body.launched)) nav = NavAgent();
         const bool harmful = body.liquid == MapCollision::kLava || body.liquid == MapCollision::kSlime;
-        if (body.feet.y < arena_.killY() || harmful ||  // as bots.cpp
+        if (body.feet.y < arena_.killY() || harmful || arena_.inLethalZone(body.feet) ||  // as bots.cpp
             arena_.nav().stranded(nav, body.feet, body.grounded || body.waterLevel >= 2, dt)) {
             body = MapBody();
             body.feet = arena_.botSpawn(goalIn, std::rand() % 8) + Vec3(0, 0.5f, 0);
@@ -109,7 +109,7 @@ public:
         // its ledge, as a player steers it): the sim player has no air
         // control and bounced on oa_minia's pad for good.
         arena_.jumpPad(body, true);
-        if (body.feet.y < arena_.killY() ||
+        if (body.feet.y < arena_.killY() || arena_.inLethalZone(body.feet) ||  // a pit's floor
             arena_.nav().stranded(playerStrand_, body.feet, body.grounded || body.waterLevel >= 2, dt)) {
             playerStrand_ = NavAgent();
             body = MapBody();
