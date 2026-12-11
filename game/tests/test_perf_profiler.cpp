@@ -5,7 +5,7 @@
 #include <cassert>
 #include <cstring>
 #include <algorithm>
-#include "perf_profiler.h"
+#include "core/perf_profiler.h"
 
 static int testsPassed = 0;
 static int testsFailed = 0;

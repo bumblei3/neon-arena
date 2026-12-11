@@ -1,7 +1,7 @@
 #include <cstdio>
 #include <cassert>
 #include <cmath>
-#include "../src/echo.h"
+#include "../src/gameplay/echo.h"
 
 static int echoPassed = 0, echoFailed = 0;
 

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <vector>
-#include "../src/audio_polish.h"
+#include "../src/audio/audio_polish.h"
 
 static int passed = 0;
 static int failed = 0;

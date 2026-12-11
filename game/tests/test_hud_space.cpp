@@ -1,7 +1,7 @@
 // test_hud_space.cpp - Aspect-correct HUD projection (hud_space.h)
 #include <cstdio>
 #include <cmath>
-#include "../src/hud_space.h"
+#include "../src/ui/hud_space.h"
 
 static int testsPassed = 0, testsFailed = 0;
 

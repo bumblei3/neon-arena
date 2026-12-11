@@ -1,6 +1,6 @@
 // test_damage_boost.cpp - DMG BOOST drop scales weapon damage (config.h)
 #include <cstdio>
-#include "../src/config.h"
+#include "../src/core/config.h"
 
 static int passed = 0, failed = 0;
 #define TEST(name, expr) do { bool ok_ = (expr); printf("  [%s] %s\n", ok_ ? "PASS" : "FAIL", name); \

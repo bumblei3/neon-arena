@@ -1,8 +1,8 @@
 #include <cstdio>
 #include <cassert>
 #include <cmath>
-#include "../src/bot_ai.h"
-#include "../src/pathfinding.h"
+#include "../src/ai/bot_ai.h"
+#include "../src/world/pathfinding.h"
 
 static int aiPassed = 0, aiFailed = 0;
 

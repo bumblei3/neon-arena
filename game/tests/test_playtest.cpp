@@ -2,9 +2,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <cassert>
-#include "../src/balancing.h"
-#include "../src/playtest.h"
-#include "../src/arena_weapons.h"
+#include "../src/gameplay/balancing.h"
+#include "../src/sim/playtest.h"
+#include "../src/gameplay/arena_weapons.h"
 
 static int testsPassed = 0, testsFailed = 0;
 

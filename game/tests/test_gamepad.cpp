@@ -1,7 +1,7 @@
 // test_gamepad.cpp - GamepadInput without a pad (replaces test_coop:
 // coop was removed in the 2026-12-11 feature audit).
 #include <cstdio>
-#include "../src/gamepad.h"
+#include "../src/input/gamepad.h"
 
 int main() {
     int failed = 0;

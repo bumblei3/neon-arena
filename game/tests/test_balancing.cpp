@@ -1,7 +1,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
-#include "../src/balancing.h"
+#include "../src/gameplay/balancing.h"
 
 int main() {
     const BalancingDB& db = BalancingDB::get();

@@ -5,8 +5,8 @@
 #include "vendor/stb_image.h"
 #include <cmath>
 #include <cstdio>
-#include "../src/map_arena.h"
-#include "../src/config.h"
+#include "../src/world/map_arena.h"
+#include "../src/core/config.h"
 
 static int passed = 0, failed = 0;
 

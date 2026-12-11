@@ -1,0 +1,196 @@
+// wave_system.cpp - Wave spawning and progression implementation
+// Extracted from bots.cpp (spawnWave) and Game::nextWave. The wave *state*
+// (wave, waveComplete, waveBreak, modifierState) stays on Game — WaveSystem
+// only owns the logic, so all other readers of those fields keep working.
+#include "gameplay/wave_system.h"
+#include "core/game.h"
+#include "gameplay/wave_config.h"
+#include "gameplay/wave_editor.h"
+#include "gameplay/modifier.h"
+#include "gameplay/balancing.h"
+#include "ai/bot_ai.h"
+#include "gameplay/ghost_rules.h"
+#include "ai/bot_spawn_helpers.h"
+#include <cmath>
+#include <cstdio>
+
+void WaveSystem::init(Game& game) {
+    (void)game;
+}
+
+void WaveSystem::nextWave(Game& game) {
+    game.waveComplete = false;
+    game.waveBreak = 0;
+    game.tookDamageThisWave = false;
+
+    game.arenaSize = game.baseArenaSize; // undo last wave's fusion shrink
+    // Select and apply wave modifiers (from wave 5+)
+    SelectModifiers(game.modifierState, game.wave + 1, game.dailyOffset,
+                    game.modifierForce1, game.modifierForce2);
+    ApplyModifiers(game.modifierState);
+
+    // MOD_OVERSHIELD: temporary overheal above maxHealth for this wave
+    int bonusArmor = game.modifierState.bonusArmor + game.modifierState.synergyBonusArmor;
+    if (bonusArmor > 0) {
+        game.player.health = fminf(game.maxHealth + bonusArmor, game.player.health + bonusArmor);
+    }
+
+    spawnWave(game);
+    game.waveAnnounceTimer = 2.0f;
+    if (game.echoSystem) game.echoSystem->startRecording();
+}
+
+// Spawn around the player in a 70-degree arc facing their view direction,
+// so every wave starts visible instead of ringing the whole arena (with 2
+// bots the old full-circle spawn put both at the screen edges).
+static float spawnAngleFor(int i, int count, float playerYaw) {
+    const float front = atan2f(-cosf(playerYaw), sinf(playerYaw));
+    if (count <= 1) return front;
+    const float arc = 1.222f; // 70 degrees: inside the ~90-degree horizontal FOV
+    return front + ((float)i / (float)(count - 1) - 0.5f) * arc;
+}
+
+
+void WaveSystem::spawnWave(Game& game) {
+    game.wave++;
+    game.bots.clear();
+    generateCoverBlocks(game);
+
+    WaveConfig config = WaveEditor::configWithOverrides(game.wave);
+
+    if (config.isBossWave) {
+        spawnBossWave(game, game.wave, config.bossCount, config.minionCount);
+    } else {
+        // MOD_SWARM: double drone count
+        int count = config.baseBotCount * (game.modifierState.swarmActive ? 2 : 1);
+        spawnNormalWave(game, game.wave, count);
+    }
+    // MOD_GLASS: non-boss drones die to a single hit
+    if (game.modifierState.glassActive) {
+        for (auto& bot : game.bots) {
+            if (!bot.isBoss) bot.health = 1.0f;
+        }
+    }
+    game.waveComplete = false;
+}
+
+void WaveSystem::spawnBossWave(Game& game, int wave_num, int boss_count, int minion_count) {
+    WaveConfig config = WaveEditor::configWithOverrides(wave_num);
+    int totalCount = boss_count + minion_count;
+
+    for (int i = 0; i < totalCount; i++) {
+        Entity bot;
+        float angle = spawnAngleFor(i, totalCount, game.player.yaw);
+        float radius = game.arenaSize * 0.6f;
+        bot.pos = Vec3(game.player.pos.x + cosf(angle) * radius, 0.5f,
+                       game.player.pos.z + sinf(angle) * radius);
+        float lim = game.arenaSize * 0.9f;
+        if (bot.pos.x > lim) bot.pos.x = lim; else if (bot.pos.x < -lim) bot.pos.x = -lim;
+        if (bot.pos.z > lim) bot.pos.z = lim; else if (bot.pos.z < -lim) bot.pos.z = -lim;
+        if (game.mapArena) bot.pos = game.mapArena->botSpawn(game.player.pos, i);  // map spawn points
+        bot.yaw = 0;
+        bot.pitch = 0;
+        bot.alive = true;
+        bot.type = 1;
+
+        if (i == 0) {
+            bot.botType = 4;
+            bot.isBoss = true;
+            float health, speed;
+            getBalancedBotStats(wave_num, 4, health, speed);
+            bot.health = health;
+            bot.moveSpeed = speed;
+            bot.attackCooldown = 0;
+            bot.aiState.personality = BotAI::Personality::BOSS;
+        } else if (wave_num >= GhostRules::DETECTOR_WAVE && i == 1) {
+            bot.botType = 6;
+            float health, speed;
+            getBalancedBotStats(wave_num, 6, health, speed);
+            bot.health = health;
+            bot.moveSpeed = speed;
+            applyBotModifiers(bot, config.modifiers);
+            initBotAI(bot);
+        } else {
+            bot.botType = 0;
+            float health, speed;
+            getBalancedBotStats(wave_num, 0, health, speed);
+            bot.health = health;
+            bot.moveSpeed = speed;
+            applyBotModifiers(bot, config.modifiers);
+            initBotAI(bot);
+        }
+        // WaveEditor override factors (1.0 unless the wave is overridden)
+        bot.health *= config.healthFactor;
+        bot.moveSpeed *= config.speedFactor;
+        game.bots.push_back(bot);
+    }
+    printf("BOSS WAVE %d: Boss + %d minions! (modifiers: 0x%x)\n",
+           wave_num, minion_count, static_cast<int>(config.modifiers));
+    if (g_audio) g_audio->playBossWarning();
+}
+
+void WaveSystem::spawnNormalWave(Game& game, int wave_num, int bot_count) {
+    WaveConfig config = WaveEditor::configWithOverrides(wave_num);
+    for (int i = 0; i < bot_count; i++) {
+        Entity bot;
+        float angle = spawnAngleFor(i, bot_count, game.player.yaw);
+        float radius = game.arenaSize * 0.7f;
+        bot.pos = Vec3(game.player.pos.x + cosf(angle) * radius, 0.5f,
+                       game.player.pos.z + sinf(angle) * radius);
+        float limB = game.arenaSize * 0.9f;
+        if (bot.pos.x > limB) bot.pos.x = limB; else if (bot.pos.x < -limB) bot.pos.x = -limB;
+        if (bot.pos.z > limB) bot.pos.z = limB; else if (bot.pos.z < -limB) bot.pos.z = -limB;
+        if (game.mapArena) bot.pos = game.mapArena->botSpawn(game.player.pos, i);  // map spawn points
+        bot.yaw = 0;
+        bot.pitch = 0;
+        bot.alive = true;
+        bot.type = 1;
+
+        if (wave_num >= 3 && i == 0) {
+            bot.botType = 2;
+            float health, speed;
+            getBalancedBotStats(wave_num, 2, health, speed);
+            bot.health = health;
+            bot.moveSpeed = speed;
+        } else if (wave_num >= 2 && i == bot_count - 1) {
+            bot.botType = 3;
+            float health, speed;
+            getBalancedBotStats(wave_num, 3, health, speed);
+            bot.health = health;
+            bot.moveSpeed = speed;
+        } else if (wave_num >= 4 && i % 3 == 1) {
+            bot.botType = 1;
+            float health, speed;
+            getBalancedBotStats(wave_num, 1, health, speed);
+            bot.health = health;
+            bot.moveSpeed = speed;
+        } else if (wave_num >= GhostRules::DETECTOR_WAVE && i == 1) {
+            bot.botType = 6;
+            float health, speed;
+            getBalancedBotStats(wave_num, 6, health, speed);
+            bot.health = health;
+            bot.moveSpeed = speed;
+        } else if (wave_num >= 6 && i % 5 == 2) {
+            // Stealth Bot from wave 6+
+            bot.botType = 5;
+            float health, speed;
+            getBalancedBotStats(wave_num, 5, health, speed);
+            bot.health = health;
+            bot.moveSpeed = speed * 1.2f;  // Stealth bots are faster
+        } else {
+            bot.botType = 0;
+            float health, speed;
+            getBalancedBotStats(wave_num, 0, health, speed);
+            bot.health = health;
+            bot.moveSpeed = speed;
+        }
+        // WaveEditor override factors (1.0 unless the wave is overridden)
+        bot.health *= config.healthFactor;
+        bot.moveSpeed *= config.speedFactor;
+        applyBotModifiers(bot, config.modifiers);
+        initBotAI(bot);
+        game.bots.push_back(bot);
+    }
+    printf("Wave %d: %d bots spawned (modifiers: 0x%x)\n",
+           wave_num, bot_count, static_cast<int>(config.modifiers));
+}

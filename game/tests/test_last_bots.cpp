@@ -1,6 +1,6 @@
 // test_last_bots.cpp - the last bots of a wave: HUD arrows, then hunt
 #include <cstdio>
-#include "../src/last_bots.h"
+#include "../src/ai/last_bots.h"
 
 static int passed = 0, failed = 0;
 

@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
-#include "../src/death_cause.h"
+#include "../src/gameplay/death_cause.h"
 
 static int testsPassed = 0, testsFailed = 0;
 

@@ -1226,3 +1226,8 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   open work; the done entries moved here unchanged, the Ghost kit and
   architecture notes to docs/ARCHITECTURE.md. The stale Build and Test
   Suite sections were dropped (README-quickstart.md has both).
+- **src/ sorted into area folders (2026-12-11)**: the 103 flat files in
+  `src/` now sit in core/, render/, world/, ai/, gameplay/, ui/, audio/,
+  input/ and sim/; includes name the area (`"world/map_arena.h"`).
+  CMakeLists, tests/run_tests.sh and the tools follow; no code changes.
+  The table is in docs/ARCHITECTURE.md.

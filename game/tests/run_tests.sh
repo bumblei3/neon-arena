@@ -65,7 +65,7 @@ echo "=== Running Wave Config Tests ==="
 # --- 2. Modifier System Tests ---
 echo ""
 echo "=== Building Modifier Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_modifier test_modifier.cpp ../src/modifier.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_modifier test_modifier.cpp ../src/gameplay/modifier.cpp
 
 echo ""
 echo "=== Running Modifier Tests ==="
@@ -165,7 +165,7 @@ echo "=== Running Spatial Hash Tests ==="
 if [ -n "$SDL_MIXER_LIBS" ]; then
     echo ""
     echo "=== Building Audio Tests ==="
-    g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio test_audio.cpp ../src/audio_manager.cpp $SDL_LIBS $SDL_MIXER_LIBS
+    g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio test_audio.cpp ../src/audio/audio_manager.cpp $SDL_LIBS $SDL_MIXER_LIBS
 
     echo ""
     echo "=== Running Audio Tests ==="
@@ -174,7 +174,7 @@ if [ -n "$SDL_MIXER_LIBS" ]; then
     # --- 7. Music Generator Tests ---
     echo ""
     echo "=== Building Music Tests ==="
-    g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_music test_music.cpp ../src/music_generator.cpp ../src/audio_polish.cpp ../src/audio_manager.cpp $SDL_LIBS $SDL_MIXER_LIBS
+    g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_music test_music.cpp ../src/audio/music_generator.cpp ../src/audio/audio_polish.cpp ../src/audio/audio_manager.cpp $SDL_LIBS $SDL_MIXER_LIBS
 
     echo ""
     echo "=== Running Music Tests ==="
@@ -183,7 +183,7 @@ if [ -n "$SDL_MIXER_LIBS" ]; then
     # --- 7b. Audio Polish Tests ---
     echo ""
     echo "=== Building Audio Polish Tests ==="
-    g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio_polish test_audio_polish.cpp ../src/audio_polish.cpp ../src/audio_manager.cpp $SDL_LIBS $SDL_MIXER_LIBS
+    g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_audio_polish test_audio_polish.cpp ../src/audio/audio_polish.cpp ../src/audio/audio_manager.cpp $SDL_LIBS $SDL_MIXER_LIBS
 
     echo ""
     echo "=== Running Audio Polish Tests ==="
@@ -196,7 +196,7 @@ fi
 # --- 6. Savegame Tests ---
 echo ""
 echo "=== Building Savegame Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_savegame test_savegame.cpp ../src/savegame.cpp ../src/achievements.cpp ../src/overclock.cpp ../src/cover.cpp $SDL_LIBS
+g++ ${CXXFLAGS:-} -std=c++17 -O2 $SDL_CFLAGS -I../src -o test_savegame test_savegame.cpp ../src/core/savegame.cpp ../src/gameplay/achievements.cpp ../src/gameplay/overclock.cpp ../src/world/cover.cpp $SDL_LIBS
 
 echo ""
 echo "=== Running Savegame Tests ==="
@@ -214,7 +214,7 @@ echo "=== Running Integration Tests ==="
 # --- 8. Particle ECS Tests ---
 echo ""
 echo "=== Building Particle ECS Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_particle_ecs test_particle_ecs.cpp ../src/particle_ecs.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_particle_ecs test_particle_ecs.cpp ../src/render/particle_ecs.cpp
 
 echo ""
 echo "=== Running Particle ECS Tests ==="
@@ -232,7 +232,7 @@ echo "=== Running Overclock Tests ==="
 # --- 10. Echo System Tests ---
 echo ""
 echo "=== Building Echo Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_echo test_echo.cpp ../src/echo.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_echo test_echo.cpp ../src/gameplay/echo.cpp
 
 echo ""
 echo "=== Running Echo Tests ==="
@@ -241,7 +241,7 @@ echo "=== Running Echo Tests ==="
 # --- 11. Bot AI Tests ---
 echo ""
 echo "=== Building Bot AI Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_bot_ai test_bot_ai.cpp ../src/bot_ai.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_bot_ai test_bot_ai.cpp ../src/ai/bot_ai.cpp
 
 echo ""
 echo "=== Running Bot AI Tests ==="
@@ -259,7 +259,7 @@ echo "=== Running Ghost Tests ==="
 # --- MD3 model parser (synthetic fixture, no GL context needed) ---
 echo ""
 echo "=== Building MD3 Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_md3 test_md3.cpp ../src/md3.cpp $SDL_LIBS -lGLEW -lGL -lz
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_md3 test_md3.cpp ../src/render/md3.cpp $SDL_LIBS -lGLEW -lGL -lz
 
 echo ""
 echo "=== Running MD3 Tests ==="
@@ -268,7 +268,7 @@ echo "=== Running MD3 Tests ==="
 # --- World BSP parser/collision (synthetic fixture, no GL needed) ---
 echo ""
 echo "=== Building World BSP Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_world_bsp test_world_bsp.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_world_bsp test_world_bsp.cpp ../src/world/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
 
 echo ""
 echo "=== Running World BSP Tests ==="
@@ -277,7 +277,7 @@ echo "=== Running World BSP Tests ==="
 # --- Map arena (BSP collision/movement/spawns, synthetic map, no GL) ---
 echo ""
 echo "=== Building Map Arena Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_arena test_map_arena.cpp ../src/map_arena.cpp ../src/map_movers.cpp ../src/md3.cpp ../src/map_nav.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_arena test_map_arena.cpp ../src/world/map_arena.cpp ../src/world/map_movers.cpp ../src/render/md3.cpp ../src/world/map_nav.cpp ../src/world/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
 
 echo ""
 echo "=== Running Map Arena Tests ==="
@@ -286,7 +286,7 @@ echo "=== Running Map Arena Tests ==="
 # --- Map nav (walk graph, A*, partial paths; synthetic map, no GL) ---
 echo ""
 echo "=== Building Map Nav Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_nav test_map_nav.cpp ../src/map_arena.cpp ../src/map_movers.cpp ../src/md3.cpp ../src/map_nav.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_nav test_map_nav.cpp ../src/world/map_arena.cpp ../src/world/map_movers.cpp ../src/render/md3.cpp ../src/world/map_nav.cpp ../src/world/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
 
 echo ""
 echo "=== Running Map Nav Tests ==="
@@ -295,7 +295,7 @@ echo "=== Running Map Nav Tests ==="
 # --- Map movers (doors, lifts, buttons, triggers; synthetic map, no GL) ---
 echo ""
 echo "=== Building Map Mover Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_movers test_map_movers.cpp ../src/map_arena.cpp ../src/map_movers.cpp ../src/md3.cpp ../src/map_nav.cpp ../src/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_map_movers test_map_movers.cpp ../src/world/map_arena.cpp ../src/world/map_movers.cpp ../src/render/md3.cpp ../src/world/map_nav.cpp ../src/world/world_bsp.cpp $SDL_LIBS -lGLEW -lGL -lz
 
 echo ""
 echo "=== Running Map Mover Tests ==="
@@ -304,7 +304,7 @@ echo "=== Running Map Mover Tests ==="
 # --- Wave stats (per-wave playtest log; pure, no SDL) ---
 echo ""
 echo "=== Building Wave Stats Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_wave_stats test_wave_stats.cpp ../src/wave_stats.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_wave_stats test_wave_stats.cpp ../src/sim/wave_stats.cpp
 
 echo ""
 echo "=== Running Wave Stats Tests ==="
@@ -341,7 +341,7 @@ echo "=== Running User Paths Tests ==="
 # --- 12. Wave Editor Tests ---
 echo ""
 echo "=== Building Wave Editor Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_wave_editor test_wave_editor.cpp ../src/wave_editor.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_wave_editor test_wave_editor.cpp ../src/gameplay/wave_editor.cpp
 
 echo ""
 echo "=== Running Wave Editor Tests ==="
@@ -351,17 +351,17 @@ echo "=== Running Wave Editor Tests ==="
 # --- Balancing Tests ---
 echo ""
 echo "=== Building Balancing Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_balancing test_balancing.cpp ../src/balancing.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_balancing test_balancing.cpp ../src/gameplay/balancing.cpp
 
 # --- Gamepad Input Tests ---
 echo ""
 echo "=== Building Gamepad Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_gamepad test_gamepad.cpp ../src/gamepad.cpp $SDL_LIBS
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src $SDL_CFLAGS -o test_gamepad test_gamepad.cpp ../src/input/gamepad.cpp $SDL_LIBS
 
 # --- Playtest Simulation Tests ---
 echo ""
 echo "=== Building Playtest Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_playtest test_playtest.cpp ../src/playtest.cpp ../src/balancing.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_playtest test_playtest.cpp ../src/sim/playtest.cpp ../src/gameplay/balancing.cpp
 
 echo ""
 echo "=== Running Gamepad Tests ==="
@@ -378,7 +378,7 @@ echo "=== Running Playtest Tests ==="
 # --- 15. Perf Profiler Tests ---
 echo ""
 echo "=== Building Perf Profiler Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_perf_profiler test_perf_profiler.cpp ../src/perf_profiler.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_perf_profiler test_perf_profiler.cpp ../src/core/perf_profiler.cpp
 
 echo ""
 echo "=== Running Perf Profiler Tests ==="
@@ -387,7 +387,7 @@ echo "=== Running Perf Profiler Tests ==="
 # --- 16. Achievement System Tests ---
 echo ""
 echo "=== Building Achievement Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_achievements test_achievements.cpp ../src/achievements.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_achievements test_achievements.cpp ../src/gameplay/achievements.cpp
 
 echo ""
 echo "=== Running Achievement Tests ==="
@@ -395,7 +395,7 @@ echo "=== Running Achievement Tests ==="
 
 echo ""
 echo "=== Building Unlocks Tests ==="
-g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_unlocks test_unlocks.cpp ../src/achievements.cpp
+g++ ${CXXFLAGS:-} -std=c++17 -O2 -I../src -o test_unlocks test_unlocks.cpp ../src/gameplay/achievements.cpp
 echo "=== Running Unlocks Tests ==="
 ./test_unlocks
 

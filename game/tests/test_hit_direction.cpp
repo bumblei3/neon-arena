@@ -1,7 +1,7 @@
 // test_hit_direction.cpp - HUD hit-direction math (hit_direction.h)
 #include <cstdio>
 #include <cmath>
-#include "../src/hit_direction.h"
+#include "../src/ui/hit_direction.h"
 
 static int testsPassed = 0, testsFailed = 0;
 

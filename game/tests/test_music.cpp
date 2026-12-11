@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <vector>
-#include "../src/music_generator.h"
+#include "../src/audio/music_generator.h"
 
 static int musicPassed = 0, musicFailed = 0;
 

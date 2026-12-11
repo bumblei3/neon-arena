@@ -1,0 +1,341 @@
+// weapons.cpp - Weapon system implementation
+#include "gameplay/weapons.h"
+#include "core/game.h"
+#include "gameplay/specials.h"
+#include "gameplay/ghost_rules.h"
+#include "gameplay/overclock_rules.h"
+#include "gameplay/score.h"
+#include <cmath>
+#include <algorithm>
+
+void switchWeapon(Game& game, WeaponType w) {
+    game.currentWeapon = w;
+}
+
+void Game::renderViewModel3D() {
+    // MD3 weapon viewmodel in the scene pass (before the composite);
+    // the overlay silhouette in renderViewModel() then skips itself.
+    if (loadout == Loadout::GHOST && adsHeld) return;
+    if (!md3Bots || !md3Bots->loaded()) return;
+    int wi = 1;
+    switch (currentWeapon) {
+        case WeaponType::LIGHTNING_GUN: wi = 3; break;
+        case WeaponType::PLASMA_RIFLE: wi = 4; break;
+        default: wi = 1; break; // railgun + ghost sniper share the railgun model
+    }
+    if (!md3Bots->weaponAvailable(wi)) return;
+    md3Bots->drawViewmodel(renderer_->getProjection().ptr(), renderer_->getView().ptr(),
+                           renderer_->getViewPos(), player.yaw, player.pitch, wi,
+                           viewmodelKick, gameTime);
+}
+
+void Game::renderViewModel() {
+    // First-person weapon silhouette, bottom-right, drawn in overlay
+    // space after the HUD. Kicks back/down when fired (viewmodelKick),
+    // sways gently with game time, hidden while ghost-ADS aiming.
+    if (loadout == Loadout::GHOST && adsHeld) return;
+    // MD3 viewmodel already drawn in the scene pass by renderViewModel3D
+    if (md3Bots && md3Bots->loaded()) {
+        int wi = (currentWeapon == WeaponType::LIGHTNING_GUN) ? 3
+                 : (currentWeapon == WeaponType::PLASMA_RIFLE) ? 4 : 1;
+        if (md3Bots->weaponAvailable(wi)) return;
+    }
+
+    float kick = viewmodelKick;
+    float bob = sinf(gameTime * 7.0f) * 0.004f;
+    float x0 = 0.52f + kick * 0.025f;
+    float y0 = -0.84f - kick * 0.03f + bob; // above the weapon-label HUD row
+
+    Vec3 body(0.15f, 0.20f, 0.25f), accent(0.0f, 0.9f, 1.0f);
+    float muzzleX = x0 - 0.20f; // left edge of barrel
+    float topY = 0.20f;         // receiver top offset from y0
+    switch (currentWeapon) {
+        case WeaponType::RAILGUN:
+            body = Vec3(0.15f, 0.20f, 0.25f); accent = Vec3(0.0f, 0.9f, 1.0f);
+            muzzleX = x0 - 0.26f;
+            break;
+        case WeaponType::LIGHTNING_GUN:
+            body = Vec3(0.20f, 0.20f, 0.30f); accent = Vec3(0.5f, 0.7f, 1.0f);
+            muzzleX = x0 - 0.14f;
+            break;
+        case WeaponType::PLASMA_RIFLE:
+            body = Vec3(0.25f, 0.15f, 0.10f); accent = Vec3(1.0f, 0.5f, 0.0f);
+            muzzleX = x0 - 0.10f; topY = 0.24f;
+            break;
+        case WeaponType::GHOST_SNIPER:
+            body = Vec3(0.05f, 0.15f, 0.18f); accent = Vec3(0.0f, 1.0f, 0.8f);
+            muzzleX = x0 - 0.30f;
+            break;
+        default: break;
+    }
+
+    auto quad = [&](float ax, float ay, float bx, float by, Vec3 c) {
+        Vertex q[] = {
+            Vertex(Vec3(ax, ay, 0), c), Vertex(Vec3(bx, ay, 0), c),
+            Vertex(Vec3(bx, by, 0), c), Vertex(Vec3(ax, by, 0), c),
+        };
+        renderer_->drawQuad(q);
+    };
+
+    quad(x0 + 0.22f, y0, x0 + 0.27f, y0 + 0.12f, body * 0.7f);                        // grip
+    quad(x0 + 0.05f, y0 + 0.10f, x0 + 0.30f, y0 + topY, body);                       // receiver
+    quad(muzzleX, y0 + topY - 0.04f, x0 + 0.06f, y0 + topY, body * 0.8f);            // barrel
+    quad(muzzleX - 0.02f, y0 + topY - 0.035f, muzzleX, y0 + topY - 0.005f, accent);  // muzzle glow
+    quad(x0 + 0.12f, y0 + 0.115f, x0 + 0.20f, y0 + 0.15f, accent);                  // energy cell
+    quad(x0 + 0.16f, y0 + topY, x0 + 0.19f, y0 + topY + 0.04f, accent);             // sight
+    if (currentWeapon == WeaponType::GHOST_SNIPER) {
+        quad(x0 + 0.10f, y0 + topY, x0 + 0.22f, y0 + topY + 0.025f, body * 1.4f);    // scope tube
+    }
+    if (currentWeapon == WeaponType::LIGHTNING_GUN) {
+        quad(muzzleX - 0.03f, y0 + topY + 0.01f, muzzleX, y0 + topY + 0.03f, accent); // fork tip
+    }
+}
+
+// Feedback Loop (overclock bug): a railgun or sniper shot that hit no
+// bot costs railMissDamage HP. Rail projectiles report it from
+// Game::checkCollisions / updateProjectiles, the sniper from fireGhost.
+void railMissFeedback(Game& game) {
+    if (game.railMissDamage <= 0.0f) return;
+    notifyPlayerHit(game, game.railMissDamage, nullptr, DeathCause::HitCause::Overclock);
+    printf("Overclock: Feedback Loop -%.0f HP (health %.0f)\n", game.railMissDamage, game.player.health);
+}
+
+void fireRailgun(Game& game) {
+    if (game.railgunCooldown > 0.0f) return;
+    game.railgunCooldown = game.railgunFireRate;
+    game.viewmodelKick = 1.0f;
+
+    float damage = ArenaWeapons::railDamage(game.railgunLevel) * game.railDamageMult;
+
+    Vec3 forward(
+        sinf(game.player.yaw) * cosf(game.player.pitch),
+        -sinf(game.player.pitch),
+        -cosf(game.player.yaw) * cosf(game.player.pitch)
+    );
+    Vec3 muzzlePos = game.player.pos + forward * 0.5f;
+    game.projectiles.push_back(Projectile(muzzlePos, forward, true, WeaponType::RAILGUN, damage));
+    game.projectiles.back().statBin = WaveStats::distBin(game.aimTargetDistance());
+    game.projectiles.back().railMissCosts = true;
+    game.waveStats.shot(WaveStats::RAIL, game.projectiles.back().statBin);
+    if (g_audio) g_audio->playShoot();
+}
+
+void firePlasma(Game& game) {
+    if (game.plasmaCooldown > 0.0f) return;
+    game.plasmaCooldown = game.plasmaFireRate;
+    // Overheat (overclock bug): a quick burst locks the rifle.
+    if (game.plasmaOverheatPenalty > 0.0f && OverclockRules::plasmaShotOverheats(game.plasmaHeat)) {
+        game.plasmaCooldown = game.plasmaOverheatPenalty;
+        addKillFeed(game, "PLASMA OVERHEAT", Vec3(1.0f, 0.4f, 0.1f));
+        printf("Overclock: Overheat, plasma locked %.1fs\n", game.plasmaOverheatPenalty);
+    }
+    game.viewmodelKick = 1.0f;
+
+    Vec3 forward(
+        sinf(game.player.yaw) * cosf(game.player.pitch),
+        -sinf(game.player.pitch),
+        -cosf(game.player.yaw) * cosf(game.player.pitch)
+    );
+    Vec3 muzzlePos = game.player.pos + forward * 0.5f;
+    game.projectiles.push_back(Projectile(muzzlePos, forward, true, WeaponType::PLASMA_RIFLE, game.plasmaDamage));
+    game.projectiles.back().statBin = WaveStats::distBin(game.aimTargetDistance());
+    game.waveStats.shot(WaveStats::PLASMA, game.projectiles.back().statBin);
+    if (g_audio) g_audio->playShoot();
+}
+
+void fireGhost(Game& game) {
+    if (game.ghostCooldown > 0.0f) return;
+    game.viewmodelKick = 1.0f;
+
+    bool ambush = game.cloakTimer > 0.0f || game.ghostAmbushActive;
+    // railgunLevel is the sniper level in a Ghost run (shop slot 0)
+    float damage = GhostRules::sniperDamage(ambush, game.railgunLevel) * game.railDamageMult;
+    const int statBin = WaveStats::distBin(game.aimTargetDistance());
+    game.waveStats.shot(WaveStats::SNIPER, statBin);
+
+    Vec3 forward(
+        sinf(game.player.yaw) * cosf(game.player.pitch),
+        -sinf(game.player.pitch),
+        -cosf(game.player.yaw) * cosf(game.player.pitch)
+    );
+    Vec3 dir = forward.normalized();
+    Vec3 muzzlePos = game.player.pos + dir * 0.5f;
+
+    Entity* hit = nullptr;
+    float bestT = GhostRules::SNIPER_RANGE;
+    for (auto& bot : game.bots) {
+        if (!bot.alive) continue;
+        // Hit capsule around the drawn body (it used to be one sphere at
+        // the feet, so aiming at the body missed).
+        float radius = GhostRules::sniperHitRadius(bot.ghostMarked != 0) * game.botHitRadiusFactor(bot);
+        const Vec3 c = game.botHitCenter(bot);
+        const float hh = game.botHitHalfHeight(bot);
+        for (float off : {-hh, hh}) {
+            float t = 0.0f;
+            if (GhostRules::rayHitsSphere(
+                    muzzlePos.x, muzzlePos.y, muzzlePos.z,
+                    dir.x, dir.y, dir.z,
+                    c.x, c.y + off, c.z,
+                    radius, GhostRules::SNIPER_RANGE, &t) && t < bestT) {
+                bestT = t;
+                hit = &bot;
+            }
+        }
+    }
+
+    // Cover blocks stop the hitscan ray (sparks at the entry point)
+    float impactT = hit ? bestT : GhostRules::SNIPER_RANGE;
+    float coverT = game.coverEntryT(muzzlePos, dir * GhostRules::SNIPER_RANGE, 1.0f);
+    if (coverT >= 0.0f && coverT * GhostRules::SNIPER_RANGE < impactT) {
+        impactT = coverT * GhostRules::SNIPER_RANGE;
+        hit = nullptr;
+        spawnExplosion(game, muzzlePos + dir * impactT, Vec3(1.0f, 0.5f, 0.2f), 12);
+        if (game.mapArena) {  // a shootable door or button stopped it
+            int model = -1;
+            game.mapArena->collision().trace(muzzlePos, muzzlePos + dir * (impactT + 0.1f), &model);
+            game.mapArena->shootModel(model);
+        }
+    }
+
+    // Breaking cloak on the shot still applies ambush to this shot.
+    if (game.cloakTimer > 0.0f) breakCloak(game);
+
+    Vec3 impact = muzzlePos + dir * impactT;
+    game.lightningArcs.push_back(LightningArc(muzzlePos, impact, Vec3(0.2f, 0.6f, 1.0f), 0.35f, 6));
+    if (g_audio) g_audio->playShoot();
+
+    if (!hit) {
+        game.ghostCooldown = GhostRules::sniperLockout(false, false);
+        railMissFeedback(game);
+        return;
+    }
+
+    game.waveStats.hit(WaveStats::SNIPER, statBin);
+    hit->health -= damage * game.comboBonusDamage * game.playerDamageScale();
+    game.hitmarkerTimer = 0.25f;
+    bool killed = hit->health <= 0.0f;
+    game.ghostCooldown = GhostRules::sniperLockout(true, killed);
+    if (killed) {
+        registerBotKill(game, *hit, WeaponType::GHOST_SNIPER, ambush);
+    }
+}
+
+void findLightningTargets(Vec3 pos, Game& game, std::vector<Entity*>& targets) {
+    std::vector<std::pair<float, Entity*>> sortedBots;
+    for (auto& bot : game.bots) {
+        if (!bot.alive) continue;
+        float d = (pos - bot.pos).length();
+        if (d < game.lightningRange) {
+            sortedBots.push_back({d, &bot});
+        }
+    }
+    std::sort(sortedBots.begin(), sortedBots.end());
+    for (auto& pair : sortedBots) {
+        // Cover occludes the chain: skip bots with no clear segment
+        Vec3 seg = pair.second->pos - pos;
+        if (game.coverEntryT(pos, seg, 1.0f) >= 0.0f) continue;
+        targets.push_back(pair.second);
+    }
+}
+
+void fireLightning(Game& game) {
+    if (game.lightningCooldown > 0.0f) return;
+    game.lightningCooldown = game.lightningFireRate;
+    game.viewmodelKick = 1.0f;
+    if (g_audio) g_audio->playExplosion();
+    if (g_audio) g_audio->playLightning();
+
+    Vec3 forward(
+        sinf(game.player.yaw) * cosf(game.player.pitch),
+        -sinf(game.player.pitch),
+        -cosf(game.player.yaw) * cosf(game.player.pitch)
+    );
+
+    std::vector<Entity*> targets;
+    findLightningTargets(game.player.pos, game, targets);
+    // The beam locks onto the nearest bot in range: a shot "hits" when
+    // it found a target, binned by that target's distance.
+    const int statBin = WaveStats::distBin(targets.empty() ? game.aimTargetDistance()
+                                                           : (targets[0]->pos - game.player.pos).length());
+    game.waveStats.shot(WaveStats::LIGHTNING, statBin);
+    if (!targets.empty()) game.waveStats.hit(WaveStats::LIGHTNING, statBin);
+    // Backlash (overclock bug): a beam that found a target may shock you.
+    if (!targets.empty() && game.lightningBacklashChance > 0.0f &&
+        (rand() % 10000) < (int)(10000.0f * OverclockRules::backlashChancePerBeam(
+                                     game.lightningBacklashChance, game.lightningFireRate))) {
+        notifyPlayerHit(game, OverclockRules::BACKLASH_DAMAGE, nullptr, DeathCause::HitCause::Overclock);
+        addKillFeed(game, "BACKLASH", Vec3(0.5f, 0.7f, 1.0f));
+        printf("Overclock: Backlash (health %.0f)\n", game.player.health);
+    }
+
+    if (!targets.empty()) {
+        Vec3 lightningColor(0.5f, 0.7f, 1.0f);
+        // Damage pass first, collecting kill indices: registerBotKill
+        // can push_back splitter minis (reallocation), which would
+        // dangle the Entity* targets. Indices are taken before any
+        // kill is registered and re-fetched in the kill pass.
+        std::vector<int> killIdx;
+        for (int i = 0; i < (int)targets.size() && i < game.lightningChainCount; i++) {
+            Vec3 start = game.player.pos + forward * 0.5f;
+            Vec3 end = game.botHitCenter(*targets[i]);  // arc to the body
+            game.lightningArcs.push_back(LightningArc(start, end, lightningColor, 0.15f, 10));
+            targets[i]->health -= ArenaWeapons::lightningDamage(game.lightningLevel) * game.playerDamageScale();
+            game.hitmarkerTimer = 0.25f;
+            if (targets[i]->health <= 0 && targets[i]->alive) {
+                killIdx.push_back((int)(targets[i] - &game.bots[0]));
+            }
+        }
+        for (int idx : killIdx) {
+            if (idx >= 0 && idx < (int)game.bots.size() && game.bots[idx].alive)
+                registerBotKill(game, game.bots[idx], WeaponType::LIGHTNING_GUN, false);
+        }
+    } else {
+        Vec3 end = game.player.pos + forward * game.lightningRange;
+        game.lightningArcs.push_back(LightningArc(game.player.pos + forward * 0.5f, end, Vec3(0.3f, 0.5f, 1.0f), 0.1f, 6));
+    }
+}
+
+void updateWeapons(float dt, Game& game) {
+    if (game.railgunCooldown > 0.0f) game.railgunCooldown -= dt;
+    if (game.lightningCooldown > 0.0f) game.lightningCooldown -= dt;
+    if (game.plasmaCooldown > 0.0f) game.plasmaCooldown -= dt;
+    if (game.ghostCooldown > 0.0f) game.ghostCooldown -= dt;
+
+    for (auto& arc : game.lightningArcs) {
+        arc.life -= dt;
+    }
+    game.lightningArcs.erase(
+        std::remove_if(game.lightningArcs.begin(), game.lightningArcs.end(),
+            [](const LightningArc& a) { return a.life <= 0.0f; }),
+        game.lightningArcs.end());
+}
+
+void renderLightning(Game& game) {
+    for (const auto& arc : game.lightningArcs) {
+        float alpha = arc.life / arc.maxLife;
+        Vec3 color = arc.color * alpha;
+
+        Vec3 points[12];
+        points[0] = arc.start;
+        points[arc.segments + 1] = arc.end;
+
+        for (int i = 1; i <= arc.segments; i++) {
+            float t = (float)i / (arc.segments + 1);
+            Vec3 base = arc.start + (arc.end - arc.start) * t;
+            float offset = 0.3f * (1.0f - t * 0.5f);
+            points[i] = Vec3(
+                base.x + ((rand() % 100) / 100.0f - 0.5f) * offset,
+                base.y + ((rand() % 100) / 100.0f - 0.5f) * offset,
+                base.z + ((rand() % 100) / 100.0f - 0.5f) * offset
+            );
+        }
+
+        for (int i = 0; i <= arc.segments; i++) {
+            Vertex line[] = {
+                Vertex(points[i], color),
+                Vertex(points[i + 1], color)
+            };
+            game.renderer_->drawLineLoop(line, 2, color);
+        }
+    }
+}

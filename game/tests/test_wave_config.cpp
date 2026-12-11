@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <cassert>
 #include <cstring>
-#include "wave_config.h"
+#include "gameplay/wave_config.h"
 
 static int waveTestsPassed = 0;
 static int waveTestsFailed = 0;

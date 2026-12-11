@@ -13,7 +13,7 @@
 // Walk mode uses brush collision + gravity/jump (stage 1a); fly is free.
 #include <SDL3/SDL.h>
 #include <GL/glew.h>
-#include "gl_loader.h"
+#include "render/gl_loader.h"
 #include <zlib.h>
 #include <cstdio>
 #include <cstdlib>
