@@ -47,8 +47,7 @@
 5. Left from the feature audit (CHANGELOG.md, "Feature audit"): build Low Gravity /
    Mirror / Chaos / Mimic and put them back in the pool; Surge's
    tougher drones, Frost's frosty drones; the glitch meter; the
-   Tac-Nuke flash; the waves.json globals bossEvery / difficultyCurve /
-   speedPenalty do nothing.
+   Tac-Nuke flash.
 6. Small: an FPS cap option (pacing follows the monitor, 60 or 200 Hz);
    main menu on the gamepad.
 7. Phase 2 balance pass and milestones 4-6 below.

@@ -1273,3 +1273,9 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   under Xvfb): open 8.5 s until TAB with points left; 3 points spent in
   under a second, next wave 3 s later. The sim does not model the break,
   so its numbers are unchanged. Tests: test_wave_config (wave break).
+- **Dead waves.json globals removed (2026-12-11)**: `bossEvery`,
+  `difficultyCurve` and `speedPenalty` were read and written by the
+  WaveEditor (game and neon-tools) but nothing used them: boss waves
+  stay every 5th, and the speed penalty was for the removed coop. Gone
+  from both; old files that carry them still load (unknown keys are
+  skipped). Tests: test_wave_editor (old globals).

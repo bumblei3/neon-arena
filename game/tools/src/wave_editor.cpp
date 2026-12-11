@@ -103,8 +103,8 @@ void WaveEditor::renderEditor() {
     if (entries.empty()) loadDefaults();
     
     printf("\n\033[1;36m=== WAVE EDITOR ===\033[0m\n");
-    printf("Editing Wave %d | Global: maxBots=%d bossEvery=%d diffCurve=%.1f totalWaves=%d\n",
-           currentEditWave, global.maxBots, global.bossEvery, global.difficultyCurve, global.totalWaves);
+    printf("Editing Wave %d | Global: maxBots=%d totalWaves=%d\n",
+           currentEditWave, global.maxBots, global.totalWaves);
     
     int idx = findEntry(currentEditWave);
     if (idx >= 0) {
@@ -128,9 +128,6 @@ void WaveEditor::renderEditor() {
     if (showGlobal) {
         printf("\n\033[1;33m--- GLOBAL CONFIG ---\033[0m\n");
         printf("  Max Bots:         %d\n", global.maxBots);
-        printf("  Boss Every:       %d waves\n", global.bossEvery);
-        printf("  Difficulty Curve: %.2f\n", global.difficultyCurve);
-        printf("  Speed Penalty:    %.2f\n", global.speedPenalty);
         printf("  Total Waves:      %d\n", global.totalWaves);
     }
     
@@ -420,14 +417,11 @@ bool WaveEditor::parseJSON(const char* filename) {
                 p++;
                 p = skipWhitespace(p);
                 
-                float val;
                 if (gkey == "maxBots") { p = parseInt(p, global.maxBots); }
-                else if (gkey == "bossEvery") { p = parseInt(p, global.bossEvery); }
-                else if (gkey == "difficultyCurve") { p = parseNumber(p, val); global.difficultyCurve = val; }
-                else if (gkey == "speedPenalty") { p = parseNumber(p, val); global.speedPenalty = val; }
                 else if (gkey == "totalWaves") { p = parseInt(p, global.totalWaves); }
                 else {
-                    // Skip unknown
+                    // Skip unknown (also bossEvery / difficultyCurve /
+                    // speedPenalty, which old files carry but nothing used)
                     while (*p && *p != ',' && *p != '}') p++;
                 }
             }
@@ -535,9 +529,6 @@ bool WaveEditor::writeJSON(const char* filename) {
     // Global config
     fprintf(f, "  \"global\": {\n");
     fprintf(f, "    \"maxBots\": %d,\n", global.maxBots);
-    fprintf(f, "    \"bossEvery\": %d,\n", global.bossEvery);
-    fprintf(f, "    \"difficultyCurve\": %.2f,\n", global.difficultyCurve);
-    fprintf(f, "    \"speedPenalty\": %.2f,\n", global.speedPenalty);
     fprintf(f, "    \"totalWaves\": %d\n", global.totalWaves);
     fprintf(f, "  },\n");
     

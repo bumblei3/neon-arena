@@ -38,9 +38,6 @@ public:
     
     struct GlobalConfig {
         int maxBots = 15;            // Hard cap on bots per wave
-        int bossEvery = 5;           // Boss wave interval
-        float difficultyCurve = 1.0f; // Overall difficulty multiplier
-        float speedPenalty = 0.0f;   // Speed reduction for players (coop slowdown)
         int totalWaves = 30;         // Total waves to generate
     };
     
