@@ -18,8 +18,15 @@ quad are pickups (`--view-item N` / `--take-item N` put the camera at
 item N for screenshots). Doors open when you (or a bot) come near,
 lifts rise when you step on them, buttons open their doors when you
 walk into them, and some doors and buttons open when shot; bots ride
-lifts and walk through doors that open by themselves. Map mode has no
-savegames yet.
+lifts and walk through doors that open by themselves. Pits and traps
+(the map's trigger_hurt) work: falling onto a pit's death floor puts
+you back at a spawn for 25 HP instead of leaving you stuck, and bots
+keep off them. Map mode has no savegames yet.
+
+The main menu also has Tutorial, Options (incl. key bindings) and
+Achievements: all 25 with progress, and which overclock each one
+unlocks. Three overclocks are open from the start, the other five
+unlock with an achievement and stay unlocked across runs.
 
 The main menu's MAP entry picks the map without the command line
 (flat arena or any OA map; N toggles the neon look). The choice is
@@ -37,15 +44,22 @@ that none is blank and that mouse pitch is not inverted, and writes
 `build/visual-check/contact.png` to look over. Runs in CI too (artifact
 neonarena-prototype-visual-check). Scene options, usable by hand:
 `--arena` (Arena run on the flat arena, no menu), `--look <dx> <dy>`
-(turn like a mouse motion, dy > 0 = down), `--weapon 1..3`, `--fire`.
+(turn like a mouse motion, dy > 0 = down), `--weapon 1..3`, `--fire`,
+`--upgrades` (open the wave-clear shop), `--overclock 0,0,5` (buy
+overclocks by id at the start, ignoring the locks), `--options`,
+`--map-select`, `--achievements` (open that menu page),
+`--hurt-zone N` (drop into the map's trigger_hurt N).
 
 ## Playtest stats
 
 Every wave appends one `WaveStats:` line to `neon-wave-stats.log` in
 the data directory (see below): result (cleared/failed/quit/skipped), time,
-kills, downs, damage taken, and per weapon the shots and hits in three
-distance bands (near <= 15, mid <= 50, far) to the bot nearest the
-crosshair. Summarize it and get an `--accuracy` value for the sim:
+kills, downs, damage taken (and by kind: melee/shot/other), kills
+without a weapon hit (`kills_noshot`: nukes, chain reaction), the
+specials used (`specials=nuke:1,timeslow:2`), and per weapon the shots
+and hits in three distance bands (near <= 15, mid <= 50, far) to the
+bot nearest the crosshair. The sim uses no specials, so discount waves
+that show them. Summarize it and get an `--accuracy` value for the sim:
 
     python3 tools/wave_stats.py --loadout ghost
 
@@ -63,25 +77,38 @@ installer/).
 
 ## Controls
 
+Keys can be rebound in Options > Key bindings.
+
 Arena:
-- WASD move, mouse aim, LMB fire, 1/2/3 weapons (Railgun/Lightning/Plasma)
-- SPACE jump, TAB next wave, ESC pause, F11 / Alt+Enter fullscreen
+- WASD/arrows move, mouse aim, LMB fire, 1/2/3 or wheel weapons
+  (Railgun/Lightning/Plasma), SHIFT sprint, CTRL crouch, SPACE jump
+- Specials: E Nuclear Blast (every 30 s; drones die, a boss takes 400),
+  R Time Slow, F Shield
+- Wave-clear shop: UP/DOWN select, ENTER buy, TAB next wave
 
 Ghost (StarCraft-style kit):
 - G Scanner, H EMP, N/I Tac Nuke, J Cloak, RMB ADS scope
-- F9 record replay, F8 playback
+
+Gamepad: left stick move, right stick aim, A fire, B jump, d-pad
+left/right weapons, START next wave; in the shop d-pad select, A buy,
+START next wave. The main menu still needs the keyboard.
 
 Both:
-- F1 performance overlay, F10 wave-editor inspector
+- ESC pause (saves the run on the flat arena; Continue in the menu),
+  F11 / Alt+Enter fullscreen
+- F1 performance overlay: FPS actually shown and the work time per
+  frame (update + render, without the pacing wait). Frames are paced
+  to the monitor's refresh rate (60, 144, 200 Hz ...).
 - Music adapts to the fight: layer intensity follows alive bots/boss,
   reverb widens in large arenas, boss waves play the BOSS scene
-- Options, savegame, highscore, replay and the wave stats log live in
-  the per-user data directory: `~/.local/share/neon-arena/` on Linux,
-  `neon-arena` in `%APPDATA%` on Windows; `NEON_DATA_DIR` overrides it.
-  Files from older versions in the working directory are copied there
-  on first start (the old ones stay). A waves.json in the working
-  directory overrides wave
-  composition (written by the neon-tools wave editor).
+- Options, savegame, highscore, achievements and the wave stats log
+  live in the per-user data directory: `~/.local/share/neon-arena/` on
+  Linux, `neon-arena` in `%APPDATA%` on Windows; `NEON_DATA_DIR`
+  overrides it. Files from older versions in the working directory are
+  copied there on first start (the old ones stay).
+- A waves.json in the working directory overrides waves (written by
+  the neon-tools wave editor): bot count, boss/minions, modifiers, HP
+  and speed factors per wave. Other fields in it are ignored.
 
 ## Build from source
 
@@ -140,11 +167,11 @@ compare sums over a few seeds).
 
 ## Known limits
 
-- Procedural square arena only — OpenArena maps are not playable in the
-  game yet. The tools can already inspect and walk them:
-  neon-bsp-info reads OA pk3/BSP46 files, neon-bsp-view renders them
-  (walk/fly, entity markers, animated movers, wave bots).
-- In-game bots are primitive shapes (bsp-view uses real MD3 models).
-  Menus use a baked Orbitron Bold atlas (assets/fonts/); HUD text
-  uses a 5x7 bitmap font. Without the atlas next to the binary the
-  menus fall back to the bitmap font.
+- Map mode has no savegames (Continue works on the flat arena only).
+- Rotating map parts (fan maps) stay still; bots do not ride trains.
+- Bots use the OpenArena MD3 models when the OA data is installed,
+  primitive shapes otherwise. Menus use a baked Orbitron Bold atlas
+  (assets/fonts/); HUD text uses a 5x7 bitmap font. Without the atlas
+  next to the binary the menus fall back to the bitmap font.
+- Four wave modifiers (Low Gravity, Mirror, Chaos, Mimic) are out of
+  the pool until they are built. Status and plans: ROADMAP.md.

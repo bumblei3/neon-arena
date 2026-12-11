@@ -1,8 +1,9 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
 > **Last updated:** 2026-12-11 (overview below; latest entries:
-> "Phase 1z9 — Overclocks in the shop" and "Map mode, stage 3/4" in the
-> Playable-State Plan)
+> "Phase 1z15" to "Phase 1z20": honest run numbers, pits and hurt
+> zones, nuke vs bosses, Continue crash, no volley on spawn, hollow
+> tools removed)
 > **Status:** since 2026-12-10 NeonArena development happens in this
 > prototype; the OpenArena mod (`oa-gamecode`, `g_ghost.c`,
 > `scripts/start-quake3e.sh --ghost`) has stayed at v0.91.
@@ -16,28 +17,40 @@
   bosses (four phases), upgrade shop with two overclock offers (a buff
   with a drawback) per wave, overclocks unlocked by achievements across
   runs (achievements page in the menu), echo, savegame, achievements,
-  tutorial.
+  tutorial. Arena specials E/R/F (Nuclear Blast: drones die, a boss
+  takes 400), Ghost specials G/H/N/J. Shop works on a gamepad.
 - Flat neon arena, or any of the 85 OpenArena maps (MAP in the main
   menu, `--arena-map NAME`): BSP rendering with textures, Q3 movement
   and collision, bots routing on a nav graph (walk, drop, leap, jump
   pad, teleporter, lift edges; unstick hop), jump pads, teleporters,
   pickups, doors / lifts / buttons (bots press them too), bobbing
   platforms and trains, water / slime / lava (swimming,
-  drowning, underwater view), help finding the last bots of a wave.
+  drowning, underwater view), pits and traps (trigger_hurt: a fall
+  puts you back at a spawn for 25 HP), help finding the last bots of
+  a wave.
 
 **Open, by value**
-1. Wave difficulty on maps: real runs from before the melee fix (PR
-   #17) are not usable; refit `--realistic` to new real runs (Arena and
-   Ghost), then retune.
+1. Wave difficulty: the first usable real runs (2026-12-11) say Arena
+   is too easy (flat arena: waves 1-12 cleared in 3-10 s each) and
+   Ghost hard at the wave-5 boss. Refit `--realistic` to them (discount
+   waves with `specials=nuke`), then retune. Runs from before the melee
+   fix (PR #17) are not usable.
 2. Rotating parts (fan maps) still static; bots do not ride trains on
    purpose.
 3. Stuck spots left in the sim: a nook beside pul1duel-oa's pad; the sim
    player wedged on ps9ctf and oa_dm2; bots on oa_dm2's lift *27;
    am_spacecont's button door.
-4. Left from the feature audit (below): build Low Gravity / Mirror /
-   Chaos / Mimic and put them back in the pool; Surge's tougher drones,
-   Frost's frosty drones; the glitch meter; the Tac-Nuke flash.
-5. Phase 2 balance pass and milestones 4-6 below.
+4. Overclock purchases are not logged, and none showed in the user's
+   runs: log them, then ask whether the offers or the shop layout are
+   the problem.
+5. Left from the feature audit (done, below): build Low Gravity /
+   Mirror / Chaos / Mimic and put them back in the pool; Surge's
+   tougher drones, Frost's frosty drones; the glitch meter; the
+   Tac-Nuke flash; the waves.json globals bossEvery / difficultyCurve /
+   speedPenalty do nothing.
+6. Small: an FPS cap option (pacing follows the monitor, 60 or 200 Hz);
+   main menu on the gamepad.
+7. Phase 2 balance pass and milestones 4-6 below.
 
 **Run and check**
 - Play: `build-sdl3/neon-arena [--arena-map oa_dm7] [--ghost]`.
