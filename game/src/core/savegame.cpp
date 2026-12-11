@@ -311,6 +311,7 @@ bool SavegameManager::load(Game& game, const std::string& path) {
         readVal(f, bot.botType);
         readVal(f, bot.moveSpeed);
         readVal(f, bot.splitters);
+        if (bot.botType == 4) bot.bossKind = (int)bossKindForWave(game.wave);  // not saved: follows the wave
         // Not saved: a continued wave starts like a fresh spawn instead
         // of every shooter firing on the first frame.
         bot.attackCooldown = randomFirstAttackDelay();

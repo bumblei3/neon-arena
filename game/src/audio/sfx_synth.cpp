@@ -208,6 +208,21 @@ const std::vector<Def>& defs() {
             tone(b, 0, 55, 52, 1.4f, 0.6f, 0.9f, 1, 0.05f);
             return finish(b, 0.75f);
         }},
+        {"jugg_windup", [] {  // Juggernaut charge tell: engine revving up for the wind-up
+            Buf b(1.2f, 31);
+            tone(b, 0, 45, 140, 1.1f, 0.7f, 2.0f, 1, 0.05f);
+            tone(b, 0, 90, 280, 1.1f, 0.25f, 2.0f, 2, 0.05f);
+            noise(b, 0, 300, 2500, 1.1f, 0.15f, 2.0f, false, 0.2f);
+            return finish(b, 0.7f);
+        }},
+        {"jugg_slam", [] {  // Juggernaut ends a charge: heavy thud and a ringing daze
+            Buf b(1.0f, 32);
+            tone(b, 0, 110, 35, 0.25f, 1.0f, 0.3f, 0, 0.001f);
+            noise(b, 0, 1800, 150, 0.3f, 0.6f, 0.2f);
+            tone(b, 0.05f, 1320, 1250, 0.9f, 0.12f, 0.5f, 3);
+            tone(b, 0.05f, 1760, 1700, 0.9f, 0.08f, 0.45f, 3);
+            return finish(b, 0.8f);
+        }},
         {"wave_complete", [] {  // major arpeggio up with sparkle
             Buf b(0.8f, 26);
             notes(b, {72, 76, 79, 84, 88}, 0.07f, 0.45f, 0.25f, 3);

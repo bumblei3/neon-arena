@@ -439,7 +439,8 @@ void renderHUD(Game& game) {
         announceColor = announceColor * alpha;
         game.menuText_.drawTextCentered("WAVE " + std::to_string(game.wave), 0.0f, 2.0f, announceColor);
         if (game.wave % 5 == 0) {
-            game.menuText_.drawTextCentered("BOSS INCOMING!", -0.15f, 1.5f, Vec3(1.0f, 0.5f, 0.0f) * alpha);
+            game.menuText_.drawTextCentered(std::string(bossKindName(bossKindForWave(game.wave))) + " INCOMING!",
+                                            -0.15f, 1.5f, Vec3(1.0f, 0.5f, 0.0f) * alpha);
         }
 
         // Show active modifiers

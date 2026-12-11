@@ -98,6 +98,7 @@ void WaveSystem::spawnBossWave(Game& game, int wave_num, int boss_count, int min
         if (i == 0) {
             bot.botType = 4;
             bot.isBoss = true;
+            bot.bossKind = (int)bossKindForWave(wave_num);  // bosses take turns (juggernaut.h)
             float health, speed;
             getBalancedBotStats(wave_num, 4, health, speed);
             bot.health = health;

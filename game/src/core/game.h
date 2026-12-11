@@ -20,6 +20,7 @@
 #include "gameplay/arena_weapons.h"
 #include "gameplay/achievements.h"
 #include "audio/music_generator.h"
+#include "ai/juggernaut.h"
 #include "audio/movement_sounds.h"
 #include "gameplay/difficulty.h"
 #include "render/particle_ecs.h"
@@ -60,6 +61,9 @@ enum class GameState {
 extern AudioManager* g_audio;
 extern MusicGenerator* g_music;
 
+struct Entity;
+inline float bossDamageTakenScale(const Entity& b);
+
 struct Entity {
     Vec3 pos;
     float yaw;
@@ -83,9 +87,18 @@ struct Entity {
     BotAI::BotState aiState;
     int ghostMarked = 0;  // 1 = marked by scanner (visible)
     float ghostMarkTimer = 0.0f;
+    int bossKind = 0;            // BossKind (juggernaut.h); botType 4 only
+    Juggernaut::State jugg;      // Juggernaut boss state machine
+    bool juggBlocked = false;    // last frame's charge hit a wall
 
     Entity() : pos(0,0,0), yaw(0), pitch(0), health(100), alive(false), type(0), botType(0), attackCooldown(0), moveSpeed(3.0f), vx(0), vy(0), vz(0), splitters(0), ghostMarked(0), ghostMarkTimer(0.0f) {}
 };
+
+// Damage the player's weapons deal to a bot: doubled on a stunned
+// Juggernaut (juggernaut.h), 1 otherwise.
+inline float bossDamageTakenScale(const Entity& b) {
+    return (b.botType == 4 && b.bossKind == (int)BossKind::JUGGERNAUT) ? Juggernaut::damageTakenScale(b.jugg) : 1.0f;
+}
 
 enum class WeaponType {
     RAILGUN,
@@ -271,6 +284,7 @@ public:
     void shutdown();
     void run();
     void startNewRun(Loadout kit);
+    void jumpToWave(int n) { if (n > 1) { wave = n - 1; nextWave(); } }  // --start-wave (scripted runs)
     void startTutorial();                  // main menu TUTORIAL
     void tutorialSkipTo(int stepNumber);   // 1-based, scene option --tutorial-step
 

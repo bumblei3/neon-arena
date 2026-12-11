@@ -94,7 +94,10 @@
   unlocks across runs (Phase 1z12); permanent stat boosts ruled out
   2026-12-11, they would skew the real runs used for tuning
 - [ ] Multiple arena maps (procedural generation)
-- [ ] Boss variety (5th-8th boss types from oa-gamecode)
+- [ ] Boss variety: boss waves take turns (`bossKindForWave`, ai/juggernaut.h).
+  Done: Warden (the old four-phase shooter), Juggernaut (charger, wave 10,
+  20, ...). Next: Hive (holds back, summons drones). The sim
+  (`--playtest`) still models every boss as the Warden.
 - [x] Wave modifier system (fusion effects)
 - [ ] Rival ghost integration (compete vs recorded runs)
 - [ ] ~~Full coop features~~ — coop removed 2026-12-11 (could not be

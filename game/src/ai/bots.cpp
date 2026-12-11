@@ -83,6 +83,24 @@ void updateBots(Game& game, float dt) {
         if (bot.aiState.state == BotAI::State::STUNNED) {
             continue;
         }
+        // Juggernaut boss (juggernaut.h): wind-up, charge, stun. It takes
+        // over movement while it winds up, charges or stands stunned.
+        const bool jugg = bot.botType == 4 && bot.bossKind == (int)BossKind::JUGGERNAUT;
+        Juggernaut::Step jstep;
+        if (jugg) {
+            jstep = Juggernaut::update(bot.jugg, dt, bot.pos.x, bot.pos.z, hunt.x, hunt.z, bot.juggBlocked);
+            bot.juggBlocked = false;
+            const float pdx = game.player.pos.x - bot.pos.x, pdz = game.player.pos.z - bot.pos.z;
+            const bool reallyThere = pdx * pdx + pdz * pdz <= (Juggernaut::kHitRadius + 0.5f) * (Juggernaut::kHitRadius + 0.5f);
+            if (jstep.hitPlayer && reallyThere)
+                notifyPlayerHit(game, Juggernaut::kChargeDamage *
+                                          difficultyScale(difficultyFromInt(game.difficulty)).damage,
+                                &bot.pos, DeathCause::causeForBotType(bot.botType));
+            if (g_audio && jstep.windupStarted)
+                g_audio->playSFXAtWorld("jugg_windup", bot.pos.x, bot.pos.z, game.player.pos.x, game.player.pos.z);
+            if (g_audio && jstep.stunStarted)
+                g_audio->playSFXAtWorld("jugg_slam", bot.pos.x, bot.pos.z, game.player.pos.x, game.player.pos.z);
+        }
         // Last bots of a long wave: no more running or hiding, come for
         // the player (last_bots.h). A nuke still makes them evade.
         if (LastBots::forceHunt(game.lastBotsT) && bot.aiState.state != BotAI::State::EVADE &&
@@ -163,6 +181,12 @@ void updateBots(Game& game, float dt) {
             stepX = (sx / sdist) * speed * dt;
             stepZ = (sz / sdist) * speed * dt;
         }
+        if (jugg && jstep.overrideMove) {
+            stepX = jstep.vx * dt;
+            stepZ = jstep.vz * dt;
+        }
+        const float wantStep = std::sqrt(stepX * stepX + stepZ * stepZ);
+        const float beforeX = bot.pos.x, beforeZ = bot.pos.z;
         if (game.mapArena) {
             // Map mode: walk the BSP (walls, stairs, gravity). New bots
             // (wave spawns, splitter minis) settle from their spawn point;
@@ -204,6 +228,20 @@ void updateBots(Game& game, float dt) {
         } else {
             bot.pos.x += stepX;
             bot.pos.z += stepZ;
+            if (jugg && bot.jugg.phase == Juggernaut::Phase::CHARGE) {
+                // The flat arena's edge stops a charge like a wall.
+                const float lim = game.arenaSize * 0.95f;
+                if (std::fabs(bot.pos.x) > lim || std::fabs(bot.pos.z) > lim) {
+                    bot.pos.x = std::fmax(-lim, std::fmin(lim, bot.pos.x));
+                    bot.pos.z = std::fmax(-lim, std::fmin(lim, bot.pos.z));
+                    bot.juggBlocked = true;
+                }
+            }
+        }
+        if (jugg && bot.jugg.phase == Juggernaut::Phase::CHARGE && wantStep > 1e-4f) {
+            // Moved well under what the charge asked for: it hit a wall.
+            const float mx = bot.pos.x - beforeX, mz = bot.pos.z - beforeZ;
+            if (std::sqrt(mx * mx + mz * mz) < 0.4f * wantStep) bot.juggBlocked = true;
         }
 
         // Rotate towards movement direction or hunt target
@@ -214,6 +252,8 @@ void updateBots(Game& game, float dt) {
             float moveYaw = atan2f(dx, -dz);
             bot.yaw = moveYaw;
         }
+        if (jugg && (bot.jugg.phase == Juggernaut::Phase::WINDUP || bot.jugg.phase == Juggernaut::Phase::CHARGE))
+            bot.yaw = atan2f(bot.jugg.dirX, -bot.jugg.dirZ);  // faces where it will charge
 
         // Stealth bots (type 5): move erratically, semi-invisible
         if (bot.botType == 5) {
@@ -307,8 +347,8 @@ void updateBots(Game& game, float dt) {
                 bot.flashTimer = 0.12f;
                 bot.attackCooldown = 2.0f * fireRateMult;
             }
-            if (bot.botType == 4) {
-                // Boss multi-phase behavior
+            if (bot.botType == 4 && bot.bossKind != (int)BossKind::JUGGERNAUT) {
+                // Boss multi-phase behavior (the Juggernaut only charges)
                 // The health the boss spawned with (the HP curve and boss
                 // multiplier included; was 750 + 55 * wave, so at wave 5
                 // it stayed in phase 1 until a third of its health was gone).
@@ -409,7 +449,15 @@ void renderSolidBots(Game& game) {
             case 1: botColor = Vec3(1.0f, 0.5f + healthPct * 0.5f, (1.0f - healthPct) * 0.3f); break;
             case 2: botColor = Vec3(0.6f + healthPct * 0.4f, (1.0f - healthPct) * 0.3f, 0.8f); break;
             case 3: botColor = Vec3(1.0f, (1.0f - healthPct) * 0.5f, (1.0f - healthPct) * 0.3f); break;
-            case 4: botColor = Vec3(1.0f, 0.3f + healthPct * 0.4f, 0.0f); break;
+            case 4:
+                botColor = Vec3(1.0f, 0.3f + healthPct * 0.4f, 0.0f);
+                if (bot.bossKind == (int)BossKind::JUGGERNAUT) {
+                    const float pulse = 0.5f + 0.5f * sinf(game.gameTime * 18.0f);
+                    if (bot.jugg.phase == Juggernaut::Phase::WINDUP) botColor = Vec3(1.0f, 0.2f + 0.8f * pulse, 0.2f + 0.8f * pulse);
+                    else if (bot.jugg.phase == Juggernaut::Phase::STUNNED) botColor = Vec3(0.2f, 0.9f, 1.0f);
+                    else botColor = Vec3(0.7f, 0.15f + healthPct * 0.2f, 1.0f);
+                }
+                break;
             case 5: { // Stealth Bot — dark/ transparent, scanner-detectable
                 float stealthAlpha = bot.ghostMarked ? 1.0f : 0.15f;
                 botColor = Vec3(0.1f, 0.1f, 0.3f) * stealthAlpha;
@@ -432,6 +480,33 @@ void renderSolidBots(Game& game) {
                 ring[i] = Vertex(Vec3(rx, bot.pos.y + 0.1f, rz), markColor);
             }
             game.renderer_->drawLineLoop(ring, 36, markColor * (0.35f + 0.65f * pulse));
+        }
+
+        // Juggernaut tells: a line on the ground where the charge will go
+        // (wind-up), a spinning ring over its head while it is stunned.
+        if (bot.botType == 4 && bot.bossKind == (int)BossKind::JUGGERNAUT) {
+            const float gy = bot.groundY + 0.15f;
+            if (bot.jugg.phase == Juggernaut::Phase::WINDUP) {
+                const float len = Juggernaut::kChargeMaxDist * fminf(1.0f, bot.jugg.t / (Juggernaut::kWindup * 0.5f));
+                const Vec3 c(1.0f, 0.25f, 0.2f);
+                const float px = -bot.jugg.dirZ * 1.2f, pz = bot.jugg.dirX * 1.2f;  // half width
+                Vertex lane[] = {
+                    Vertex(Vec3(bot.pos.x + px, gy, bot.pos.z + pz), c),
+                    Vertex(Vec3(bot.pos.x + px + bot.jugg.dirX * len, gy, bot.pos.z + pz + bot.jugg.dirZ * len), c),
+                    Vertex(Vec3(bot.pos.x - px + bot.jugg.dirX * len, gy, bot.pos.z - pz + bot.jugg.dirZ * len), c),
+                    Vertex(Vec3(bot.pos.x - px, gy, bot.pos.z - pz), c),
+                };
+                game.renderer_->drawLineLoop(lane, 4, c);
+            } else if (bot.jugg.phase == Juggernaut::Phase::STUNNED) {
+                const Vec3 c(0.3f, 0.9f, 1.0f);
+                Vertex ring[24];
+                for (int i = 0; i < 24; i++) {
+                    const float a = (float)i / 24.0f * 6.28318f + game.gameTime * 4.0f;
+                    ring[i] = Vertex(Vec3(bot.pos.x + cosf(a) * 1.4f, bot.groundY + 6.2f + 0.25f * sinf(a * 3.0f),
+                                          bot.pos.z + sinf(a) * 1.4f), c);
+                }
+                game.renderer_->drawLineLoop(ring, 24, c);
+            }
         }
 
         if (bot.botType == 6) {
@@ -468,6 +543,8 @@ void renderSolidBots(Game& game) {
                             sa * sc, 0, ca * sc, 0,
                             bot.pos.x, originY, bot.pos.z, 1 };
             Vec3 tint = Vec3(1.0f, 1.0f, 1.0f) * 0.70f + botColor * 0.30f;
+            if (bot.botType == 4 && bot.bossKind == (int)BossKind::JUGGERNAUT)
+                tint = Vec3(1.0f, 1.0f, 1.0f) * 0.30f + botColor * 0.70f;  // telegraphs must read
             if (bot.botType == 5 && !bot.ghostMarked)
                 tint = Vec3(0.22f, 0.22f, 0.45f); // stealth: dim silhouette
             int weaponIdx = 0; // gauntlet default
