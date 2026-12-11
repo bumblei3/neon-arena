@@ -242,7 +242,7 @@ NeonArena unterstützt User-generated Content:
 Prüfe ob eine Map NeonArena-kompatibel ist:
 
 ```bash
-./tools/validate_map.sh maps/your_map.bsp
+./tools/validate_map.py maps/your_map.bsp
 ```
 
 ### Wave-Editor

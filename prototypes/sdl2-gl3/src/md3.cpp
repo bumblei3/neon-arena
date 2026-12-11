@@ -1,7 +1,7 @@
 // md3.cpp - MD3 player models for prototype bots (see md3.h).
 // PK3 reading and MD3 parsing adapted from tools/src/bsp_view.cpp.
 #include "md3.h"
-#include "vendor/stb_image.h" // declarations only; texture.cpp provides the implementation
+#include "vendor/stb_image.h" // declarations only; stb_image_impl.cpp provides the implementation
 #include <algorithm>
 #include <cctype>
 #include <cstdio>

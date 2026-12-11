@@ -63,9 +63,6 @@ git submodule update --init --recursive
 
 ```sh
 cd oa-gamecode
-for p in ../patches/0*.patch ../patches/1*.patch ../patches/2*.patch; do
-  git apply --recount --whitespace=fix "$p"
-done
 cp ../Makefile.local .
 make
 cd ..
@@ -127,14 +124,6 @@ git push origin main
 
 Der Parent-Commit merkt sich den **exakten Commit** des Submoduls. CI baut und testet
 genau diesen Stand.
-
-### Patch-Serie-Archiv
-
-Die alten Patch-Dateien (`patches/0*.patch`, `1*.patch`, `2*.patch`) und
-`patches/g_neonwave.c` sind **veraltet** seit dem Submodul-Ansatz (v0.13).
-Sie sind aus historischer Dokumentation noch im Repo, aber **nicht anzuwenden** bei
-einem frischen Submodul-Checkout. Bei Fragen: Issue oder PR mit Hinweis auf den
-Submodul-Ansatz.
 
 ## Dokumentation
 
@@ -277,5 +266,5 @@ Der Tag-Push triggert:
   entfernt (in der git-Historie noch vorhanden).
 - `patches/quake3e-controller.patch` und die `BASEGAME`-Zeile gelten nur für den
   Quake3e-Engine-Build, nicht für den Mod. Eine Datei `engine-quake3e-oa.patch` gibt es nicht.
-- Patches in `patches/` (0*.patch, 1*.patch, 2*.patch, g_neonwave.c) sind historisch
-  und **nicht anzuwenden** bei aktuellen Submodul-Checkouts.
+- Seit dem Submodul-Ansatz (v0.13) wird der Gamecode nicht mehr gepatcht; die alte
+  Patch-Serie liegt nur noch in der git-Historie.
