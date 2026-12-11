@@ -32,10 +32,9 @@
 3. Stuck spots left in the sim: a nook beside pul1duel-oa's pad; the sim
    player wedged on ps9ctf and oa_dm2; bots on oa_dm2's lift *27;
    am_spacecont's button door.
-4. Systems the feature audit (below) found without effect: Echo (needs
-   its own playback buffer, a drawn ghost, game-scale radius), wave
-   modifiers Low Gravity / Mirror / Chaos / Mimic (sim impact: decide
-   per modifier), Coop (no way to start it), glitch meter.
+4. Left from the feature audit (below): build Low Gravity / Mirror /
+   Chaos / Mimic and put them back in the pool; Surge's tougher drones,
+   Frost's frosty drones; the glitch meter; the Tac-Nuke flash.
 5. Unlocks across runs: milestones (wave 5, first boss, wave 10 as
    Ghost ...) unlock overclocks for the shop, saved in the data dir.
 6. Phase 2 balance pass and milestones 4-6 below.
@@ -69,10 +68,10 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
 | Time Slow (R) | ❌ | timer only; fixed in Phase 1z9 |
 | MOVE SPEED upgrade | ❌ | reset every frame by the echo code; fixed in Phase 1z9 |
 | Achievements | ⚠ | fixed in Phase 1z10. Was: lost on quit (only stored in the mid-run savegame); 6 of 25 never checked (KILL_100, KILL_1000, ALL_UPGRADES_LV5, ALL_WEAPONS, POINTS_100K, BOSS_RUSH); "100 railgun/lightning/plasma kills" unlock on the first; "3/5 kills in 1 s" count the wave's kills; Sharpshooter never; Fusion Scholar compares the current fusion's index with 11; "no damage to wave 10" means "no damage in wave 10" |
-| Echo | ❌ | the recording plays only after game over, the ghost is never drawn, so its boost never happens; the bot stun was a visual effect only |
-| Wave modifiers | ⚠ | work: Glass, Swarm, Double Points, Timewarp, Vampire, Frenzy, Overshield, Regen, Shield, Frost (player slow). No effect: Low Gravity, Mirror, Chaos, Mimic; Surge gives x3 points but no tougher drones; Frost has no frosty drones |
+| Echo | ❌ | fixed in Phase 1z11. Was: the recording plays only after game over, the ghost is never drawn, so its boost never happens; the bot stun was a visual effect only |
+| Wave modifiers | ⚠ | Phase 1z11 takes the four without effect out of the random pool. Work: Glass, Swarm, Double Points, Timewarp, Vampire, Frenzy, Overshield, Regen, Shield, Frost (player slow). No effect: Low Gravity, Mirror, Chaos, Mimic; Surge gives x3 points but no tougher drones; Frost has no frosty drones |
 | Overclock glitch meter | ❌ | filled on purchase, read by nothing, not shown |
-| Coop | ❌ | no way to turn it on (CoopManager::setCoopActive is never called) |
+| Coop | ❌ | no way to turn it on (CoopManager::setCoopActive is never called); removed in Phase 1z11 |
 | Tac-Nuke flash | ⚠ | the nuke works; its screen flash timer is never drawn |
 | Rival ghost | — | fields only (Milestone 5, not built) |
 | Power-ups, Ghost specials, EMP, cloak, combo, fusions | ✅ | |
@@ -93,7 +92,7 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
 | Overclock | overclock.cpp/h, overclock_rules.h | ✅ Active | 8 buff + drawback upgrades, two random offers in the wave-clear shop (since 2026-12-11; before that none could be bought) |
 | Echo | echo.cpp/h | ✅ Active | Ghost replay, boost, stun, chaos |
 | BotAI | bot_ai.cpp/h | ✅ Active | State machine, personalities |
-| Coop | coop.cpp/h | ✅ Active | Shared screen, player2, revive |
+| GamepadInput | gamepad.cpp/h | ✅ Active | First connected pad: sticks, triggers, deadzone, hot-plug (was the input half of the removed coop module) |
 | WaveConfig | wave_config.h | ✅ Active | Data definitions |
 | WaveEditor | wave_editor.cpp/h | ✅ Active | F10 console inspector; cmdSet/cmdAdd/JSON-marked entries override the spawned wave via configWithOverrides() (counts, boss, modifiers, health/speed factors on top of balanced stats); waves.json auto-loaded at startup |
 | **Ghost Sniper** | **weapons.cpp/h** | ✅ **Active** | Hitscan 200 dmg, ADS, miss 1.5s / hit 1.5s / kill 0.8s, marked aim-assist |
@@ -472,6 +471,25 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   "Flawless". Checked in the game (Xvfb): two runs in one data dir,
   lifetime kills 15 then 30. Tests: test_achievements (68: thresholds,
   windows, run achievements, fusions, file round trip, bad file).
+- [x] **Phase 1z11 — Echo works; dead modifiers out of the pool; coop
+  removed (2026-12-11)**. Echo: each wave records the player; the next
+  wave plays that recording back as a wire ghost (it used to play only
+  after game over, undrawn). Touching it gives the 2 s speed boost, a
+  bot that walks into it is stunned 1 s (was a visual effect only);
+  either uses it up. Own playback buffer, so recording the new wave does
+  not overwrite the echo; a wrapped recording plays in time order; touch
+  radius 1.5 and height window 2.5 in game units (were Q3's 32 and 0..48
+  above, so a touch on flat ground never counted). Modifiers: the random
+  pool is the eleven that act; Low Gravity, Mirror, Chaos and Mimic stay
+  reachable through the force hooks (tests, F10) until built. The sim
+  does not use player modifiers, so it is unchanged. Coop: nothing could
+  turn it on; player 2, revive and the shared camera are gone; the pad
+  input it also held is GamepadInput (gamepad.cpp). Checked in the game
+  (Xvfb): "Echo: boost" in waves 2-5 of a scripted run (the still
+  player meets its own echo); the drawn ghost was not seen in a
+  screenshot. Tests: test_echo (33: wave flow, separate buffers, wrap
+  order, game-unit reach, bot stun), test_modifier (pool skips the four),
+  test_gamepad (replaces test_coop).
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
@@ -1143,7 +1161,8 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
 - [ ] Boss variety (5th-8th boss types from oa-gamecode)
 - [x] Wave modifier system (fusion effects)
 - [ ] Rival ghost integration (compete vs recorded runs)
-- [ ] Full coop features (revive, shared upgrades, spectator)
+- [ ] ~~Full coop features~~ — coop removed 2026-12-11 (could not be
+  started); a new coop would start from scratch
 
 ### Milestone 6: Polish & Release 📋 PLANNED
 - [ ] Proper menu system (settings, credits, level select)

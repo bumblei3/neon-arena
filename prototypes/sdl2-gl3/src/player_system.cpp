@@ -6,7 +6,7 @@
 #include "game.h"
 #include "config.h"
 #include "weapons.h"
-#include "coop.h"
+#include "gamepad.h"
 #include "game_math.h"
 #include "specials.h"
 #include <cmath>
@@ -26,7 +26,7 @@ void PlayerSystem::update(Game& game, float dt) {
     game.mouseY = 0;
 
     // Aim assist for gamepad: nudge toward nearest alive bot within view
-    if (CoopManager::getGamepad().connected) {
+    if (GamepadInput::get().connected) {
         const float ASSIST = 0.04f;
         const float MAX_ANGLE = 0.35f;
         float best = MAX_ANGLE;
@@ -79,11 +79,10 @@ void PlayerSystem::update(Game& game, float dt) {
     float moveX = 0, moveZ = 0;
     viewRelativeMove(game.player.yaw, inFwd, inRight, moveX, moveZ);
 
-    // Solo pad: left stick moves with the facing, right stick looks.
-    // Coop keeps the pad on player 2.
-    if (!game.coopActive) {
-        CoopManager::update(dt);
-        const CoopManager::GamepadState& pad = CoopManager::getGamepad();
+    // Pad: left stick moves with the facing, right stick looks.
+    {
+        GamepadInput::update();
+        const GamepadInput::State& pad = GamepadInput::get();
         if (pad.connected) {
             // stick up is negative Y, i.e. forward
             float padX = 0, padZ = 0;
@@ -237,19 +236,4 @@ void PlayerSystem::update(Game& game, float dt) {
     if (canFire && game.shootRequested && game.currentWeapon == WeaponType::GHOST_SNIPER && game.loadout == Loadout::GHOST) {
         fireGhost(game);
     }
-
-    // Player 2 shooting (coop)
-    if (game.coopActive && game.player2Shoot && game.player2ShootCooldown <= 0.0f) {
-        // Player 2 fires railgun in facing direction
-        Vec3 dir(
-            sinf(game.player2.yaw),
-            0.0f,
-            -cosf(game.player2.yaw)
-        );
-        Vec3 muzzlePos = game.player2.pos + Vec3(0, 1.0f, 0);
-        game.projectiles.push_back(Projectile(muzzlePos, dir, true, WeaponType::RAILGUN, 15.0f));
-        game.player2ShootCooldown = RAILGUN_FIRE_RATE;
-    }
-    game.player2ShootCooldown -= dt;
-    if (game.player2ShootCooldown < 0.0f) game.player2ShootCooldown = 0.0f;
 }

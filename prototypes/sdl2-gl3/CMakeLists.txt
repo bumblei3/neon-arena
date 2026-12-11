@@ -60,7 +60,7 @@ add_executable(neon-arena
     src/input_system.cpp
     src/player_system.cpp
     src/menu_system.cpp
-    src/coop.cpp
+    src/gamepad.cpp
     src/balancing.cpp
     src/playtest.cpp
     src/audio_polish.cpp

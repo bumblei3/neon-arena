@@ -59,7 +59,10 @@ public:
     // Konfiguration
     static constexpr int MAX_ECHO_FRAMES = 900;      // 15 Sekunden bei 60fps
     static constexpr float ECHO_LIFETIME = 15.0f;    // Sekunden bis Echo zerfällt
-    static constexpr float ECHO_RADIUS = 32.0f;      // Interaktions-Radius
+    // Touch radius and height window in game units (they were Q3 units,
+    // 32 / 0..48 above, so on flat ground a touch could never count).
+    static constexpr float ECHO_RADIUS = 1.5f;
+    static constexpr float ECHO_HEIGHT = 2.5f;
     static constexpr float BOOST_MULTIPLIER = 2.0f;  // Speed-Boost Faktor
     static constexpr float BOOST_DURATION = 2.0f;    // Boost-Dauer in Sekunden
     static constexpr float BOT_STUN_DURATION = 1.0f; // Bot-Stun-Dauer
@@ -82,7 +85,9 @@ public:
 
     // Interaktion
     bool checkPlayerBoost(float playerX, float playerY, float playerZ, float& playerSpeed);  // Echo berührt?
-    void checkBotCollision(float botX, float botY, float botZ, int botIndex);  // Bot berührt Echo?
+    // A bot touched the echo: the echo is used up; the caller stuns the bot
+    // for BOT_STUN_DURATION.
+    bool checkBotCollision(float botX, float botY, float botZ, int botIndex);
 
     // Aktueller Zustand
     int getActiveFrameCount() const { return frameCount; }
@@ -105,7 +110,11 @@ public:
     int getTriggerCount() const { return triggerCount; }
 
 private:
+    // The wave being recorded, and the last wave's recording that plays
+    // back as the echo (startRecording moves one to the other).
     EchoFrame frames[MAX_ECHO_FRAMES];
+    EchoFrame playFrames[MAX_ECHO_FRAMES];
+    int playCount = 0;
     int writeIndex;          // Nächster Schreib-Slot
     int frameCount;          // Anzahl belegter Frames
     int playIndex;           // Aktueller Playback-Index

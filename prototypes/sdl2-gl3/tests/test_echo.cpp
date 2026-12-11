@@ -139,9 +139,12 @@ void testEchoSystem() {
             float playerSpeed = 10.0f;
         } game;
 
-        // Player above echo position (y=10 > ghost y=0, within radius)
+        // Game units: 10 above the echo is out of reach (it used to be
+        // the only height that counted), beside it at the same height is in.
         float speed = 10.0f;
-        bool boosted = echo.checkPlayerBoost(0, 10, 0, speed);
+        ECHO_TEST("far_above_no_boost", !echo.checkPlayerBoost(0, 10, 0, speed) && speed == 10.0f);
+        ECHO_TEST("two_units_away_no_boost", !echo.checkPlayerBoost(2.0f, 0, 0, speed));
+        bool boosted = echo.checkPlayerBoost(0.5f, 0, 0.5f, speed);
         // Should activate boost
         ECHO_TEST("player_boost_activates", boosted);
         ECHO_TEST("boost_multiplier_applied", speed == 20.0f);
@@ -158,8 +161,9 @@ void testEchoSystem() {
         echo.stopRecording();
         echo.play();
 
+        ECHO_TEST("bot_far_no_stun", !echo.checkBotCollision(5.0f, 0, 0, 0) && echo.getGhost().active);
         // Bot at echo position
-        echo.checkBotCollision(0, 0, 0, 0);
+        ECHO_TEST("bot_collision_reports_stun", echo.checkBotCollision(0, 0, 0, 0));
         ECHO_TEST("bot_collision_consumes_ghost", !echo.getGhost().active);
     }
 
@@ -209,6 +213,39 @@ void testEchoSystem() {
         // Trigger an effect via bot collision
         echo.checkBotCollision(0, 0, 0, 0);
         ECHO_TEST("effect_created", echo.getEffects().size() > 0);
+    }
+
+    // Wave flow: the next wave's startRecording plays the last wave back
+    // while it records the new one; the echo follows the old path.
+    {
+        EchoSystem echo;
+        echo.init();
+        echo.startRecording();
+        ECHO_TEST("first_wave_no_echo", !echo.isActive());
+        for (int i = 0; i < 100; i++) echo.recordFrame(i * 0.1f, 1.7f, 0, 0, 0, 0, 0, 0, i * 0.016f);
+        echo.stopRecording();
+        echo.startRecording();  // wave 2
+        ECHO_TEST("next_wave_plays_echo", echo.isActive() && echo.isPlaying() && echo.isRecording());
+        for (int i = 0; i < 30; i++) {
+            echo.recordFrame(-50.0f, 1.7f, 0, 0, 0, 0, 0, 0, i * 0.016f);  // new path, far away
+            echo.update(0.016f);
+        }
+        const float x = echo.getGhost().posX;
+        ECHO_TEST("echo_follows_last_wave", x > 2.5f && x < 3.5f);
+        ECHO_TEST("new_recording_kept_apart", echo.getActiveFrameCount() == 30);
+    }
+
+    // A wrapped recording plays back in time order
+    {
+        EchoSystem echo;
+        echo.init();
+        echo.startRecording();
+        const int n = EchoSystem::MAX_ECHO_FRAMES + 100;
+        for (int i = 0; i < n; i++) echo.recordFrame((float)i, 0, 0, 0, 0, 0, 0, 0, i * 0.016f);
+        echo.stopRecording();
+        echo.play();
+        echo.update(0.016f);
+        ECHO_TEST("wrapped_starts_at_oldest", echo.getGhost().posX == 100.0f);
     }
 
     printf("\n[Echo Results] Passed: %d, Failed: %d\n", echoPassed, echoFailed);

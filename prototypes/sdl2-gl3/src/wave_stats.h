@@ -35,7 +35,7 @@ public:
         damage_ += d;
         if (k >= 0 && k < NUM_DAMAGE_KINDS) byKind_[k] += d;
     }
-    void down() { if (active_) downs_++; }  // a player went down (death, coop down)
+    void down() { if (active_) downs_++; }  // the player went down
 
     // Ends the wave and returns its log line (without the trailing
     // newline); "" when no wave was active. result: cleared, failed, quit.
