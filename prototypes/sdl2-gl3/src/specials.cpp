@@ -5,6 +5,7 @@
 #include "bots.h"
 #include "powerups.h"
 #include "ghost_rules.h"
+#include "overclock_rules.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -45,9 +46,16 @@ void activateShield(Game& game) {
     if (game.shieldCooldown > 0.0f) return;
     game.specialsUsed++;
 
+    game.shieldCooldown = game.shieldMaxCooldown;
+    // System Crash (overclock bug): the shield may fail; cooldown spent.
+    if (game.shieldCrashChance > 0.0f &&
+        (rand() % 1000) < (int)(game.shieldCrashChance * 1000.0f)) {
+        addKillFeed(game, "SHIELD CRASHED", Vec3(1.0f, 0.3f, 0.3f));
+        printf("Overclock: System Crash, shield failed\n");
+        return;
+    }
     game.shieldTimer = 5.0f;
     game.hasShield = true;
-    game.shieldCooldown = game.shieldMaxCooldown;
 }
 
 // ============================================================
@@ -85,6 +93,9 @@ void grantKillCloak(Game& game) {
 void notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::HitCause cause) {
     // MOD_SHIELD: brief invulnerability at wave start
     if (game.modifierState.shieldActive) return;
+    // Shield (Arena F) and Phase Shift (overclock) block every hit. The
+    // shield used to be drawn only: hits went through it.
+    if (game.hasShield || game.phaseShiftTimer > 0.0f) return;
     if (from) game.hitDirs.add(game.player.pos.x, game.player.pos.z, from->x, from->z, damage);
     damage = MapItems::absorb(game.armor, damage);  // map pickups: armor takes 2/3
     game.player.health -= damage;
@@ -175,24 +186,71 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
         }
     }
 
-    if (bot.splitters > 0) {
-        for (int s = 0; s < bot.splitters; s++) {
+    // Phase Shift (overclock): invulnerable for a moment after a kill.
+    if (game.phaseShiftKills > 0)
+        game.phaseShiftTimer = OverclockRules::PHASE_TIME * game.phaseShiftKills;
+
+    // `bot` lives in game.bots: copy what is needed before push_back can
+    // move the vector (the loop below used to read bot after the first
+    // mini was added).
+    const Vec3 deadPos = bot.pos;
+    const int splitters = bot.splitters;
+    const float deadSpeed = bot.moveSpeed;
+    if (splitters > 0) {
+        for (int s = 0; s < splitters; s++) {
             Entity mini;
-            float sAngle = (float)s / bot.splitters * 6.28318f;
-            mini.pos = bot.pos + Vec3(cosf(sAngle) * 2.0f, 0.0f, sinf(sAngle) * 2.0f);
+            float sAngle = (float)s / splitters * 6.28318f;
+            mini.pos = deadPos + Vec3(cosf(sAngle) * 2.0f, 0.0f, sinf(sAngle) * 2.0f);
             if (game.mapArena &&
-                game.mapArena->collision().trace(bot.pos + Vec3(0, 0.5f, 0),
+                game.mapArena->collision().trace(deadPos + Vec3(0, 0.5f, 0),
                                                  mini.pos + Vec3(0, 0.5f, 0)) < 1.0f)
-                mini.pos = bot.pos;  // offset would be behind a wall: split in place
+                mini.pos = deadPos;  // offset would be behind a wall: split in place
             mini.alive = true;
             mini.type = 1;
             mini.botType = 0;
             mini.health = 30.0f + game.wave * 3;
-            mini.moveSpeed = bot.moveSpeed * 1.3f;
-            mini.splitters = bot.splitters - 1;
+            mini.moveSpeed = deadSpeed * 1.3f;
+            mini.splitters = splitters - 1;
             game.bots.push_back(mini);
         }
     }
+
+    if (game.chainBlastLevel > 0 && !game.inChainBlast) chainBlast(game, deadPos);
+}
+
+// Chain Reaction (overclock): the killed bot bursts. Damage pass by
+// index first, then the kills (registerBotKill may push_back); a burst
+// kill does not burst again.
+void chainBlast(Game& game, Vec3 at) {
+    using namespace OverclockRules;
+    const float dmg = BLAST_DAMAGE * game.chainBlastLevel * game.playerDamageScale();
+    const float r2 = BLAST_RADIUS * BLAST_RADIUS;
+    spawnExplosion(game, at, Vec3(1.0f, 0.3f, 0.9f), 24);
+    int burstHits = 0;
+    std::vector<int> killIdx;
+    for (int i = 0; i < (int)game.bots.size(); i++) {
+        Entity& b = game.bots[i];
+        if (!b.alive) continue;
+        const Vec3 d = b.pos - at;
+        if (d.x * d.x + d.y * d.y + d.z * d.z > r2) continue;
+        if (game.mapArena && game.mapArena->collision().trace(at + Vec3(0, 0.5f, 0),
+                                                              b.pos + Vec3(0, 0.5f, 0)) < 1.0f)
+            continue;  // a wall between
+        b.health -= dmg;
+        burstHits++;
+        if (b.health <= 0.0f) killIdx.push_back(i);
+    }
+    if (game.chainBlastHurtsPlayer) {  // Friendly Fire (overclock bug)
+        const Vec3 d = game.player.pos - at;
+        if (d.x * d.x + d.z * d.z <= r2)
+            notifyPlayerHit(game, BLAST_SELF_DAMAGE, &at, DeathCause::HitCause::Overclock);
+    }
+    printf("Overclock: Chain Reaction hit %d bots, %d killed\n", burstHits, (int)killIdx.size());
+    game.inChainBlast = true;
+    for (int idx : killIdx)
+        if (idx < (int)game.bots.size() && game.bots[idx].alive)
+            registerBotKill(game, game.bots[idx], WeaponType::RAILGUN, false, "CHAIN REACTION");
+    game.inChainBlast = false;
 }
 
 // ============================================================

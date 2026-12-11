@@ -92,10 +92,11 @@ constexpr int BOT_MAX_SKILL = 5;
 constexpr float SPECIAL_NUKE_COOLDOWN = 30.0f;
 constexpr float SPECIAL_TIME_SLOW_COOLDOWN = 20.0f;
 constexpr float SPECIAL_SHIELD_COOLDOWN = 15.0f;
+// Time Slow (Arena R): bots run at this fraction of real time for 3 s.
+constexpr float TIME_SLOW_FACTOR = 0.35f;
 
 // --- Score ---
 constexpr int SCORE_PER_KILL = 10;
-constexpr float SCORE_DECAY_PER_SEC = 60.0f;
 
 // --- Arena ---
 constexpr float ARENA_MAX_SIZE = 60.0f;

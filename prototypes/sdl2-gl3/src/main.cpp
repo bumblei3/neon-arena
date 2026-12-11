@@ -259,6 +259,7 @@ int main(int argc, char* argv[]) {
     int weaponNum = 0;
     const char* arenaMap = nullptr;
     bool upgradeShop = false;
+    const char* overclockList = nullptr;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--ghost") == 0) ghost = true;
         // Scripted scenes (tests/visual_check.sh): --arena starts an
@@ -292,6 +293,9 @@ int main(int argc, char* argv[]) {
         }
         else if (strcmp(argv[i], "--weapon") == 0 && i + 1 < argc) weaponNum = atoi(argv[++i]);
         else if (strcmp(argv[i], "--fire") == 0) holdFire = true;
+        // --overclock 0,0,5: buy these overclocks at the start, one level
+        // per entry (ids: overclock_rules.h; checks and quick tries).
+        else if (strcmp(argv[i], "--overclock") == 0 && i + 1 < argc) overclockList = argv[++i];
         else if (strcmp(argv[i], "--arena-map") == 0 && i + 1 < argc) arenaMap = argv[++i];
         // --screenshot <file.png> [--screenshot-frame N]: save frame N
         // (default 120) as PNG and quit (look checks, docs).
@@ -357,6 +361,7 @@ int main(int argc, char* argv[]) {
     if (viewLiquid >= 0 && !game.viewMapLiquid(viewLiquid, swimLiquid))
         fprintf(stderr, "--view-liquid %d: no such map liquid or no view of it\n", viewLiquid);
     game.applySceneOptions(haveLook, lookDx, lookDy, weaponNum, holdFire);
+    if (overclockList) game.buyOverclocks(overclockList);
     if (upgradeShop) game.openUpgradeShop();
 
     // Main loop

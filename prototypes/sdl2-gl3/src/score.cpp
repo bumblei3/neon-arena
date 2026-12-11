@@ -30,7 +30,9 @@ void addScore(Game& game, int points) {
     } else if (game.comboCount >= 3) {
         game.scoreMultiplier = 2;
     }
-    game.score += points * ModifierPointsScale(game.modifierState) * game.scoreMultiplier;
+    // scoreMultiplierFloat: Risky Multiplier overclock (1.0 without it)
+    game.score += (int)(points * ModifierPointsScale(game.modifierState) * game.scoreMultiplier *
+                        game.scoreMultiplierFloat);
     if (game.score > game.highScore && !game.tutorialActive) {  // tutorial points do not count
         game.highScore = game.score;
     }

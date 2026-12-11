@@ -1,7 +1,8 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
-> **Last updated:** 2026-12-11 (overview below; latest entries under
-> "Map mode, stage 3/4" in the Playable-State Plan)
+> **Last updated:** 2026-12-11 (overview below; latest entries:
+> "Phase 1z9 — Overclocks in the shop" and "Map mode, stage 3/4" in the
+> Playable-State Plan)
 > **Status:** since 2026-12-10 NeonArena development happens in this
 > prototype; the OpenArena mod (`oa-gamecode`, `g_ghost.c`,
 > `scripts/start-quake3e.sh --ghost`) has stayed at v0.91.
@@ -12,7 +13,8 @@
 
 **Plays today**
 - Arena and Ghost loadouts, endless waves with modifiers, fusions,
-  bosses (four phases), upgrade shop, savegame, achievements, tutorial.
+  bosses (four phases), upgrade shop with two overclock offers (a buff
+  with a drawback) per wave, savegame, achievements, tutorial.
 - Flat neon arena, or any of the 85 OpenArena maps (MAP in the main
   menu, `--arena-map NAME`): BSP rendering with textures, Q3 movement
   and collision, bots routing on a nav graph (walk, drop, leap, jump
@@ -30,7 +32,9 @@
 3. Stuck spots left in the sim: a nook beside pul1duel-oa's pad; the sim
    player wedged on ps9ctf and oa_dm2; bots on oa_dm2's lift *27;
    am_spacecont's button door.
-4. Phase 2 balance pass and milestones 4-6 below.
+4. Unlocks across runs: milestones (wave 5, first boss, wave 10 as
+   Ghost ...) unlock overclocks for the shop, saved in the data dir.
+5. Phase 2 balance pass and milestones 4-6 below.
 
 **Run and check**
 - Play: `build-sdl3/neon-arena [--arena-map oa_dm7] [--ghost]`.
@@ -60,7 +64,7 @@
 | MusicGenerator | music_generator.cpp/h | ✅ Active | Procedural synthwave, scene-based; setIntensity (0..1) scales bass/arp/drum layers; BOSS scene selected on boss waves |
 | SpatialHash | spatial_hash.cpp/h | ✅ Active | Collision broadphase |
 | Savegame | savegame.cpp/h | ✅ Active | Auto-save on pause/quit, delete on game over |
-| Overclock | overclock.cpp/h | ✅ Active | Roguelite upgrades + bug effects |
+| Overclock | overclock.cpp/h, overclock_rules.h | ✅ Active | 8 buff + drawback upgrades, two random offers in the wave-clear shop (since 2026-12-11; before that none could be bought) |
 | Echo | echo.cpp/h | ✅ Active | Ghost replay, boost, stun, chaos |
 | BotAI | bot_ai.cpp/h | ✅ Active | State machine, personalities |
 | Coop | coop.cpp/h | ✅ Active | Shared screen, player2, revive |
@@ -399,6 +403,31 @@
   bots whose segment from the player is occluded by a block.
   Verified by Xvfb drive (sniper arc terminating on a tall
   block face at point-blank range in wave 4).
+- [x] **Phase 1z9 — Overclocks in the shop (2026-12-11)**: the eight
+  overclocks could not be bought anywhere, and of their drawbacks only
+  the score decay ran (and its per-frame int cast took nothing). Now the
+  wave-clear shop offers two random ones below the base upgrades (one
+  point a level; Ghost only gets those its kit can use), and every buff
+  and drawback acts: Railgun Overclock x1.3 rail/sniper damage / a miss
+  costs 5 HP; Plasma Overdrive / ~6 s of fire locks it 1 s; Lightning
+  Chain+ / a shock every ~4 s on target; Adrenaline Rush / -10 % max HP;
+  Shield Glitch / 10 % the shield fails; Chain Reaction (kills burst, 25
+  damage in 7 units, no chain of bursts) / the burst hits you too; Risky
+  Multiplier x1.5 score / -5 score a second; Phase Shift 0.5 s
+  invulnerable after a kill / no shooting meanwhile. Numbers and pure
+  rules in overclock_rules.h. Found on the way and fixed: the Arena
+  shield (F) was only drawn and blocked nothing; Time Slow (R) did
+  nothing (bots now run at 35 % for its 3 s); MOVE SPEED and every speed
+  buff were reset each frame by the echo boost code (the boost is now a
+  speed factor); splitter minis read the dead bot after push_back. The
+  sim does not buy overclocks or use specials, so it is unchanged.
+  `--overclock 0,0,5` buys overclocks at the start of a scripted run;
+  `Overclock:` lines in stdout show each drawback firing. Checked in the
+  game (Xvfb): rail misses cost 5 HP each, plasma overheats after ~6 s,
+  backlash 4 times in 8 waves, bursts hit bots near the kill. Tests:
+  test_overclock (now the real rules: pools, offers, heat, leak,
+  backlash), test_death_cause (YOUR OWN OVERCLOCK). Not done: unlocks
+  across runs (next), gamepad buying in the shop.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the

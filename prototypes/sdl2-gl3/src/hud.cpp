@@ -1,4 +1,5 @@
 // hud.cpp - HUD rendering functions implementation
+#include <cctype>
 #include "hud.h"
 #include "perf_profiler.h"
 #include <cmath>
@@ -518,6 +519,7 @@ void resetUpgrades(Game& game) {
     game.speedLevel = 1;
     game.showUpgradeMenu = false;
     game.upgradeSelection = 0;
+    game.ocOffers[0] = game.ocOffers[1] = -1;
 }
 
 void applyUpgrade(Game& game, int selection) {
@@ -557,18 +559,29 @@ void applyUpgrade(Game& game, int selection) {
                 bought = true;
             }
             break;
+        case 4:  // the two overclock offers (overclock_rules.h)
+        case 5: {
+            const int id = game.ocOffers[selection - 4];
+            if (id < 0 || !game.overclock) break;
+            const int before = game.overclock->getLevel(id);
+            game.overclock->applyUpgrade(game, id);
+            bought = game.overclock->getLevel(id) > before;
+            break;
+        }
     }
     if (bought && g_audio) g_audio->playUpgrade();
 }
 
 void handleUpgradeInput(Game& game, SDL_Event& event) {
+    // Rows 0-3: base upgrades; 4-5: overclock offers (when there are any).
+    const int rows = game.ocOffers[1] >= 0 ? 6 : game.ocOffers[0] >= 0 ? 5 : 4;
     if (event.key.key == SDLK_UP) {
         game.upgradeSelection--;
-        if (game.upgradeSelection < 0) game.upgradeSelection = 3;
+        if (game.upgradeSelection < 0) game.upgradeSelection = rows - 1;
     }
     if (event.key.key == SDLK_DOWN) {
         game.upgradeSelection++;
-        if (game.upgradeSelection > 3) game.upgradeSelection = 0;
+        if (game.upgradeSelection >= rows) game.upgradeSelection = 0;
     }
     // TAB continues (was SPACE, which is also jump: hopping between
     // waves skipped the shop and started the next wave).
@@ -585,8 +598,8 @@ void handleUpgradeInput(Game& game, SDL_Event& event) {
 void renderUpgradeMenu(Game& game) {
     // Semi-transparent overlay
     Vertex overlay[] = {
-        Vertex(Vec3(-0.7f, -0.7f, 0), Vec3(0, 0, 0.1f)),
-        Vertex(Vec3(0.7f, -0.7f, 0), Vec3(0, 0, 0.1f)),
+        Vertex(Vec3(-0.7f, -0.9f, 0), Vec3(0, 0, 0.1f)),
+        Vertex(Vec3(0.7f, -0.9f, 0), Vec3(0, 0, 0.1f)),
         Vertex(Vec3(0.7f, 0.7f, 0), Vec3(0, 0, 0.1f)),
         Vertex(Vec3(-0.7f, 0.7f, 0), Vec3(0, 0, 0.1f)),
     };
@@ -640,8 +653,45 @@ void renderUpgradeMenu(Game& game) {
                                 yPos - 0.049f, 1.0f, itemColor);
     }
 
+    // Overclock offers: a buff with a drawback, one point a level.
+    if (game.ocOffers[0] >= 0 && game.overclock) {
+        game.menuText_.drawTextCentered("OVERCLOCK", -0.33f, 0.8f, Vec3(1.0f, 0.3f, 0.9f));
+        const auto& defs = game.overclock->getUpgrades();
+        auto upper = [](std::string t) {
+            for (char& c : t) c = (char)toupper((unsigned char)c);
+            return t;
+        };
+        for (int k = 0; k < 2; k++) {
+            const int id = game.ocOffers[k];
+            if (id < 0 || id >= (int)defs.size()) continue;
+            const int row = 4 + k;
+            const bool sel = row == game.upgradeSelection;
+            const Vec3 c = sel ? Vec3(1.0f, 0.4f, 0.95f) : Vec3(0.55f, 0.4f, 0.55f);
+            const float yPos = -0.41f - k * 0.22f;
+            if (sel) {
+                Vertex arrow[] = {
+                    Vertex(Vec3(-0.4f, yPos - 0.015f, 0), c),
+                    Vertex(Vec3(-0.37f, yPos, 0), c),
+                    Vertex(Vec3(-0.4f, yPos + 0.015f, 0), c),
+                };
+                game.renderer_->drawLineLoop(arrow, 3, c);
+            }
+            const int lv = game.overclock->getLevel(id);
+            std::string lvStr = lv >= defs[id].maxLevel ? "MAX" : "LV " + std::to_string(lv);
+            // Scale 0.8: the longest name (RAILGUN OVERCLOCK) ends clear of LV.
+            game.menuText_.drawText(upper(defs[id].name), -0.33f, yPos - 0.04f, 0.8f, c);
+            game.menuText_.drawText(lvStr, 0.62f - game.menuText_.getTextWidth(lvStr, 0.8f),
+                                    yPos - 0.04f, 0.8f, c);
+            const float dim = sel ? 1.0f : 0.65f;
+            game.menuText_.drawText(upper(defs[id].description), -0.33f, yPos - 0.10f, 0.5f,
+                                    Vec3(0.3f, 1.0f, 0.5f) * dim);
+            game.menuText_.drawText(upper(defs[id].bugName) + ": " + upper(defs[id].bugDescription),
+                                    -0.33f, yPos - 0.145f, 0.5f, Vec3(1.0f, 0.35f, 0.3f) * dim);
+        }
+    }
+
     // Controls
-    game.menuText_.drawTextCentered("UP/DOWN: SELECT  ENTER: BUY  TAB: NEXT WAVE", -0.58f, 0.6f, Vec3(0.3f, 0.3f, 0.4f));
+    game.menuText_.drawTextCentered("UP/DOWN: SELECT  ENTER: BUY  TAB: NEXT WAVE", -0.86f, 0.6f, Vec3(0.3f, 0.3f, 0.4f));
 
     game.present();
 }

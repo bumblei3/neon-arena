@@ -1,135 +1,65 @@
 #include "overclock.h"
 #include "game.h"
+#include "overclock_rules.h"
 
 OverclockManager::OverclockManager() {
     init();
 }
 
 void OverclockManager::init() {
-    // === RAILGUN OVERCLOCK ===
+    // Order = OverclockRules::Id. Numbers live in overclock_rules.h.
+    using namespace OverclockRules;
+    upgrades.clear();
     upgrades.push_back({
-        "Railgun Overclock",
-        "+30% Damage per level",
-        "Feedback Loop",
-        "10% Self-Damage on Miss per level",
-        3,
-        // Buff: increase railgun damage
-        [](Game& g) {
-            // Base damage already includes railgunLevel
-            // We add a multiplier on top
-            g.railgunLevel++;
-        },
-        // Bug: track feedback chance (stored in game via a field)
-        [](Game& g) {
-            // Feedback chance tracked in game struct
-            g.railgunFeedbackChance += 0.10f;
-        }
+        "Railgun Overclock", "30% more rail/sniper damage",
+        "Feedback Loop", "a miss costs 5 HP", 3,
+        [](Game& g) { g.railDamageMult *= RAIL_DAMAGE_STEP; },
+        [](Game& g) { g.railMissDamage += RAIL_MISS_DAMAGE; }
     });
-
-    // === PLASMA OVERHEAT ===
     upgrades.push_back({
-        "Plasma Overheat",
-        "+20% Fire Rate per level",
-        "Overheat Crash",
-        "+1s Overheat cooldown per level",
-        3,
-        [](Game& g) {
-            g.plasmaFireRate *= 0.85f; // Faster = lower cooldown
-        },
-        [](Game& g) {
-            g.plasmaOverheatPenalty += 1.0f;
-        }
+        "Plasma Overdrive", "plasma fires 18% faster",
+        "Overheat", "6s of fire locks it for 1s", 3,
+        [](Game& g) { g.plasmaFireRate *= PLASMA_COOLDOWN_STEP; },
+        [](Game& g) { g.plasmaOverheatPenalty += PLASMA_OVERHEAT_LOCK; }
     });
-
-    // === LIGHTNING CHAIN+ ===
     upgrades.push_back({
-        "Lightning Chain+",
-        "+1 Chain Target per level",
-        "Backlash",
-        "8% Self-hit chance per level",
-        3,
-        [](Game& g) {
-            g.lightningChainCount++;
-        },
-        [](Game& g) {
-            g.lightningBacklashChance += 0.08f;
-        }
+        "Lightning Chain+", "lightning chains 1 more bot",
+        "Backlash", "shocks you every 4s on target", 3,
+        [](Game& g) { g.lightningChainCount++; },
+        [](Game& g) { g.lightningBacklashChance += BACKLASH_RATE; }
     });
-
-    // === SPEED BOOST ===
     upgrades.push_back({
-        "Adrenaline Rush",
-        "+15% Move Speed per level",
-        "Fragile",
-        "-10% Max HP per level",
-        3,
+        "Adrenaline Rush", "15% faster movement",
+        "Fragile", "10% less max HP", 3,
+        [](Game& g) { g.playerSpeed *= ADRENALINE_SPEED_STEP; },
         [](Game& g) {
-            g.playerSpeed *= 1.15f;
-        },
-        [](Game& g) {
-            g.maxHealth *= 0.90f;
+            g.maxHealth *= FRAGILE_HP_STEP;
             if (g.player.health > g.maxHealth) g.player.health = g.maxHealth;
         }
     });
-
-    // === SHIELD GLITCH ===
     upgrades.push_back({
-        "Shield Glitch",
-        "Shield regenerates 50% faster",
-        "System Crash",
-        "5% Shield crash (10s stun) per level",
-        3,
-        [](Game& g) {
-            g.shieldMaxCooldown *= 0.75f;
-        },
-        [](Game& g) {
-            g.shieldCrashChance += 0.05f;
-        }
+        "Shield Glitch", "shield recharges 25% faster",
+        "System Crash", "10% chance the shield fails", 3,
+        [](Game& g) { g.shieldMaxCooldown *= SHIELD_COOLDOWN_STEP; },
+        [](Game& g) { g.shieldCrashChance += SHIELD_CRASH_CHANCE; }
     });
-
-    // === SPLITTER VIRUS ===
     upgrades.push_back({
-        "Splitter Virus",
-        "Bots spawn +1 Mini-Bot",
-        "Friendly Fire",
-        "Mini-bots can damage player",
-        2,
-        [](Game& g) {
-            g.splitterVirusLevel++;
-        },
-        [](Game& g) {
-            g.splitterFriendlyFire = true;
-        }
+        "Chain Reaction", "kills burst for 25 damage nearby",
+        "Friendly Fire", "bursts hit you too", 2,
+        [](Game& g) { g.chainBlastLevel++; },
+        [](Game& g) { g.chainBlastHurtsPlayer = true; }
     });
-
-    // === SCORE MULTIPLIER ===
     upgrades.push_back({
-        "Risky Multiplier",
-        "x1.5 Score multiplier",
-        "Score Decay",
-        "Lose 1% score per second",
-        2,
-        [](Game& g) {
-            g.scoreMultiplierFloat *= 1.5f;
-        },
-        [](Game& g) {
-            g.scoreDecayRate += 0.01f;
-        }
+        "Risky Multiplier", "1.5x score",
+        "Score Leak", "lose 5 score per second", 2,
+        [](Game& g) { g.scoreMultiplierFloat *= RISKY_SCORE_STEP; },
+        [](Game& g) { g.scoreDecayRate += SCORE_LEAK; }
     });
-
-    // === INVULN CHARGE ===
     upgrades.push_back({
-        "Phase Shift",
-        "1s Invulnerability on kill",
-        "Phase Glitch",
-        "5% chance to phase through floor",
-        2,
-        [](Game& g) {
-            g.phaseShiftKills++;
-        },
-        [](Game& g) {
-            g.phaseGlitchChance += 0.05f;
-        }
+        "Phase Shift", "invulnerable 0.5s after a kill",
+        "Phase Lock", "no shooting while phased", 2,
+        [](Game& g) { g.phaseShiftKills++; },
+        [](Game& g) { g.phaseFireLock = 1.0f; }
     });
 }
 

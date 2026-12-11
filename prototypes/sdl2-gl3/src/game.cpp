@@ -1,5 +1,6 @@
 // game.cpp - Game logic implementation with wave survival gameplay
 #include "game.h"
+#include "overclock_rules.h"
 #include "bot_spawn_helpers.h"
 #include "user_paths.h"
 #include "config.h"
@@ -846,17 +847,21 @@ void Game::resetGame() {
         b.ghostMarkTimer = 0.0f;
     }
     // Reset bug effects
-    railgunFeedbackChance = 0.0f;
+    railMissDamage = 0.0f;
     plasmaOverheatPenalty = 0.0f;
     lightningBacklashChance = 0.0f;
     shieldCrashChance = 0.0f;
-    splitterVirusLevel = 0;
-    splitterFriendlyFire = false;
+    chainBlastLevel = 0;
+    chainBlastHurtsPlayer = false;
     scoreMultiplierFloat = 1.0f;
     scoreDecayRate = 0.0f;
-    phaseGlitchChance = 0.0f;
+    phaseFireLock = 0.0f;
     phaseShiftKills = 0;
     phaseShiftTimer = 0.0f;
+    railDamageMult = 1.0f;
+    plasmaHeat = 0.0f;
+    scoreLeakCarry = 0.0f;
+    ocOffers[0] = ocOffers[1] = -1;
     if (g_music) g_music->playScene(MusicScene::MENU);
 }
 
@@ -919,16 +924,17 @@ void Game::updateCoop(float dt) {
 void Game::updateGameplay(float dt) {
     if (mapArena) updateMapMovers(dt);
     updatePlayer(dt);
-    updateBots(*this, dt);
+    // Time Slow (Arena R): bots move, turn and attack at a third of the
+    // speed while it runs (the timer used to run down with no effect).
+    updateBots(*this, timeSlowTimer > 0.0f ? dt * TIME_SLOW_FACTOR : dt);
     updateProjectiles(dt);
     if (particleSystem) particleSystem->update(dt);
 
-    if (overclock) {
-        if (scoreDecayRate > 0.0f) {
-            score -= (int)(scoreDecayRate * dt * SCORE_DECAY_PER_SEC);
-        }
-        if (phaseShiftTimer > 0.0f) phaseShiftTimer -= dt;
-    }
+    // Overclock effects (overclock_rules.h)
+    if (int leak = OverclockRules::scoreLeak(scoreDecayRate, dt, scoreLeakCarry))
+        score = score > leak ? score - leak : 0;
+    if (phaseShiftTimer > 0.0f) phaseShiftTimer -= dt;
+    plasmaHeat = OverclockRules::plasmaHeatCool(plasmaHeat, dt);
 
     updateWeapons(dt, *this);
     updatePowerUps(dt, *this);
@@ -975,7 +981,11 @@ void Game::updateEchoSystem(float dt) {
             player.yaw, player.pitch, gameTime);
     }
 
-    echoSystem->checkPlayerBoost(player.pos.x, player.pos.y, player.pos.z, playerSpeed);
+    // The boost is applied in the player's speed factor while it runs
+    // (player_system.cpp); it used to multiply playerSpeed and then reset
+    // it to the default, which also wiped MOVE SPEED and Adrenaline.
+    float unusedSpeed = playerSpeed;
+    echoSystem->checkPlayerBoost(player.pos.x, player.pos.y, player.pos.z, unusedSpeed);
 
     for (int i = 0; i < (int)bots.size(); i++) {
         if (bots[i].alive) {
@@ -983,9 +993,6 @@ void Game::updateEchoSystem(float dt) {
         }
     }
 
-    if (!echoSystem->isBoostActive() && playerSpeed > DEFAULT_PLAYER_SPEED) {
-        playerSpeed = DEFAULT_PLAYER_SPEED;
-    }
 }
 
 void Game::updateSpatialHash() {
@@ -1096,6 +1103,7 @@ void Game::checkWaveComplete() {
     score += FusionBonusPoints(currentFusion); // fusion clear bonus
     upgradePoints += ArenaWeapons::upgradePointsForWave(wave) * ModifierPointsScale(modifierState);
     showUpgradeMenu = true;
+    rollOverclockOffers();
     AchievementSystem::checkWaveAchievements(achievementProgress, wave, gameTime, tookDamageThisWave);
     if (wave % 5 == 0) {  // the boss bonus is part of upgradePointsForWave
         printf("BOSS KILLED! Wave %d cleared! Score: %d\n", wave, score);
@@ -1206,6 +1214,9 @@ void Game::updateProjectiles(float dt) {
         proj.prevPos = proj.pos;
         proj.pos = proj.pos + proj.dir * proj.speed * dt;
         proj.life -= dt;
+        // A player rail shot that runs out of range hit nothing.
+        if (proj.life <= 0 && proj.railMissCosts)
+            railMissFeedback(*this);
     }
 
     projectiles.erase(
@@ -1225,6 +1236,7 @@ void Game::checkCollisions() {
     // Check projectile hits
     for (auto it = projectiles.begin(); it != projectiles.end(); ) {
         bool hit = false;
+        bool hitBot = false;
 
         // Map walls stop projectiles (player and bot shots alike).
         if (mapArena) {
@@ -1301,6 +1313,7 @@ void Game::checkCollisions() {
                         g_audio->playHitAt(bot.pos.x, bot.pos.z, player.pos.x, player.pos.z);
                     }
                     hit = true;
+                    hitBot = true;
                     break;
                 }
             }
@@ -1315,6 +1328,9 @@ void Game::checkCollisions() {
             }
         }
 
+        // A player rail shot stopped by a wall or cover hit no bot.
+        if (hit && it->railMissCosts && !hitBot)
+            railMissFeedback(*this);
         if (hit) {
             it = projectiles.erase(it);
         } else {
@@ -1684,4 +1700,32 @@ float Game::botHitHalfHeight(const Entity& b) const {
 
 float Game::botHitRadiusFactor(const Entity& b) const {
     return (md3Bots && md3Bots->loaded()) ? BOT_HIT_RADIUS_SCALE * botModelScale(b.botType) : 1.0f;
+}
+
+void Game::rollOverclockOffers() {
+    bool eligible[OverclockRules::COUNT] = {};
+    const bool ghost = loadout == Loadout::GHOST;
+    if (overclock) {
+        const auto& defs = overclock->getUpgrades();
+        for (int i = 0; i < OverclockRules::COUNT && i < (int)defs.size(); i++)
+            eligible[i] = OverclockRules::availableFor(i, ghost) &&
+                          overclock->getLevel(i) < defs[i].maxLevel;
+    }
+    OverclockRules::rollOffers(eligible, rand(), rand(), ocOffers);
+    if (upgradeSelection > 3 && ocOffers[upgradeSelection - 4] < 0) upgradeSelection = 0;
+}
+
+void Game::buyOverclocks(const char* idList) {
+    if (!overclock || state != GameState::PLAYING) return;
+    for (const char* p = idList; *p;) {
+        char* end = nullptr;
+        long id = strtol(p, &end, 10);
+        if (end == p) { p++; continue; }
+        p = end;
+        if (id < 0 || id >= (long)overclock->getUpgrades().size()) continue;
+        upgradePoints++;
+        overclock->applyUpgrade(*this, (int)id);
+        printf("Overclock: %s LV %d\n", overclock->getUpgrades()[id].name.c_str(),
+               overclock->getLevel((int)id));
+    }
 }

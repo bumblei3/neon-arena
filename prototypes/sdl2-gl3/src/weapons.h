@@ -7,6 +7,7 @@ void fireRailgun(Game& game);
 void fireLightning(Game& game);
 void firePlasma(Game& game);
 void fireGhost(Game& game);
+void railMissFeedback(Game& game);  // Feedback Loop overclock bug
 void updateWeapons(float dt, Game& game);
 void renderLightning(Game& game);
 void switchWeapon(Game& game, WeaponType w);
