@@ -21,6 +21,7 @@
 #include "gameplay/achievements.h"
 #include "audio/music_generator.h"
 #include "ai/juggernaut.h"
+#include "ai/hive.h"
 #include "audio/movement_sounds.h"
 #include "gameplay/difficulty.h"
 #include "render/particle_ecs.h"
@@ -90,6 +91,8 @@ struct Entity {
     int bossKind = 0;            // BossKind (juggernaut.h); botType 4 only
     Juggernaut::State jugg;      // Juggernaut boss state machine
     bool juggBlocked = false;    // last frame's charge hit a wall
+    Hive::State hive;            // Hive boss state machine
+    bool hiveDrone = false;      // summoned by the Hive: dies with it
 
     Entity() : pos(0,0,0), yaw(0), pitch(0), health(100), alive(false), type(0), botType(0), attackCooldown(0), moveSpeed(3.0f), vx(0), vy(0), vz(0), splitters(0), ghostMarked(0), ghostMarkTimer(0.0f) {}
 };

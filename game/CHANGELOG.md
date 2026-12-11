@@ -1367,3 +1367,14 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   is up; the banner names the boss ("JUGGERNAUT INCOMING!"). New sounds
   jugg_windup / jugg_slam. `--start-wave N` jumps a scripted `--arena`
   run to wave N. test_juggernaut (21 tests).
+- **Hive boss (2026-12-11)**: the third boss kind; the rotation is now
+  Warden (wave 5, 20, ...), Juggernaut (10, 25, ...), Hive (15, 30, ...),
+  in `ai/boss_kind.h`. The Hive does not shoot: it keeps 16-28 units from
+  the player and circles, and every 6 s (first after 3.5 s) it pulses for
+  1 s (a green ring grows on the ground, a swelling buzz) and releases
+  two drones: fast melee bots tinted green with 40 % health and half the
+  melee damage, at most 4 alive (scaled by the difficulty option). When
+  the Hive dies all its drones die with it, so the fight is about
+  pushing through to it; it has 75 % of the boss health. As one of the
+  last bots of a long wave it stops keeping its distance. test_hive
+  (17 tests); the rotation tests moved with it.

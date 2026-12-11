@@ -1,6 +1,6 @@
 // juggernaut.h - The Juggernaut boss: stalk, wind up, charge, stunned (pure)
 //
-// Boss waves rotate between boss kinds (bossKindForWave). The Juggernaut
+// Boss waves rotate between boss kinds (boss_kind.h). The Juggernaut
 // does not shoot. It walks at the player, then stops and winds up
 // (glowing, a line on the ground shows where it will go), charges in a
 // straight line and stands stunned afterwards, taking double damage.
@@ -9,23 +9,7 @@
 #pragma once
 #include <cmath>
 
-enum class BossKind { WARDEN = 0, JUGGERNAUT = 1 };
-
-// Boss waves come every 5th wave; the kinds take turns: wave 5 Warden,
-// 10 Juggernaut, 15 Warden, ...
-inline BossKind bossKindForWave(int wave) {
-    static const BossKind order[] = {BossKind::WARDEN, BossKind::JUGGERNAUT};
-    constexpr int n = sizeof(order) / sizeof(order[0]);
-    const int i = wave / 5 - 1;
-    return order[((i % n) + n) % n];
-}
-
-inline const char* bossKindName(BossKind k) {
-    switch (k) {
-        case BossKind::JUGGERNAUT: return "JUGGERNAUT";
-        case BossKind::WARDEN: default: return "WARDEN";
-    }
-}
+#include "ai/boss_kind.h"
 
 namespace Juggernaut {
 

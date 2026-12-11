@@ -36,6 +36,26 @@ void updateBots(Game& game, float dt) {
         BotAI::swarmUpdate(botStatesValues, game.player.pos.x, game.player.pos.z);
     }
 
+    // Hive boss (hive.h): count its drones; with the Hive dead they die too.
+    bool hiveAlive = false;
+    int hiveDrones = 0;
+    for (const auto& b : game.bots) {
+        if (!b.alive) continue;
+        if (b.botType == 4 && b.bossKind == (int)BossKind::HIVE) hiveAlive = true;
+        if (b.hiveDrone) hiveDrones++;
+    }
+    if (!hiveAlive && hiveDrones > 0) {
+        for (auto& b : game.bots) {
+            if (!b.alive || !b.hiveDrone) continue;
+            b.alive = false;
+            b.deathTimer = 0.0f;
+            spawnExplosion(game, b.pos, Vec3(0.8f, 1.0f, 0.2f), 12);
+        }
+        hiveDrones = 0;
+    }
+    const int hiveMaxDrones = scaledBotCount(Hive::kMaxDrones, difficultyFromInt(game.difficulty));
+    std::vector<Entity> summoned;  // drones released this frame (appended after the loop)
+
     bool playerIsMoving = (std::abs(game.player.vx) > 0.1f || std::abs(game.player.vz) > 0.1f);
     bool swarmCalled = game.detectorSwarmTimer > 0.0f;
     bool cloaked = game.cloakTimer > 0.0f && !swarmCalled;
@@ -100,6 +120,35 @@ void updateBots(Game& game, float dt) {
                 g_audio->playSFXAtWorld("jugg_windup", bot.pos.x, bot.pos.z, game.player.pos.x, game.player.pos.z);
             if (g_audio && jstep.stunStarted)
                 g_audio->playSFXAtWorld("jugg_slam", bot.pos.x, bot.pos.z, game.player.pos.x, game.player.pos.z);
+        }
+        const bool hive = bot.botType == 4 && bot.bossKind == (int)BossKind::HIVE;
+        Hive::Step hstep;
+        if (hive) {
+            hstep = Hive::update(bot.hive, dt, bot.pos.x, bot.pos.z, hunt.x, hunt.z,
+                                 hiveDrones + (int)summoned.size(), hiveMaxDrones);
+            if (g_audio && hstep.tellStarted)
+                g_audio->playSFXAtWorld("hive_summon", bot.pos.x, bot.pos.z, game.player.pos.x, game.player.pos.z);
+            for (int k = 0; k < hstep.summon; k++) {
+                Entity d;
+                // On a map the drones come out where the Hive is (an offset
+                // could land in a wall); on the flat arena beside it.
+                const float a = game.gameTime * 1.7f + k * 3.14159f;
+                const float off = game.mapArena ? 0.0f : 2.0f;
+                d.pos = Vec3(bot.pos.x + cosf(a) * off, bot.groundY + 0.5f, bot.pos.z + sinf(a) * off);
+                if (game.mapArena && bot.body.placed) d.pos = bot.body.feet;
+                d.alive = true;
+                d.type = 1;
+                d.botType = 3;  // fast melee
+                d.hiveDrone = true;
+                float h, sp;
+                getBalancedBotStats(game.wave, 3, h, sp);
+                d.health = h * Hive::kDroneHealthScale * difficultyScale(difficultyFromInt(game.difficulty)).health;
+                d.moveSpeed = sp;
+                initBotAI(d);
+                d.attackCooldown = 0.8f;  // no hit in the first instant
+                summoned.push_back(d);
+            }
+            if (hstep.summon > 0) spawnExplosion(game, bot.pos + Vec3(0, 2.0f, 0), Vec3(0.8f, 1.0f, 0.2f), 16);
         }
         // Last bots of a long wave: no more running or hiding, come for
         // the player (last_bots.h). A nuke still makes them evade.
@@ -184,6 +233,10 @@ void updateBots(Game& game, float dt) {
         if (jugg && jstep.overrideMove) {
             stepX = jstep.vx * dt;
             stepZ = jstep.vz * dt;
+        }
+        if (hive && !LastBots::forceHunt(game.lastBotsT)) {  // last one left: it comes for the player
+            stepX = hstep.vx * dt;
+            stepZ = hstep.vz * dt;
         }
         const float wantStep = std::sqrt(stepX * stepX + stepZ * stepZ);
         const float beforeX = bot.pos.x, beforeZ = bot.pos.z;
@@ -335,7 +388,8 @@ void updateBots(Game& game, float dt) {
                 if (reach) {
                     notifyPlayerHit(game, 10.0f * FusionBotDamageScale(game.currentFusion) *
                                               EarlyWaveBotDamageScale(game.wave) *
-                                              difficultyScale(difficultyFromInt(game.difficulty)).damage, &bot.pos,
+                                              difficultyScale(difficultyFromInt(game.difficulty)).damage *
+                                              (bot.hiveDrone ? Hive::kDroneDamageScale : 1.0f), &bot.pos,
                                     DeathCause::causeForBotType(bot.botType));
                     bot.attackCooldown = 1.0f * fireRateMult;
                 }
@@ -347,8 +401,9 @@ void updateBots(Game& game, float dt) {
                 bot.flashTimer = 0.12f;
                 bot.attackCooldown = 2.0f * fireRateMult;
             }
-            if (bot.botType == 4 && bot.bossKind != (int)BossKind::JUGGERNAUT) {
-                // Boss multi-phase behavior (the Juggernaut only charges)
+            if (bot.botType == 4 && bot.bossKind == (int)BossKind::WARDEN) {
+                // Boss multi-phase behavior (the Warden; the Juggernaut
+                // charges and the Hive summons instead)
                 // The health the boss spawned with (the HP curve and boss
                 // multiplier included; was 750 + 55 * wave, so at wave 5
                 // it stayed in phase 1 until a third of its health was gone).
@@ -391,6 +446,7 @@ void updateBots(Game& game, float dt) {
             }
         }
     }
+    for (auto& d : summoned) game.bots.push_back(d);
 }
 
 // MD3 model slot per bot type (0 sarge melee/flanker/stealth,
@@ -456,6 +512,10 @@ void renderSolidBots(Game& game) {
                     if (bot.jugg.phase == Juggernaut::Phase::WINDUP) botColor = Vec3(1.0f, 0.2f + 0.8f * pulse, 0.2f + 0.8f * pulse);
                     else if (bot.jugg.phase == Juggernaut::Phase::STUNNED) botColor = Vec3(0.2f, 0.9f, 1.0f);
                     else botColor = Vec3(0.7f, 0.15f + healthPct * 0.2f, 1.0f);
+                } else if (bot.bossKind == (int)BossKind::HIVE) {
+                    const float tell = Hive::tellProgress(bot.hive);
+                    const float pulse = tell >= 0.0f ? 0.5f + 0.5f * sinf(game.gameTime * 20.0f) : 0.0f;
+                    botColor = Vec3(0.55f + 0.45f * pulse, 1.0f, 0.15f + 0.6f * pulse);
                 }
                 break;
             case 5: { // Stealth Bot — dark/ transparent, scanner-detectable
@@ -509,6 +569,21 @@ void renderSolidBots(Game& game) {
             }
         }
 
+        // Hive tell: a ring that grows on the ground until the drones come out.
+        if (bot.botType == 4 && bot.bossKind == (int)BossKind::HIVE) {
+            const float tell = Hive::tellProgress(bot.hive);
+            if (tell >= 0.0f) {
+                const Vec3 c(0.7f, 1.0f, 0.2f);
+                const float r = 1.0f + 5.0f * tell;
+                Vertex ring[32];
+                for (int i = 0; i < 32; i++) {
+                    const float a = (float)i / 32.0f * 6.28318f;
+                    ring[i] = Vertex(Vec3(bot.pos.x + cosf(a) * r, bot.groundY + 0.15f, bot.pos.z + sinf(a) * r), c);
+                }
+                game.renderer_->drawLineLoop(ring, 32, c * (0.5f + 0.5f * tell));
+            }
+        }
+
         if (bot.botType == 6) {
             float fx = sinf(bot.yaw);
             float fz = -cosf(bot.yaw);
@@ -543,8 +618,9 @@ void renderSolidBots(Game& game) {
                             sa * sc, 0, ca * sc, 0,
                             bot.pos.x, originY, bot.pos.z, 1 };
             Vec3 tint = Vec3(1.0f, 1.0f, 1.0f) * 0.70f + botColor * 0.30f;
-            if (bot.botType == 4 && bot.bossKind == (int)BossKind::JUGGERNAUT)
+            if (bot.botType == 4 && bot.bossKind != (int)BossKind::WARDEN)
                 tint = Vec3(1.0f, 1.0f, 1.0f) * 0.30f + botColor * 0.70f;  // telegraphs must read
+            if (bot.hiveDrone) tint = Vec3(0.75f, 1.0f, 0.3f);  // the Hive's drones: its green
             if (bot.botType == 5 && !bot.ghostMarked)
                 tint = Vec3(0.22f, 0.22f, 0.45f); // stealth: dim silhouette
             int weaponIdx = 0; // gauntlet default

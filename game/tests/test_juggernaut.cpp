@@ -28,9 +28,12 @@ int main() {
     printf("\n[Juggernaut]\n");
     TEST("rotation_w5_warden", bossKindForWave(5) == BossKind::WARDEN);
     TEST("rotation_w10_jugg", bossKindForWave(10) == BossKind::JUGGERNAUT);
-    TEST("rotation_w15_warden", bossKindForWave(15) == BossKind::WARDEN);
-    TEST("rotation_w20_jugg", bossKindForWave(20) == BossKind::JUGGERNAUT);
-    TEST("rotation_nonboss_safe", bossKindForWave(0) == BossKind::JUGGERNAUT || bossKindForWave(0) == BossKind::WARDEN);
+    TEST("rotation_w15_hive", bossKindForWave(15) == BossKind::HIVE);
+    TEST("rotation_w20_warden", bossKindForWave(20) == BossKind::WARDEN);
+    TEST("rotation_w25_jugg", bossKindForWave(25) == BossKind::JUGGERNAUT);
+    TEST("rotation_w30_hive", bossKindForWave(30) == BossKind::HIVE);
+    TEST("rotation_nonboss_safe", (int)bossKindForWave(0) >= 0 && (int)bossKindForWave(0) <= 2);
+    TEST("hive_name", std::string(bossKindName(BossKind::HIVE)) == "HIVE");
     TEST("names", std::string(bossKindName(BossKind::JUGGERNAUT)) == "JUGGERNAUT");
 
     {   // Stalks first, then winds up toward the player.

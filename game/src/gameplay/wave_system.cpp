@@ -102,6 +102,7 @@ void WaveSystem::spawnBossWave(Game& game, int wave_num, int boss_count, int min
             float health, speed;
             getBalancedBotStats(wave_num, 4, health, speed);
             bot.health = health;
+            if (bot.bossKind == (int)BossKind::HIVE) bot.health *= Hive::kHealthScale;  // its drones are the threat
             bot.moveSpeed = speed;
             bot.attackCooldown = 0;
             bot.aiState.personality = BotAI::Personality::BOSS;
