@@ -1378,3 +1378,17 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   pushing through to it; it has 75 % of the boss health. As one of the
   last bots of a long wave it stops keeping its distance. test_hive
   (17 tests); the rotation tests moved with it.
+- **Sim knows the new bosses; Hive softened (2026-12-11)**: `--playtest`
+  now runs the Juggernaut and Hive state machines (juggernaut.h,
+  hive.h) on its boss waves: charge hits and stun double damage, Hive
+  orbit, drones and their death with the Hive. It showed the Hive too
+  hard: the realistic player locks onto the Hive, which kept 16-28 units
+  away (hard to hit), while up to 4 drones kept hitting (wave 15 over 8
+  seeds: 385 damage and a death, the Warden 24). The Hive now keeps 10-16
+  units, has 60 % of the boss health, at most 3 drones alive, 6 in all
+  (`kBrood`; then it comes in), and each drone burns out after 10 s.
+  Over 8 seeds, realistic profile, boss waves 15 / 30: 40 / 120 damage
+  and no deaths (Warden: 24 / 711, 2 deaths); the Juggernaut waves 10 /
+  25: 75 / 70 (Warden 0 / 359). All 30 waves: 85 deaths against 87
+  (realistic), 0 damage against 100 (default). Savegame version 2 keeps
+  which bots are Hive drones; version 1 files still load.

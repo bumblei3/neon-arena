@@ -144,6 +144,8 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
         writeVal(f, bot.botType);
         writeVal(f, bot.moveSpeed);
         writeVal(f, bot.splitters);
+        writeVal(f, bot.hiveDrone);  // version 2
+        writeVal(f, bot.droneLife);
     }
 
     // Projectiles
@@ -236,7 +238,7 @@ bool SavegameManager::load(Game& game, const std::string& path) {
     }
 
     int version = 0;
-    if (!readVal(f, version) || version != SAVEGAME_VERSION) {
+    if (!readVal(f, version) || version < 1 || version > SAVEGAME_VERSION) {
         lastError_ = "Incompatible savegame version";
         fclose(f);
         return false;
@@ -311,6 +313,10 @@ bool SavegameManager::load(Game& game, const std::string& path) {
         readVal(f, bot.botType);
         readVal(f, bot.moveSpeed);
         readVal(f, bot.splitters);
+        if (version >= 2) {
+            readVal(f, bot.hiveDrone);
+            readVal(f, bot.droneLife);
+        }
         if (bot.botType == 4) bot.bossKind = (int)bossKindForWave(game.wave);  // not saved: follows the wave
         // Not saved: a continued wave starts like a fresh spawn instead
         // of every shooter firing on the first frame.

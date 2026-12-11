@@ -200,7 +200,14 @@ void testGhostSimulation() {
     // cloaks inside kite range, so the run must use it.
     TEST("ghost_cloak_used", ghost.ghostCloakUses > 0);
     TEST("ghost_emp_used", ghost.ghostEmpUses > 0);
-    TEST("ghost_nuke_used", ghost.ghostNukeUses > 0);
+    // The nuke needs 4 bots clustered while cloaked; that pressure only
+    // builds after wave 20. A one-life run from wave 1 reaches it barely
+    // (it dies around wave 26), so whether it nukes there hung on float
+    // noise: 2 nukes locally, 0 on CI for the same commit (PR #60). A run
+    // that starts at wave 21 and keeps reviving stays in that range:
+    // 11 nukes locally.
+    auto ghostLate = PlaytestSimulator::run(40, 21, SimLoadout::Ghost, 99);
+    TEST("ghost_nuke_used", ghostLate.ghostNukeUses > 0);
     TEST("ghost_combo_chains", ghost.ghostComboPeak >= 2);
     TEST("ghost_no_nonsense_deaths", ghost.deaths <= 3);
 

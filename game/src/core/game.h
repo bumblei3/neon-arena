@@ -93,6 +93,7 @@ struct Entity {
     bool juggBlocked = false;    // last frame's charge hit a wall
     Hive::State hive;            // Hive boss state machine
     bool hiveDrone = false;      // summoned by the Hive: dies with it
+    float droneLife = 0.0f;      // hive drone: seconds left before it burns out
 
     Entity() : pos(0,0,0), yaw(0), pitch(0), health(100), alive(false), type(0), botType(0), attackCooldown(0), moveSpeed(3.0f), vx(0), vy(0), vz(0), splitters(0), ghostMarked(0), ghostMarkTimer(0.0f) {}
 };
