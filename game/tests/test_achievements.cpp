@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cassert>
 #include <cstring>
-#include "achievements.h"
+#include "gameplay/achievements.h"
 
 static int testsPassed = 0;
 static int testsFailed = 0;

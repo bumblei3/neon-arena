@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cmath>
 #include <vector>
-#include "../src/map_items.h"
+#include "../src/world/map_items.h"
 
 static int testsPassed = 0, testsFailed = 0;
 #define TEST(name, expr) do { \

@@ -2,8 +2,8 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
-#include "../src/wave_stats.h"
-#include "../src/playtest.h"
+#include "../src/sim/wave_stats.h"
+#include "../src/sim/playtest.h"
 
 static int passed = 0, failed = 0;
 

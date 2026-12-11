@@ -3,7 +3,7 @@
 // table had no effect in the game and no way to buy it.)
 #include <cstdio>
 #include <cmath>
-#include "../src/overclock_rules.h"
+#include "../src/gameplay/overclock_rules.h"
 
 using namespace OverclockRules;
 

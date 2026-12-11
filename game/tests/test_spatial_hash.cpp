@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cassert>
 #include <cmath>
-#include "../src/spatial_hash.h"
+#include "../src/world/spatial_hash.h"
 
 static int shPassed = 0, shFailed = 0;
 

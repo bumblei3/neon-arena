@@ -1,7 +1,7 @@
 // test_underwater.cpp - air, drowning and splash moments (Q3 rules)
 #include <cmath>
 #include <cstdio>
-#include "../src/underwater.h"
+#include "../src/world/underwater.h"
 
 static int passed = 0, failed = 0;
 

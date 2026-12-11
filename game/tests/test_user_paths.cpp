@@ -9,7 +9,7 @@
 #include <cstring>
 #include <filesystem>
 #include <string>
-#include "../src/user_paths.h"
+#include "../src/core/user_paths.h"
 
 namespace fs = std::filesystem;
 static int passed = 0, failed = 0;

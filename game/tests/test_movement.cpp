@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cmath>
 #include <initializer_list>
-#include "../src/game_math.h"
+#include "../src/core/game_math.h"
 
 static int testsPassed = 0, testsFailed = 0;
 

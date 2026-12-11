@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cassert>
 #include <cmath>
-#include "../src/particle_ecs.h"
+#include "../src/render/particle_ecs.h"
 
 static int partPassed = 0, partFailed = 0;
 

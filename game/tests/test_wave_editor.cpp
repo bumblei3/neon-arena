@@ -3,8 +3,8 @@
 #include <cassert>
 #include <cstring>
 #include <cstdlib>
-#include "wave_editor.h"
-#include "wave_config.h"
+#include "gameplay/wave_editor.h"
+#include "gameplay/wave_config.h"
 
 static int testsPassed = 0;
 static int testsFailed = 0;

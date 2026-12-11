@@ -4,8 +4,8 @@
 #include <cstring>
 #include <cmath>
 #include <vector>
-#include "../src/savegame.h"
-#include "../src/overclock.h"
+#include "../src/core/savegame.h"
+#include "../src/gameplay/overclock.h"
 
 // Mock Game for savegame testing
 struct MockVec3 {

@@ -3,7 +3,7 @@
 #include <initializer_list>
 #include <cassert>
 #include <cstring>
-#include "modifier.h"
+#include "gameplay/modifier.h"
 
 static int modTestsPassed = 0;
 static int modTestsFailed = 0;

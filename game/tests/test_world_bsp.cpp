@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
-#include "../src/world_bsp.h"
+#include "../src/world/world_bsp.h"
 
 static int passed = 0, failed = 0;
 

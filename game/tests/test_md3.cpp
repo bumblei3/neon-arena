@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
-#include "../src/md3.h"
+#include "../src/render/md3.h"
 
 static int passed = 0, failed = 0;
 

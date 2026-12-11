@@ -3,7 +3,7 @@
 // (all paths exercised here are pure field/math operations).
 #include <cstdio>
 #include <cmath>
-#include "audio_manager.h"
+#include "audio/audio_manager.h"
 
 static int audioPassed = 0, audioFailed = 0;
 

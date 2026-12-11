@@ -1,6 +1,6 @@
 // test_unlocks.cpp - which overclocks the shop may offer (src/unlocks.h).
 #include <cstdio>
-#include "../src/unlocks.h"
+#include "../src/gameplay/unlocks.h"
 
 using namespace OverclockRules;
 using AS = AchievementSystem;

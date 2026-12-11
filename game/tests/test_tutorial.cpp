@@ -1,7 +1,7 @@
 // test_tutorial.cpp - Tutorial step logic (tutorial.h)
 #include <cstdio>
 #include <string>
-#include "../src/tutorial.h"
+#include "../src/ui/tutorial.h"
 
 static int testsPassed = 0, testsFailed = 0;
 

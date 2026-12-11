@@ -1,8 +1,8 @@
 #include <cstdio>
 #include <cmath>
-#include "../src/ghost_rules.h"
-#include "../src/config.h"
-#include "../src/game_math.h"
+#include "../src/gameplay/ghost_rules.h"
+#include "../src/core/config.h"
+#include "../src/core/game_math.h"
 
 static int passed = 0, failed = 0;
 

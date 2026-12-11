@@ -1,5 +1,5 @@
 #include "wave_editor.h"
-#include "wave_config.h"
+#include "gameplay/wave_config.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
