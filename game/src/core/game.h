@@ -637,6 +637,7 @@ private:
     unsigned ocUnlockedAtRunStart = 0;  // Unlocks::unlockedMask when the run began
     bool inChainBlast = false;  // a burst kill does not burst again
     void rollOverclockOffers();
+    int ocEligible = 0;      // overclocks that could be offered (shop REROLL)
     void openShopStats();    // starts logging a shop visit (after rollOverclockOffers)
     void finishShopStats();  // closes the shop visit, appends its line
 

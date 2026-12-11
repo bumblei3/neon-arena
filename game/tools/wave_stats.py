@@ -86,10 +86,13 @@ def print_shop(shops):
         return
     offered = sum(1 for r in shops if r["offers"])
     oc = [b[3:] for r in shops for b in r["bought"] if b.startswith("oc:")]
-    base = [b for r in shops for b in r["bought"] if not b.startswith("oc:")]
+    sinks = [b for r in shops for b in r["bought"] if b in ("heal", "reroll")]
+    base = [b for r in shops for b in r["bought"] if not b.startswith("oc:") and b not in ("heal", "reroll")]
     print(f"  overclocks offered in {offered} visits, bought {len(oc)}" + (f": {', '.join(oc)}" if oc else ""))
     counts = {b: base.count(b) for b in sorted(set(base))}
     print("  base upgrades bought: " + (", ".join(f"{k} {v}" for k, v in counts.items()) or "none"))
+    if sinks:
+        print(f"  point sinks: heal {sinks.count('heal')}, new offers {sinks.count('reroll')}")
     unspent = sum(1 for r in shops if r["left"] > 0)
     print(f"  visits that left points unspent: {unspent}; average time in the shop {sum(r['time'] for r in shops) / len(shops):.1f} s")
 
