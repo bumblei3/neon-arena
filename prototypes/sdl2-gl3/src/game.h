@@ -614,6 +614,7 @@ private:
     float plasmaHeat = 0.0f;
     float scoreLeakCarry = 0.0f;
     int ocOffers[2] = {-1, -1};
+    unsigned ocUnlockedAtRunStart = 0;  // Unlocks::unlockedMask when the run began
     bool inChainBlast = false;  // a burst kill does not burst again
     void rollOverclockOffers();
 

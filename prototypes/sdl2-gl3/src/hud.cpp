@@ -1,6 +1,7 @@
 // hud.cpp - HUD rendering functions implementation
 #include <cctype>
 #include "hud.h"
+#include "unlocks.h"
 #include "perf_profiler.h"
 #include <cmath>
 #include <cstdio>
@@ -655,7 +656,15 @@ void renderUpgradeMenu(Game& game) {
 
     // Overclock offers: a buff with a drawback, one point a level.
     if (game.ocOffers[0] >= 0 && game.overclock) {
-        game.menuText_.drawTextCentered("OVERCLOCK", -0.33f, 0.8f, Vec3(1.0f, 0.3f, 0.9f));
+        // Header with how many of this loadout's overclocks are unlocked.
+        int pool = 0, open = 0;
+        for (int i = 0; i < OverclockRules::COUNT; i++) {
+            if (!OverclockRules::availableFor(i, game.loadout == Loadout::GHOST)) continue;
+            pool++;
+            open += Unlocks::isUnlocked(i, game.achievementProgress) ? 1 : 0;
+        }
+        game.menuText_.drawTextCentered("OVERCLOCK  " + std::to_string(open) + "/" + std::to_string(pool),
+                                        -0.33f, 0.8f, Vec3(1.0f, 0.3f, 0.9f));
         const auto& defs = game.overclock->getUpgrades();
         auto upper = [](std::string t) {
             for (char& c : t) c = (char)toupper((unsigned char)c);

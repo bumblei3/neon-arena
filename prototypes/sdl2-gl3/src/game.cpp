@@ -2,6 +2,7 @@
 #include "game.h"
 #include "overclock_rules.h"
 #include "gamepad.h"
+#include "unlocks.h"
 #include "bot_spawn_helpers.h"
 #include "user_paths.h"
 #include "config.h"
@@ -23,6 +24,7 @@
 #include <cstring>
 #include <cmath>
 #include <cstdio>
+#include <cctype>
 #include <algorithm>
 
 Game::Game() {
@@ -869,6 +871,7 @@ void Game::resetGame() {
     plasmaHeat = 0.0f;
     scoreLeakCarry = 0.0f;
     ocOffers[0] = ocOffers[1] = -1;
+    ocUnlockedAtRunStart = Unlocks::unlockedMask(achievementProgress);
     if (g_music) g_music->playScene(MusicScene::MENU);
 }
 
@@ -1045,6 +1048,13 @@ void Game::updateAchievements() {
         const auto& ach = AchievementSystem::getAchievement(id);
         achievementPopupText = ach.name;
         achievementPopupDesc = ach.description;
+        // An achievement that opens an overclock says so (unlocks.h).
+        const int oc = Unlocks::overclockFor(id);
+        if (oc >= 0 && overclock) {
+            std::string name = overclock->getUpgrades()[oc].name;
+            for (char& c : name) c = (char)toupper((unsigned char)c);
+            achievementPopupDesc = "NEW OVERCLOCK: " + name;
+        }
         achievementPopupColor = Vec3(0.0f, 1.0f, 0.8f);
         achievementPopupTimer = 3.0f;
         if (g_audio) g_audio->playAchievement();
@@ -1666,10 +1676,15 @@ void Game::rollOverclockOffers() {
         const auto& defs = overclock->getUpgrades();
         for (int i = 0; i < OverclockRules::COUNT && i < (int)defs.size(); i++)
             eligible[i] = OverclockRules::availableFor(i, ghost) &&
+                          Unlocks::isUnlocked(i, achievementProgress) &&
                           overclock->getLevel(i) < defs[i].maxLevel;
     }
     OverclockRules::rollOffers(eligible, rand(), rand(), ocOffers);
     if (upgradeSelection > 3 && ocOffers[upgradeSelection - 4] < 0) upgradeSelection = 0;
+    if (overclock)
+        printf("Shop: overclock offers %s / %s\n",
+               ocOffers[0] >= 0 ? overclock->getUpgrades()[ocOffers[0]].name.c_str() : "-",
+               ocOffers[1] >= 0 ? overclock->getUpgrades()[ocOffers[1]].name.c_str() : "-");
 }
 
 void Game::buyOverclocks(const char* idList) {
