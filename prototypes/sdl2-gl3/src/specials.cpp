@@ -27,8 +27,17 @@ void activateNuclearBlast(Game& game) {
     // intentionally does not chain-wipe.
     int snapshot = (int)game.bots.size();
     for (int i = 0; i < snapshot; i++) {
-        if (game.bots[i].alive)
-            registerBotKill(game, game.bots[i], WeaponType::RAILGUN, false, "NUCLEAR BLAST");
+        Entity& bot = game.bots[(size_t)i];
+        if (!bot.alive) continue;
+        const bool isBoss = bot.botType == 4 || bot.isBoss;
+        bot.health -= nuclearBlastDamageFor(isBoss);
+        if (bot.health <= 0.0f) {
+            registerBotKill(game, game.bots[(size_t)i], WeaponType::RAILGUN, false,
+                            isBoss ? "BOSS NUKED" : "NUCLEAR BLAST");
+        } else {
+            addDamageNumber(game, bot.pos, (int)NUCLEAR_BLAST_BOSS_DAMAGE);
+            game.hitmarkerTimer = 0.25f;
+        }
     }
     game.nuclearBlastCooldown = game.nuclearBlastMaxCooldown;
 }
