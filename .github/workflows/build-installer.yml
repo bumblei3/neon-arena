@@ -54,8 +54,16 @@ jobs:
           # run is the same build.
           SAME=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/engine-quake3e.yml/runs?head_sha=$SHA&per_page=1" --jq '.workflow_runs[0].id // empty')
           if [ -n "$SAME" ]; then
-            for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            # Wait for as long as that run is going (a cold-cache engine
+            # build took 13 min on 2026-12-11; the old fixed 5 min ran out),
+            # then look once more after it has finished.
+            for attempt in $(seq 1 60); do
               if [ -n "$(has_win_artifact "$SAME")" ]; then ENG_ID="$SAME"; break; fi
+              STATUS=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SAME" --jq .status)
+              if [ "$STATUS" = completed ]; then
+                [ -n "$(has_win_artifact "$SAME")" ] && ENG_ID="$SAME"
+                break
+              fi
               sleep 30
             done
           else
@@ -120,6 +128,8 @@ jobs:
             BASE="$TREE/usr/share/games/openarena/baseoa"
           else
             for i in 1 2 3; do
+              # the runner's preinstalled Microsoft repo (403 since 2026-12-11) breaks update; nothing here comes from it
+              sudo rm -f /etc/apt/sources.list.d/microsoft*
               timeout 120 sudo apt-get -qq -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
               timeout 240 sudo apt-get -qq -y -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install openarena && break
               echo "::warning::apt attempt $i failed, retrying"
