@@ -168,7 +168,7 @@ jobs:
           submodules: true
 
       - name: Download build artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: oa-build
           path: mod/oa-gamecode/build/release-linux-x86_64/neonarena/
@@ -274,7 +274,7 @@ jobs:
           submodules: true
 
       - name: Download build artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: oa-build
           path: mod/oa-gamecode/build/release-linux-x86_64/neonarena/
@@ -321,7 +321,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
 
