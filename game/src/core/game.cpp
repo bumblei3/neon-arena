@@ -1723,7 +1723,10 @@ void Game::rollOverclockOffers() {
                           overclock->getLevel(i) < defs[i].maxLevel;
     }
     OverclockRules::rollOffers(eligible, rand(), rand(), ocOffers);
-    if (upgradeSelection > 3 && ocOffers[upgradeSelection - 4] < 0) upgradeSelection = 0;
+    ocEligible = 0;
+    for (bool e : eligible) ocEligible += e ? 1 : 0;
+    if ((upgradeSelection == 4 || upgradeSelection == 5) && ocOffers[upgradeSelection - 4] < 0)
+        upgradeSelection = 0;
     if (overclock)
         printf("Shop: overclock offers %s / %s\n",
                ocOffers[0] >= 0 ? overclock->getUpgrades()[ocOffers[0]].name.c_str() : "-",

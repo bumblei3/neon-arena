@@ -1335,3 +1335,15 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   the typo EMPINDLICHKEIT is gone. Checked under Xvfb: row drawn in EN
   and DE, arrow keys step and save it, wave 1 spawns 2 bots at EASY and
   3 at HARD. Tests: test_difficulty, test_wave_stats (difficulty).
+- **Shop point sinks (2026-12-11)**: once the base upgrades are maxed
+  nothing was left to buy, and points piled up (40 of 44 visits left
+  points, 362 unspent at wave 37). Two shop rows that stay useful all
+  run, 1 point each (`ui/shop_rows.h`): FULL HEAL (only when not at full
+  health) and NEW OFFERS (rolls two new overclock offers; only when more
+  than two overclocks qualify). Unusable rows are dimmed and show `--`.
+  Shop navigation now skips missing offers and wraps through the new
+  rows; base rows and the overclock block moved closer to fit them.
+  `ShopStats` logs them as `heal` / `reroll`, and `tools/wave_stats.py`
+  counts them. The sim does not buy them. Checked under Xvfb: rows
+  drawn, NEW OFFERS bought by keyboard (`bought=reroll`, 3 -> 2 points).
+  Tests: test_shop_rows.
