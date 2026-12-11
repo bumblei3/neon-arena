@@ -1,7 +1,7 @@
 # Ghost-Roadmap
 
 StarCraft-inspiriertes Ghost-Kit in **OpenArena** (`g_neonwave_ghost 1`).
-Zahlen und Loop: [GHOST_REFERENCE](GHOST_REFERENCE.md). Produkt ist der OA-Mod, nicht `prototypes/sdl2-gl3`.
+Zahlen und Loop: [GHOST_REFERENCE](GHOST_REFERENCE.md). Gilt für die OA-Mod (v0.91), nicht für das SDL3-Spiel in `game/`.
 
 > Letztes Update: 2026-12-07 · Kit seit **v0.90**, unverändert in **v0.91** · G12 Loadouts · seitdem: Drain-CVar (`g_ghost_drain_amt`), Lockdown-Refund-Fix
 

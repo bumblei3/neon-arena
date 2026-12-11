@@ -1,8 +1,7 @@
-# Repo checks. The game builds elsewhere: the mod via build-mod.sh, the
-# SDL3 prototype via CMake in prototypes/sdl2-gl3 (see its README-quickstart.md).
+# Repo checks. The game builds elsewhere: the SDL3 game via CMake in game/
+# (see game/README-quickstart.md), the archived mod via mod/build-mod.sh.
 
 .PHONY: check-catalog
 
 check-catalog:
-	python3 tests/verify_catalog.py
-
+	python3 mod/tests/verify_catalog.py

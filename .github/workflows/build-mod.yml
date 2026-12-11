@@ -7,17 +7,17 @@ on:
     paths-ignore:
       - '*.md'
       - '**/*.md'
-      # The SDL3 prototype has its own workflow (prototype-gl3.yml) and is
+      # The SDL3 game (game/) has its own workflow (prototype-gl3.yml) and is
       # not part of the mod build or its tests.
-      - 'prototypes/**'
+      - 'game/**'
       - '.github/workflows/prototype-gl3.yml'
   pull_request:
     paths-ignore:
       - '*.md'
       - '**/*.md'
-      # The SDL3 prototype has its own workflow (prototype-gl3.yml) and is
+      # The SDL3 game (game/) has its own workflow (prototype-gl3.yml) and is
       # not part of the mod build or its tests.
-      - 'prototypes/**'
+      - 'game/**'
       - '.github/workflows/prototype-gl3.yml'
   workflow_dispatch:
 
@@ -30,6 +30,9 @@ concurrency:
 
 jobs:
   build-linux:
+    defaults:
+      run:
+        working-directory: mod
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -63,8 +66,8 @@ jobs:
       - name: Cache QVMs
         uses: actions/cache@v6
         with:
-          path: oa-gamecode/build/release-linux-x86_64/neonarena/vm
-          key: qvm-v6-${{ runner.os }}-${{ hashFiles('oa-gamecode/code/**/*.c', 'oa-gamecode/code/**/*.h', 'oa-gamecode/Makefile', 'Makefile.local') }}
+          path: mod/oa-gamecode/build/release-linux-x86_64/neonarena/vm
+          key: qvm-v6-${{ runner.os }}-${{ hashFiles('mod/oa-gamecode/code/**/*.c', 'mod/oa-gamecode/code/**/*.h', 'mod/oa-gamecode/Makefile', 'mod/Makefile.local') }}
           # no restore-keys: a prefix hit would restore stale QVMs whose
           # mtimes can skip Q3ASM even when g_ghost.c changed.
 
@@ -105,10 +108,13 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: oa-build
-          path: oa-gamecode/build/release-linux-x86_64/neonarena/vm/
+          path: mod/oa-gamecode/build/release-linux-x86_64/neonarena/vm/
           retention-days: 30
 
   test:
+    defaults:
+      run:
+        working-directory: mod
     needs: build-linux
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -152,18 +158,18 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: oa-build
-          path: oa-gamecode/build/release-linux-x86_64/neonarena/
+          path: mod/oa-gamecode/build/release-linux-x86_64/neonarena/
 
       - name: Cache openarena tree
         uses: actions/cache@v6
         with:
-          path: .cache/openarena-tree
+          path: mod/.cache/openarena-tree
           key: neon-openarena-tree-${{ runner.os }}-v3
           restore-keys: neon-openarena-tree-${{ runner.os }}-
 
       - name: Install test dependencies
         run: |
-          TREE="$GITHUB_WORKSPACE/.cache/openarena-tree"
+          TREE="$GITHUB_WORKSPACE/mod/.cache/openarena-tree"
           ls "$TREE/usr/lib/ioquake3" "$TREE/usr/lib/openarena/baseoa" "$TREE/usr/share/games/openarena/baseoa" 2>/dev/null | head -n 25 || true
           if [ -x "$TREE/usr/lib/ioquake3/ioq3ded" ] && [ -f "$TREE/usr/lib/openarena/baseoa/pak0.pk3" ]; then
             echo "using cached openarena tree, skipping apt"
@@ -242,6 +248,9 @@ jobs:
   # Always package (not only on tags): build-installer downloads the
   # neonarena-mod artifact with fresh pk3s. The release job stays tag-only.
   package:
+    defaults:
+      run:
+        working-directory: mod
     needs: test
     runs-on: ubuntu-latest
     steps:
@@ -253,7 +262,7 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: oa-build
-          path: oa-gamecode/build/release-linux-x86_64/neonarena/
+          path: mod/oa-gamecode/build/release-linux-x86_64/neonarena/
 
       - name: Package neonarena PK3
         run: |
@@ -274,7 +283,7 @@ jobs:
           cd .. && cp -r assets/scripts dist/neonarena/ && cp assets/autoexec.cfg dist/neonarena/
           cp dist/neonarena-zip-tmp/neon-look.pk3 dist/neonarena/neon-look.pk3
           cd dist && zip -rq neonarena.pk3 neonarena && cd ..
-          (cd "$OUT" && zip -q "$GITHUB_WORKSPACE/dist/neonarena-qvm.pk3" vm/cgame.qvm vm/qagame.qvm vm/ui.qvm)
+          (cd "$OUT" && zip -q "$GITHUB_WORKSPACE/mod/dist/neonarena-qvm.pk3" vm/cgame.qvm vm/qagame.qvm vm/ui.qvm)
           ls -la dist/neonarena.pk3 dist/neonarena-qvm.pk3
 
       - name: Upload artifacts
@@ -282,9 +291,9 @@ jobs:
         with:
           name: neonarena-mod
           path: |
-            dist/neonarena.pk3
-            dist/neonarena-qvm.pk3
-            oa-gamecode/build/release-linux-x86_64/neonarena/vm/*.qvm
+            mod/dist/neonarena.pk3
+            mod/dist/neonarena-qvm.pk3
+            mod/oa-gamecode/build/release-linux-x86_64/neonarena/vm/*.qvm
           retention-days: 30
 
   release:

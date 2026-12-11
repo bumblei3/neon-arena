@@ -4,8 +4,8 @@ StarCraft-inspiriertes Ghost-Kit für NeonArena (OpenArena, Gametype 14).
 Aktiv mit `g_neonwave_ghost 1`. Arena-Loadout (Rail + Lightning) bleibt der Default.
 Drei Ghost-Kits per `loadout 0|1|2` / `g_ghost_loadout` (Default: Infiltrator).
 
-> **Produkt ist der OpenArena-Mod.** Der SDL2-GL3-Prototyp unter `prototypes/sdl2-gl3`
-> ist nur eine Skizze — Zahlen und Loop dort nicht als Quelle nehmen.
+> **Gilt für die OpenArena-Mod (v0.91).** Das SDL3-Spiel unter `game/` hat ein
+> eigenes Ghost-Kit mit anderen Zahlen — diese Referenz nicht dafür nehmen.
 >
 > Kit G1–G12 seit **v0.90**, unverändert in **v0.91**. Nächster Hebel: [GHOST_ROADMAP](GHOST_ROADMAP.md) (Playtest-Balance).
 >

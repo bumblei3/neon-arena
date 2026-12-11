@@ -15,6 +15,9 @@ concurrency:
 
 jobs:
   test:
+    defaults:
+      run:
+        working-directory: mod
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -25,13 +28,13 @@ jobs:
       - name: Cache openarena tree
         uses: actions/cache@v6
         with:
-          path: .cache/openarena-tree
+          path: mod/.cache/openarena-tree
           key: neon-openarena-tree-${{ runner.os }}-v3
           restore-keys: neon-openarena-tree-${{ runner.os }}-
 
       - name: Install build dependencies
         run: |
-          TREE="$GITHUB_WORKSPACE/.cache/openarena-tree"
+          TREE="$GITHUB_WORKSPACE/mod/.cache/openarena-tree"
           PKGS="build-essential bison flex zip xvfb openarena x11-utils"
           if [ -x "$TREE/usr/lib/ioquake3/ioq3ded" ] && [ -f "$TREE/usr/lib/openarena/baseoa/pak0.pk3" ]; then
             echo "using cached openarena tree, skipping openarena apt install"
@@ -60,8 +63,8 @@ jobs:
       - name: Cache QVMs
         uses: actions/cache@v6
         with:
-          path: oa-gamecode/build/release-linux-x86_64/neonarena/vm
-          key: qvm-v6-${{ runner.os }}-${{ hashFiles('oa-gamecode/code/**/*.c', 'oa-gamecode/code/**/*.h', 'oa-gamecode/Makefile', 'Makefile.local') }}
+          path: mod/oa-gamecode/build/release-linux-x86_64/neonarena/vm
+          key: qvm-v6-${{ runner.os }}-${{ hashFiles('mod/oa-gamecode/code/**/*.c', 'mod/oa-gamecode/code/**/*.h', 'mod/oa-gamecode/Makefile', 'mod/Makefile.local') }}
 
       - name: Build mod
         run: |

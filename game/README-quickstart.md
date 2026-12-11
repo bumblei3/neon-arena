@@ -1,7 +1,8 @@
-# NeonArena Prototype — Quickstart
+# NeonArena — Quickstart
 
-SDL3 + OpenGL 4.3 first-person wave-survival sketch. This is a playable
-lab prototype, not the OpenArena mod (the product lives in ../../README.md).
+SDL3 + OpenGL 4.3 first-person wave-survival shooter. This is where
+NeonArena is developed; the earlier OpenArena mod rests in ../mod/
+(overview in ../README.md).
 
 ## Run
 

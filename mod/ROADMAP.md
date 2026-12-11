@@ -2,7 +2,7 @@
 
 > Letztes Update: 2026-12-07
 > Stand: **v0.91** veröffentlicht (2026-10-13): Startmenü, Daily-Pool 14, Map-Look, Arena-Identität, Pad-Binds, Tests 111–121. Am Release hängen `neonarena.pk3`, `neonarena-qvm.pk3`, `NeonArena-0.91-portable.zip`, `NeonArena-0.91-Setup.exe` und die drei Engine-Archive (2026-12-07 via `release-assets.yml` nachgetragen; künftige Tags automatisch).
-> Produkt ist der OpenArena-Mod (`fs_game neonarena`). `prototypes/sdl2-gl3` ist eine Skizze.
+> **Archiv seit 2026-12-10:** Entwickelt wird das SDL3-Spiel in `../game/` (Roadmap: `../game/ROADMAP.md`). Diese Roadmap beschreibt die Mod (`fs_game neonarena`) auf dem Stand v0.91.
 > Letztes GitHub-Release: **v0.91**. Nächster Spielschritt: eine Infiltrator-Runde bis zum Detector in Welle 8, danach genau eine Balance-Zahl.
 
 ---

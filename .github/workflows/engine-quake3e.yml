@@ -21,7 +21,7 @@ on:
     branches: [main]
     tags: ['v*']
     paths:
-      - 'patches/**'
+      - 'mod/patches/**'
       - '.github/workflows/engine-quake3e.yml'
   schedule:
     - cron: '0 4 * * 1'
@@ -102,7 +102,7 @@ jobs:
       - name: Apply Controller Patch
         run: |
           cd /tmp/quake3e
-          git apply ${{ github.workspace }}/patches/quake3e-controller.patch
+          git apply ${{ github.workspace }}/mod/patches/quake3e-controller.patch
           echo "Controller patch applied successfully"
 
       - name: Apply OpenArena compatibility (BASEGAME=baseoa)

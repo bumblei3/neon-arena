@@ -11,8 +11,8 @@ lebt als eigenes Repository (`bumblei3/oa-gamecode`) mit Submodule-Einbindung
 ins Haupt-Repo (`bumblei3/neon-arena`).
 
 ```
-neon-arena/
-├── .github/workflows/     # CI/CD (Build, Test, Release)
+neon-arena/mod/          # seit 2026-12-11; das SDL3-Spiel liegt in ../game/
+├── ../.github/workflows/  # CI/CD (Build, Test, Release), Repo-Wurzel
 ├── assets/                # Look-Pack (Shader, Texturen, Sounds)
 ├── docs/                  # Dokumentation
 │   ├── ARCHITECTURE.md    # Dieses Dokument
@@ -27,11 +27,10 @@ neon-arena/
 │   └── code/
 │       ├── game/          # Server-seitige Logik (g_neonwave.c, g_ghost.c, g_seasonal.c)
 │       └── cgame/         # Client-seitige Logik (HUD, Rendering)
-├── prototypes/            # Skizzen (SDL2-GL3) — nicht das Produkt
 ├── references/            # Historische Referenzen
 ├── scripts/               # Start-Skripte
 ├── tests/                 # Headless-Test-Suite
-├── Makefile               # Build-Orchestrierung
+├── ../Makefile            # Repo-Wurzel: make check-catalog
 └── README.md              # Projekt-README
 ```
 

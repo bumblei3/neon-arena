@@ -15,6 +15,9 @@ concurrency:
 
 jobs:
   build-setup:
+    defaults:
+      run:
+        working-directory: mod
     runs-on: windows-latest
     if: github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch'
     steps:
@@ -27,7 +30,7 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: neonarena-installer
-          path: portable-zip
+          path: mod/portable-zip
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id || github.run_id }}
 
@@ -35,7 +38,7 @@ jobs:
         shell: bash
         run: |
           # portable-zip/ and installer/ both live directly under the repo root
-          ROOT="$GITHUB_WORKSPACE"
+          ROOT="$GITHUB_WORKSPACE/mod"
           mkdir -p "$ROOT/installer-staging"
           cd portable-zip
           unzip -q *.zip -d "$ROOT/installer-staging"
@@ -111,7 +114,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: neonarena-setup-exe
-          path: installer/NeonArena-*-Setup.exe
+          path: mod/installer/NeonArena-*-Setup.exe
 
       # Release attachment is handled by release-assets.yml (it rebuilds the
       # zip + Setup.exe from the published release pk3s on tag runs). This

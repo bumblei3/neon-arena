@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build a Linux AppImage for the prototype with linuxdeploy (+ SDL plugin).
 # Downloads the linuxdeploy tools once into ~/.cache/neon-linuxdeploy.
-# Output: prototypes/sdl2-gl3/dist/NeonArena_Prototype-<version>-x86_64.AppImage
+# Output: game/dist/NeonArena_Prototype-<version>-x86_64.AppImage
 set -euo pipefail
 
 SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)"
