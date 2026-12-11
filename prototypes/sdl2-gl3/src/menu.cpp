@@ -47,8 +47,15 @@ void Game::renderMenu() {
     // Pulsing neon border (energy follows the same clock as the orbit)
     float pulse = 0.5f + 0.5f * sinf(gameTime * 2.2f);
     Vec3 borderColor(0.0f, 0.45f + 0.17f * pulse, 0.5f + 0.22f * pulse);
-    quad(-0.455f, -0.535f, 0.455f, 0.535f, borderColor);
-    quad(-0.44f, -0.52f, 0.44f, 0.52f, Vec3(0.01f, 0.02f, 0.06f));
+    // The panel grows downward with the item count (8 items, 9 with a
+    // savegame; the old fixed layout fitted 7, so the last ones ran into
+    // the footer).
+    const float itemStep = 0.062f;
+    const float lastItemY = 0.14f - ((int)menuItems.size() - 1) * itemStep;
+    const float footerY = lastItemY - 0.035f;
+    const float panelBottom = footerY - 0.19f;
+    quad(-0.455f, panelBottom - 0.015f, 0.455f, 0.535f, borderColor);
+    quad(-0.44f, panelBottom, 0.44f, 0.52f, Vec3(0.01f, 0.02f, 0.06f));
 
     // Title (inside the panel; scale 1.35 keeps it narrower than the box).
     // Drop shadow first, then the bright face.
@@ -78,7 +85,7 @@ void Game::renderMenu() {
     // Menu items with a highlight bar behind the selection, a bobbing
     // cursor marker and slightly enlarged selected text
     for (int i = 0; i < (int)menuItems.size(); i++) {
-        float yPos = 0.14f - i * 0.068f; // text baseline (fits 7 items)
+        float yPos = 0.14f - i * itemStep;  // text baseline
         bool selected = (i == menuSelection);
         Vec3 itemColor = selected ?
             Vec3(0.25f, 1.0f, 0.85f) : Vec3(0.55f, 0.58f, 0.62f);
@@ -92,19 +99,19 @@ void Game::renderMenu() {
         menuText_.drawText(menuItems[i], -0.34f, yPos, selected ? 1.0f : 0.9f, itemColor);
     }
     if (!mapStatus.empty())  // last map load failed
-        menuText_.drawTextCentered(mapStatus, -0.30f, 0.5f, Vec3(1.0f, 0.35f, 0.3f));
+        menuText_.drawTextCentered(mapStatus, panelBottom - 0.07f, 0.5f, Vec3(1.0f, 0.35f, 0.3f));
 
     // Controls: short lines that fit the panel (max ~28 chars at scale 0.5),
     // set off by a divider so they read as a footer block
     Vertex ctrlDivider[] = {
-        Vertex(Vec3(-0.36f, -0.325f, 0), Vec3(0.0f, 0.35f, 0.4f)),
-        Vertex(Vec3(0.36f, -0.325f, 0), Vec3(0.0f, 0.35f, 0.4f)),
+        Vertex(Vec3(-0.36f, footerY, 0), Vec3(0.0f, 0.35f, 0.4f)),
+        Vertex(Vec3(0.36f, footerY, 0), Vec3(0.0f, 0.35f, 0.4f)),
     };
     renderer_->drawLineLoop(ctrlDivider, 2, Vec3(0.0f, 0.35f, 0.4f));
     const Vec3 ctrlColor(0.55f, 0.6f, 0.72f);
-    menuText_.drawTextCentered("ARENA: RAIL / LG / PLASMA", -0.36f, 0.5f, ctrlColor);
-    menuText_.drawTextCentered(tr("GHOST: SNIPER + CLOAK", "GHOST: SNIPER + TARNUNG"), -0.41f, 0.5f, ctrlColor);
-    menuText_.drawTextCentered(tr("WASD+MOUSE AIM / LMB FIRE", "WASD+MAUS ZIELEN / LMB FEUER"), -0.46f, 0.5f, ctrlColor);
+    menuText_.drawTextCentered("ARENA: RAIL / LG / PLASMA", footerY - 0.045f, 0.5f, ctrlColor);
+    menuText_.drawTextCentered(tr("GHOST: SNIPER + CLOAK", "GHOST: SNIPER + TARNUNG"), footerY - 0.095f, 0.5f, ctrlColor);
+    menuText_.drawTextCentered(tr("WASD+MOUSE AIM / LMB FIRE", "WASD+MAUS ZIELEN / LMB FEUER"), footerY - 0.145f, 0.5f, ctrlColor);
 
     present();
 }
@@ -595,4 +602,84 @@ void Game::renderLoading(const std::string& what) {
     menuText_.drawTextCentered(tr("LOADING", "LADE"), 0.03f, 0.9f, Vec3(0.25f, 0.95f, 1.0f));
     menuText_.drawTextCentered(mapChoiceLabel(what, german), -0.05f, 0.6f, Vec3(0.55f, 0.6f, 0.72f));
     SDL_GL_SwapWindow(window_);  // not present(): a load frame is no screenshot frame
+}
+
+void Game::renderAchievements() {
+    renderer_->beginFrame();
+    renderer_->clear(0.02f, 0.02f, 0.05f, 1.0f);
+    float ang = gameTime * 0.12f;
+    Vec3 eye(cosf(ang) * 20.0f, 5.0f, sinf(ang) * 20.0f);
+    Mat4 view = Mat4::lookAt(eye, Vec3(0, 1.0f, 0), Vec3(0, 1, 0));
+    float aspect = (float)renderer_->getWidth() / renderer_->getHeight();
+    renderer_->setView(view);
+    renderer_->setProjection(Mat4::perspective(1.1f, aspect, 0.1f, 200.0f));
+    renderer_->setViewPos(eye);
+    renderArena();
+    renderer_->endFrame();
+    renderer_->beginOverlay();
+
+    auto quad = [&](float x0, float y0, float x1, float y1, Vec3 c) {
+        Vertex box[] = {
+            Vertex(Vec3(x0, y0, 0), c), Vertex(Vec3(x1, y0, 0), c),
+            Vertex(Vec3(x1, y1, 0), c), Vertex(Vec3(x0, y1, 0), c),
+        };
+        renderer_->drawQuad(box);
+    };
+    auto upper = [](std::string t) {
+        for (char& c : t) c = (char)toupper((unsigned char)c);
+        return t;
+    };
+    const float pulse = 0.5f + 0.5f * sinf(gameTime * 2.2f);
+    quad(-0.635f, -0.66f, 0.635f, 0.62f, Vec3(0.0f, 0.45f + 0.17f * pulse, 0.5f + 0.22f * pulse));
+    quad(-0.62f, -0.645f, 0.62f, 0.605f, Vec3(0.01f, 0.02f, 0.06f));
+    const char* title = tr("ACHIEVEMENTS", "ERFOLGE");
+    menuText_.drawTextCentered(title, 0.45f - 0.008f, 1.35f, Vec3(0.0f, 0.10f, 0.14f));
+    menuText_.drawTextCentered(title, 0.45f, 1.35f, Vec3(0.25f, 0.95f, 1.0f));
+
+    // Summary: achievements done, overclocks open (unlocks.h).
+    const auto& p = achievementProgress;
+    int open = 0;
+    for (int i = 0; i < OverclockRules::COUNT; i++) open += Unlocks::isUnlocked(i, p) ? 1 : 0;
+    const int total = (int)AchievementSystem::ID::COUNT;
+    menuText_.drawTextCentered(std::to_string(p.totalAchievements) + "/" + std::to_string(total) +
+                                   tr(" DONE     OVERCLOCKS ", " GESCHAFFT     OVERCLOCKS ") +
+                                   std::to_string(open) + "/" + std::to_string((int)OverclockRules::COUNT),
+                               0.385f, 0.55f, Vec3(0.55f, 0.75f, 0.8f));
+
+    // Scrolling window: name and status on one line, the description and
+    // the overclock it opens below. Locked secret ones stay hidden.
+    const int shown = 6;
+    const int first = std::clamp(achSelection - shown / 2, 0, std::max(0, total - shown));
+    for (int r = first; r < std::min(total, first + shown); r++) {
+        const auto id = (AchievementSystem::ID)r;
+        const auto& a = AchievementSystem::getAchievement(id);
+        const bool done = p.isUnlocked(id);
+        const bool hidden = a.secret && !done;
+        const bool sel = r == achSelection;
+        const float y = 0.26f - (r - first) * 0.135f;
+        if (sel) quad(-0.595f, y - 0.075f, 0.595f, y + 0.068f, Vec3(0.0f, 0.16f + 0.05f * pulse, 0.16f + 0.04f * pulse));
+        const Vec3 nameCol = done ? Vec3(0.3f, 1.0f, 0.6f) : (sel ? Vec3(0.85f, 0.9f, 0.95f) : Vec3(0.55f, 0.58f, 0.62f));
+        menuText_.drawText(hidden ? tr("SECRET", "GEHEIM") : upper(a.name), -0.57f, y, 0.7f, nameCol);
+        std::string status;
+        int cur = 0, goal = 0;
+        if (done) status = tr("DONE", "GESCHAFFT");
+        else if (!hidden && AchievementSystem::progressOf(p, id, cur, goal))
+            status = std::to_string(cur) + "/" + std::to_string(goal);
+        if (!status.empty())
+            menuText_.drawText(status, 0.57f - menuText_.getTextWidth(status, 0.6f), y, 0.6f,
+                               done ? Vec3(0.3f, 1.0f, 0.6f) : Vec3(0.9f, 0.75f, 0.3f));
+        const Vec3 descCol = Vec3(0.5f, 0.55f, 0.6f) * (sel ? 1.3f : 1.0f);
+        menuText_.drawText(hidden ? "???" : upper(a.description), -0.57f, y - 0.055f, 0.45f, descCol);
+        const int oc = Unlocks::overclockFor(id);
+        if (oc >= 0 && overclock) {
+            const std::string tag = "> " + upper(overclock->getUpgrades()[oc].name);
+            menuText_.drawText(tag, 0.57f - menuText_.getTextWidth(tag, 0.45f), y - 0.055f, 0.45f,
+                               Vec3(1.0f, 0.35f, 0.9f) * (done ? 1.0f : 0.6f));
+        }
+    }
+    menuText_.drawTextCentered(std::to_string(achSelection + 1) + " / " + std::to_string(total), -0.55f, 0.5f,
+                               Vec3(0.45f, 0.5f, 0.6f));
+    menuText_.drawTextCentered(tr("UP/DOWN  PGUP/PGDN   ESC: BACK", "HOCH/RUNTER  BILD AUF/AB   ESC: ZURUECK"),
+                               -0.61f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
+    present();
 }

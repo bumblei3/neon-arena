@@ -15,7 +15,8 @@
 - Arena and Ghost loadouts, endless waves with modifiers, fusions,
   bosses (four phases), upgrade shop with two overclock offers (a buff
   with a drawback) per wave, overclocks unlocked by achievements across
-  runs, echo, savegame, achievements, tutorial.
+  runs (achievements page in the menu), echo, savegame, achievements,
+  tutorial.
 - Flat neon arena, or any of the 85 OpenArena maps (MAP in the main
   menu, `--arena-map NAME`): BSP rendering with textures, Q3 movement
   and collision, bots routing on a nav graph (walk, drop, leap, jump
@@ -506,6 +507,16 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   the next shop read 5/8. Tests: test_unlocks (start set, one
   achievement each, inverse map, wave 5 / 100 kills / multikill, all
   open in the end).
+- [x] **Phase 1z13 — Achievements page (2026-12-11)**: ACHIEVEMENTS in
+  the main menu (ERFOLGE in German) lists all 25 with DONE or lifetime
+  progress (15/100 kills, 2/10 fusions: AchievementSystem::progressOf),
+  the description, and the overclock each one opens (unlocks.h);
+  locked secret ones show SECRET / ???. Header: achievements done and
+  overclocks open. UP/DOWN, PGUP/PGDN, ESC back; `--achievements` opens
+  it for screenshots (visual_check scene "achievements"). The main menu
+  panel now grows with its item count: it was laid out for 7 items but
+  had 8 (9 with a savegame), so QUIT ran into the footer. Tests:
+  test_achievements progress cases.
 - [x] **Phase 1z14 — Shop on the gamepad (2026-12-11)**: the pad could
   only skip the wave-clear shop (START). Now the d-pad moves the
   selection, A buys, START goes on; in the shop A no longer fires and

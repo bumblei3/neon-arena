@@ -7,7 +7,7 @@
 class Game;
 
 // What a main-menu row does (Game::menuActions, parallel to menuItems).
-enum MenuAction { MA_CONTINUE, MA_ARENA, MA_GHOST, MA_TUTORIAL, MA_MAP, MA_OPTIONS, MA_HELP, MA_QUIT };
+enum MenuAction { MA_CONTINUE, MA_ARENA, MA_GHOST, MA_TUTORIAL, MA_MAP, MA_OPTIONS, MA_ACHIEVEMENTS, MA_HELP, MA_QUIT };
 
 // Menu label of a map choice: "" -> flat arena, else the map name.
 std::string mapChoiceLabel(const std::string& map, bool german);

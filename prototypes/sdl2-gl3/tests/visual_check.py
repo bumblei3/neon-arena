@@ -36,6 +36,7 @@ SCENES = [
     ("menu", [], None, False),
     ("map_select", ["--map-select"], None, False),
     ("options", ["--options"], None, False),
+    ("achievements", ["--achievements"], None, False),
     ("upgrades", ["--arena", "--upgrades"], None, False),
     ("upgrades_ghost", ["--ghost", "--upgrades"], None, False),
     ("arena_railgun", ["--arena", "--weapon", "1"], None, False),

@@ -128,6 +128,10 @@ public:
     static constexpr int FUSION_TYPES = 10;  // WaveFusion 1..10
     static void recordWaveClear(AchievementProgress& p, const WaveEvent& e);
 
+    // Lifetime progress toward a counted achievement (kills, weapon
+    // kills, ambush kills, fusions): false for the others.
+    static bool progressOf(const AchievementProgress& p, ID id, int& current, int& goal);
+
     // Check skill achievements
     static void checkSkillAchievements(AchievementProgress& p, int echoCount, int overclockCount);
     
