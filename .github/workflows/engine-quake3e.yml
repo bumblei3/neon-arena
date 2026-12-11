@@ -74,6 +74,8 @@ jobs:
         if: matrix.platform == 'linux'
         run: |
           for i in 1 2 3; do
+            # the runner's preinstalled Microsoft repo (403 since 2026-12-11) breaks update; nothing here comes from it
+            sudo rm -f /etc/apt/sources.list.d/microsoft*
             timeout 120 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
             timeout 240 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y build-essential libsdl2-dev libwayland-dev zip unzip libcurl4-openssl-dev libvulkan-dev glslang-tools && break
             echo "::warning::apt attempt $i failed, retrying"
@@ -84,6 +86,8 @@ jobs:
         if: matrix.platform == 'windows'
         run: |
           for i in 1 2 3; do
+            # the runner's preinstalled Microsoft repo (403 since 2026-12-11) breaks update; nothing here comes from it
+            sudo rm -f /etc/apt/sources.list.d/microsoft*
             timeout 120 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && \
             timeout 240 sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y gcc-mingw-w64-x86-64 zip && break
             echo "::warning::apt attempt $i failed, retrying"
