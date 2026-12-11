@@ -6,6 +6,10 @@ on:
     types:
       - completed
   workflow_dispatch:
+    inputs:
+      installer_run:
+        description: "build-installer run id to take the portable zip from (manual runs)"
+        required: false
 
 permissions: read-all
 
@@ -32,7 +36,7 @@ jobs:
           name: neonarena-installer
           path: mod/portable-zip
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ github.event.workflow_run.id || github.run_id }}
+          run-id: ${{ github.event.workflow_run.id || inputs.installer_run || github.run_id }}
 
       - name: Extract Portable Package
         shell: bash
@@ -41,7 +45,9 @@ jobs:
           ROOT="$GITHUB_WORKSPACE/mod"
           mkdir -p "$ROOT/installer-staging"
           cd portable-zip
-          unzip -q *.zip -d "$ROOT/installer-staging"
+          # unzip is gone from the Windows runner image (failing since 2026-12-10);
+          # 7-Zip ships with it.
+          for z in *.zip; do 7z x -y -bso0 -o"$ROOT/installer-staging" "$z"; done
           cd "$ROOT/installer-staging"
           # ISS expects: engine/ (exe+dlls+baseoa), neonarena/ (pk3s), neonarena.bat
           # tolerate a nested neonarena-engine/ wrapper if one is present

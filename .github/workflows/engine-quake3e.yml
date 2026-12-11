@@ -57,7 +57,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Let the cache action write the apt archive dir
+        if: runner.os == 'Linux'
+        # apt-get (root) owns it; restore and save run as the runner user.
+        run: sudo chown -R "$USER" /var/cache/apt/archives
+
       - name: Cache apt packages
+        if: runner.os == 'Linux'
         uses: actions/cache@v6
         with:
           path: /var/cache/apt/archives
@@ -84,6 +90,11 @@ jobs:
             sleep $((i * 15))
           done
           x86_64-w64-mingw32-gcc --version
+
+      - name: Make the apt archive dir readable for the cache save
+        if: runner.os == 'Linux'
+        # without this the post-job save fails on the root-only lock file
+        run: sudo rm -f /var/cache/apt/archives/lock && sudo chmod -R a+rX /var/cache/apt/archives
 
       - name: Install build dependencies (macOS)
         if: matrix.platform == 'macos'

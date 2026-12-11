@@ -257,7 +257,9 @@ jobs:
           ROOT="$GITHUB_WORKSPACE/mod"
           mkdir -p "$ROOT/installer-staging"
           cd portable-zip
-          unzip -q *.zip -d "$ROOT/installer-staging"
+          # unzip is gone from the Windows runner image (failing since 2026-12-10);
+          # 7-Zip ships with it.
+          for z in *.zip; do 7z x -y -bso0 -o"$ROOT/installer-staging" "$z"; done
           cd "$ROOT/installer-staging"
           # ISS expects: engine/ (exe+dlls+baseoa), neonarena/ (pk3s), neonarena.bat
           # tolerate a nested neonarena-engine/ wrapper if one is present
