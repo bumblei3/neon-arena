@@ -27,7 +27,7 @@ void activateNuclearBlast(Game& game) {
     int snapshot = (int)game.bots.size();
     for (int i = 0; i < snapshot; i++) {
         if (game.bots[i].alive)
-            registerBotKill(game, game.bots[i], WeaponType::RAILGUN, false);
+            registerBotKill(game, game.bots[i], WeaponType::RAILGUN, false, "NUCLEAR BLAST");
     }
     game.nuclearBlastCooldown = game.nuclearBlastMaxCooldown;
 }
@@ -119,6 +119,7 @@ void notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::Hit
         game.waveStats.damageTaken(damage, k);
     }
     game.tookDamageThisWave = true;
+    game.tookDamageThisRun = true;
     if (game.nukePaintTimer > 0.0f) cancelNukePaint(game);
     if (game.cloakTimer > 0.0f) breakCloak(game);
     if (game.renderer_) {
@@ -164,15 +165,34 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
         spawnPowerUp(game, bot.pos, rand() % 3);
     }
 
-    const char* weaponName = "Railgun";
-    if (weapon == WeaponType::LIGHTNING_GUN) weaponName = "Lightning Gun";
-    else if (weapon == WeaponType::PLASMA_RIFLE) weaponName = "Plasma Rifle";
-    else if (weapon == WeaponType::GHOST_SNIPER) weaponName = "Ghost Sniper";
-    AchievementSystem::checkCombatAchievements(game.achievementProgress, weaponName, false, game.comboCount, game.killStreak);
-    AchievementSystem::checkSkillAchievements(game.achievementProgress,
-        game.echoSystem ? game.echoSystem->getTriggerCount() : 0,
-        game.overclock ? game.overclock->getUseCount() : 0,
-        (int)game.currentFusion);
+    if (!game.tutorialActive) {
+        using AW = AchievementSystem::Weapon;
+        AchievementSystem::KillEvent e;
+        // Chain Reaction and nuke kills come in as RAILGUN with a feed
+        // override: they do not count for a weapon.
+        if (!feedOverride) {
+            if (weapon == WeaponType::RAILGUN) e.weapon = AW::RAIL;
+            else if (weapon == WeaponType::LIGHTNING_GUN) e.weapon = AW::LIGHTNING;
+            else if (weapon == WeaponType::PLASMA_RIFLE) e.weapon = AW::PLASMA;
+            else if (weapon == WeaponType::GHOST_SNIPER) e.weapon = AW::SNIPER;
+        }
+        if (e.weapon == AW::RAIL) game.runWeaponMask |= 1;
+        if (e.weapon == AW::LIGHTNING) game.runWeaponMask |= 2;
+        if (e.weapon == AW::PLASMA) game.runWeaponMask |= 4;
+        e.precision = e.weapon == AW::SNIPER && ambush;
+        e.comboCount = game.comboCount;
+        auto& times = game.recentKillTimes;
+        times.erase(std::remove_if(times.begin(), times.end(),
+                                   [&](float t) { return game.gameTime - t > 1.0f; }),
+                    times.end());
+        times.push_back(game.gameTime);
+        e.killsInLastSecond = (int)times.size();
+        if (bot.botType == 4) game.runBossKills++;
+        AchievementSystem::recordKill(game.achievementProgress, e);
+        AchievementSystem::checkSkillAchievements(game.achievementProgress,
+            game.echoSystem ? game.echoSystem->getTriggerCount() : 0,
+            game.overclock ? game.overclock->getUseCount() : 0);
+    }
 
     if (game.loadout == Loadout::GHOST) {
         addGhostEnergy(game, GhostRules::energyFromKill(bot.botType == 5));

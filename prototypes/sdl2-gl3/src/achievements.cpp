@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
+#include <string>
 
 AchievementSystem::Achievement AchievementSystem::achievements[(int)ID::COUNT];
 bool AchievementSystem::initialized = false;
@@ -27,18 +28,18 @@ void AchievementSystem::initAchievements() {
     achievements[(int)ID::PERFECT_WAVE] = Achievement(ID::PERFECT_WAVE, "Untouchable", "Clear a wave without taking damage", "ach_perfect", 10);
     
     achievements[(int)ID::ALL_UPGRADES_LV5] = Achievement(ID::ALL_UPGRADES_LV5, "Maxed Out", "Max all upgrade types", "ach_upgrades", 20);
-    achievements[(int)ID::ALL_WEAPONS] = Achievement(ID::ALL_WEAPONS, "Arsenal", "Use all weapons at least once", "ach_arsenal", 10);
-    achievements[(int)ID::POINTS_100K] = Achievement(ID::POINTS_100K, "High Roller", "Accumulate 100k points", "ach_points", 15);
+    achievements[(int)ID::ALL_WEAPONS] = Achievement(ID::ALL_WEAPONS, "Arsenal", "Kill with railgun, lightning and plasma in one run", "ach_arsenal", 10);
+    achievements[(int)ID::POINTS_100K] = Achievement(ID::POINTS_100K, "High Roller", "Score 100k points in one run", "ach_points", 15);
     
-    achievements[(int)ID::NO_DAMAGE_W10] = Achievement(ID::NO_DAMAGE_W10, "Untouchable", "Reach wave 10 without damage", "ach_nodmg", 20);
+    achievements[(int)ID::NO_DAMAGE_W10] = Achievement(ID::NO_DAMAGE_W10, "Flawless", "Reach wave 10 without damage", "ach_nodmg", 20);
     achievements[(int)ID::SPEEDRUN_5_MIN] = Achievement(ID::SPEEDRUN_5_MIN, "Speedrunner", "Reach wave 20 under 5 minutes", "ach_speed", 25);
-    achievements[(int)ID::BOSS_RUSH] = Achievement(ID::BOSS_RUSH, "Boss Rush", "Kill 5 bosses in a row", "ach_boss", 20);
+    achievements[(int)ID::BOSS_RUSH] = Achievement(ID::BOSS_RUSH, "Boss Rush", "Kill 5 bosses in one run", "ach_boss", 20);
     achievements[(int)ID::COMBO_50] = Achievement(ID::COMBO_50, "Combo King", "Reach 50x combo", "ach_combo", 15);
-    achievements[(int)ID::HEADSHOT_100] = Achievement(ID::HEADSHOT_100, "Sharpshooter", "Get 100 precision kills", "ach_headshot", 15);
+    achievements[(int)ID::HEADSHOT_100] = Achievement(ID::HEADSHOT_100, "Sharpshooter", "Get 100 Ghost ambush kills", "ach_headshot", 15);
     
-    achievements[(int)ID::ECHO_CHAMPIOON] = Achievement(ID::ECHO_CHAMPIOON, "Echo Master", "Trigger echo-chaos 10 times", "ach_echo", 15, true);
+    achievements[(int)ID::ECHO_CHAMPIOON] = Achievement(ID::ECHO_CHAMPIOON, "Echo Master", "Touch your echo 10 times in one run", "ach_echo", 15, true);
     achievements[(int)ID::OVERCLOCKED] = Achievement(ID::OVERCLOCKED, "Overclocked", "Use 10 overclocks in one run", "ach_overclock", 15, true);
-    achievements[(int)ID::FUSION_DISCOVERER] = Achievement(ID::FUSION_DISCOVERER, "Fusion Scholar", "Trigger all fusion types", "ach_fusion", 20, true);
+    achievements[(int)ID::FUSION_DISCOVERER] = Achievement(ID::FUSION_DISCOVERER, "Fusion Scholar", "Clear a wave of every fusion type", "ach_fusion", 20, true);
     
     initialized = true;
 }
@@ -56,60 +57,97 @@ void AchievementSystem::unlock(AchievementProgress& p, ID id) {
     p.unlock(id);
 }
 
-void AchievementSystem::checkWaveAchievements(AchievementProgress& p, int currentWave, float runTimeSec, bool tookDamage) {
+void AchievementSystem::recordKill(AchievementProgress& p, const KillEvent& e) {
     initAchievements();
-    
-    if (currentWave >= 5) unlock(p, ID::WAVE_5);
-    if (currentWave >= 10) unlock(p, ID::WAVE_10);
-    if (currentWave >= 20) unlock(p, ID::WAVE_20);
-    if (currentWave >= 30) unlock(p, ID::WAVE_30);
-    if (currentWave >= 50) unlock(p, ID::WAVE_50);
-    
-    if (!tookDamage && currentWave > 1) {
-        unlock(p, ID::PERFECT_WAVE);
-    }
-    
-    // Speedrun: wave 20 under 5 minutes
-    if (currentWave >= 20 && runTimeSec < 300.0f) {
-        unlock(p, ID::SPEEDRUN_5_MIN);
-    }
-    
-    // No damage to wave 10
-    if (currentWave >= 10 && !tookDamage) {
-        unlock(p, ID::NO_DAMAGE_W10);
-    }
-}
-
-void AchievementSystem::checkCombatAchievements(AchievementProgress& p, const char* weapon, bool isHeadshot, int comboCount, int multikillCount) {
-    initAchievements();
-    
-    // First blood
+    p.kills++;
     unlock(p, ID::FIRST_BLOOD);
-    
-    // Weapon masters
-    if (weapon) {
-        if (strcmp(weapon, "Railgun") == 0) unlock(p, ID::RAILGUN_MASTER);
-        else if (strcmp(weapon, "Lightning Gun") == 0) unlock(p, ID::LIGHTNING_MASTER);
-        else if (strcmp(weapon, "Plasma Rifle") == 0) unlock(p, ID::PLASMA_MASTER);
+    if (p.kills >= 100) unlock(p, ID::KILL_100);
+    if (p.kills >= 1000) unlock(p, ID::KILL_1000);
+    switch (e.weapon) {
+        case Weapon::RAIL:
+            if (++p.railKills >= 100) unlock(p, ID::RAILGUN_MASTER);
+            break;
+        case Weapon::LIGHTNING:
+            if (++p.lightningKills >= 100) unlock(p, ID::LIGHTNING_MASTER);
+            break;
+        case Weapon::PLASMA:
+            if (++p.plasmaKills >= 100) unlock(p, ID::PLASMA_MASTER);
+            break;
+        default: break;
     }
-    
-    // Multikills
-    if (multikillCount >= 3) unlock(p, ID::MULTIKILL_3);
-    if (multikillCount >= 5) unlock(p, ID::MULTIKILL_5);
-    
-    // Combo
-    if (comboCount >= 50) unlock(p, ID::COMBO_50);
-    
-    // Headshots
-    if (isHeadshot) unlock(p, ID::HEADSHOT_100);
+    if (e.precision && ++p.precisionKills >= 100) unlock(p, ID::HEADSHOT_100);
+    if (e.killsInLastSecond >= 3) unlock(p, ID::MULTIKILL_3);
+    if (e.killsInLastSecond >= 5) unlock(p, ID::MULTIKILL_5);
+    if (e.comboCount >= 50) unlock(p, ID::COMBO_50);
 }
 
-void AchievementSystem::checkSkillAchievements(AchievementProgress& p, int echoCount, int overclockCount, int fusionTypes) {
+void AchievementSystem::recordWaveClear(AchievementProgress& p, const WaveEvent& e) {
     initAchievements();
-    
+    if (e.wave >= 5) unlock(p, ID::WAVE_5);
+    if (e.wave >= 10) unlock(p, ID::WAVE_10);
+    if (e.wave >= 20) unlock(p, ID::WAVE_20);
+    if (e.wave >= 30) unlock(p, ID::WAVE_30);
+    if (e.wave >= 50) unlock(p, ID::WAVE_50);
+    if (!e.tookDamageThisWave && e.wave > 1) unlock(p, ID::PERFECT_WAVE);
+    if (e.wave >= 20 && e.runTimeSec < 300.0f) unlock(p, ID::SPEEDRUN_5_MIN);
+    if (e.wave >= 10 && !e.tookDamageThisRun) unlock(p, ID::NO_DAMAGE_W10);
+    if (e.runBossKills >= 5) unlock(p, ID::BOSS_RUSH);
+    if (e.score >= 100000) unlock(p, ID::POINTS_100K);
+    if (e.allUpgradesMaxed) unlock(p, ID::ALL_UPGRADES_LV5);
+    if ((e.runWeaponMask & 7) == 7) unlock(p, ID::ALL_WEAPONS);
+    if (e.fusion >= 1 && e.fusion <= FUSION_TYPES) p.fusionsSeen |= 1u << e.fusion;
+    int seen = 0;
+    for (int f = 1; f <= FUSION_TYPES; f++) seen += (p.fusionsSeen >> f) & 1u;
+    if (seen >= FUSION_TYPES) unlock(p, ID::FUSION_DISCOVERER);
+}
+
+void AchievementSystem::checkSkillAchievements(AchievementProgress& p, int echoCount, int overclockCount) {
+    initAchievements();
     if (echoCount >= 10) unlock(p, ID::ECHO_CHAMPIOON);
     if (overclockCount >= 10) unlock(p, ID::OVERCLOCKED);
-    if (fusionTypes >= 11) unlock(p, ID::FUSION_DISCOVERER); // All 11 fusions
+}
+
+static const char ACH_MAGIC[8] = {'N', 'A', 'A', 'C', 'H', 'V', '0', '1'};
+
+bool AchievementSystem::saveFile(const AchievementProgress& p, const char* path) {
+    std::string tmp = std::string(path) + ".tmp";
+    FILE* f = fopen(tmp.c_str(), "wb");
+    if (!f) return false;
+    const uint32_t count = (uint32_t)ID::COUNT;
+    bool ok = fwrite(ACH_MAGIC, sizeof(ACH_MAGIC), 1, f) == 1 &&
+              fwrite(&count, sizeof(count), 1, f) == 1 &&
+              fwrite(p.unlocked, sizeof(p.unlocked), 1, f) == 1;
+    const int32_t counters[5] = {p.kills, p.railKills, p.lightningKills, p.plasmaKills, p.precisionKills};
+    ok = ok && fwrite(counters, sizeof(counters), 1, f) == 1 &&
+         fwrite(&p.fusionsSeen, sizeof(p.fusionsSeen), 1, f) == 1;
+    ok = (fclose(f) == 0) && ok;
+    if (!ok) { ::remove(tmp.c_str()); return false; }
+    return ::rename(tmp.c_str(), path) == 0;  // a crash mid-write keeps the old file
+}
+
+bool AchievementSystem::loadFile(AchievementProgress& p, const char* path) {
+    initAchievements();
+    FILE* f = fopen(path, "rb");
+    if (!f) return false;
+    char magic[sizeof(ACH_MAGIC)];
+    uint32_t count = 0;
+    uint32_t bits[sizeof(p.unlocked) / sizeof(uint32_t)];
+    int32_t counters[5];
+    uint32_t fusions = 0;
+    bool ok = fread(magic, sizeof(magic), 1, f) == 1 && memcmp(magic, ACH_MAGIC, sizeof(magic)) == 0 &&
+              fread(&count, sizeof(count), 1, f) == 1 && count == (uint32_t)ID::COUNT &&
+              fread(bits, sizeof(bits), 1, f) == 1 && fread(counters, sizeof(counters), 1, f) == 1 &&
+              fread(&fusions, sizeof(fusions), 1, f) == 1;
+    fclose(f);
+    if (!ok) return false;
+    AchievementProgress r;
+    for (int i = 0; i < (int)ID::COUNT; i++)
+        if (bits[i / 32] & (1u << (i % 32))) r.unlock((ID)i);  // recomputes the totals
+    r.kills = counters[0]; r.railKills = counters[1]; r.lightningKills = counters[2];
+    r.plasmaKills = counters[3]; r.precisionKills = counters[4];
+    r.fusionsSeen = fusions;
+    p = r;
+    return true;
 }
 
 void AchievementSystem::saveProgress(const AchievementProgress& p, FILE* f) {

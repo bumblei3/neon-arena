@@ -491,6 +491,7 @@ bool Game::init(SDL_Window* window) {
     SDL_SetWindowRelativeMouseMode(window_, true);
     CoopManager::init();
     loadHighScore(*this);
+    AchievementSystem::loadFile(achievementProgress, UserPaths::file("achievements.dat").c_str());
     setupArena();
     // Optional WaveEditor overrides: a waves.json next to the binary
     // (written by the neon-tools editor) drives overridden waves.
@@ -525,6 +526,7 @@ bool Game::init(SDL_Window* window) {
 
 void Game::shutdown() {
     finishWaveStats("quit");
+    saveAchievements();
     if (mapArena) {
         mapArena->shutdown();
         delete mapArena;
@@ -858,6 +860,10 @@ void Game::resetGame() {
     phaseFireLock = 0.0f;
     phaseShiftKills = 0;
     phaseShiftTimer = 0.0f;
+    tookDamageThisRun = false;
+    runWeaponMask = 0;
+    runBossKills = 0;
+    recentKillTimes.clear();
     railDamageMult = 1.0f;
     plasmaHeat = 0.0f;
     scoreLeakCarry = 0.0f;
@@ -1104,7 +1110,22 @@ void Game::checkWaveComplete() {
     upgradePoints += ArenaWeapons::upgradePointsForWave(wave) * ModifierPointsScale(modifierState);
     showUpgradeMenu = true;
     rollOverclockOffers();
-    AchievementSystem::checkWaveAchievements(achievementProgress, wave, gameTime, tookDamageThisWave);
+    {
+        AchievementSystem::WaveEvent e;
+        e.wave = wave;
+        e.runTimeSec = gameTime;
+        e.tookDamageThisWave = tookDamageThisWave;
+        e.tookDamageThisRun = tookDamageThisRun;
+        e.runBossKills = runBossKills;
+        e.score = score;
+        e.allUpgradesMaxed = railgunLevel >= maxUpgradeLevel && healthLevel >= maxUpgradeLevel &&
+                             speedLevel >= maxUpgradeLevel &&
+                             (loadout == Loadout::GHOST || lightningLevel >= maxUpgradeLevel);
+        e.runWeaponMask = runWeaponMask;
+        e.fusion = (int)currentFusion;
+        if (!tutorialActive) AchievementSystem::recordWaveClear(achievementProgress, e);
+        saveAchievements();
+    }
     if (wave % 5 == 0) {  // the boss bonus is part of upgradePointsForWave
         printf("BOSS KILLED! Wave %d cleared! Score: %d\n", wave, score);
     } else {
@@ -1120,6 +1141,7 @@ void Game::checkPlayerDeath() {
         if (player2.health <= 0) {
             gameOver = true;
             saveHighScore(*this);
+            saveAchievements();
             printf("Game Over! Waves survived: %d, Kills: %d/%d\n", wave - 1, kills, player2Kills);
         } else {
             player.alive = false;
@@ -1133,6 +1155,7 @@ void Game::checkPlayerDeath() {
         if (!wasGameOver) waveStats.down();
         gameOver = true;
         saveHighScore(*this);
+        saveAchievements();
         printf("Game Over! Waves survived: %d, Kills: %d\n", wave - 1, kills);
     }
 
@@ -1728,4 +1751,8 @@ void Game::buyOverclocks(const char* idList) {
         printf("Overclock: %s LV %d\n", overclock->getUpgrades()[id].name.c_str(),
                overclock->getLevel((int)id));
     }
+}
+
+void Game::saveAchievements() {
+    AchievementSystem::saveFile(achievementProgress, UserPaths::file("achievements.dat").c_str());
 }
