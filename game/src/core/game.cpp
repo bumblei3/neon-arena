@@ -1,5 +1,6 @@
 // game.cpp - Game logic implementation with wave survival gameplay
 #include "core/game.h"
+#include "core/frame_pacing.h"
 #include "gameplay/overclock_rules.h"
 #include "input/gamepad.h"
 #include "gameplay/unlocks.h"
@@ -389,6 +390,8 @@ void Game::loadOptions() {
                 mapNeon = value > 0.5f;
             } else if (strcmp(key, "fullscreen") == 0) {
                 fullscreen = value > 0.5f;
+            } else if (strcmp(key, "fps_cap") == 0) {
+                fpsCap = sanitizeFpsCap((int)value);
             } else {
                 for (int i = 0; i < BIND_COUNT; i++) {
                     if (strcmp(key, BIND_KEYS[i]) == 0) {
@@ -431,6 +434,7 @@ void Game::saveOptions() {
         fprintf(f, "%s %.0f\n", BIND_KEYS[i], (float)binds[i]);
     fprintf(f, "fov_scale %.2f\n", fovScale);
     fprintf(f, "fullscreen %.0f\n", fullscreen ? 1.0f : 0.0f);
+    fprintf(f, "fps_cap %d\n", fpsCap);
     fprintf(f, "arena_map %s\n", chosenMap.empty() ? "-" : chosenMap.c_str());
     fprintf(f, "map_neon %.0f\n", mapNeon ? 1.0f : 0.0f);
     fclose(f);
@@ -582,16 +586,24 @@ void Game::run() {
     // Pace frames to the display's refresh rate with ns timers. The old
     // fixed 60 FPS cap measured in whole milliseconds made dt jump between
     // 16 and 17 ms and, on a 144/200 Hz panel, showed frames for an uneven
-    // number of refreshes (judder). VSync still caps the swap.
-    float hz = (float)TARGET_FPS;
+    // number of refreshes (judder). VSync still caps the swap. The FPS
+    // cap option (fpsCap) can pace below the monitor (frame_pacing.h).
+    float monitorHz = 0.0f;
     if (const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window_)))
-        if (mode->refresh_rate > 0.0f) hz = mode->refresh_rate;
-    hz = fmaxf(30.0f, fminf(240.0f, hz));
-    const Uint64 frameNs = (Uint64)(1e9 / hz);
-    printf("Frame pacing: %.1f Hz\n", hz);
+        monitorHz = mode->refresh_rate;
+    int pacedCap = -1;
+    Uint64 frameNs = 0;
     Uint64 lastTime = SDL_GetTicksNS();
 
     while (running) {
+        if (fpsCap != pacedCap) {  // start, or changed in the options menu
+            pacedCap = fpsCap;
+            const FramePacing pacing = framePacing(monitorHz, fpsCap);
+            frameNs = (Uint64)(1e9 / pacing.hz);
+            SDL_GL_SetSwapInterval(pacing.vsync ? 1 : 0);
+            printf("Frame pacing: %.1f Hz (%s, VSync %s)\n", pacing.hz,
+                   fpsCap ? "cap" : "auto", pacing.vsync ? "on" : "off");
+        }
         Uint64 now = SDL_GetTicksNS();
         float dt = (float)((now - lastTime) / 1e9);
         lastTime = now;

@@ -1279,3 +1279,12 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   stay every 5th, and the speed penalty was for the removed coop. Gone
   from both; old files that carry them still load (unknown keys are
   skipped). Tests: test_wave_editor (old globals).
+- **FPS cap option (2026-12-11)**: pacing followed the monitor only
+  (60 or 200 Hz), so the game ran differently from one screen to the
+  next. Options row FPS CAP: AUTO (as before) / 60 / 120 / 144 / 240,
+  saved as `fps_cap`. A cap below the monitor rate paces by timer with
+  VSync off (with VSync on, 60 on a 200 Hz panel would judder); AUTO and
+  caps at or above it keep VSync. The rows of the options panel moved
+  closer together to fit it. Checked under Xvfb: the row is drawn, LEFT /
+  RIGHT step and save it. Xvfb reports 60 Hz, so the timer path is
+  covered by the tests only. Tests: test_frame_pacing.

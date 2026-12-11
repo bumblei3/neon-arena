@@ -48,8 +48,7 @@
    Mirror / Chaos / Mimic and put them back in the pool; Surge's
    tougher drones, Frost's frosty drones; the glitch meter; the
    Tac-Nuke flash.
-6. Small: an FPS cap option (pacing follows the monitor, 60 or 200 Hz);
-   main menu on the gamepad.
+6. Small: main menu on the gamepad.
 7. Phase 2 balance pass and milestones 4-6 below.
 
 **Run and check**
