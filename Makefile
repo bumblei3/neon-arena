@@ -1,16 +1,8 @@
-CXX=g++
-CXXFLAGS=-O2 -Wall -std=c++17 $(shell pkg-config --cflags sdl2)
-LDFLAGS=$(shell pkg-config --libs sdl2) -lGL -lm
+# Repo checks. The game builds elsewhere: the mod via build-mod.sh, the
+# SDL3 prototype via CMake in prototypes/sdl2-gl3 (see its README-quickstart.md).
 
-neon-arena: main.cpp
-	$(CXX) $(CXXFLAGS) -o $@ $< $(LDFLAGS)
-
-clean:
-	rm -f neon-arena
-
-.PHONY: clean check-catalog
+.PHONY: check-catalog
 
 check-catalog:
 	python3 tests/verify_catalog.py
 
-.PHONY: clean

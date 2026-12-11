@@ -12,7 +12,7 @@ neon-arena/
   README.md              # Übersicht, Startanleitung, Features
   docs/                  # BOSS/MODIFIER/PERK/GHOST_REFERENCE, ARCHITECTURE
   build-mod.sh           # Mod-Build + Installation nach ~/.openarena/neonarena/
-  Makefile               # Top-Level (nur SDL2-Prototyp main.cpp)
+  Makefile               # Top-Level: nur `make check-catalog`
   Makefile.local         # Lokale Overrides für oa-gamecode/ (BASEGAME=neonarena)
   oa-gamecode/           # Git-Submodul → bumblei3/oa-gamecode
     code/game/g_neonwave.c   # NeonWave-Logik (GT_NEONWAVE)
@@ -81,15 +81,6 @@ openarena +set fs_game neonarena +g_gametype 14 +map oa_shine
 
 Nach dem ersten Start einmal `vid_restart` in der Konsole (`~`), damit
 `r_mapoverbrightbits 1` die Map dunkler zieht und Neon besser knallt.
-
-### Top-Level Makefile (nur SDL2-Prototyp)
-
-```sh
-make && ./neon-arena
-```
-
-Diese Datei gehört zum **eingefrorenen SDL2/OpenGL-Prototyp** und ist **nicht**
-der Hauptentwicklungspfad. Der aktive Pfad ist der OA-Mod (`oa-gamecode/`).
 
 ## Gamecode-Änderungen (Submodul-Workflow)
 
@@ -281,7 +272,9 @@ Der Tag-Push triggert:
 
 ## Sonstiges
 
-- Der SDL2/OpenGL-Prototyp (`main.cpp`) ist eingefroren und nicht der Entwicklungspfad.
+- Seit 2026-12-10 wird im SDL3-Prototyp (`prototypes/sdl2-gl3`) entwickelt; der OA-Mod
+  steht auf v0.91. Die frühere SDL2-Skizze und der Vulkan-Versuch wurden am 2026-12-11
+  entfernt (in der git-Historie noch vorhanden).
 - `patches/quake3e-controller.patch` und die `BASEGAME`-Zeile gelten nur für den
   Quake3e-Engine-Build, nicht für den Mod. Eine Datei `engine-quake3e-oa.patch` gibt es nicht.
 - Patches in `patches/` (0*.patch, 1*.patch, 2*.patch, g_neonwave.c) sind historisch

@@ -14,7 +14,6 @@ prototypes/sdl2-gl3/tests/test_particle_ecs
 prototypes/sdl2-gl3/tests/test_playtest
 prototypes/sdl2-gl3/test_game
 prototypes/sdl2-gl3/neon-arena
-prototypes/vulkan-archived/test_game
 
 # locally built pk3s (CI package job / manual builds) — stale copies must not be committed
 /dist/*.pk3
