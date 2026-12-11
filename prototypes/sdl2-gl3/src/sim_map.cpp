@@ -47,9 +47,11 @@ public:
 
     // Mirrors the map branch of bots.cpp: steer along the graph, walk the
     // BSP with gravity, back in at a far spawn after falling out.
-    void walkBot(MapBody& body, NavAgent& nav, const Vec3& goal, float speed,
+    void walkBot(MapBody& body, NavAgent& nav, const Vec3& goalIn, float speed,
                  float dt) const override {
         const MapCollision& col = arena_.collision();
+        Vec3 goal = goalIn;
+        if (body.placed) arena_.botErrand(nav, body.feet, goal, dt);  // as bots.cpp: press a button door's button
         float tx = goal.x - body.feet.x, tz = goal.z - body.feet.z;
         float dist = std::sqrt(tx * tx + tz * tz);
         // As bots.cpp: right below (or above) the goal on another floor is
@@ -89,7 +91,7 @@ public:
         if (body.feet.y < arena_.killY() || harmful ||  // as bots.cpp
             arena_.nav().stranded(nav, body.feet, body.grounded || body.waterLevel >= 2, dt)) {
             body = MapBody();
-            body.feet = arena_.botSpawn(goal, std::rand() % 8) + Vec3(0, 0.5f, 0);
+            body.feet = arena_.botSpawn(goalIn, std::rand() % 8) + Vec3(0, 0.5f, 0);
             nav = NavAgent();
         }
     }

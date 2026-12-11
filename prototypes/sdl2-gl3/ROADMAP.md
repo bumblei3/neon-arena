@@ -17,18 +17,18 @@
   menu, `--arena-map NAME`): BSP rendering with textures, Q3 movement
   and collision, bots routing on a nav graph (walk, drop, leap, jump
   pad, teleporter, lift edges; unstick hop), jump pads, teleporters,
-  pickups, doors / lifts / buttons, water / slime / lava (swimming,
+  pickups, doors / lifts / buttons (bots press them too), water / slime / lava (swimming,
   drowning, underwater view), help finding the last bots of a wave.
 
 **Open, by value**
 1. Wave difficulty on maps: real runs from before the melee fix (PR
    #17) are not usable; refit `--realistic` to new real runs (Arena and
    Ghost), then retune.
-2. Bots pressing buttons (they wait at button doors).
-3. Movers still static: bobbing platforms, trains, rotating parts.
-4. Stuck spots left in the sim: a nook beside pul1duel-oa's pad; the sim
-   player wedged on ps9ctf and oa_dm2.
-5. Phase 2 balance pass and milestones 4-6 below.
+2. Movers still static: bobbing platforms, trains, rotating parts.
+3. Stuck spots left in the sim: a nook beside pul1duel-oa's pad; the sim
+   player wedged on ps9ctf and oa_dm2; bots on oa_dm2's lift *27;
+   am_spacecont's button door.
+4. Phase 2 balance pass and milestones 4-6 below.
 
 **Run and check**
 - Play: `build-sdl3/neon-arena [--arena-map oa_dm7] [--ghost]`.
@@ -888,6 +888,24 @@
     gasp coming up after drowning. Not in the sim (its player does not
     stay under). Tests: test_underwater (moments, 12 s of air, damage
     steps and cap, a breath resets), test_death_cause (drown).
+  - [x] **Bots press buttons (2026-12-11)**: doors worked by a button
+    were walls to bots (the graph ran around them, bots waited there).
+    Now the graph sees those doors open (at their open place, not taken
+    out: leaving a sliding door out laid lanes into its open panel, where
+    bots stacked on oa_dm2). A bot whose path runs into a shut button
+    door (or that is stuck at one) goes and presses the nearest button on
+    its side (MapArena::botErrand, NavAgent::errand, at most 20 s), or
+    shoots a shootable one in sight; the door then stays open long enough
+    for its walk back (MapMover::holdT). With no button on its side (a
+    door opened from inside) the door gives way to a stuck bot. Bots no
+    longer press buttons just by brushing past them. Doors with no
+    reachable button open on touch. Checks: a bot walking through each
+    button door both ways on 5 maps, 8/22 -> 16/24 through; doors and
+    lifts still 17/17 and 41/41; full sim (85 maps x 3 seeds) sum-max
+    3332 -> 3345, oa_dm2 waves 27 -> 45 (its remaining timeouts sit on a
+    lift, as on main), am_spacecont's door is still out of reach. Tests:
+    test_map_movers (graph through the door, button errand and hold,
+    far side, passing a button).
 - [x] **Map mode, stage 4 (2026-12-09)**: MAP entry in the main menu
   (flat arena or any OA map in the pk3s, paged list, loading screen;
   choice persisted as arena_map in the options file, a map that fails

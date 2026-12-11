@@ -61,6 +61,9 @@ struct MapMover {
     State state = POS1;
     float frac = 0.0f;  // 0 at pos1, 1 at pos2
     float waitT = 0.0f;
+    // At least this long open when it next gets there (counts down): a bot
+    // that pressed a far button is still on its way back (MapArena::botErrand).
+    float holdT = 0.0f;
 
     // Q3 translation of the model now (base + displacement).
     void offsetQ(float out[3]) const {

@@ -96,6 +96,8 @@ struct NavAgent {
     float forcePath = 0.0f;    // >0: no straight-line shortcut (was stuck)
     int stuckCount = 0;        // watchdog ticks in a row that found it stuck
     float hopT = 0.0f;         // seconds until the next unstick hop may start
+    int errand = -1;           // MapArena::botErrand: the button (mover index) it is on its way to
+    float errandT = 0.0f;      // seconds on that errand
     float directT = 0.0f;      // seconds until the shortcut is re-checked
     bool direct = false;       // cached shortcut decision
     bool onGraph = false;      // the last plan started from a graph node
