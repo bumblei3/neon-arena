@@ -1,3 +1,4 @@
+#include <type_traits>
 #include "savegame.h"
 #include "game.h"
 #include "bots.h"
@@ -24,6 +25,10 @@ static bool readVal(FILE* f, T& val) {
 // Helper: write vector size + elements
 template<typename T>
 static bool writeVec(FILE* f, const std::vector<T>& vec) {
+    // Raw bytes: only for types without pointers inside. KillFeedEntry
+    // (a std::string) was written this way, so a continue read back a
+    // dangling string pointer and crashed in renderKillFeed.
+    static_assert(std::is_trivially_copyable<T>::value, "writeVec: raw bytes of a non-trivial type");
     size_t s = vec.size();
     if (!writeVal(f, s)) return false;
     if (s > 0) {
@@ -34,6 +39,7 @@ static bool writeVec(FILE* f, const std::vector<T>& vec) {
 
 template<typename T>
 static bool readVec(FILE* f, std::vector<T>& vec) {
+    static_assert(std::is_trivially_copyable<T>::value, "readVec: raw bytes of a non-trivial type");
     size_t s = 0;
     if (!readVal(f, s)) return false;
     vec.resize(s);
@@ -146,8 +152,9 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
     writeVec(f, game.powerUps);
     writeVal(f, game.damageBoostTimer);
 
-    // Kill Feed
-    writeVec(f, game.killFeed);
+    // Kill Feed: not saved (on-screen messages; they held std::strings,
+    // written as raw pointer bytes). An empty list keeps the layout.
+    writeVal(f, (size_t)0);
 
     // Damage Numbers
     writeVec(f, game.damageNumbers);
@@ -312,8 +319,18 @@ bool SavegameManager::load(Game& game, const std::string& path) {
     readVec(f, game.powerUps);
     readVal(f, game.damageBoostTimer);
 
-    // Kill Feed
-    readVec(f, game.killFeed);
+    // Kill Feed: older saves hold raw KillFeedEntry bytes (dangling string
+    // pointers): skip them; the feed starts empty.
+    {
+        size_t n = 0;
+        readVal(f, n);
+        if (n > 1000 || fseek(f, (long)(n * sizeof(KillFeedEntry)), SEEK_CUR) != 0) {
+            fclose(f);
+            lastError_ = "Corrupt kill feed in " + path;
+            return false;
+        }
+        game.killFeed.clear();
+    }
 
     // Damage Numbers
     readVec(f, game.damageNumbers);
