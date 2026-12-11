@@ -1,7 +1,10 @@
 name: game (SDL3)
 
 on:
+  # push only on main: PR branches are built by pull_request, and running
+  # both doubled every PR build and raced for the SDL3 cache.
   push:
+    branches: [main]
     paths:
       - 'game/**'
       - '.github/workflows/game.yml'
@@ -25,7 +28,13 @@ jobs:
     steps:
     - uses: actions/checkout@v7
 
+    - name: Let the cache action write the apt archive dir
+      if: runner.os == 'Linux'
+      # apt-get (root) owns it; restore and save run as the runner user.
+      run: sudo chown -R "$USER" /var/cache/apt/archives
+
     - name: Cache apt packages
+      if: runner.os == 'Linux'
       uses: actions/cache@v6
       with:
         path: /var/cache/apt/archives
@@ -67,7 +76,12 @@ jobs:
           sleep $((i * 15))
         done
         if [ "$ok" != 1 ]; then echo "::error::apt install failed after 3 attempts"; exit 1; fi
-    
+
+    - name: Make the apt archive dir readable for the cache save
+      if: runner.os == 'Linux'
+      # without this the post-job save fails on the root-only lock file
+      run: sudo rm -f /var/cache/apt/archives/lock && sudo chmod -R a+rX /var/cache/apt/archives
+
     - name: Cache source-built SDL3 prefix
       uses: actions/cache@v6
       with:
@@ -119,14 +133,14 @@ jobs:
       run: bash game/scripts/package-appimage.sh
 
     - name: Upload Linux package
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: neonarena-game-linux
         path: game/dist/*.tar.gz
         if-no-files-found: error
 
     - name: Upload AppImage
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: neonarena-game-appimage
         path: game/dist/*.AppImage
@@ -178,7 +192,7 @@ jobs:
 
     - name: Upload visual check
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: neonarena-game-visual-check
         path: game/visual-check/
@@ -254,7 +268,7 @@ jobs:
         Get-ChildItem dist-win | Select-Object Name, Length
 
     - name: Upload Windows build
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: neonarena-game-windows
         path: dist-win
@@ -271,7 +285,7 @@ jobs:
     - uses: actions/checkout@v7
 
     - name: Download Windows build
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v7
       with:
         name: neonarena-game-windows
         path: game/dist-win-source
@@ -313,7 +327,7 @@ jobs:
         Write-Host "installer smoke test passed (silent install + installed --playtest)"
 
     - name: Upload Setup.exe
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: neonarena-game-windows-setup
         path: game/dist/*-Setup.exe
