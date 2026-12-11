@@ -13,7 +13,7 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
-#include "vendor/stb_image.h" // declarations only; texture.cpp provides the implementation
+#include "vendor/stb_image.h" // declarations only; stb_image_impl.cpp provides the implementation
 
 namespace {
 

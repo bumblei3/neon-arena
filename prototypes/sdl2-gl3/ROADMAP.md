@@ -123,7 +123,7 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
 | Balancing | balancing.cpp/h | ✅ Active | Balance DB; startup report + --playtest simulation |
 | Achievements | achievements.cpp/h | ✅ Active | 25 achievements, hook into kills/waves/combat |
 | PerfProfiler | perf_profiler.cpp/h | ✅ Active | Per-frame ring buffer in the game loop (F1 overlay), summary printed on exit |
-| Texture | texture.cpp/h | ✅ Active | stb_image loading |
+| stb_image | stb_image_impl.cpp | ✅ Active | Compiles stb_image (textures, font atlas, MD3 skins) |
 | Shader | shader.cpp/h | ✅ Active | GL shader compilation |
 | Text | text.cpp/h | ✅ Active | Bitmap font rendering |
 | Playtest | playtest.cpp/h | ✅ Active | Headless balance sim via --playtest [waves] + unit tests |

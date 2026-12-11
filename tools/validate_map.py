@@ -13,7 +13,7 @@ import argparse
 
 # BSP Magic Number
 BSP_MAGIC = b"IBSP"
-BSP_VERSION = 50  # Quake III BSP Version
+BSP_VERSION = 46  # Quake III / OpenArena BSP version (IBSP 46)
 
 # Required Entity Types
 REQUIRED_ENTITIES = [

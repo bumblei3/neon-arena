@@ -4,7 +4,7 @@
 // brush collision with box-corner sampling, axis-separated walking.
 #include "world_bsp.h"
 #include <cstdlib>
-#include "vendor/stb_image.h" // declarations only; texture.cpp provides the implementation
+#include "vendor/stb_image.h" // declarations only; stb_image_impl.cpp provides the implementation
 #include <GL/glew.h>
 #include "gl_loader.h"
 #include <SDL3/SDL.h>

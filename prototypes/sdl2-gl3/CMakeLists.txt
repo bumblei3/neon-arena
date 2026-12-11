@@ -41,7 +41,7 @@ add_executable(neon-arena
     src/shader.cpp
     src/renderer.cpp
     src/game.cpp
-    src/texture.cpp
+    src/stb_image_impl.cpp
     src/audio_manager.cpp
     src/spatial_hash.cpp
     src/savegame.cpp
