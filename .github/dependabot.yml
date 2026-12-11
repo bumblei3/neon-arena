@@ -1,0 +1,13 @@
+# Keeps the GitHub Actions in .github/workflows current (one grouped PR a
+# month). Only the workflows: game and mod dependencies are not touched.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

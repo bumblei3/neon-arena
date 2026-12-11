@@ -8,10 +8,9 @@ on:
     paths:
       - 'game/**'
       - '.github/workflows/game.yml'
+  # every PR, without a path filter: main requires these checks, and a
+  # PR that never starts them (mod or docs only) could not be merged.
   pull_request:
-    paths:
-      - 'game/**'
-      - '.github/workflows/game.yml'
   workflow_dispatch:
 
 permissions: read-all
