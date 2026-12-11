@@ -1239,3 +1239,18 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   banner `=== NEON ARENA ===`. Kept on purpose: the user options file
   `neon-prototype-options.cfg` (renaming it would reset everyone's
   options) and the installer's AppId (upgrades keep their folder).
+- **CI and repo tidy-up (2026-12-11)**: the mod workflows run only when
+  `mod/` changes (they ran their 13 test chunks on any change outside
+  `game/`); the weekly test-full and engine-quake3e runs are manual now.
+  The coop issue template made way for a bug template for the game.
+  Ignore rules for the game moved into `game/.gitignore` (stale
+  replay/build entries dropped). ROADMAP milestones ticked where the
+  work was already done (menus, DE/EN, icon and desktop file); perk
+  persistence marked as replaced by overclock unlocks.
+- **Docs checked against the code (2026-12-11)**: README-quickstart said
+  `--max-deaths` defaults to 3; it is 1. Documented the sim flags
+  `--reaction`, `--kite-speed`, `--no-items`, `--playtest-ghost` and what
+  `--realistic` sets, the scene flags for movers, liquids and the
+  tutorial, the fixed extra keys (Q, 4, N; Q in pause back to the menu;
+  0 resets the bindings) and one build dir name across the docs. Links,
+  file names, env vars and the Ghost kit table matched.

@@ -18,8 +18,9 @@ NeonArena mit Bloom zu spielen.
   bauen die Engine nicht neu, das Ergebnis wäre dasselbe.
 - **Tag-Push (`v*`)**: läuft immer. GitHub wertet Pfadfilter bei Tag-Pushes
   nicht aus; `release-assets.yml` sucht die Engine-Artefakte per `head_sha`.
-- **Wöchentlich** (Mo 04:00 UTC): hält ein frisches Artefakt innerhalb der
-  30 Tage Aufbewahrung.
+- **Kein Wochenlauf mehr** (seit 2026-12-11, die Mod ist archiviert): Vor einer
+  Mod-Änderung auf `main` den Workflow von Hand starten, wenn der letzte Lauf
+  älter als 30 Tage ist, sonst findet `build-installer.yml` kein Artefakt.
 - **Manueller Dispatch** (`workflow_dispatch`): gleicher Build.
 
 Die Archive liegen 30 Tage als CI-Artefakte (`neonarena-engine-linux`,

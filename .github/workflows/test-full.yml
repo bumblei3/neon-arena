@@ -1,10 +1,9 @@
 name: test-full
 
 on:
-  schedule:
-    # Weekly full-suite run (Mon 03:00 UTC). build-mod.yml already runs all
-    # tests in chunks on every push/PR; this is the unchunked safety net.
-    - cron: '0 3 * * 1'
+  # Manual only: the mod is archived (v0.91), so the former weekly run
+  # (Mon 03:00 UTC) tested code that no longer changes. build-mod.yml runs
+  # the suite in chunks whenever mod/ changes; this is the unchunked net.
   workflow_dispatch:
 
 permissions: read-all

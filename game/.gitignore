@@ -1,15 +1,24 @@
+# Build trees (build-sdl3, build-release, build-win, build-tools ...)
+build*/
 CMakeCache.txt
 CMakeFiles/
-Makefile
 cmake_install.cmake
-neon-arena
-build-release/
-build-sdl3/
+/neon-arena
+
+# Packages and CI outputs
 dist/
+dist-win-source/
+visual-check/
+*.log
+
+# Test binaries built by tests/run_tests.sh
+tests/test_*
+!tests/test_*.cpp
+/test_game
+tools/neon-tools
+
+# Player data, if the game runs with NEON_DATA_DIR pointing here
 savegame.dat
 highscore.dat
-replay.nrp
+achievements.dat
 neon-prototype-options.cfg
-neon-arena-new
-neon-wave-stats.log
-visual-check/

@@ -1,19 +1,9 @@
-build/
+# Repo-wide
 *.o
-neon-arena
+
+# mod/: build output; locally built pk3s must not be committed
+build/
+/mod/dist/
 !mod/Makefile.local
 
-# game/ (SDL3): local build trees, packages and test binaries
-game/build*/
-game/dist/
-game/dist-win-source/
-game/visual-check/
-game/*.log
-game/tests/test_modifier
-game/tests/test_particle_ecs
-game/tests/test_playtest
-game/test_game
-game/tools/neon-tools
-
-# mod/: locally built pk3s (CI package job / manual builds) — stale copies must not be committed
-/mod/dist/
+# game/ has its own .gitignore
