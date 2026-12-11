@@ -1,14 +1,15 @@
 # NeonArena SDL3-GL3 Prototype — ROADMAP
 
 > **Last updated:** 2026-12-11 (overview below; latest entries:
-> "Phase 1z15" to "Phase 1z20": honest run numbers, pits and hurt
+> "Phase 1z15" to "Phase 1z21": honest run numbers, pits and hurt
 > zones, nuke vs bosses, Continue crash, no volley on spawn, hollow
-> tools removed)
-> **Status:** since 2026-12-10 NeonArena development happens in this
-> prototype; the OpenArena mod (`oa-gamecode`, `g_ghost.c`,
+> tools removed, repo layout game/ + mod/)
+> **Status:** since 2026-12-10 NeonArena development happens here, in
+> `game/` (until 2026-12-11 `prototypes/sdl2-gl3`; first snapshot tag
+> `proto-v0.1`). The OpenArena mod (`mod/`: `oa-gamecode`, `g_ghost.c`,
 > `scripts/start-quake3e.sh --ghost`) has stayed at v0.91.
-> `docs/GHOST_REFERENCE.md` in the repo root describes the mod's kit;
-> the prototype's Ghost numbers differ.
+> `mod/docs/GHOST_REFERENCE.md` describes the mod's kit; the game's
+> Ghost numbers differ.
 
 ## At a glance
 
@@ -615,6 +616,13 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   waves.json globals bossEvery, difficultyCurve and speedPenalty do
   nothing either (totalWaves and maxBots do). Help screen and startup
   text lose the F9/F8 lines. -1600 lines.
+- [x] **Phase 1z21 — Repo layout (2026-12-11)**: the game moved from
+  `prototypes/sdl2-gl3` to `game/`, the OpenArena mod (gamecode
+  submodule, assets, suite, installer, docs) to `mod/`. The top-level
+  README now starts with the game. Mod workflows run in `mod/`
+  (`defaults.run.working-directory`). `VERSION` is 0.1 (tag
+  `proto-v0.1`); `scripts/package-linux.sh` bundles SDL3 / SDL3_mixer in
+  `lib/` and adds `run.sh`, so the tarball runs without a local SDL3.
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
@@ -1360,7 +1368,7 @@ Arena kit keeps E/R/F (Nuke / Time Slow / Shield) and Rail/LG/Plasma.
 ## Build
 
 ```bash
-cd prototypes/sdl2-gl3
+cd game
 mkdir -p build && cd build
 cmake .. -DCMAKE_BUILD_TYPE=Release
 make -j$(nproc)
@@ -1371,6 +1379,6 @@ make -j$(nproc)
 
 ## Test Suite
 
-Run: `cd prototypes/sdl2-gl3/tests && ./run_tests.sh`
+Run: `cd game/tests && ./run_tests.sh`
 
 Tests covering: audio, bot_ai, echo, game_state, map_validator, music, overclock, particle_ecs, perf_profiler, replay_recorder, savegame, spatial_hash, wave_config, wave_editor, achievements, game, integration, special abilities, **ghost rules**

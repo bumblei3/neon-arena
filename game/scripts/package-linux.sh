@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build the prototype out-of-source and pack a runnable Linux tarball.
-# Output: prototypes/sdl2-gl3/dist/neonarena-prototype-<version>-linux-x86_64.tar.gz
+# Output: game/dist/neonarena-prototype-<version>-linux-x86_64.tar.gz
 set -euo pipefail
 
 SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -29,6 +29,19 @@ cp "$SRC_DIR/README-quickstart.md" "${DIST_DIR}/${PKG}/README.md"
 cp "$SRC_DIR/VERSION" "${DIST_DIR}/${PKG}/VERSION"
 mkdir -p "${DIST_DIR}/${PKG}/assets/fonts"
 cp "$SRC_DIR/assets/fonts/menu_atlas.png" "${DIST_DIR}/${PKG}/assets/fonts/"
+
+# Bundle SDL3 / SDL3_mixer: few distros ship them, and the binary's runpath
+# points at the build machine's prefix. run.sh puts lib/ on the loader path.
+mkdir -p "${DIST_DIR}/${PKG}/lib"
+SDL_LIBS=$(ldd "$BUILD_DIR/neon-arena" | awk '/libSDL3/ && $3 ~ /^\// {print $3}')
+[ -n "$SDL_LIBS" ] || { echo "no SDL3 libraries found via ldd"; exit 1; }
+for lib in $SDL_LIBS; do cp -L "$lib" "${DIST_DIR}/${PKG}/lib/"; done
+cat > "${DIST_DIR}/${PKG}/run.sh" <<'RUN'
+#!/bin/sh
+# Start NeonArena with the bundled SDL3 libraries.
+cd "$(dirname "$0")" && LD_LIBRARY_PATH="$PWD/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" exec ./neon-arena "$@"
+RUN
+chmod +x "${DIST_DIR}/${PKG}/run.sh"
 
 TARBALL="${DIST_DIR}/${PKG}.tar.gz"
 tar -czf "$TARBALL" -C "$DIST_DIR" "$PKG"

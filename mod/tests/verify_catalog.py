@@ -165,7 +165,7 @@ def main() -> None:
         )
 
     # Direction 6: CI matrix (build-mod.yml chunk_tests) must cover ALL_TESTS exactly
-    wf_path = REPO_DIR / ".github" / "workflows" / "build-mod.yml"
+    wf_path = REPO_DIR.parent / ".github" / "workflows" / "build-mod.yml"
     ci_covered = []
     if wf_path.is_file():
         chunk_lines = re.findall(r'chunk_tests:\s*"([^"]+)"', wf_path.read_text(encoding="utf-8"))

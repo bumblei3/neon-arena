@@ -1,22 +1,19 @@
-# oa-gamecode is a git submodule now
 build/
 *.o
 neon-arena
-!Makefile.local
+!mod/Makefile.local
 
-# Prototype sketches: local build trees and test binaries
-prototypes/**/build/
-prototypes/**/CMakeCache.txt
-prototypes/**/CMakeFiles/
-prototypes/**/cmake_install.cmake
-prototypes/sdl2-gl3/tests/test_modifier
-prototypes/sdl2-gl3/tests/test_particle_ecs
-prototypes/sdl2-gl3/tests/test_playtest
-prototypes/sdl2-gl3/test_game
-prototypes/sdl2-gl3/neon-arena
+# game/ (SDL3): local build trees, packages and test binaries
+game/build*/
+game/dist/
+game/dist-win-source/
+game/visual-check/
+game/*.log
+game/tests/test_modifier
+game/tests/test_particle_ecs
+game/tests/test_playtest
+game/test_game
+game/tools/neon-tools
 
-# locally built pk3s (CI package job / manual builds) — stale copies must not be committed
-/dist/*.pk3
-/dist/neonarena/
-/dist/neonarena-zip-tmp/
-prototypes/sdl2-gl3/tools/neon-tools
+# mod/: locally built pk3s (CI package job / manual builds) — stale copies must not be committed
+/mod/dist/

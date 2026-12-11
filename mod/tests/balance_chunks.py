@@ -28,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SUITE = ROOT / "tests" / "run_suite.sh"
-WORKFLOW = ROOT / ".github" / "workflows" / "build-mod.yml"
+WORKFLOW = ROOT.parent / ".github" / "workflows" / "build-mod.yml"
 DURATIONS = ROOT / "tests" / "test_durations.txt"
 SLOTS = 4
 DUR_RE = re.compile(r"TEST (\w+): (?:PASS|FAIL) \(parallel, (\d+)s")

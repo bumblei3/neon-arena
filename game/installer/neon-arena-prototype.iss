@@ -1,13 +1,13 @@
 ; NeonArena Prototype — Windows Installer (Phase 5b-ii)
-; Build with Inno Setup:  iscc /DMyAppVersion=0.70 neon-arena-prototype.iss
+; Build with Inno Setup:  iscc /DMyAppVersion=0.1 neon-arena-prototype.iss
 ;
 ; Expected layout: the CI windows artifact (neon-arena.exe, the tools
 ; exes and all runtime DLLs, flat) staged under SourceDir, which
 ; defaults to ..\dist-win-source next to this script's parent folder
-; (prototypes/sdl2-gl3). CI passes /DSourceDir=<abs path> explicitly.
+; (game). CI passes /DSourceDir=<abs path> explicitly.
 
 #ifndef MyAppVersion
-#define MyAppVersion "0.70"
+#define MyAppVersion "0.1"
 #endif
 
 #ifndef SourceDir

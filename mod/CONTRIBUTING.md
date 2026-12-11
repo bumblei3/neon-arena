@@ -1,4 +1,9 @@
-# Contributing to NeonArena
+# Contributing to NeonArena — OpenArena-Mod
+
+> **Archiv:** Das ist die OpenArena-Mod, Stand v0.91 (2026-10-13). Seit
+> 2026-12-10 wird NeonArena als eigenständiges SDL3-Spiel in
+> [`../game/`](../game/) entwickelt; Übersicht in [`../README.md`](../README.md).
+> Befehle und Pfade in diesem Ordner gelten relativ zu `mod/`.
 
 NeonArena ist ein Quake3/OpenArena-Gamecode-Mod (Gametype 14 "Neon Wave Survival").
 Der Mod-Gamecode lebt als **Git-Submodul** unter `oa-gamecode/` — Änderungen daran
@@ -8,11 +13,11 @@ CI, Dokumentation).
 ## Projektstruktur (kurz)
 
 ```
-neon-arena/
+neon-arena/mod/
   README.md              # Übersicht, Startanleitung, Features
   docs/                  # BOSS/MODIFIER/PERK/GHOST_REFERENCE, ARCHITECTURE
   build-mod.sh           # Mod-Build + Installation nach ~/.openarena/neonarena/
-  Makefile               # Top-Level: nur `make check-catalog`
+  ../Makefile            # Repo-Wurzel: nur `make check-catalog`
   Makefile.local         # Lokale Overrides für oa-gamecode/ (BASEGAME=neonarena)
   oa-gamecode/           # Git-Submodul → bumblei3/oa-gamecode
     code/game/g_neonwave.c   # NeonWave-Logik (GT_NEONWAVE)
@@ -24,7 +29,7 @@ neon-arena/
   references/            # Test-Harness, Build/Release, Parallel-Suite, Runstats-JSON, Musik
   scripts/               # start-quake3e.sh (Engine-Start mit Bloom, --ghost)
   dist/                  # CI-PK3-Artifacts (master-Releases)
-  .github/workflows/     # build-mod.yml, engine-quake3e.yml
+  ../.github/workflows/  # build-mod.yml, engine-quake3e.yml (Repo-Wurzel, laufen in mod/)
 ```
 
 ## Grundregeln
@@ -261,8 +266,8 @@ Der Tag-Push triggert:
 
 ## Sonstiges
 
-- Seit 2026-12-10 wird im SDL3-Prototyp (`prototypes/sdl2-gl3`) entwickelt; der OA-Mod
-  steht auf v0.91. Die frühere SDL2-Skizze und der Vulkan-Versuch wurden am 2026-12-11
+- Seit 2026-12-10 wird im SDL3-Spiel (`../game/`, bis 2026-12-11 `prototypes/sdl2-gl3`)
+  entwickelt; der OA-Mod steht auf v0.91. Die frühere SDL2-Skizze und der Vulkan-Versuch wurden am 2026-12-11
   entfernt (in der git-Historie noch vorhanden).
 - `patches/quake3e-controller.patch` und die `BASEGAME`-Zeile gelten nur für den
   Quake3e-Engine-Build, nicht für den Mod. Eine Datei `engine-quake3e-oa.patch` gibt es nicht.

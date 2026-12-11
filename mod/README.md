@@ -1,4 +1,9 @@
-# NEON ARENA
+# NEON ARENA — OpenArena-Mod
+
+> **Archiv:** Das ist die OpenArena-Mod, Stand v0.91 (2026-10-13). Seit
+> 2026-12-10 wird NeonArena als eigenständiges SDL3-Spiel in
+> [`../game/`](../game/) entwickelt; Übersicht in [`../README.md`](../README.md).
+> Befehle und Pfade in diesem Ordner gelten relativ zu `mod/`.
 
 [![build-mod](https://github.com/bumblei3/neon-arena/actions/workflows/build-mod.yml/badge.svg)](https://github.com/bumblei3/neon-arena/actions/workflows/build-mod.yml)
 [![engine-quake3e](https://github.com/bumblei3/neon-arena/actions/workflows/engine-quake3e.yml/badge.svg)](https://github.com/bumblei3/neon-arena/actions/workflows/engine-quake3e.yml)
@@ -89,14 +94,14 @@ Starten mit: `scripts/start-quake3e.sh --arena <name>` (z.B. `--arena catacombs`
 - [Architektur](docs/ARCHITECTURE.md) — Code-Struktur, Modul-Grenzen, Build-System
 - [Test-Suite](tests/TESTS.md) — Headless-Suite (123 Tests: 1–125 inkl. 9b, ohne 85–87)
 - [Engine-Integration](docs/ENGINE_INTEGRATION.md) — Quake3e, Renderer, Bloom, Installation
-- [SDL2-GL3-Prototyp](prototypes/sdl2-gl3/README-quickstart.md) — Eigenständiger SDL3/OpenGL-Prototyp (Quickstart, Build, Tools); Status und Roadmap in [prototypes/sdl2-gl3/ROADMAP.md](prototypes/sdl2-gl3/ROADMAP.md)
+- [Das SDL3-Spiel](../game/README-quickstart.md) — der Nachfolger der Mod, in dem heute entwickelt wird; Roadmap in [../game/ROADMAP.md](../game/ROADMAP.md)
 
 ## Schnellstart (Spieler)
 
 ### Option A: Installer (empfohlen)
 
 ```bash
-curl -sL https://raw.githubusercontent.com/bumblei3/neon-arena/main/scripts/install.sh | bash
+curl -sL https://raw.githubusercontent.com/bumblei3/neon-arena/main/mod/scripts/install.sh | bash
 ```
 
 Oder manuell:

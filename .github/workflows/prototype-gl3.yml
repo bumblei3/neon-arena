@@ -1,13 +1,13 @@
-name: Prototype SDL3-GL3
+name: game (SDL3)
 
 on:
   push:
     paths:
-      - 'prototypes/sdl2-gl3/**'
+      - 'game/**'
       - '.github/workflows/prototype-gl3.yml'
   pull_request:
     paths:
-      - 'prototypes/sdl2-gl3/**'
+      - 'game/**'
       - '.github/workflows/prototype-gl3.yml'
   workflow_dispatch:
 
@@ -71,14 +71,14 @@ jobs:
     - name: Cache source-built SDL3 prefix
       uses: actions/cache@v6
       with:
-        path: ${{ github.workspace }}/prototypes/sdl2-gl3/build-sdl3-prefix
+        path: ${{ github.workspace }}/game/build-sdl3-prefix
         key: sdl3-src-${{ runner.os }}-v2
         restore-keys: |
           sdl3-src-${{ runner.os }}-v2-
 
     - name: Build SDL3 + SDL3_mixer from source if needed
       run: |
-        PREFIX="$GITHUB_WORKSPACE/prototypes/sdl2-gl3/build-sdl3-prefix"
+        PREFIX="$GITHUB_WORKSPACE/game/build-sdl3-prefix"
         if [ ! -f "$PREFIX/lib/cmake/SDL3/SDL3Config.cmake" ]; then
           # Ubuntu runners ship no SDL3_mixer package, and the vcpkg
           # Linux port chain (pthread-stubs downloading automake from
@@ -102,39 +102,39 @@ jobs:
         echo "LD_LIBRARY_PATH=$PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
 
     - name: Configure (CMake)
-      run: cmake -S prototypes/sdl2-gl3 -B prototypes/sdl2-gl3/build -DCMAKE_BUILD_TYPE=Release
+      run: cmake -S game -B game/build -DCMAKE_BUILD_TYPE=Release
 
     - name: Build
-      run: cmake --build prototypes/sdl2-gl3/build -j$(nproc)
+      run: cmake --build game/build -j$(nproc)
 
     - name: Build tools (incl. neon-bsp-info)
       run: |
-        cmake -S prototypes/sdl2-gl3/tools -B /tmp/proto-tools
+        cmake -S game/tools -B /tmp/proto-tools
         cmake --build /tmp/proto-tools -j$(nproc)
 
     - name: Package Linux tarball
-      run: bash prototypes/sdl2-gl3/scripts/package-linux.sh
+      run: bash game/scripts/package-linux.sh
 
     - name: Package AppImage
-      run: bash prototypes/sdl2-gl3/scripts/package-appimage.sh
+      run: bash game/scripts/package-appimage.sh
 
     - name: Upload prototype package
       uses: actions/upload-artifact@v4
       with:
         name: neonarena-prototype-linux
-        path: prototypes/sdl2-gl3/dist/*.tar.gz
+        path: game/dist/*.tar.gz
         if-no-files-found: error
 
     - name: Upload AppImage
       uses: actions/upload-artifact@v4
       with:
         name: neonarena-prototype-appimage
-        path: prototypes/sdl2-gl3/dist/*.AppImage
+        path: game/dist/*.AppImage
         if-no-files-found: error
 
     - name: Headless smoke run (Xvfb + llvmpipe)
       run: |
-        cd prototypes/sdl2-gl3
+        cd game
         xvfb-run -a glxinfo -B 2>&1 | head -n 20 || true
         code=0
         timeout 20 xvfb-run -a -s "-screen 0 1280x720x24" env SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 stdbuf -oL ./build/neon-arena > smoke.log 2>&1 || code=$?
@@ -157,7 +157,7 @@ jobs:
 
     - name: Headless playtest simulation
       run: |
-        cd prototypes/sdl2-gl3
+        cd game
         ./build/neon-arena --playtest 20 > playtest.log 2>&1
         tail -n 20 playtest.log
         grep -q "PLAYTEST SIMULATION REPORT" playtest.log
@@ -165,7 +165,7 @@ jobs:
 
     - name: Run tests
       run: |
-        cd prototypes/sdl2-gl3
+        cd game
         bash tests/run_tests.sh
 
     - name: Visual check (Xvfb screenshots)
@@ -173,7 +173,7 @@ jobs:
         __GLX_VENDOR_LIBRARY_NAME: mesa
         LIBGL_ALWAYS_SOFTWARE: "1"
       run: |
-        cd prototypes/sdl2-gl3
+        cd game
         python3 tests/visual_check.py --out visual-check
 
     - name: Upload visual check
@@ -181,7 +181,7 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: neonarena-prototype-visual-check
-        path: prototypes/sdl2-gl3/visual-check/
+        path: game/visual-check/
         retention-days: 7
         if-no-files-found: ignore
 
@@ -190,7 +190,7 @@ jobs:
         CXXFLAGS: "-O1 -g -fsanitize=address,undefined"
         ASAN_OPTIONS: detect_leaks=0
       run: |
-        cd prototypes/sdl2-gl3
+        cd game
         bash tests/run_tests.sh
 
   # Phase 5b-ii (build half): MSVC build via vcpkg manifest, including
@@ -206,26 +206,26 @@ jobs:
     - name: Cache vcpkg installed tree
       uses: actions/cache@v6
       with:
-        path: ${{ github.workspace }}/prototypes/sdl2-gl3/build-win/vcpkg_installed
-        key: vcpkg-proto-${{ runner.os }}-v1-${{ hashFiles('prototypes/sdl2-gl3/vcpkg.json') }}
+        path: ${{ github.workspace }}/game/build-win/vcpkg_installed
+        key: vcpkg-proto-${{ runner.os }}-v1-${{ hashFiles('game/vcpkg.json') }}
         restore-keys: |
           vcpkg-proto-${{ runner.os }}-v1-
 
     - name: Configure (CMake + vcpkg manifest)
-      run: cmake -S prototypes/sdl2-gl3 -B prototypes/sdl2-gl3/build-win -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+      run: cmake -S game -B game/build-win -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
 
     - name: Build
-      run: cmake --build prototypes/sdl2-gl3/build-win --config Release
+      run: cmake --build game/build-win --config Release
 
     - name: Configure tools (reuse cached vcpkg tree)
-      run: cmake -S prototypes/sdl2-gl3/tools -B prototypes/sdl2-gl3/build-win-tools -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_MANIFEST_DIR="$PWD/prototypes/sdl2-gl3" -DVCPKG_INSTALLED_DIR="$PWD/prototypes/sdl2-gl3/build-win/vcpkg_installed"
+      run: cmake -S game/tools -B game/build-win-tools -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_MANIFEST_DIR="$PWD/game" -DVCPKG_INSTALLED_DIR="$PWD/game/build-win/vcpkg_installed"
 
     - name: Build tools
-      run: cmake --build prototypes/sdl2-gl3/build-win-tools --config Release
+      run: cmake --build game/build-win-tools --config Release
 
     - name: Smoke run tools (usage)
       run: |
-        $text = (& prototypes/sdl2-gl3/build-win-tools/Release/neon-tools.exe) -join "`n"
+        $text = (& game/build-win-tools/Release/neon-tools.exe) -join "`n"
         $code = $LASTEXITCODE
         $text -split "`n" | Select-Object -First 10
         if ($code -ne 0) { Write-Error "neon-tools exited $code"; exit 1 }
@@ -233,7 +233,7 @@ jobs:
 
     - name: Smoke run (--playtest, headless)
       run: |
-        $text = (& prototypes/sdl2-gl3/build-win/Release/neon-arena.exe --playtest 20) -join "`n"
+        $text = (& game/build-win/Release/neon-arena.exe --playtest 20) -join "`n"
         $text -split "`n" | Select-Object -Last 25
         if ($text -notmatch "PLAYTEST SIMULATION REPORT") { Write-Error "playtest report missing"; exit 1 }
         if ($text -notmatch "Max Wave Reached:") { Write-Error "max wave missing"; exit 1 }
@@ -244,13 +244,13 @@ jobs:
         # Tool exes stay flat beside the DLLs: Windows searches the exe's
         # own directory for DLLs, not its parent directory.
         New-Item -ItemType Directory -Force dist-win | Out-Null
-        Copy-Item prototypes/sdl2-gl3/build-win/Release/neon-arena.exe dist-win/
-        Copy-Item prototypes/sdl2-gl3/build-win-tools/Release/neon-tools.exe dist-win/
-        Copy-Item prototypes/sdl2-gl3/build-win-tools/Release/neon-bsp-info.exe dist-win/
-        Copy-Item prototypes/sdl2-gl3/build-win-tools/Release/neon-bsp-view.exe dist-win/
-        Copy-Item prototypes/sdl2-gl3/build-win/vcpkg_installed/x64-windows/bin/*.dll dist-win/ -ErrorAction SilentlyContinue
+        Copy-Item game/build-win/Release/neon-arena.exe dist-win/
+        Copy-Item game/build-win-tools/Release/neon-tools.exe dist-win/
+        Copy-Item game/build-win-tools/Release/neon-bsp-info.exe dist-win/
+        Copy-Item game/build-win-tools/Release/neon-bsp-view.exe dist-win/
+        Copy-Item game/build-win/vcpkg_installed/x64-windows/bin/*.dll dist-win/ -ErrorAction SilentlyContinue
         New-Item -ItemType Directory -Force dist-win/fonts | Out-Null
-        Copy-Item prototypes/sdl2-gl3/assets/fonts/menu_atlas.png dist-win/fonts/
+        Copy-Item game/assets/fonts/menu_atlas.png dist-win/fonts/
         Get-ChildItem dist-win | Select-Object Name, Length
 
     - name: Upload Windows prototype
@@ -274,7 +274,7 @@ jobs:
       uses: actions/download-artifact@v4
       with:
         name: neonarena-prototype-windows
-        path: prototypes/sdl2-gl3/dist-win-source
+        path: game/dist-win-source
 
     - name: Install Inno Setup
       shell: pwsh
@@ -283,7 +283,7 @@ jobs:
     - name: Resolve version
       shell: pwsh
       run: |
-        $v = (Get-Content prototypes/sdl2-gl3/VERSION -Raw).Trim()
+        $v = (Get-Content game/VERSION -Raw).Trim()
         echo "version=$v" >> $env:GITHUB_ENV
         Write-Host "Prototype version: $v"
 
@@ -292,14 +292,14 @@ jobs:
       run: |
         $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
         if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
-        & $iscc "/DMyAppVersion=$env:version" "/DSourceDir=$env:GITHUB_WORKSPACE\prototypes\sdl2-gl3\dist-win-source" prototypes\sdl2-gl3\installer\neon-arena-prototype.iss
+        & $iscc "/DMyAppVersion=$env:version" "/DSourceDir=$env:GITHUB_WORKSPACE\game\dist-win-source" game\installer\neon-arena-prototype.iss
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        Get-ChildItem prototypes/sdl2-gl3/dist/*-Setup.exe | Select-Object Name, Length
+        Get-ChildItem game/dist/*-Setup.exe | Select-Object Name, Length
 
     - name: Smoke test installer (silent install + installed exe)
       shell: pwsh
       run: |
-        $setup = Get-ChildItem "prototypes/sdl2-gl3/dist/*-Setup.exe" | Select-Object -First 1
+        $setup = Get-ChildItem "game/dist/*-Setup.exe" | Select-Object -First 1
         if (-not $setup) { throw "Setup.exe not found" }
         $dir = "C:\NeonProtoSmoke"
         if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
@@ -316,5 +316,5 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: neonarena-prototype-windows-setup
-        path: prototypes/sdl2-gl3/dist/*-Setup.exe
+        path: game/dist/*-Setup.exe
         if-no-files-found: error

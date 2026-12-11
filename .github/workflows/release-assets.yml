@@ -33,6 +33,9 @@ concurrency:
 
 jobs:
   assemble:
+    defaults:
+      run:
+        working-directory: mod
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -42,6 +45,8 @@ jobs:
     steps:
       - name: Resolve tag and commit
         id: resolve
+        # runs before the checkout: mod/ does not exist yet
+        working-directory: .
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_TAG: ${{ inputs.tag }}
@@ -150,7 +155,7 @@ jobs:
       - name: Cache openarena tree
         uses: actions/cache@v6
         with:
-          path: .cache/openarena-tree
+          path: mod/.cache/openarena-tree
           key: neon-openarena-tree-${{ runner.os }}-v3
           restore-keys: neon-openarena-tree-${{ runner.os }}-
 
@@ -159,7 +164,7 @@ jobs:
           # The engine is patched with BASEGAME=baseoa — it loads maps and
           # textures from a baseoa\ folder next to the exe. Ship the OA
           # pak files (GPL content) so the portable zip is playable.
-          TREE="$GITHUB_WORKSPACE/.cache/openarena-tree"
+          TREE="$GITHUB_WORKSPACE/mod/.cache/openarena-tree"
           if [ -f "$TREE/usr/share/games/openarena/baseoa/pak0.pk3" ]; then
             echo "using cached openarena tree, skipping apt openarena install"
             BASE="$TREE/usr/share/games/openarena/baseoa"
@@ -217,15 +222,18 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: neonarena-installer
-          path: NeonArena-${{ steps.ver.outputs.version }}-portable.zip
+          path: mod/NeonArena-${{ steps.ver.outputs.version }}-portable.zip
 
       - name: Upload engine archives
         uses: actions/upload-artifact@v7
         with:
           name: neonarena-engine-archives
-          path: engine-dist/neonarena-engine-*
+          path: mod/engine-dist/neonarena-engine-*
 
   setup:
+    defaults:
+      run:
+        working-directory: mod
     needs: assemble
     runs-on: windows-latest
     timeout-minutes: 30
@@ -240,13 +248,13 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: neonarena-installer
-          path: portable-zip
+          path: mod/portable-zip
 
       - name: Extract Portable Package
         shell: bash
         run: |
           # portable-zip/ and installer/ both live directly under the repo root
-          ROOT="$GITHUB_WORKSPACE"
+          ROOT="$GITHUB_WORKSPACE/mod"
           mkdir -p "$ROOT/installer-staging"
           cd portable-zip
           unzip -q *.zip -d "$ROOT/installer-staging"
@@ -315,7 +323,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: neonarena-setup-exe
-          path: installer/NeonArena-*-Setup.exe
+          path: mod/installer/NeonArena-*-Setup.exe
 
   attach:
     needs: [assemble, setup]

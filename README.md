@@ -1,0 +1,53 @@
+# NEON ARENA
+
+[![game](https://github.com/bumblei3/neon-arena/actions/workflows/prototype-gl3.yml/badge.svg)](https://github.com/bumblei3/neon-arena/actions/workflows/prototype-gl3.yml)
+
+**Wave-Survival-Shooter im Neon-Look:** Railgun und Lightning Gun gegen
+endlose Bot-Wellen, Bosse, Upgrade-Shop und Overclocks. Gespielt wird in
+einer flachen Neon-Arena oder auf einer der 85 OpenArena-Maps.
+Eigenständiges Spiel auf SDL3 + OpenGL.
+
+## Aufbau des Repos
+
+| Ordner | Inhalt | Status |
+|--------|--------|--------|
+| [`game/`](game/) | Das Spiel (SDL3/OpenGL, C++) | **aktiv**, hier wird entwickelt |
+| [`mod/`](mod/) | Die frühere OpenArena-Mod (Quake3-Gamecode, Testsuite, Installer) | ruht seit v0.91 (2026-10-13) |
+
+## Spielen
+
+Fertige Linux-Builds liegen bei den
+[Releases](https://github.com/bumblei3/neon-arena/releases) mit Tags
+`proto-v*`: entpacken, `./run.sh` starten. Die SDL3-Bibliotheken liegen bei.
+
+```bash
+./run.sh                          # Menü: Arena / Ghost, Tutorial, Optionen
+./run.sh --ghost                  # direkt mit dem Ghost-Loadout
+./run.sh --arena-map oa_dm1       # Wellen auf einer OpenArena-Map
+```
+
+Für die OpenArena-Maps braucht man die OpenArena-Daten
+(`/usr/share/games/openarena/baseoa` oder `NEON_OA_BASE=<Ordner>`).
+Die flache Arena läuft ohne.
+
+## Bauen
+
+```bash
+cd game
+scripts/setup-sdl3-local.sh       # einmalig: SDL3 + SDL3_mixer nach ~/.local/opt/neon-sdl3
+cmake -S . -B build-sdl3 -DCMAKE_BUILD_TYPE=Release
+cmake --build build-sdl3 -j$(nproc)
+build-sdl3/neon-arena
+bash tests/run_tests.sh           # Unit-Tests
+```
+
+Alles Weitere (Steuerung, Balance-Simulation, Werkzeuge, Windows-Build)
+steht in [game/README-quickstart.md](game/README-quickstart.md).
+Stand und offene Punkte: [game/ROADMAP.md](game/ROADMAP.md), Abschnitt
+„At a glance“.
+
+## Versionen
+
+- `proto-v0.1`, … : das Spiel in `game/` (Versionsnummer in `game/VERSION`).
+- `v0.53` … `v0.91`: die OpenArena-Mod in `mod/`, siehe
+  [mod/README.md](mod/README.md) und [mod/CHANGELOG.md](mod/CHANGELOG.md).
