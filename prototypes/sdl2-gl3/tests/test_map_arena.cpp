@@ -1,6 +1,7 @@
 // test_map_arena.cpp - MapCollision / MapArena on a synthetic BspData
 // (no GL: build(), traces, movement and spawns are CPU-only).
 #define STB_IMAGE_IMPLEMENTATION
+#include <algorithm>
 #include "vendor/stb_image.h"
 #include <cmath>
 #include <cstdio>
@@ -40,6 +41,21 @@ static BspData makeMap() {
     addBox(d, -200, 100, 0, -100, 200, 40);        // high block (not climbable)
     addBox(d, -1000, 400, 0, 1000, 432, 256, true); // player clip
     addBox(d, 0, -300, 0, 32, -200, 128, false, 1); // brush model (door)
+    // trigger_hurt: a death floor east (a pit's, dmg 9999) and a slow trap
+    // west; neither is solid.
+    BspData::HurtZone pit;
+    const float pitLo[3] = {500, -100, -8}, pitHi[3] = {600, 100, 24};
+    std::copy(pitLo, pitLo + 3, pit.minsQ);
+    std::copy(pitHi, pitHi + 3, pit.maxsQ);
+    pit.dmg = 9999;
+    d.hurtZones.push_back(pit);
+    BspData::HurtZone trap;
+    const float trapLo[3] = {-500, -100, -8}, trapHi[3] = {-450, 100, 24};
+    std::copy(trapLo, trapLo + 3, trap.minsQ);
+    std::copy(trapHi, trapHi + 3, trap.maxsQ);
+    trap.dmg = 5;
+    trap.slow = true;
+    d.hurtZones.push_back(trap);
     d.spawnPointsQ.push_back({{0, 0, 40}});         // on the floor
     d.spawnPointsQ.push_back({{-600, 0, 40}});      // far west
     d.spawnPointsQ.push_back({{0, 0, 5000}});       // intermission camera
@@ -90,6 +106,20 @@ int main() {
     T("player_clip_blocks_bodies", c.bodyBlocked(mapQToGame(0, 416, 0)));
     const float a5[3] = {0, -250, 32}, b5[3] = {64, -250, 32};
     T("brush_model_not_solid", c.traceQ(a5, b5) == 1.0f);
+
+    printf("\n[Hurt zones]\n");
+    T("hurt_zones_loaded", arena.hurtZones().size() == 2);
+    T("pit_is_lethal_trap_not", arena.hurtZones()[0].lethal() && !arena.hurtZones()[1].lethal() &&
+                                    arena.hurtZones()[1].slow);
+    T("in_pit", arena.inLethalZone(mapQToGame(550, 0, 0)) && arena.hurtZoneAt(mapQToGame(550, 0, 0)) == 0);
+    T("in_trap", arena.hurtZoneAt(mapQToGame(-475, 0, 0)) == 1 && !arena.inLethalZone(mapQToGame(-475, 0, 0)));
+    T("outside_zones", arena.hurtZoneAt(mapQToGame(0, 0, 0)) == -1);
+    T("collision_knows_death_floor", c.inDeathZone(mapQToGame(550, 0, 0)) &&
+                                         !c.inDeathZone(mapQToGame(-475, 0, 0)));
+    bool navInPit = false;
+    for (int i = 0; i < arena.nav().nodeCount(); i++)
+        navInPit |= c.inDeathZone(arena.nav().node(i).feet);
+    T("nav_keeps_off_death_floor", arena.nav().nodeCount() > 0 && !navInPit);
 
     printf("\n[Settle / Spawns]\n");
     Vec3 f = mapQToGame(0, 0, 70);

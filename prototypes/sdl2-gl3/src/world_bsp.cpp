@@ -494,6 +494,24 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
                 dests.push_back({tn, d});
             }
             const std::string cls = entValue(block, "classname");
+            if (cls == "trigger_hurt") {
+                const std::string modelStr = entValue(block, "model");
+                const int flags = atoi(entValue(block, "spawnflags").c_str());
+                const int mi = modelStr.size() > 1 && modelStr[0] == '*' ? atoi(modelStr.c_str() + 1) : 0;
+                if (mi > 0 && (uint32_t)mi < nModels && !(flags & 1)) {  // 1: START_OFF
+                    const unsigned char* m = lumpPtr(7) + (size_t)mi * 40;
+                    const auto& off = tmp.modelOffsetsQ[(size_t)mi];
+                    BspData::HurtZone hz;
+                    for (int a = 0; a < 3; a++) {
+                        hz.minsQ[a] = rdf32(m + a * 4) + off[a];
+                        hz.maxsQ[a] = rdf32(m + 12 + a * 4) + off[a];
+                    }
+                    const std::string dmg = entValue(block, "dmg");
+                    hz.dmg = dmg.empty() ? 5 : atoi(dmg.c_str());  // Q3 default 5
+                    hz.slow = (flags & 16) != 0;
+                    tmp.hurtZones.push_back(hz);
+                }
+            }
             if (cls == "trigger_teleport" || cls == "trigger_push") {
                 std::string modelStr = entValue(block, "model");
                 std::string target = entValue(block, "target");

@@ -131,6 +131,26 @@ void PlayerSystem::update(Game& game, float dt) {
             game.player.pos.y = game.playerBody.feet.y + game.playerHeight;  // no eye easing
         }
         game.mapArena->jumpPad(game.playerBody);  // launch; the flight runs in move()
+        // trigger_hurt: a pit's death floor puts the player back at a spawn
+        // for kFallPenalty (Q3 kills; there was no way out of the pit);
+        // a trap hurts every 100 ms, or once a second if slow, as Q3.
+        const int hz = game.mapArena->hurtZoneAt(game.playerBody.feet);
+        if (hz >= 0 && game.mapArena->hurtZones()[(size_t)hz].lethal()) {
+            game.placePlayerOnMap();
+            game.hurtZoneT = 0.0f;
+            addKillFeed(game, game.tr("FELL", "ABGESTUERZT"), Vec3(1.0f, 0.4f, 0.2f));
+            printf("Map: fell into a pit, back at a spawn (-%.0f HP)\n", MapArena::kFallPenalty);
+            notifyPlayerHit(game, MapArena::kFallPenalty, nullptr, DeathCause::HitCause::Fall);
+        } else if (hz >= 0) {
+            game.hurtZoneT -= dt;
+            if (game.hurtZoneT <= 0.0f) {
+                const MapHurtZone& z = game.mapArena->hurtZones()[(size_t)hz];
+                notifyPlayerHit(game, (float)z.dmg, nullptr, DeathCause::HitCause::Hazard);
+                game.hurtZoneT = z.slow ? 1.0f : 0.1f;
+            }
+        } else {
+            game.hurtZoneT = 0.0f;
+        }
         // Lava and slime hurt once a second while in them (Q3: 30 / 10
         // per water level).
         const int liq = game.playerBody.liquid;

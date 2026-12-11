@@ -177,7 +177,7 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
                 robust = flyLeap(col, v, t3) && std::fabs(v.feet.y - c.y) <= 0.3f &&
                          std::fabs(v.feet.x - c.x) <= 0.5f && std::fabs(v.feet.z - c.z) <= 0.5f;
             }
-            if (!robust) continue;
+            if (!robust || col.inDeathZone(c)) continue;
             const int to = addNode(c);
             if (to < 0 || to == a) continue;
             bool dup = false;
@@ -225,7 +225,7 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
             }
             // Lava and slime hurt: off the graph (a bot that ends up in
             // them is put back at a spawn). Swimming is at half speed.
-            if (col.harmfulLiquid(land)) continue;
+            if (col.harmfulLiquid(land) || col.inDeathZone(land)) continue;
             if (col.waterLevel(land) >= 2 || col.waterLevel(from) >= 2) cost += len / MapCollision::kSwimScale - len;
             int tp = teleporters ? teleporterAt(*teleporters, land, kCell * 0.5f) : -1;
             if (tp >= 0 && land.y < (*teleporters)[(size_t)tp].minFeetY) tp = -1;  // below a raised pad

@@ -12,6 +12,8 @@ namespace DeathCause {
 enum class HitCause : signed char {
     Unknown, Melee, Shooter, Tank, Flanker, Boss, Stealth, Detector, Nuke, Lava, Slime, Drown,
     Overclock,  // an overclock drawback (Feedback Loop, Backlash, Friendly Fire)
+    Fall,       // a pit's death floor (map trigger_hurt)
+    Hazard,     // a smaller trigger_hurt (traps)
 };
 
 // Bot types as in bots.cpp / BotAI::shouldAttack.
@@ -43,6 +45,8 @@ inline const char* causeName(HitCause c, bool german) {
         case HitCause::Slime:    return german ? "SCHLEIM" : "SLIME";
         case HitCause::Drown:    return german ? "ERTRUNKEN" : "DROWNED";
         case HitCause::Overclock: return german ? "EIGENER OVERCLOCK" : "YOUR OWN OVERCLOCK";
+        case HitCause::Fall:     return german ? "ABGESTUERZT" : "FELL";
+        case HitCause::Hazard:   return german ? "FALLE" : "TRAP";
         default:                 return german ? "UNBEKANNT" : "UNKNOWN";
     }
 }

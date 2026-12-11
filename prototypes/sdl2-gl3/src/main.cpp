@@ -252,6 +252,7 @@ int main(int argc, char* argv[]) {
     int viewMover = -1;     // --view-mover N / --ride-mover N
     bool rideMover = false;
     int viewLiquid = -1;    // --view-liquid N / --swim-liquid N
+    int hurtZone = -1;      // --hurt-zone N
     bool swimLiquid = false;
     int viewItem = -1;      // --view-item N / --take-item N (map mode screenshots)
     bool takeItem = false;  // --tutorial (1) / --tutorial-step N: start the tutorial there
@@ -285,6 +286,7 @@ int main(int argc, char* argv[]) {
             swimLiquid = strcmp(argv[i], "--swim-liquid") == 0;
             viewLiquid = atoi(argv[++i]);
         }
+        else if (strcmp(argv[i], "--hurt-zone") == 0 && i + 1 < argc) hurtZone = atoi(argv[++i]);
         else if (strcmp(argv[i], "--tutorial-step") == 0 && i + 1 < argc) tutorialStep = atoi(argv[++i]);
         else if (strcmp(argv[i], "--look") == 0 && i + 2 < argc) {
             lookDx = (float)atof(argv[++i]);
@@ -359,6 +361,8 @@ int main(int argc, char* argv[]) {
         fprintf(stderr, "--view-item %d: no such map item or no view of it\n", viewItem);
     if (viewMover >= 0 && !game.viewMapMover(viewMover, rideMover))
         fprintf(stderr, "--view-mover %d: no such map mover or no view of it\n", viewMover);
+    if (hurtZone >= 0 && !game.dropIntoHurtZone(hurtZone))
+        fprintf(stderr, "--hurt-zone %d: no such trigger_hurt on this map\n", hurtZone);
     if (viewLiquid >= 0 && !game.viewMapLiquid(viewLiquid, swimLiquid))
         fprintf(stderr, "--view-liquid %d: no such map liquid or no view of it\n", viewLiquid);
     game.applySceneOptions(haveLook, lookDx, lookDy, weaponNum, holdFire);
