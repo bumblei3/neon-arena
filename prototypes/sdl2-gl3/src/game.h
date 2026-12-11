@@ -623,6 +623,12 @@ private:
     // === Achievements ===
     AchievementSystem::AchievementProgress achievementProgress;
     bool tookDamageThisWave = false;
+    // Run state for the achievements (achievements.h events)
+    bool tookDamageThisRun = false;
+    int runWeaponMask = 0;   // bit 0 rail, 1 lightning, 2 plasma kill
+    int runBossKills = 0;
+    std::vector<float> recentKillTimes;  // gameTime of kills in the last second
+    void saveAchievements();             // achievements.dat in the data dir
     float achievementPopupTimer = 0.0f;
     std::string achievementPopupText;
     std::string achievementPopupDesc;

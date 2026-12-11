@@ -6,8 +6,9 @@
 
 // AchievementSystem: Track and notify player achievements
 // Categories: Combat, Wave, Collection, Skill, Secret
-// Storage: savegame-integrated (bit flags for unlocked achievements)
-// Notification: server → client via CVar
+// Storage: achievements.dat in the user's data dir (saveFile/loadFile):
+// unlocked bits plus lifetime counters, kept across runs. The mid-run
+// savegame still carries a copy of the bits (format), which load ignores.
 
 class AchievementSystem {
 public:
@@ -67,6 +68,10 @@ public:
         uint32_t unlocked[(uint32_t(ID::COUNT) + 31) / 32];  // Bitmask
         int totalPoints;
         int totalAchievements;
+        // Lifetime counters (achievements.dat only)
+        int kills = 0, railKills = 0, lightningKills = 0, plasmaKills = 0;
+        int precisionKills = 0;      // Ghost sniper kills from ambush/cloak
+        uint32_t fusionsSeen = 0;    // bit n: a wave with fusion n was cleared
         
         AchievementProgress() : totalPoints(0), totalAchievements(0) {
             memset(unlocked, 0, sizeof(unlocked));
@@ -98,18 +103,40 @@ public:
     // Unlock achievement
     static void unlock(AchievementProgress& p, ID id);
     
-    // Check wave-based achievements
-    static void checkWaveAchievements(AchievementProgress& p, int currentWave, float runTimeSec, bool tookDamage);
-    
-    // Check combat achievements
-    static void checkCombatAchievements(AchievementProgress& p, const char* weapon, bool isHeadshot, int comboCount, int multikillCount);
-    
+    // A kill: counts it and checks the kill achievements.
+    enum class Weapon { OTHER, RAIL, LIGHTNING, PLASMA, SNIPER };
+    struct KillEvent {
+        Weapon weapon = Weapon::OTHER;
+        bool precision = false;     // Ghost sniper kill from ambush or cloak
+        int comboCount = 0;         // score combo after this kill
+        int killsInLastSecond = 1;  // this kill included
+    };
+    static void recordKill(AchievementProgress& p, const KillEvent& e);
+
+    // A cleared wave: checks the wave and run achievements.
+    struct WaveEvent {
+        int wave = 0;
+        float runTimeSec = 0.0f;
+        bool tookDamageThisWave = true;
+        bool tookDamageThisRun = true;
+        int runBossKills = 0;
+        int score = 0;
+        bool allUpgradesMaxed = false;
+        int runWeaponMask = 0;  // bit 0 rail, 1 lightning, 2 plasma kill this run
+        int fusion = 0;         // WaveFusion of the cleared wave (0: none)
+    };
+    static constexpr int FUSION_TYPES = 10;  // WaveFusion 1..10
+    static void recordWaveClear(AchievementProgress& p, const WaveEvent& e);
+
     // Check skill achievements
-    static void checkSkillAchievements(AchievementProgress& p, int echoCount, int overclockCount, int fusionTypes);
+    static void checkSkillAchievements(AchievementProgress& p, int echoCount, int overclockCount);
     
-    // Save/load progress
+    // Unlocked bits in the savegame (format; load ignores them)
     static void saveProgress(const AchievementProgress& p, FILE* f);
     static bool loadProgress(AchievementProgress& p, FILE* f);
+    // achievements.dat: bits and lifetime counters across runs
+    static bool saveFile(const AchievementProgress& p, const char* path);
+    static bool loadFile(AchievementProgress& p, const char* path);
     
     // Print all achievements
     static void printAchievements();

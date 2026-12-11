@@ -321,7 +321,12 @@ bool SavegameManager::load(Game& game, const std::string& path) {
     // Achievement progress. save() has written this since v1, but
     // load() used to stop before it — unlocked achievements were
     // silently lost on every continue.
-    AchievementSystem::loadProgress(game.achievementProgress, f);
+    // The run's copy of the achievement bits: achievements.dat holds the
+    // real progress (kept across runs), so this copy is read and dropped.
+    {
+        AchievementSystem::AchievementProgress savedCopy;
+        AchievementSystem::loadProgress(savedCopy, f);
+    }
 
     // Extended state appended by newer saves (see save()). Read into
     // temps first and apply only if every read succeeded: v1 files

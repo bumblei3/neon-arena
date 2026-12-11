@@ -62,103 +62,153 @@ void testUnlock() {
 
 // === Test Wave Achievements ===
 
+using AS = AchievementSystem;
+
+static AS::WaveEvent waveAt(int wave, float t, bool dmgWave, bool dmgRun) {
+    AS::WaveEvent e;
+    e.wave = wave; e.runTimeSec = t;
+    e.tookDamageThisWave = dmgWave; e.tookDamageThisRun = dmgRun;
+    return e;
+}
+
 void testWaveAchievements() {
     printf("\n[Wave Achievement Tests]\n");
     
-    AchievementSystem::AchievementProgress p;
-    
-    // Wave 3 — no achievements
-    AchievementSystem::checkWaveAchievements(p, 3, 120.0f, true);
+    AS::AchievementProgress p;
+    AS::recordWaveClear(p, waveAt(3, 120.0f, true, true));
     TEST("wave3_none", p.totalAchievements == 0);
-    
-    // Wave 5 — unlocks WAVE_5
-    AchievementSystem::checkWaveAchievements(p, 5, 180.0f, true);
-    TEST("wave5_unlocked", p.isUnlocked(AchievementSystem::ID::WAVE_5));
+    AS::recordWaveClear(p, waveAt(5, 180.0f, true, true));
+    TEST("wave5_unlocked", p.isUnlocked(AS::ID::WAVE_5));
     TEST("wave5_count", p.totalAchievements == 1);
-    
-    // Wave 10 — unlocks WAVE_10, NO_DAMAGE_W10 (if no damage)
-    AchievementSystem::checkWaveAchievements(p, 10, 350.0f, false);
-    TEST("wave10_unlocked", p.isUnlocked(AchievementSystem::ID::WAVE_10));
-    TEST("nodmg_w10", p.isUnlocked(AchievementSystem::ID::NO_DAMAGE_W10));
-    
-    // Wave 20 speedrun (under 5 min)
-    AchievementSystem::AchievementProgress p2;
-    AchievementSystem::checkWaveAchievements(p2, 20, 250.0f, true);
-    TEST("speedrun", p2.isUnlocked(AchievementSystem::ID::SPEEDRUN_5_MIN));
-    
-    // Wave 50 marathon
-    AchievementSystem::AchievementProgress p3;
-    AchievementSystem::checkWaveAchievements(p3, 50, 1200.0f, true);
-    TEST("wave50", p3.isUnlocked(AchievementSystem::ID::WAVE_50));
-    
-    // Perfect wave (no damage)
-    AchievementSystem::AchievementProgress p4;
-    AchievementSystem::checkWaveAchievements(p4, 3, 60.0f, false);
-    TEST("perfect_wave", p4.isUnlocked(AchievementSystem::ID::PERFECT_WAVE));
+
+    // Flawless: the whole run without damage, not just wave 10
+    AS::recordWaveClear(p, waveAt(10, 350.0f, false, true));
+    TEST("wave10_unlocked", p.isUnlocked(AS::ID::WAVE_10));
+    TEST("hit_earlier_no_flawless", !p.isUnlocked(AS::ID::NO_DAMAGE_W10));
+    AS::recordWaveClear(p, waveAt(10, 350.0f, false, false));
+    TEST("flawless_w10", p.isUnlocked(AS::ID::NO_DAMAGE_W10));
+
+    AS::AchievementProgress p2;
+    AS::recordWaveClear(p2, waveAt(20, 250.0f, true, true));
+    TEST("speedrun", p2.isUnlocked(AS::ID::SPEEDRUN_5_MIN));
+    AS::AchievementProgress p3;
+    AS::recordWaveClear(p3, waveAt(50, 1200.0f, true, true));
+    TEST("wave50", p3.isUnlocked(AS::ID::WAVE_50));
+    AS::AchievementProgress p4;
+    AS::recordWaveClear(p4, waveAt(3, 60.0f, false, true));
+    TEST("perfect_wave", p4.isUnlocked(AS::ID::PERFECT_WAVE));
+
+    // Run achievements that nothing checked before
+    AS::AchievementProgress p5;
+    AS::WaveEvent e = waveAt(25, 900.0f, true, true);
+    e.runBossKills = 4; e.score = 99999; e.runWeaponMask = 3;
+    AS::recordWaveClear(p5, e);
+    TEST("four_bosses_no_rush", !p5.isUnlocked(AS::ID::BOSS_RUSH));
+    TEST("99999_no_100k", !p5.isUnlocked(AS::ID::POINTS_100K));
+    TEST("two_weapons_no_arsenal", !p5.isUnlocked(AS::ID::ALL_WEAPONS));
+    TEST("not_maxed", !p5.isUnlocked(AS::ID::ALL_UPGRADES_LV5));
+    e.runBossKills = 5; e.score = 100000; e.runWeaponMask = 7; e.allUpgradesMaxed = true;
+    AS::recordWaveClear(p5, e);
+    TEST("boss_rush", p5.isUnlocked(AS::ID::BOSS_RUSH));
+    TEST("points_100k", p5.isUnlocked(AS::ID::POINTS_100K));
+    TEST("arsenal", p5.isUnlocked(AS::ID::ALL_WEAPONS));
+    TEST("maxed_out", p5.isUnlocked(AS::ID::ALL_UPGRADES_LV5));
+
+    // Fusion Scholar: a cleared wave of each of the 10 fusions
+    AS::AchievementProgress p6;
+    for (int f = 1; f <= 9; f++) { AS::WaveEvent w = waveAt(f + 1, 0, true, true); w.fusion = f; AS::recordWaveClear(p6, w); }
+    AS::WaveEvent again = waveAt(12, 0, true, true); again.fusion = 3;
+    AS::recordWaveClear(p6, again);
+    TEST("nine_fusions_no_scholar", !p6.isUnlocked(AS::ID::FUSION_DISCOVERER));
+    AS::WaveEvent last = waveAt(13, 0, true, true); last.fusion = 10;
+    AS::recordWaveClear(p6, last);
+    TEST("fusion_scholar", p6.isUnlocked(AS::ID::FUSION_DISCOVERER));
 }
 
 // === Test Combat Achievements ===
 
+static AS::KillEvent killWith(AS::Weapon w, int inSecond = 1, int combo = 1, bool precision = false) {
+    AS::KillEvent e;
+    e.weapon = w; e.killsInLastSecond = inSecond; e.comboCount = combo; e.precision = precision;
+    return e;
+}
+
 void testCombatAchievements() {
     printf("\n[Combat Achievement Tests]\n");
     
-    AchievementSystem::AchievementProgress p;
-    
-    AchievementSystem::checkCombatAchievements(p, "Railgun", false, 1, 1);
-    TEST("first_blood", p.isUnlocked(AchievementSystem::ID::FIRST_BLOOD));
-    TEST("railgun_master", p.isUnlocked(AchievementSystem::ID::RAILGUN_MASTER));
-    
-    AchievementSystem::AchievementProgress p2;
-    AchievementSystem::checkCombatAchievements(p2, "Lightning Gun", false, 1, 1);
-    TEST("lightning_master", p2.isUnlocked(AchievementSystem::ID::LIGHTNING_MASTER));
-    
-    AchievementSystem::AchievementProgress p3;
-    AchievementSystem::checkCombatAchievements(p3, "Plasma Rifle", false, 1, 1);
-    TEST("plasma_master", p3.isUnlocked(AchievementSystem::ID::PLASMA_MASTER));
-    
-    // Multikill
-    AchievementSystem::AchievementProgress p4;
-    AchievementSystem::checkCombatAchievements(p4, nullptr, false, 1, 3);
-    TEST("triple_kill", p4.isUnlocked(AchievementSystem::ID::MULTIKILL_3));
-    TEST("no_penta", !p4.isUnlocked(AchievementSystem::ID::MULTIKILL_5));
-    
-    AchievementSystem::AchievementProgress p5;
-    AchievementSystem::checkCombatAchievements(p5, nullptr, false, 1, 5);
-    TEST("pentakill", p5.isUnlocked(AchievementSystem::ID::MULTIKILL_5));
-    
-    // Combo
-    AchievementSystem::AchievementProgress p6;
-    AchievementSystem::checkCombatAchievements(p6, nullptr, false, 50, 1);
-    TEST("combo_50", p6.isUnlocked(AchievementSystem::ID::COMBO_50));
-    
-    // Headshot
-    AchievementSystem::AchievementProgress p7;
-    AchievementSystem::checkCombatAchievements(p7, nullptr, true, 1, 1);
-    TEST("headshot", p7.isUnlocked(AchievementSystem::ID::HEADSHOT_100));
+    AS::AchievementProgress p;
+    AS::recordKill(p, killWith(AS::Weapon::RAIL));
+    TEST("first_blood", p.isUnlocked(AS::ID::FIRST_BLOOD));
+    TEST("one_rail_kill_no_master", !p.isUnlocked(AS::ID::RAILGUN_MASTER));
+    for (int i = 0; i < 98; i++) AS::recordKill(p, killWith(AS::Weapon::RAIL));
+    TEST("99_rail_no_master", !p.isUnlocked(AS::ID::RAILGUN_MASTER) && !p.isUnlocked(AS::ID::KILL_100));
+    AS::recordKill(p, killWith(AS::Weapon::RAIL));
+    TEST("railgun_master_at_100", p.isUnlocked(AS::ID::RAILGUN_MASTER));
+    TEST("kill_100", p.isUnlocked(AS::ID::KILL_100) && p.kills == 100);
+
+    AS::AchievementProgress p2;
+    for (int i = 0; i < 100; i++) AS::recordKill(p2, killWith(AS::Weapon::LIGHTNING));
+    TEST("lightning_master", p2.isUnlocked(AS::ID::LIGHTNING_MASTER) && !p2.isUnlocked(AS::ID::PLASMA_MASTER));
+    for (int i = 0; i < 100; i++) AS::recordKill(p2, killWith(AS::Weapon::PLASMA));
+    TEST("plasma_master", p2.isUnlocked(AS::ID::PLASMA_MASTER));
+    for (int i = 0; i < 800; i++) AS::recordKill(p2, killWith(AS::Weapon::OTHER));
+    TEST("kill_1000", p2.isUnlocked(AS::ID::KILL_1000));
+
+    AS::AchievementProgress p4;
+    AS::recordKill(p4, killWith(AS::Weapon::OTHER, 3));
+    TEST("triple_kill", p4.isUnlocked(AS::ID::MULTIKILL_3));
+    TEST("no_penta", !p4.isUnlocked(AS::ID::MULTIKILL_5));
+    AS::recordKill(p4, killWith(AS::Weapon::OTHER, 5));
+    TEST("pentakill", p4.isUnlocked(AS::ID::MULTIKILL_5));
+
+    AS::AchievementProgress p6;
+    AS::recordKill(p6, killWith(AS::Weapon::OTHER, 1, 50));
+    TEST("combo_50", p6.isUnlocked(AS::ID::COMBO_50));
+
+    AS::AchievementProgress p7;
+    for (int i = 0; i < 99; i++) AS::recordKill(p7, killWith(AS::Weapon::SNIPER, 1, 1, true));
+    AS::recordKill(p7, killWith(AS::Weapon::SNIPER, 1, 1, false));
+    TEST("99_ambush_no_sharpshooter", !p7.isUnlocked(AS::ID::HEADSHOT_100));
+    AS::recordKill(p7, killWith(AS::Weapon::SNIPER, 1, 1, true));
+    TEST("sharpshooter", p7.isUnlocked(AS::ID::HEADSHOT_100));
 }
 
 // === Test Skill Achievements ===
 
 void testSkillAchievements() {
     printf("\n[Skill Achievement Tests]\n");
-    
-    AchievementSystem::AchievementProgress p;
-    
-    // Not enough
-    AchievementSystem::checkSkillAchievements(p, 5, 3, 5);
-    TEST("echo_not_enough", !p.isUnlocked(AchievementSystem::ID::ECHO_CHAMPIOON));
-    
-    // Enough echoes
-    AchievementSystem::checkSkillAchievements(p, 15, 3, 5);
-    TEST("echo_champion", p.isUnlocked(AchievementSystem::ID::ECHO_CHAMPIOON));
-    
-    // Enough overclocks
-    AchievementSystem::checkSkillAchievements(p, 15, 12, 5);
-    TEST("overclocked", p.isUnlocked(AchievementSystem::ID::OVERCLOCKED));
-    
-    // All fusions
-    AchievementSystem::checkSkillAchievements(p, 15, 12, 11);
-    TEST("fusion_discoverer", p.isUnlocked(AchievementSystem::ID::FUSION_DISCOVERER));
+    AS::AchievementProgress p;
+    AS::checkSkillAchievements(p, 5, 3);
+    TEST("echo_not_enough", !p.isUnlocked(AS::ID::ECHO_CHAMPIOON));
+    AS::checkSkillAchievements(p, 15, 3);
+    TEST("echo_champion", p.isUnlocked(AS::ID::ECHO_CHAMPIOON));
+    AS::checkSkillAchievements(p, 15, 12);
+    TEST("overclocked", p.isUnlocked(AS::ID::OVERCLOCKED));
+}
+
+// === Test achievements.dat (kept across runs) ===
+
+void testFile() {
+    printf("\n[achievements.dat Tests]\n");
+    AS::AchievementProgress p;
+    for (int i = 0; i < 120; i++) AS::recordKill(p, killWith(AS::Weapon::RAIL));
+    AS::WaveEvent w = waveAt(6, 100, true, true); w.fusion = 4;
+    AS::recordWaveClear(p, w);
+    const char* path = "test_achievements.dat";
+    TEST("file_saved", AS::saveFile(p, path));
+    AS::AchievementProgress q;
+    TEST("file_loaded", AS::loadFile(q, path));
+    TEST("file_bits", q.isUnlocked(AS::ID::RAILGUN_MASTER) && q.isUnlocked(AS::ID::WAVE_5));
+    TEST("file_totals", q.totalAchievements == p.totalAchievements && q.totalPoints == p.totalPoints);
+    TEST("file_counters", q.kills == 120 && q.railKills == 120 && q.fusionsSeen == (1u << 4));
+    FILE* f = fopen(path, "wb");
+    fputs("garbage", f);
+    fclose(f);
+    AS::AchievementProgress r;
+    r.kills = 7;
+    TEST("bad_file_keeps_progress", !AS::loadFile(r, path) && r.kills == 7);
+    ::remove(path);
+    TEST("missing_file", !AS::loadFile(r, path));
 }
 
 // === Test Save/Load ===
@@ -246,6 +296,7 @@ int main() {
     testWaveAchievements();
     testCombatAchievements();
     testSkillAchievements();
+    testFile();
     testSaveLoad();
     testTotalCount();
     testSecretAchievements();

@@ -30,9 +30,13 @@
 3. Stuck spots left in the sim: a nook beside pul1duel-oa's pad; the sim
    player wedged on ps9ctf and oa_dm2; bots on oa_dm2's lift *27;
    am_spacecont's button door.
-4. Unlocks across runs: milestones (wave 5, first boss, wave 10 as
+4. Systems the feature audit (below) found without effect: Echo (needs
+   its own playback buffer, a drawn ghost, game-scale radius), wave
+   modifiers Low Gravity / Mirror / Chaos / Mimic (sim impact: decide
+   per modifier), Coop (no way to start it), glitch meter.
+5. Unlocks across runs: milestones (wave 5, first boss, wave 10 as
    Ghost ...) unlock overclocks for the shop, saved in the data dir.
-5. Phase 2 balance pass and milestones 4-6 below.
+6. Phase 2 balance pass and milestones 4-6 below.
 
 **Run and check**
 - Play: `build-sdl3/neon-arena [--arena-map oa_dm7] [--ghost]`.
@@ -50,7 +54,29 @@
 
 ---
 
-## Module Status
+## Feature audit (2026-12-11)
+
+Which advertised systems actually act in the game. Found by reading
+where each system's state is read, not only set. ✅ works, ⚠ partly,
+❌ no effect. Fixes are logged in the Playable-State Plan.
+
+| System | Before the audit | Notes |
+|---|---|---|
+| Overclocks | ❌ | not buyable, drawbacks did nothing; fixed in Phase 1z9 |
+| Arena shield (F) | ❌ | drawn, blocked nothing; fixed in Phase 1z9 |
+| Time Slow (R) | ❌ | timer only; fixed in Phase 1z9 |
+| MOVE SPEED upgrade | ❌ | reset every frame by the echo code; fixed in Phase 1z9 |
+| Achievements | ⚠ | fixed in Phase 1z10. Was: lost on quit (only stored in the mid-run savegame); 6 of 25 never checked (KILL_100, KILL_1000, ALL_UPGRADES_LV5, ALL_WEAPONS, POINTS_100K, BOSS_RUSH); "100 railgun/lightning/plasma kills" unlock on the first; "3/5 kills in 1 s" count the wave's kills; Sharpshooter never; Fusion Scholar compares the current fusion's index with 11; "no damage to wave 10" means "no damage in wave 10" |
+| Echo | ❌ | the recording plays only after game over, the ghost is never drawn, so its boost never happens; the bot stun was a visual effect only |
+| Wave modifiers | ⚠ | work: Glass, Swarm, Double Points, Timewarp, Vampire, Frenzy, Overshield, Regen, Shield, Frost (player slow). No effect: Low Gravity, Mirror, Chaos, Mimic; Surge gives x3 points but no tougher drones; Frost has no frosty drones |
+| Overclock glitch meter | ❌ | filled on purchase, read by nothing, not shown |
+| Coop | ❌ | no way to turn it on (CoopManager::setCoopActive is never called) |
+| Tac-Nuke flash | ⚠ | the nuke works; its screen flash timer is never drawn |
+| Rival ghost | — | fields only (Milestone 5, not built) |
+| Power-ups, Ghost specials, EMP, cloak, combo, fusions | ✅ | |
+| Replay recorder, wave editor, map validator, perf overlay | ? | not checked yet |
+
+
 
 | Module | File(s) | Status | Notes |
 |--------|---------|--------|-------|
@@ -426,6 +452,24 @@
   test_overclock (now the real rules: pools, offers, heat, leak,
   backlash), test_death_cause (YOUR OWN OVERCLOCK). Not done: unlocks
   across runs (next), gamepad buying in the shop.
+- [x] **Phase 1z10 — Achievements that count (2026-12-11)**: progress
+  lived only in the mid-run savegame (deleted at game over), so nothing
+  carried over between runs; six achievements were never checked; the
+  three "100 kills with X" unlocked on the first kill; "3/5 kills in a
+  second" counted the wave's kills; Sharpshooter could not unlock;
+  Fusion Scholar compared the current fusion's index with 11. Now
+  achievements.dat in the data dir keeps the unlocked bits and lifetime
+  counters (kills per weapon, Ghost ambush kills, fusions cleared);
+  written at wave clear, game over and quit, via a temp file. Kills and
+  wave clears go in as events (AchievementSystem::recordKill /
+  recordWaveClear) with real counts: a one-second kill window, run
+  weapon mask, run boss kills, damage over the whole run. Nuke and
+  Chain Reaction kills count as kills, not for a weapon; tutorial kills
+  do not count. The savegame's copy of the bits is read and dropped.
+  Descriptions match the rules now; the second "Untouchable" is
+  "Flawless". Checked in the game (Xvfb): two runs in one data dir,
+  lifetime kills 15 then 30. Tests: test_achievements (68: thresholds,
+  windows, run achievements, fusions, file round trip, bad file).
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
