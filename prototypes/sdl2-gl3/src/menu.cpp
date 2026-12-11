@@ -1,4 +1,6 @@
 // menu.cpp - Menu system for neon arena prototype
+#include "unlocks.h"
+#include <cctype>
 #include <cmath>
 #include "game.h"
 #include "menu_system.h"
@@ -430,6 +432,26 @@ void Game::renderGameOver() {
                                    tr("WAVES: ", "WELLEN: ") + std::to_string(wave - 1) + "   KILLS: " +
                                    std::to_string(kills),
                                -0.15f, 0.6f, Vec3(0.55f, 0.55f, 0.55f));
+    // Overclocks this run unlocked for the shop (unlocks.h).
+    {
+        const unsigned fresh = Unlocks::unlockedMask(achievementProgress) & ~ocUnlockedAtRunStart;
+        std::string names;
+        int n = 0;
+        for (int i = 0; i < OverclockRules::COUNT && overclock; i++) {
+            if (!(fresh & (1u << i))) continue;
+            if (n < 2) {
+                std::string nm = overclock->getUpgrades()[i].name;
+                for (char& c : nm) c = (char)toupper((unsigned char)c);
+                names += (n ? ", " : "") + nm;
+            }
+            n++;
+        }
+        if (n > 2) names += " +" + std::to_string(n - 2);
+        if (n > 0)
+            menuText_.drawTextCentered(std::string(n > 1 ? tr("NEW OVERCLOCKS: ", "NEUE OVERCLOCKS: ")
+                                                         : tr("NEW OVERCLOCK: ", "NEUER OVERCLOCK: ")) + names,
+                                       -0.225f, 0.5f, Vec3(1.0f, 0.35f, 0.9f));
+    }
     menuText_.drawTextCentered(tr("SPACE: RETRY   ESC: MENU", "LEERTASTE: NEUSTART  ESC: MENUE"), -0.30f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     present();

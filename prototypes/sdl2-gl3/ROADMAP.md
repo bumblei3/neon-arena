@@ -14,7 +14,8 @@
 **Plays today**
 - Arena and Ghost loadouts, endless waves with modifiers, fusions,
   bosses (four phases), upgrade shop with two overclock offers (a buff
-  with a drawback) per wave, savegame, achievements, tutorial.
+  with a drawback) per wave, overclocks unlocked by achievements across
+  runs, echo, savegame, achievements, tutorial.
 - Flat neon arena, or any of the 85 OpenArena maps (MAP in the main
   menu, `--arena-map NAME`): BSP rendering with textures, Q3 movement
   and collision, bots routing on a nav graph (walk, drop, leap, jump
@@ -35,9 +36,7 @@
 4. Left from the feature audit (below): build Low Gravity / Mirror /
    Chaos / Mimic and put them back in the pool; Surge's tougher drones,
    Frost's frosty drones; the glitch meter; the Tac-Nuke flash.
-5. Unlocks across runs: milestones (wave 5, first boss, wave 10 as
-   Ghost ...) unlock overclocks for the shop, saved in the data dir.
-6. Phase 2 balance pass and milestones 4-6 below.
+5. Phase 2 balance pass and milestones 4-6 below.
 
 **Run and check**
 - Play: `build-sdl3/neon-arena [--arena-map oa_dm7] [--ghost]`.
@@ -490,6 +489,23 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   screenshot. Tests: test_echo (33: wave flow, separate buffers, wrap
   order, game-unit reach, bot stun), test_modifier (pool skips the four),
   test_gamepad (replaces test_coop).
+- [x] **Phase 1z12 — Overclock unlocks across runs (2026-12-11)**: three
+  overclocks are open from the start (Railgun Overclock, Adrenaline
+  Rush, Risky Multiplier); each other one opens with an achievement,
+  which achievements.dat keeps across runs: Chain Reaction - wave 5
+  (first boss), Shield Glitch - a wave without damage, Lightning
+  Chain+ - 3 kills in a second, Plasma Overdrive - wave 10, Phase
+  Shift - 100 lifetime kills (unlocks.h). The shop offers only unlocked
+  ones and shows how many of the loadout's are open (OVERCLOCK 5/8);
+  the achievement popup names the overclock it opens; the game-over
+  panel lists what the run unlocked. --overclock ignores the locks.
+  `Shop:` stdout lines list each shop's offers. Checked in the game
+  (Xvfb, fresh data dir): waves 1-3 offered only the three open ones,
+  wave 4 Shield Glitch after a wave without damage; a run that died in
+  wave 5 listed LIGHTNING CHAIN+, SHIELD GLITCH on the game-over panel;
+  the next shop read 5/8. Tests: test_unlocks (start set, one
+  achievement each, inverse map, wave 5 / 100 kills / multikill, all
+  open in the end).
 - [ ] **Phase 2 — Balance pass**: --playtest per loadout, one knob per pass.
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
