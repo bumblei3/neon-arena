@@ -19,6 +19,15 @@
 //   after "wait" (0.5) s; trigger_relay passes a use on to its targets.
 //   Team-only triggers (spawnflags 1/2) never fire in FFA.
 // - func_static: does not move, is solid.
+// - func_bobbing: swings to and fro for ever, "height" (32) either side
+//   of where it is compiled along z (spawnflags 1: x, 2: y), one swing
+//   every "speed" (4) s, "phase" (0..1) into it at the start (Q3 TR_SINE).
+// - func_train: runs from path_corner to path_corner (its "target", then
+//   each corner's), at "speed" (100) or the corner's own, waiting there
+//   the corner's "wait" s; the origin brush sits on the corners. Ends
+//   where the chain ends, else loops.
+//   Both keep going and hold still while a body is in their way (Q3 would
+//   crush it); use() leaves them alone.
 //
 // MapMovers holds the definitions and the state machine; MapArena moves
 // them each frame with collision (pushing and carrying bodies).
@@ -29,7 +38,7 @@
 #include <vector>
 
 struct MapMover {
-    enum Kind { DOOR, PLAT, BUTTON, STATIC };
+    enum Kind { DOOR, PLAT, BUTTON, STATIC, BOBBING, TRAIN };
     enum State { POS1, MOVING_1TO2, POS2, MOVING_2TO1 };
 
     Kind kind = STATIC;
@@ -64,6 +73,24 @@ struct MapMover {
     // At least this long open when it next gets there (counts down): a bot
     // that pressed a far button is still on its way back (MapArena::botErrand).
     float holdT = 0.0f;
+
+    // BOBBING: seconds into the swing, and where in it it started.
+    float clockT = 0.0f;
+    float phase = 0.0f;
+    // TRAIN: its corners (Q3 offsets: where the origin brush goes), the
+    // one it last left, its own speed.
+    struct Corner {
+        float q[3] = {0, 0, 0};
+        float wait = 0.0f, speed = 0.0f;
+        int next = -1;  // index in path, -1: the chain ends here
+    };
+    std::vector<Corner> path;
+    int leg = 0;
+    float speed = 0.0f;
+    // Keeps moving by itself (bobbing, trains).
+    bool roams() const { return kind == BOBBING || kind == TRAIN; }
+    // How far it gets from where the nav graph sees it (Q3 units).
+    float roamQ() const;
 
     // Q3 translation of the model now (base + displacement).
     void offsetQ(float out[3]) const {
@@ -124,6 +151,8 @@ public:
     // Mover i hit a body: a crusher holds, any other turns around (Q3
     // Blocked_Door uses the team).
     void blocked(int i);
+    // BOBBING: frac t seconds into its swing.
+    static float bobFrac(const MapMover& m, float t);
 
     // Index of the mover using `model`, -1 if none.
     int moverOfModel(int model) const;
@@ -139,5 +168,8 @@ private:
     std::vector<MapMoverTrigger> triggers_;
     struct Relay { std::string targetname, target; };
     std::vector<Relay> relays_;
+    // path_corner entities: name, place and keys (trains look them up).
+    struct PathCorner { std::string name, target; float q[3]; float wait, speed; };
+    void startLeg(MapMover& m, int from);
     void setTeamState(int master, MapMover::State s);
 };

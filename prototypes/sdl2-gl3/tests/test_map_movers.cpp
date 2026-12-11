@@ -149,6 +149,44 @@ static float botWalk(MapArena& a, Vec3 from, Vec3 to, bool& errand, float maxT =
     return -1.0f;
 }
 
+// Roaming movers (Q3, z up), floor top at 0, walls at +-640:
+// - bobbing *1: a platform x -64..64, y 200..328, z 64..80, swinging along
+//   x by 64 every 4 s
+// - train *2: a 64x64 slab around its origin, path A (-300,-200,100)
+//   waiting 1 s -> B (-100,-200,100) -> A ..., speed 100
+// - bobbing *3: a block x 560..600, y -400..-300, along x by 64 (into the
+//   east wall's corner, where a body can be pinned)
+static BspData makeRoamMap() {
+    BspData d;
+    d.modelOffsetsQ.assign(4, {0, 0, 0});
+    addBox(d, -640, -640, -64, 640, 640, 0);
+    addBox(d, -672, -672, 0, 672, -640, 256);
+    addBox(d, -672, 640, 0, 672, 672, 256);
+    addBox(d, -672, -640, 0, -640, 640, 256);
+    addBox(d, 640, -640, 0, 672, 640, 256);
+    addMover(d, "func_bobbing", 1, -64, 200, 64, 64, 328, 80, {{"spawnflags", "1"}, {"height", "64"}});
+    addMover(d, "func_train", 2, -32, -32, 0, 32, 32, 16, {{"origin", "0 0 0"}, {"target", "A"}});
+    addMover(d, "path_corner", -1, 0, 0, 0, 0, 0, 0,
+             {{"origin", "-300 -200 100"}, {"targetname", "A"}, {"target", "B"}, {"wait", "1"}});
+    addMover(d, "path_corner", -1, 0, 0, 0, 0, 0, 0,
+             {{"origin", "-100 -200 100"}, {"targetname", "B"}, {"target", "A"}});
+    addMover(d, "func_bobbing", 3, 560, -400, 0, 600, -300, 64, {{"spawnflags", "1"}, {"height", "64"}});
+    d.spawnPointsQ.push_back({{-320, 320, 40}});
+    d.spawnPointsQ.push_back({{320, 320, 40}});
+    const float vq[2][3] = {{-672, -672, -64}, {672, 672, 256}};
+    for (auto& v : vq) {
+        float row[10] = {v[0], v[2], -v[1], 0, 1, 0, 0, 0, 0, 0};
+        d.verts.insert(d.verts.end(), row, row + 10);
+    }
+    return d;
+}
+
+static float offX(const MapArena& a, int model) {
+    float o[3];
+    M(a, model).offsetQ(o);
+    return o[0];
+}
+
 int main() {
     printf("=== Map mover tests ===\n");
     {
@@ -423,6 +461,70 @@ int main() {
         c.initFromData(d);
         botWalk(c, G(-560, -200, 0), G(-560, 200, 0), errand);
         T("bot_passing_button_no_press", M(c, 2).state == MapMover::POS1 && !errand);
+    }
+
+    {
+        // func_bobbing: Q3's sine swing, carrying a rider, holding still
+        // for a body in its way.
+        BspData d = makeRoamMap();
+        MapArena a;
+        T("roam_init", a.initFromData(d));
+        T("bobbing_kind", M(a, 1).kind == MapMover::BOBBING && M(a, 3).kind == MapMover::BOBBING);
+        T("bobbing_starts_mid", std::fabs(offX(a, 1)) < 0.01f);
+        MapBody r;
+        r.feet = G(0, 264, 81);
+        r.placed = true;
+        a.collision().settle(r.feet, 1.0f);
+        const Vec3 r0 = r.feet;
+        run(a, 1.0f, {{&r, false}});
+        T("bobbing_quarter_swing", std::fabs(offX(a, 1) - 64.0f) < 1.0f);
+        T("bobbing_carries_rider", std::fabs((r.feet.x - r0.x) * MAP_Q_PER_UNIT - 64.0f) < 2.0f);
+        run(a, 1.0f, {{&r, false}});
+        T("bobbing_swings_back", std::fabs(offX(a, 1) - 64.0f * std::sin(M(a, 1).clockT * 1.5707963f)) < 0.5f &&
+                                 std::fabs(M(a, 1).clockT - 2.0f) < 0.05f);
+        MapMovers mm;
+        mm.build(d);
+        const int bi = mm.moverOfModel(1), ti = mm.moverOfModel(2);
+        const MapMover::State bs = mm.movers()[(size_t)bi].state, ts = mm.movers()[(size_t)ti].state;
+        mm.use(bi);
+        mm.use(ti);
+        T("roamers_ignore_use", mm.movers()[(size_t)bi].state == bs && mm.movers()[(size_t)ti].state == ts);
+        T("roamers_out_of_nav", a.collision().modelNavOpen(1) && a.collision().modelNavOpen(2) &&
+                                a.collision().modelNavOpen(3));
+
+        MapArena b;
+        b.initFromData(d);
+        MapBody pinned;
+        pinned.feet = G(620, -350, 0);  // between the block and the wall
+        pinned.placed = true;
+        run(b, 1.0f, {{&pinned, false}});
+        // The body (pushed up to the wall) leaves the block 10 u to come.
+        T("bobbing_holds_for_pinned_body", offX(b, 3) < 12.0f && offX(b, 3) > 0.0f &&
+                                           M(b, 3).clockT < 0.5f);
+        pinned.feet = G(400, 0, 0);
+        run(b, 1.0f, {{&pinned, false}});
+        T("bobbing_goes_on_when_free", offX(b, 3) > 30.0f);
+    }
+    {
+        // func_train: corner to corner at its speed, waiting where a
+        // corner says, looping.
+        BspData d = makeRoamMap();
+        MapArena a;
+        a.initFromData(d);
+        T("train_kind", M(a, 2).kind == MapMover::TRAIN && M(a, 2).path.size() == 2);
+        T("train_at_first_corner", std::fabs(offX(a, 2) + 300.0f) < 0.01f);
+        MapBody r;
+        r.feet = G(-300, -200, 117);
+        r.placed = true;
+        a.collision().settle(r.feet, 1.0f);
+        const Vec3 r0 = r.feet;
+        run(a, 0.9f, {{&r, false}});
+        T("train_waits_at_corner", std::fabs(offX(a, 2) + 300.0f) < 0.01f);
+        run(a, 2.15f, {{&r, false}});  // 1 s wait + 200 u at 100 u/s
+        T("train_reaches_next_corner", std::fabs(offX(a, 2) + 100.0f) < 8.0f);
+        T("train_carries_rider", std::fabs((r.feet.x - r0.x) * MAP_Q_PER_UNIT - (offX(a, 2) + 300.0f)) < 2.0f);
+        run(a, 2.4f, {{&r, false}});
+        T("train_loops_back", std::fabs(offX(a, 2) + 300.0f) < 0.5f && M(a, 2).state == MapMover::POS1);
     }
 
     printf("\n=== Map mover tests: %d passed, %d failed ===\n", passed, failed);
