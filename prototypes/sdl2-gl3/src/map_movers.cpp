@@ -277,6 +277,7 @@ void MapMovers::shoot(int i) {
 
 void MapMovers::tickClocks(float dt) {
     for (auto& m : movers_) {
+        if (m.holdT > 0.0f) m.holdT -= dt;
         if (m.kind == MapMover::STATIC || m.state != MapMover::POS2) continue;
         m.waitT -= dt;
         if (m.waitT <= 0.0f) m.state = MapMover::MOVING_2TO1;
@@ -303,7 +304,7 @@ void MapMovers::arrive(int i) {
     if (m.state == MapMover::MOVING_1TO2) {
         m.frac = 1.0f;
         m.state = MapMover::POS2;
-        m.waitT = m.wait;
+        m.waitT = std::max(m.wait, m.holdT);
         fireTargets(m.target);
     } else if (m.state == MapMover::MOVING_2TO1) {
         m.frac = 0.0f;

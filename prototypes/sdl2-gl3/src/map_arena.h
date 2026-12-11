@@ -76,6 +76,9 @@ public:
     // do not collide while it is on; MapArena turns it on to build the
     // walk graph.
     void setModelNavOpen(int model, bool open);
+    bool modelNavOpen(int model) const {
+        return model > 0 && (size_t)model < models_.size() && models_[(size_t)model].navOpen;
+    }
     void setNavView(bool on) { navView_ = on; }
     // A body standing at `feet` overlaps model `model` / stands on it
     // (feet within a little of its top, not inside it).
@@ -232,7 +235,8 @@ public:
         bool player = false;
     };
     // One frame of the movers: triggers touched by the bodies use their
-    // doors and lifts, buttons the player touches are pressed, and every
+    // doors and lifts, buttons the player touches are pressed (bots press
+    // theirs in botErrand), and every
     // moving mover moves by dt. A mover carries the bodies standing on it
     // and pushes those in its way; if one cannot be pushed (a wall behind
     // it) the mover turns around, a crusher waits. Returns true if any
@@ -248,6 +252,26 @@ public:
     // Lifts as nav portals: standing on one at the bottom leads to the
     // floor beside its top (game units). For tests and the walk check.
     const std::vector<MapTeleporter>& liftPortals() const { return liftPortals_; }
+
+    // Doors worked by buttons. The nav graph routes through them; a bot
+    // that finds one shut in its way (stuck at it, or its next leg runs
+    // through it) goes and presses a button for it, or shoots it when it
+    // is shootable and in sight; bots press buttons by touch as players
+    // do. A door with no button in reach opens when a body walks into it.
+    struct ButtonDoor {
+        int door = -1;             // the door team's master (mover index)
+        std::vector<int> buttons;  // movers whose target is the door
+    };
+    const std::vector<ButtonDoor>& buttonDoors() const { return buttonDoors_; }
+    // Where a bot stands to press button b (feet; graph node beside it),
+    // false if none in reach.
+    bool buttonApproach(int b, Vec3& feet) const;
+    // A bot at `feet` with nav state `a`, heading for `goal`: true and
+    // the goal replaced while it is on a button errand (it may start one
+    // here, or shoot a shootable button and carry on).
+    bool botErrand(NavAgent& a, const Vec3& feet, Vec3& goal, float dt);
+    static constexpr float kErrandMaxTime = 20.0f;
+    static constexpr float kErrandWalkSpeed = 2.0f;  // pace the door is held open for (u/s)
 
     // Half-size of an origin-centered square containing the map; used as
     // arenaSize so the flat-arena clamps never cut into the map.
@@ -275,6 +299,10 @@ private:
     MapCollision col_;
     MapMovers movers_;
     std::vector<MapTeleporter> liftPortals_;
+    std::vector<ButtonDoor> buttonDoors_;
+    std::vector<Vec3> buttonApproach_;  // per mover: approach feet (buttons only)
+    std::vector<char> buttonReach_;     // per mover: approach found
+    void holdDoorsFor(int button);      // a bot pressed it: its doors stay open for the walk back
     // Lift exits: put the plat at the top, find a floor beside it a body
     // walks onto from the plat's middle. False if there is none.
     bool liftExit(int mover, Vec3& exit);

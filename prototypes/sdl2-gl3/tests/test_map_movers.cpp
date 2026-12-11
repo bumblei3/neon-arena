@@ -100,6 +100,55 @@ static const MapMover& M(const MapArena& a, int model) {
     return a.movers().movers()[(size_t)a.movers().moverOfModel(model)];
 }
 
+// Button-door map (Q3, z up): divider x 0..32 with a doorway y -64..64
+// shut by door *1 "bd" (slides +y); button *2 on the west wall opens it.
+static BspData makeButtonDoorMap() {
+    BspData d;
+    d.modelOffsetsQ.assign(3, {0, 0, 0});
+    addBox(d, -640, -640, -64, 640, 640, 0);
+    addBox(d, -672, -672, 0, 672, -640, 256);
+    addBox(d, -672, 640, 0, 672, 672, 256);
+    addBox(d, -672, -640, 0, -640, 640, 256);
+    addBox(d, 640, -640, 0, 672, 640, 256);
+    addBox(d, 0, -640, 0, 32, -64, 256);
+    addBox(d, 0, 64, 0, 32, 640, 256);
+    addBox(d, 0, -64, 128, 32, 64, 256);
+    addMover(d, "func_door", 1, 8, -64, 0, 24, 64, 128, {{"angle", "90"}, {"targetname", "bd"}});
+    addMover(d, "func_button", 2, -640, -16, 32, -624, 16, 64, {{"angle", "180"}, {"target", "bd"}});
+    d.spawnPointsQ.push_back({{-320, -320, 40}});
+    d.spawnPointsQ.push_back({{320, 320, 40}});
+    const float vq[2][3] = {{-672, -672, -64}, {672, 672, 256}};
+    for (auto& v : vq) {
+        float row[10] = {v[0], v[2], -v[1], 0, 1, 0, 0, 0, 0, 0};
+        d.verts.insert(d.verts.end(), row, row + 10);
+    }
+    return d;
+}
+
+// A bot walking from `from` to `to` as bots.cpp does it (botErrand, then
+// steer), movers running. Returns seconds taken, or -1.
+static float botWalk(MapArena& a, Vec3 from, Vec3 to, bool& errand, float maxT = 40.0f) {
+    MapBody body;
+    body.feet = from + Vec3(0, 0.3f, 0);
+    NavAgent nav;
+    const float dt = 1.0f / 60.0f;
+    errand = false;
+    for (float t = 0; t < maxT; t += dt) {
+        a.updateMovers(dt, {{&body, false}});
+        Vec3 g = to;
+        if (body.placed && a.botErrand(nav, body.feet, g, dt)) errand = true;
+        const float rx = to.x - body.feet.x, rz = to.z - body.feet.z;
+        if (std::sqrt(rx * rx + rz * rz) < 0.6f) return t;
+        const float gx = g.x - body.feet.x, gz = g.z - body.feet.z, gd = std::sqrt(gx * gx + gz * gz);
+        const Vec3 st = a.nav().steer(a.collision(), nav, body.feet, g, gd > 0.3f, dt);
+        const float sx = st.x - body.feet.x, sz = st.z - body.feet.z, sd = std::sqrt(sx * sx + sz * sz);
+        float mx = 0, mz = 0;
+        if (gd > 0.3f && sd > 1e-4f) { mx = sx / sd * 3.5f * dt; mz = sz / sd * 3.5f * dt; }
+        a.collision().move(body, mx, mz, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+    }
+    return -1.0f;
+}
+
 int main() {
     printf("=== Map mover tests ===\n");
     {
@@ -341,6 +390,39 @@ int main() {
         a2.initFromData(d2);
         T("start_open_doorway_free", !a2.collision().bodyBlocked(G(16, 0, 1)) &&
                                      std::fabs(M(a2, 1).pos1Q[1] - 120.0f) < 0.01f);
+    }
+
+    {
+        // Bots and button doors: the graph runs through the door, a bot
+        // on the button's side goes and presses it, one on the far side
+        // has the door give way.
+        BspData d = makeButtonDoorMap();
+        MapArena a;
+        a.initFromData(d);
+        Vec3 ap;
+        T("button_door_found", a.buttonDoors().size() == 1 && a.buttonDoors()[0].buttons.size() == 1);
+        T("button_approach", a.buttonApproach(a.movers().moverOfModel(2), ap) && ap.x < -15.0f);
+        T("button_door_not_auto", !M(a, 1).autoOpen && !M(a, 1).openOnTouch);
+        int na = a.nav().nearestNode(G(-320, 0, 0), 1.0f, 2), nb = a.nav().nearestNode(G(320, 0, 0), 1.0f, 2);
+        std::vector<Vec3> path;
+        T("graph_through_button_door", na >= 0 && nb >= 0 && a.nav().findPath(na, nb, path));
+        T("door_shut_for_bodies", a.collision().bodyBlocked(G(16, 0, 1)));
+        bool errand = false;
+        const float t = botWalk(a, G(-320, 0, 0), G(320, 0, 0), errand);
+        // The button is 20 units from the door, the door's wait 2 s: it
+        // got through because the door was held for its walk back.
+        T("bot_presses_button_and_passes", t > 0.0f && errand && M(a, 1).wait < 3.0f);
+
+        MapArena b;
+        b.initFromData(d);
+        const float t2 = botWalk(b, G(320, 0, 0), G(-320, 0, 0), errand);
+        T("bot_far_side_door_gives_way", t2 > 0.0f && !errand);
+
+        // Walking past the button on other business does not press it.
+        MapArena c;
+        c.initFromData(d);
+        botWalk(c, G(-560, -200, 0), G(-560, 200, 0), errand);
+        T("bot_passing_button_no_press", M(c, 2).state == MapMover::POS1 && !errand);
     }
 
     printf("\n=== Map mover tests: %d passed, %d failed ===\n", passed, failed);

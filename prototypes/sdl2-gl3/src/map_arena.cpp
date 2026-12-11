@@ -3,6 +3,7 @@
 #include "config.h"
 #include "md3.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -576,6 +577,32 @@ bool MapArena::initFromData(const BspData& data) {
         col_.setModelActive(m.model, true);
         col_.setModelNavOpen(m.model, m.autoOpen);
     }
+    // Doors worked by buttons: open in the graph's view, as bots go and
+    // press a button for them (botErrand).
+    buttonDoors_.clear();
+    {
+        const auto& ms = movers_.movers();
+        for (size_t b = 0; b < ms.size(); b++) {
+            if (ms[b].kind != MapMover::BUTTON || ms[b].target.empty()) continue;
+            for (size_t d = 0; d < ms.size(); d++) {
+                const MapMover& m = ms[d];
+                if (m.kind != MapMover::DOOR || m.targetname != ms[b].target || m.autoOpen || m.lift) continue;
+                const int master = m.teamMaster >= 0 ? m.teamMaster : (int)d;
+                ButtonDoor* bd = nullptr;
+                for (auto& e : buttonDoors_) if (e.door == master) bd = &e;
+                if (!bd) {
+                    buttonDoors_.push_back(ButtonDoor());
+                    bd = &buttonDoors_.back();
+                    bd->door = master;
+                }
+                if (std::find(bd->buttons.begin(), bd->buttons.end(), (int)b) == bd->buttons.end())
+                    bd->buttons.push_back((int)b);
+            }
+        }
+        for (const auto& bd : buttonDoors_)
+            for (size_t i = 0; i < ms.size(); i++)
+                if ((int)i == bd.door || ms[i].teamMaster == bd.door) col_.setModelNavOpen(ms[i].model, true);
+    }
     applyMoverOffsets();
     spawns_.clear();
     for (const auto& p : data.spawnPointsQ) {
@@ -752,12 +779,214 @@ bool MapArena::initFromData(const BspData& data) {
         liftPortals_.push_back(mt);
         portals.push_back(mt);
     }
-    // The graph sees doors that open by themselves as open; doors worked
-    // by buttons or triggers stay shut there.
+    // Doors that open for bots (by themselves, or by a button a bot goes
+    // to press) stand open in the graph's view, at their open place: a
+    // sliding door's open panel is beside the way, and leaving the door
+    // out of the view altogether laid lanes into it (oa_dm2: bots stuck
+    // on a half-open double door).
+    std::vector<std::pair<int, std::array<float, 3>>> shut;
+    for (const auto& m : movers_.movers()) {
+        if (m.kind != MapMover::DOOR || m.lift || !col_.modelNavOpen(m.model)) continue;
+        std::array<float, 3> rest;
+        col_.modelOffset(m.model, rest.data());
+        shut.push_back({m.model, rest});
+        float open[3];
+        m.offsetAtQ(1.0f, open);
+        col_.setModelOffset(m.model, open);
+        col_.setModelNavOpen(m.model, false);
+    }
     col_.setNavView(true);
     nav_.build(col_, spawns_, killY(), 80000, &portals);
     col_.setNavView(false);
+    for (const auto& s : shut) {
+        col_.setModelOffset(s.first, s.second.data());
+        col_.setModelNavOpen(s.first, true);
+    }
+    // Where bots stand to press each button: the graph node nearest its
+    // face, close enough to reach it. A door none of whose buttons is in
+    // reach opens when a body walks into it instead.
+    {
+        auto& ms = movers_.movers();
+        buttonApproach_.assign(ms.size(), Vec3());
+        buttonReach_.assign(ms.size(), 0);
+        for (size_t b = 0; b < ms.size(); b++) {
+            if (ms[b].kind != MapMover::BUTTON) continue;
+            float lo[3], hi[3];
+            ms[b].boundsQ(lo, hi);
+            const Vec3 c = mapQToGame((lo[0] + hi[0]) * 0.5f, (lo[1] + hi[1]) * 0.5f, lo[2]);
+            const int n = nav_.nearestNode(c, 3.0f, 3);
+            if (n < 0) continue;
+            const Vec3 f = nav_.node(n).feet;
+            float fq[3];
+            mapGameToQ(f, fq);
+            const float dx = std::max({lo[0] - fq[0], 0.0f, fq[0] - hi[0]});
+            const float dy = std::max({lo[1] - fq[1], 0.0f, fq[1] - hi[1]});
+            if (std::sqrt(dx * dx + dy * dy) > 64.0f || fq[2] > hi[2] || fq[2] + MapCollision::kHeightQ < lo[2])
+                continue;  // over two units off, or above or below it
+            buttonApproach_[b] = f;
+            buttonReach_[b] = 1;
+        }
+        for (const auto& bd : buttonDoors_) {
+            bool any = false;
+            for (int b : bd.buttons) any = any || buttonReach_[(size_t)b];
+            if (any) continue;
+            for (size_t i = 0; i < ms.size(); i++)
+                if ((int)i == bd.door || ms[i].teamMaster == bd.door) ms[i].openOnTouch = true;
+        }
+    }
     return !spawns_.empty();
+}
+
+namespace {
+// Q3 body box at `feet` (game units) overlaps the Q3 box lo..hi, grown by margin.
+bool bodyTouchesQ(const Vec3& feet, const float lo[3], const float hi[3], float marginQ = 0.0f) {
+    float f[3];
+    mapGameToQ(feet, f);
+    const float h = MapCollision::kHalfWidthQ + marginQ;
+    return f[0] + h >= lo[0] && f[0] - h <= hi[0] && f[1] + h >= lo[1] && f[1] - h <= hi[1] &&
+           f[2] + MapCollision::kHeightQ + marginQ >= lo[2] && f[2] - marginQ <= hi[2];
+}
+}  // namespace
+
+void MapArena::holdDoorsFor(int button) {
+    // Open long enough for a bot to walk from the button to the door at
+    // a slow bot's pace (tanks, 1.5 u/s ... plus a margin).
+    auto& ms = movers_.movers();
+    if (button < 0 || (size_t)button >= ms.size()) return;
+    float blo[3], bhi[3];
+    ms[(size_t)button].boundsQ(blo, bhi);
+    for (const auto& bd : buttonDoors_) {
+        if (std::find(bd.buttons.begin(), bd.buttons.end(), button) == bd.buttons.end()) continue;
+        float dlo[3], dhi[3];
+        ms[(size_t)bd.door].boundsQ(dlo, dhi);
+        const float dx = (blo[0] + bhi[0] - dlo[0] - dhi[0]) * 0.5f, dy = (blo[1] + bhi[1] - dlo[1] - dhi[1]) * 0.5f;
+        const float hold = std::sqrt(dx * dx + dy * dy) / MAP_Q_PER_UNIT / kErrandWalkSpeed + 3.0f;
+        for (size_t i = 0; i < ms.size(); i++)
+            if ((int)i == bd.door || ms[i].teamMaster == bd.door) ms[i].holdT = std::max(ms[i].holdT, hold);
+    }
+}
+
+bool MapArena::buttonApproach(int b, Vec3& feet) const {
+    if (b < 0 || (size_t)b >= buttonReach_.size() || !buttonReach_[(size_t)b]) return false;
+    feet = buttonApproach_[(size_t)b];
+    return true;
+}
+
+bool MapArena::botErrand(NavAgent& a, const Vec3& feet, Vec3& goal, float dt) {
+    if (buttonDoors_.empty()) return false;
+    const auto& ms = movers_.movers();
+    auto shut = [&](int door) {
+        const MapMover::State s = ms[(size_t)door].state;
+        return s == MapMover::POS1 || s == MapMover::MOVING_2TO1;
+    };
+    // The point to walk to for button b: its approach node, then into
+    // its face.
+    auto target = [&](int b) {
+        const Vec3 ap = buttonApproach_[(size_t)b];
+        float lo[3], hi[3];
+        ms[(size_t)b].boundsQ(lo, hi);
+        const Vec3 c = mapQToGame((lo[0] + hi[0]) * 0.5f, (lo[1] + hi[1]) * 0.5f, lo[2]);
+        const float dx = ap.x - feet.x, dz = ap.z - feet.z;
+        return dx * dx + dz * dz < 0.6f * 0.6f ? Vec3(c.x, feet.y, c.z) : ap;
+    };
+    if (a.errand >= 0) {
+        a.errandT += dt;
+        bool needed = false;
+        for (const auto& bd : buttonDoors_)
+            if (shut(bd.door) && std::find(bd.buttons.begin(), bd.buttons.end(), a.errand) != bd.buttons.end())
+                needed = true;
+        if (needed && a.errandT <= kErrandMaxTime && (size_t)a.errand < ms.size() &&
+            ms[(size_t)a.errand].state == MapMover::POS1) {
+            float lo[3], hi[3];
+            ms[(size_t)a.errand].boundsQ(lo, hi);
+            if (bodyTouchesQ(feet, lo, hi, 2.0f)) {
+                movers_.use(a.errand);  // there: press it
+                holdDoorsFor(a.errand);
+                a.errand = -1;
+                a.errandT = 0.0f;
+                return false;
+            }
+            goal = target(a.errand);
+            return true;
+        }
+        if (a.errandT <= kErrandMaxTime) holdDoorsFor(a.errand);  // pressed: hold it for the walk back
+        a.errand = -1;  // the door opened (or the button was pressed), or given up
+        a.errandT = 0.0f;
+        return false;
+    }
+    float f[3];
+    mapGameToQ(feet, f);
+    for (const auto& bd : buttonDoors_) {
+        if (!shut(bd.door)) continue;
+        // The door (its whole team) near the bot, in its way: stuck at it,
+        // or the next leg of its path runs through it.
+        bool near = false, inWay = false;
+        for (size_t i = 0; i < ms.size(); i++) {
+            if ((int)i != bd.door && ms[i].teamMaster != bd.door) continue;
+            float lo[3], hi[3];
+            ms[i].boundsQ(lo, hi);
+            const float dx = std::max({lo[0] - f[0], 0.0f, f[0] - hi[0]});
+            const float dy = std::max({lo[1] - f[1], 0.0f, f[1] - hi[1]});
+            if (dx * dx + dy * dy > 64.0f * 64.0f || f[2] > hi[2] || f[2] + MapCollision::kHeightQ < lo[2]) continue;
+            near = true;
+            if (a.stuckCount > 0) inWay = true;
+            if (a.idx < a.path.size()) {
+                const Vec3& w = a.path[a.idx];
+                for (int k = 1; k <= 10 && !inWay; k++) {
+                    const float t = (float)k / 10.0f;
+                    float p[3];
+                    mapGameToQ(feet + (w - feet) * t, p);
+                    const float h = MapCollision::kHalfWidthQ;
+                    inWay = p[0] + h >= lo[0] && p[0] - h <= hi[0] && p[1] + h >= lo[1] && p[1] - h <= hi[1];
+                }
+            }
+        }
+        if (!near || !inWay) continue;
+        // A shootable button in sight: shoot it and walk on.
+        for (int b : bd.buttons) {
+            if (!ms[(size_t)b].shootable || ms[(size_t)b].state != MapMover::POS1) continue;
+            float lo[3], hi[3];
+            ms[(size_t)b].boundsQ(lo, hi);
+            const Vec3 c = mapQToGame((lo[0] + hi[0]) * 0.5f, (lo[1] + hi[1]) * 0.5f, (lo[2] + hi[2]) * 0.5f);
+            const Vec3 eye = feet + Vec3(0.0f, 1.5f, 0.0f);
+            int model = -1;
+            const float d = (c - eye).length();
+            if (d < 25.0f && (col_.trace(eye, c, &model) >= 1.0f || model == ms[(size_t)b].model)) {
+                movers_.shoot(b);
+                holdDoorsFor(b);
+                return false;
+            }
+        }
+        // Buttons on the bot's side of the door: the door's thinnest
+        // horizontal axis splits the two sides.
+        float dlo[3], dhi[3];
+        ms[(size_t)bd.door].boundsQ(dlo, dhi);
+        const int thin = (dhi[0] - dlo[0] < dhi[1] - dlo[1]) ? 0 : 1;
+        const float mid = (dlo[thin] + dhi[thin]) * 0.5f;
+        int best = -1;
+        float bestD = 1e9f;
+        for (int b : bd.buttons) {
+            if (!buttonReach_[(size_t)b] || ms[(size_t)b].state != MapMover::POS1) continue;
+            const Vec3 ap = buttonApproach_[(size_t)b];
+            float aq[3];
+            mapGameToQ(ap, aq);
+            if ((aq[thin] - mid) * (f[thin] - mid) < 0.0f) continue;  // across the door
+            const float d = (ap - feet).length();
+            if (d < bestD) { bestD = d; best = b; }
+        }
+        if (best < 0) {
+            // No button on this side (it is on the far one, as a door
+            // opened from inside): the door gives way to the bot, as doors
+            // worked by a trigger on one side do (openOnTouch).
+            if (a.stuckCount > 0) movers_.use(bd.door);
+            continue;
+        }
+        a.errand = best;
+        a.errandT = 0.0f;
+        goal = target(best);
+        return true;
+    }
+    return false;
 }
 
 void MapArena::applyMoverOffsets() {
@@ -804,16 +1033,6 @@ bool MapArena::liftExit(int mi, Vec3& exit) {
     return found;
 }
 
-namespace {
-// Q3 body box at `feet` (game units) overlaps the Q3 box lo..hi, grown by margin.
-bool bodyTouchesQ(const Vec3& feet, const float lo[3], const float hi[3], float marginQ = 0.0f) {
-    float f[3];
-    mapGameToQ(feet, f);
-    const float h = MapCollision::kHalfWidthQ + marginQ;
-    return f[0] + h >= lo[0] && f[0] - h <= hi[0] && f[1] + h >= lo[1] && f[1] - h <= hi[1] &&
-           f[2] + MapCollision::kHeightQ + marginQ >= lo[2] && f[2] - marginQ <= hi[2];
-}
-}  // namespace
 
 bool MapArena::updateMovers(float dt, const std::vector<MoverBody>& bodies) {
     if (movers_.movers().empty()) return false;
@@ -846,6 +1065,9 @@ bool MapArena::updateMovers(float dt, const std::vector<MoverBody>& bodies) {
             float lo[3], hi[3];
             m.boundsQ(lo, hi);
             for (const auto& mb : bodies)
+                // The player presses it by touch; bots only the one they set
+                // out for (botErrand): brushing past buttons, they toggled
+                // doors on themselves in the doorway (oa_dm2).
                 if (mb.player && mb.body && mb.body->placed && bodyTouchesQ(mb.body->feet, lo, hi, 2.0f)) {
                     movers_.use((int)i);
                     break;

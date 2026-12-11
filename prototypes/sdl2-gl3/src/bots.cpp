@@ -107,8 +107,15 @@ void updateBots(Game& game, float dt) {
             bool atPlayer = hx * hx + hz * hz < 1.5f * 1.5f;
             float goalY = atPlayer ? game.playerBody.feet.y
                                    : (bot.body.placed ? bot.body.feet.y : bot.pos.y);
-            float tx = targetX - bot.pos.x, tz = targetZ - bot.pos.z;
             const Vec3 feet = bot.body.placed ? bot.body.feet : bot.pos;
+            // A button door shut in the way: go and press its button.
+            Vec3 errand(targetX, goalY, targetZ);
+            if (bot.body.placed && game.mapArena->botErrand(bot.nav, feet, errand, dt)) {
+                targetX = errand.x;
+                targetZ = errand.z;
+                goalY = errand.y;
+            }
+            float tx = targetX - bot.pos.x, tz = targetZ - bot.pos.z;
             // Under (or over) the player on another floor is not there yet:
             // the bots stood still right below the player (aggressor).
             otherFloor = std::fabs(goalY - feet.y) > 1.5f;
