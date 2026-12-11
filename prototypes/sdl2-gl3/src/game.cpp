@@ -263,6 +263,18 @@ bool Game::viewMapItem(int n, bool onIt) {
     return true;
 }
 
+bool Game::dropIntoHurtZone(int n) {
+    if (!mapArena || n < 0 || (size_t)n >= mapArena->hurtZones().size()) return false;
+    const MapHurtZone& z = mapArena->hurtZones()[(size_t)n];
+    playerBody = MapBody();
+    playerBody.feet = Vec3((z.lo.x + z.hi.x) * 0.5f, z.hi.y + 1.0f, (z.lo.z + z.hi.z) * 0.5f);
+    playerBody.placed = true;
+    player.pos = playerBody.feet + Vec3(0, playerHeight, 0);
+    printf("Map: hurt zone %d (dmg %d%s) of %zu, dropping in\n", n, z.dmg, z.slow ? ", slow" : "",
+           mapArena->hurtZones().size());
+    return true;
+}
+
 bool Game::viewMapLiquid(int n, bool inIt) {
     if (!mapArena) return false;
     const MapCollision& col = mapArena->collision();

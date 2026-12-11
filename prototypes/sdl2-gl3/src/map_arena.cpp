@@ -433,6 +433,22 @@ int MapCollision::waterLevel(const Vec3& feet, int* kind) const {
     return liquidAtQ(p3) ? 3 : 2;
 }
 
+bool MapCollision::inDeathZone(const Vec3& feet) const {
+    for (const auto& z : deathZones_)
+        if (bodyTouches(z.first, z.second, feet)) return true;
+    return false;
+}
+
+int MapArena::hurtZoneAt(const Vec3& feet) const {
+    int found = -1;
+    for (size_t i = 0; i < hurtZones_.size(); i++) {
+        if (!bodyTouches(hurtZones_[i].lo, hurtZones_[i].hi, feet)) continue;
+        if (hurtZones_[i].lethal()) return (int)i;
+        if (found < 0) found = (int)i;
+    }
+    return found;
+}
+
 bool MapCollision::harmfulLiquid(const Vec3& feet) const {
     int k = 0;
     waterLevel(feet, &k);
@@ -628,6 +644,20 @@ bool MapArena::initFromData(const BspData& data) {
         mt.destYaw = yawFromQ3Angle(t.destYawDeg);
         teleporters_.push_back(mt);
     }
+    hurtZones_.clear();
+    std::vector<std::pair<Vec3, Vec3>> deathBoxes;
+    for (const auto& h : data.hurtZones) {
+        MapHurtZone z;
+        Vec3 a = mapQToGame(h.minsQ[0], h.minsQ[1], h.minsQ[2]);
+        Vec3 b = mapQToGame(h.maxsQ[0], h.maxsQ[1], h.maxsQ[2]);
+        z.lo = Vec3(std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z));
+        z.hi = Vec3(std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z));
+        z.dmg = h.dmg;
+        z.slow = h.slow;
+        hurtZones_.push_back(z);
+        if (z.lethal()) deathBoxes.push_back({z.lo, z.hi});
+    }
+    col_.setDeathZones(std::move(deathBoxes));
     float ext = 0.0f, minY = kBig;
     for (size_t i = 0; i + 2 < data.verts.size(); i += 10) {
         ext = std::max(ext, std::fabs(data.verts[i]) / MAP_Q_PER_UNIT);
@@ -1264,6 +1294,13 @@ bool MapArena::load(const std::string& name, const std::vector<std::string>& pk3
            "(%d leaps), %zu movers, %zu lifts on the graph\n",
            name.c_str(), col_.brushCount(), spawns_.size(), extent_, nav_.nodeCount(),
            nav_.edgeCount(), nav_.leapEdgeCount(), movers_.movers().size(), liftPortals_.size());
+    if (!hurtZones_.empty()) {
+        int lethal = 0, spawnsIn = 0;
+        for (const auto& z : hurtZones_) lethal += z.lethal() ? 1 : 0;
+        for (const auto& sp : spawns_) spawnsIn += inLethalZone(sp) ? 1 : 0;
+        printf("map_arena: %s: %zu hurt zones (%d lethal), %d spawns in a lethal one\n", name.c_str(),
+               hurtZones_.size(), lethal, spawnsIn);
+    }
     return true;
 }
 
@@ -1272,6 +1309,8 @@ void MapArena::shutdown() {
     spawns_.clear();
     teleporters_.clear();
     jumpPads_.clear();
+    hurtZones_.clear();
+    col_.setDeathZones({});
     items_.clear();
     movers_.clear();
     liftPortals_.clear();

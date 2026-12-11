@@ -63,6 +63,15 @@ struct BspData {
         float targetQ[3];
     };
     std::vector<JumpPad> jumpPads;
+    // trigger_hurt volumes (Q3 coords): pits' death floors (dmg 9999),
+    // crushers, small traps. slow: Q3 spawnflag 16, a hurt once a second
+    // instead of every 100 ms. Triggers that start off are left out.
+    struct HurtZone {
+        float minsQ[3], maxsQ[3];
+        int dmg = 5;
+        bool slow = false;
+    };
+    std::vector<HurtZone> hurtZones;
     // item_* / weapon_* entities (pickups), origin in Q3 coords. Items
     // marked "notfree" (team modes only) are left out. suspended: Q3
     // spawnflag 1, the item floats instead of dropping to the floor.

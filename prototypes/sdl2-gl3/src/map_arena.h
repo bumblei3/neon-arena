@@ -128,6 +128,10 @@ public:
     int waterLevel(const Vec3& feet, int* kind = nullptr) const;
     // Lava or slime at the feet (the nav graph keeps off).
     bool harmfulLiquid(const Vec3& feet) const;
+    // Lethal trigger_hurt boxes (game units; MapArena sets them): the nav
+    // graph keeps off them, like lava.
+    void setDeathZones(std::vector<std::pair<Vec3, Vec3>> boxes) { deathZones_ = std::move(boxes); }
+    bool inDeathZone(const Vec3& feet) const;
 
     static constexpr float kHalfWidthQ = 15.0f;
     static constexpr float kHeightQ = 56.0f;
@@ -153,6 +157,7 @@ private:
     };
     std::vector<Model> models_;
     std::vector<Brush> liquids_;   // planes in planes_
+    std::vector<std::pair<Vec3, Vec3>> deathZones_;
     std::vector<int> liquidKind_;
     float liqLo_[3] = {0, 0, 0}, liqHi_[3] = {0, 0, 0};
     bool pointInBrush(const Brush& b, const float p[3]) const;
@@ -211,6 +216,16 @@ public:
     bool teleport(MapBody& body, float* yawOut = nullptr) const;
     // Jump pads with a target above them and a landing spot (game units).
     const std::vector<MapJumpPad>& jumpPads() const { return jumpPads_; }
+    // trigger_hurt volumes; hurtZoneAt: the zone a body at `feet` touches
+    // (-1: none; a lethal one first). Falling into a pit's death floor
+    // costs the player kFallPenalty and puts it back at a spawn.
+    const std::vector<MapHurtZone>& hurtZones() const { return hurtZones_; }
+    int hurtZoneAt(const Vec3& feet) const;
+    bool inLethalZone(const Vec3& feet) const {
+        const int i = hurtZoneAt(feet);
+        return i >= 0 && hurtZones_[(size_t)i].lethal();
+    }
+    static constexpr float kFallPenalty = 25.0f;
     // Pickups (map_items.h) as the map places them, all available: a run
     // copies them and tracks its own respawn clocks.
     const std::vector<MapItems::Item>& items() const { return items_; }
@@ -315,6 +330,7 @@ private:
     std::vector<Vec3> spawns_;
     std::vector<MapTeleporter> teleporters_;
     std::vector<MapJumpPad> jumpPads_;
+    std::vector<MapHurtZone> hurtZones_;
     std::vector<MapItems::Item> items_;
     float extent_ = 40.0f;
     float minY_ = -100.0f;

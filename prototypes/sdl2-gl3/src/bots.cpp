@@ -191,6 +191,7 @@ void updateBots(Game& game, float dt) {
             // swimming under a ledge with no graph near counts as stranded.
             const bool harmful = bot.body.liquid == MapCollision::kLava || bot.body.liquid == MapCollision::kSlime;
             if (bot.body.feet.y < game.mapArena->killY() || harmful ||
+                game.mapArena->inLethalZone(bot.body.feet) ||  // a pit's death floor
                 game.mapArena->nav().stranded(bot.nav, bot.body.feet,
                                               bot.body.grounded || bot.body.waterLevel >= 2, dt)) {
                 bot.nav = NavAgent();

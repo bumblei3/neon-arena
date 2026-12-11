@@ -38,6 +38,16 @@ struct MapTeleporter {
 
 // A jump pad (Q3 trigger_push), game units: the trigger box, the launch
 // velocity and where an unsteered flight from its center comes down.
+// A trigger_hurt volume (game units). lethal: Q3 kills on touch (a pit's
+// floor); the game puts the player back at a spawn instead (see
+// MapArena::kFallPenalty) and bots back at a bot spawn.
+struct MapHurtZone {
+    Vec3 lo, hi;
+    int dmg = 5;
+    bool slow = false;
+    bool lethal() const { return dmg >= 100; }
+};
+
 struct MapJumpPad {
     Vec3 lo, hi;
     Vec3 vel;     // launch velocity from the trigger's center

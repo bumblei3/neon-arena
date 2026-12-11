@@ -196,6 +196,7 @@ public:
     MapArena* mapArena = nullptr;
     MapBody playerBody;
     float liquidHurtT = 0.0f;  // map mode: seconds to the next lava/slime hurt
+    float hurtZoneT = 0.0f;    // map mode: seconds to the next trap (trigger_hurt) hurt
     Underwater::State underwater;  // map mode: air, drowning, splash moments (underwater.h)
     int eyeLiquid = 0;             // map mode: liquid at the eye (MapCollision kind, 0 none)
     bool loadMap(const std::string& name);
@@ -217,6 +218,9 @@ public:
     // --view-liquid N / --swim-liquid N: camera on dry ground looking at
     // liquid brush N's surface, or the player floating in it.
     bool viewMapLiquid(int n, bool inIt);
+    // --hurt-zone N: drop the player from above trigger_hurt N's middle
+    // (pit and trap checks). False if there is no such zone.
+    bool dropIntoHurtZone(int n);
     // Map choice from the menu's MAP page ("" = flat arena), persisted as
     // arena_map in the options file. applyMapChoice loads/unloads so the
     // world matches it before a run starts; false (and back to the flat
