@@ -1,32 +1,41 @@
 // shop_rows.h - Rows of the wave-clear shop and how the selection moves (pure)
 //
 // 0-3 base upgrades, 4-5 the overclock offers (only when offered), then
-// two point sinks that keep points useful once everything is maxed:
-// HEAL (full health) and REROLL (two new overclock offers), 1 point each.
+// the point sinks that keep points useful once everything is maxed:
+// HEAL (full health) and REROLL (two new overclock offers), 1 point each;
+// STAKES (a harder next wave for more score, gameplay/stakes.h); DROP
+// (remove an overclock, buff and drawback; only when one is active).
+// The order is the order on screen, top to bottom.
 #pragma once
 
 namespace ShopRows {
 
 constexpr int HEAL = 6;
 constexpr int REROLL = 7;
+constexpr int STAKES = 8;
+constexpr int DROP = 9;
+constexpr int MAX_ROWS = 10;
 constexpr int SINK_COST = 1;
+constexpr int DROP_COST = 3;
 
 // Rows in navigation order; returns how many.
-inline int visible(bool offerA, bool offerB, int out[8]) {
+inline int visible(bool offerA, bool offerB, bool canDrop, int out[MAX_ROWS]) {
     int n = 0;
     for (int i = 0; i < 4; i++) out[n++] = i;
     if (offerA) out[n++] = 4;
     if (offerB) out[n++] = 5;
     out[n++] = HEAL;
     out[n++] = REROLL;
+    out[n++] = STAKES;
+    if (canDrop) out[n++] = DROP;
     return n;
 }
 
 // The row dir steps from current, wrapping; a row that vanished (an offer
 // bought out) continues from the top.
-inline int move(int current, int dir, bool offerA, bool offerB) {
-    int rows[8];
-    const int n = visible(offerA, offerB, rows);
+inline int move(int current, int dir, bool offerA, bool offerB, bool canDrop) {
+    int rows[MAX_ROWS];
+    const int n = visible(offerA, offerB, canDrop, rows);
     int at = -1;
     for (int i = 0; i < n; i++) if (rows[i] == current) at = i;
     if (at < 0) return rows[0];
@@ -39,5 +48,22 @@ inline bool healUseful(float health, float maxHealth) { return health < maxHealt
 // REROLL is worth buying only when more overclocks qualify than the two
 // on offer (otherwise the same ones come back).
 inline bool rerollUseful(int eligibleOverclocks) { return eligibleOverclocks > 2; }
+
+// DROP: the overclock LEFT/RIGHT steps to among the active ones, wrapping.
+// dir 0 keeps the choice, or moves on to the next active one when it is
+// gone. -1 when none is active.
+inline int stepDrop(const bool active[], int count, int current, int dir) {
+    if (count <= 0) return -1;
+    if (current < 0 || current >= count) { current = 0; dir = 0; }
+    if (dir == 0) {
+        if (active[current]) return current;
+        dir = 1;
+    }
+    for (int k = 1; k <= count; k++) {
+        const int i = ((current + dir * k) % count + count) % count;
+        if (active[i]) return i;
+    }
+    return -1;
+}
 
 }  // namespace ShopRows

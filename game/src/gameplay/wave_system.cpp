@@ -35,6 +35,10 @@ void WaveSystem::nextWave(Game& game) {
         game.player.health = fminf(game.maxHealth + bonusArmor, game.player.health + bonusArmor);
     }
 
+    // Stakes bought in the shop count for this one wave (stakes.h).
+    game.stakesWave = game.stakesNext;
+    game.stakesNext = 0;
+
     spawnWave(game);
     game.waveAnnounceTimer = 2.0f;
     if (game.echoSystem) game.echoSystem->startRecording();
@@ -124,7 +128,7 @@ void WaveSystem::spawnBossWave(Game& game, int wave_num, int boss_count, int min
             initBotAI(bot);
         }
         // WaveEditor override factors (1.0 unless the wave is overridden)
-        bot.health *= config.healthFactor * difficultyScale(difficultyFromInt(game.difficulty)).health;
+        bot.health *= config.healthFactor * game.botHealthScale();
         bot.moveSpeed *= config.speedFactor;
         game.bots.push_back(bot);
     }
@@ -189,7 +193,7 @@ void WaveSystem::spawnNormalWave(Game& game, int wave_num, int bot_count) {
             bot.moveSpeed = speed;
         }
         // WaveEditor override factors (1.0 unless the wave is overridden)
-        bot.health *= config.healthFactor * difficultyScale(difficultyFromInt(game.difficulty)).health;
+        bot.health *= config.healthFactor * game.botHealthScale();
         bot.moveSpeed *= config.speedFactor;
         applyBotModifiers(bot, config.modifiers);
         initBotAI(bot);

@@ -1392,3 +1392,25 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   25: 75 / 70 (Warden 0 / 359). All 30 waves: 85 deaths against 87
   (realistic), 0 damage against 100 (default). Savegame version 2 keeps
   which bots are Hive drones; version 1 files still load.
+- **Shop: raise the stakes, drop an overclock (2026-12-12)**: a real run
+  to wave 32 had every overclock and base upgrade by wave 9, after which
+  NEW OFFERS had nothing to offer, and 278 points were left at the end.
+  Two more point sinks: RAISE THE STAKES (`gameplay/stakes.h`) makes only
+  the next wave harder, per level +25 % bot health, +20 % bot damage and
+  +50 % score (kills and clear bonus; no upgrade points), up to 3 a wave;
+  the first costs 2 points and each one in a run costs 1 more. DROP
+  removes an overclock with all its levels, buff and drawback, for 3
+  points (LEFT/RIGHT or the d-pad picks which); it can be offered again
+  later. That run ended on a missed rail shot (Feedback Loop at level 3,
+  15 HP a miss). Nothing changes for a player who buys neither. The shop
+  rows now sit on screen in the order the selection moves. Stakes are
+  saved, shown next to the wave number and logged as `stakes=` in
+  WaveStats, `stakes` / `drop:NAME` in ShopStats. The sim buys neither.
+  Tests: test_shop_rows, test_wave_stats; checked under Xvfb by keyboard
+  (the d-pad path is untested).
+- **Fix: a second run kept the first one's upgrades (2026-12-12)**: max
+  health, move speed, plasma rate, lightning chains and shield cooldown
+  were never reset, so a run started after another in the same session
+  (retry or menu) kept what upgrades and overclocks had made of them.
+  `resetUpgrades` now resets all five. Logged runs that followed another
+  in one session may have been played with those values.

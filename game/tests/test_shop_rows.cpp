@@ -1,5 +1,6 @@
 // Tests for the shop rows and point sinks (ui/shop_rows.h).
 #include "ui/shop_rows.h"
+#include "gameplay/stakes.h"
 #include <cstdio>
 
 static int fails = 0, passes = 0;
@@ -8,21 +9,47 @@ static int fails = 0, passes = 0;
 
 int main() {
     printf("\n[Shop rows]\n");
-    int rows[8];
-    TEST("all_rows", ShopRows::visible(true, true, rows) == 8 && rows[4] == 4 && rows[7] == ShopRows::REROLL);
-    const int n = ShopRows::visible(false, false, rows);
-    TEST("no_offers_skips_4_5", n == 6 && rows[4] == ShopRows::HEAL && rows[5] == ShopRows::REROLL);
-    TEST("down_from_speed_to_offer", ShopRows::move(3, 1, true, true) == 4);
-    TEST("down_from_speed_without_offers_to_heal", ShopRows::move(3, 1, false, false) == ShopRows::HEAL);
-    TEST("up_from_top_wraps_to_reroll", ShopRows::move(0, -1, true, false) == ShopRows::REROLL);
-    TEST("down_from_reroll_wraps_to_top", ShopRows::move(ShopRows::REROLL, 1, true, true) == 0);
-    TEST("vanished_offer_restarts_at_top", ShopRows::move(5, 1, true, false) == 0);
+    using namespace ShopRows;
+    int rows[MAX_ROWS];
+    TEST("all_rows", visible(true, true, true, rows) == 10 && rows[4] == 4 && rows[6] == HEAL && rows[9] == DROP);
+    const int n = visible(false, false, false, rows);
+    TEST("no_offers_no_drop", n == 7 && rows[4] == HEAL && rows[5] == REROLL && rows[6] == STAKES);
+    TEST("down_from_speed_to_offer", move(3, 1, true, true, true) == 4);
+    TEST("down_from_speed_without_offers_to_heal", move(3, 1, false, false, true) == HEAL);
+    TEST("up_from_top_wraps_to_drop", move(0, -1, true, false, true) == DROP);
+    TEST("up_from_top_wraps_to_stakes_without_drop", move(0, -1, true, false, false) == STAKES);
+    TEST("down_from_last_wraps_to_top", move(DROP, 1, true, true, true) == 0);
+    TEST("vanished_offer_restarts_at_top", move(5, 1, true, false, true) == 0);
+    TEST("vanished_drop_restarts_at_top", move(DROP, 1, true, true, false) == 0);
+
+    printf("\n[Drop choice]\n");
+    const bool some[5] = {false, true, false, true, false};
+    const bool none[5] = {};
+    TEST("drop_first_active", stepDrop(some, 5, -1, 0) == 1);
+    TEST("drop_keeps_active_choice", stepDrop(some, 5, 3, 0) == 3);
+    TEST("drop_moves_on_when_gone", stepDrop(some, 5, 2, 0) == 3 && stepDrop(some, 5, 4, 0) == 1);
+    TEST("drop_steps_and_wraps", stepDrop(some, 5, 1, 1) == 3 && stepDrop(some, 5, 3, 1) == 1 &&
+                                 stepDrop(some, 5, 1, -1) == 3);
+    const bool one[5] = {false, false, true, false, false};
+    TEST("drop_single_stays", stepDrop(one, 5, 2, 1) == 2 && stepDrop(one, 5, 2, -1) == 2);
+    TEST("drop_none_active", stepDrop(none, 5, 2, 0) == -1 && stepDrop(none, 5, -1, 1) == -1);
 
     printf("\n[Point sinks]\n");
     TEST("heal_useless_at_full", !ShopRows::healUseful(100.0f, 100.0f));
     TEST("heal_useful_when_hurt", ShopRows::healUseful(60.0f, 100.0f));
     TEST("reroll_needs_more_than_two", !ShopRows::rerollUseful(2) && ShopRows::rerollUseful(3));
     TEST("sink_costs_one", ShopRows::SINK_COST == 1);
+
+    printf("\n[Stakes]\n");
+    TEST("stakes_none_changes_nothing", Stakes::healthScale(0) == 1.0f && Stakes::damageScale(0) == 1.0f &&
+                                        Stakes::scoreScale(0) == 1.0f);
+    TEST("stakes_cost_rises_by_one", Stakes::cost(0) == 2 && Stakes::cost(1) == 3 && Stakes::cost(20) == 22);
+    TEST("stakes_needs_points", !Stakes::canBuy(1, 0, 0) && Stakes::canBuy(2, 0, 0) && !Stakes::canBuy(4, 3, 0));
+    TEST("stakes_cap_per_wave", Stakes::canBuy(99, 2, 2) && !Stakes::canBuy(99, 3, 3));
+    TEST("stakes_each_level_harder_and_richer", Stakes::healthScale(2) > Stakes::healthScale(1) &&
+         Stakes::damageScale(2) > Stakes::damageScale(1) && Stakes::scoreScale(2) > Stakes::scoreScale(1));
+    TEST("stakes_bad_save_value_is_none", Stakes::validLevel(-1) == 0 && Stakes::validLevel(4) == 0 &&
+                                          Stakes::validLevel(3) == 3);
 
     printf("\n%d passed, %d failed\n", passes, fails);
     return fails ? 1 : 0;

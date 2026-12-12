@@ -1,6 +1,6 @@
 # NeonArena — ROADMAP
 
-> **Last updated:** 2026-12-11
+> **Last updated:** 2026-12-12
 > **Status:** NeonArena is developed here, in `game/` (until 2026-12-11
 > `prototypes/sdl2-gl3`; first snapshot tag `proto-v0.1`). The OpenArena
 > mod in `../mod/` has stayed at v0.91.
@@ -43,10 +43,13 @@
 3. Stuck spots left in the sim: a nook beside pul1duel-oa's pad; the sim
    player wedged on ps9ctf and oa_dm2; bots on oa_dm2's lift *27;
    am_spacecont's button door.
-4. Upgrade points: since 2026-12-11 the shop has FULL HEAL and NEW
-   OFFERS (1 point each) for once the base upgrades are maxed. Next real
-   runs: check with `tools/wave_stats.py` ("point sinks") that they get
-   used.
+4. Upgrade points: a real run (2026-12-12, wave 32) had everything bought
+   by wave 9 and ended with 278 points left; FULL HEAL and NEW OFFERS
+   were not enough. Since then the shop also has RAISE THE STAKES (a
+   harder next wave for more score, price +1 each time) and DROP (remove
+   an overclock, 3 points). Next real runs: check with
+   `tools/wave_stats.py` ("point sinks") that they get used. For the
+   refit, leave out waves with `stakes=`.
 5. Left from the feature audit (CHANGELOG.md, "Feature audit"): build Low Gravity /
    Mirror / Chaos / Mimic and put them back in the pool; Surge's
    tougher drones, Frost's frosty drones; the glitch meter; the
@@ -77,8 +80,8 @@
   `kBossHealthMult` 1.0 and the 15-bot wave cap; the sim models
   modifiers (`--modifiers`), aim (`--accuracy`) and real-run behaviour
   (`--realistic`). Real runs (2026-12-11): flat Arena easy, which is
-  kept on purpose (the player likes it); Ghost and the maps hard. Next:
-  refit `--realistic`, tune only opt-in difficulty and the maps (see
+  kept on purpose (the player likes it); the maps easy too; Ghost hard. Next:
+  refit `--realistic`, tune only opt-in difficulty and Ghost (see
   "At a glance", item 1). Full log: CHANGELOG.md, "Phase 2 — Balance pass".
 
 ### Milestone 4: Input & Controls ✅ DONE (touch deferred)

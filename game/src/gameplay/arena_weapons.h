@@ -44,6 +44,10 @@ inline float railDamage(int level) {
 constexpr int UPGRADE_MAX_LEVEL = 5;
 constexpr int UPGRADE_COST = 1;
 constexpr float HEALTH_PER_LEVEL = 25.0f;
+constexpr float SPEED_PER_LEVEL = 1.5f;
+
+// Arena shield (F): seconds between uses (overclock can shorten it).
+constexpr float SHIELD_COOLDOWN = 15.0f;
 
 inline int upgradePointsForWave(int wave) {
     return (1 + wave / 3) + (wave % 5 == 0 ? 3 : 0);

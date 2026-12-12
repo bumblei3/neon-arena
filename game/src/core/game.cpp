@@ -2,6 +2,7 @@
 #include "core/game.h"
 #include "core/frame_pacing.h"
 #include "gameplay/overclock_rules.h"
+#include "ui/shop_rows.h"
 #include "input/gamepad.h"
 #include "gameplay/unlocks.h"
 #include "ai/bot_spawn_helpers.h"
@@ -1129,7 +1130,7 @@ void Game::checkWaveComplete() {
     waveBreak = 0;
     killStreak = 0;
     if (echoSystem) echoSystem->stopRecording();
-    score += wave * 100 * ModifierPointsScale(modifierState);
+    score += (int)(wave * 100 * ModifierPointsScale(modifierState) * Stakes::scoreScale(stakesWave));
     score += FusionBonusPoints(currentFusion); // fusion clear bonus
     upgradePoints += ArenaWeapons::upgradePointsForWave(wave) * ModifierPointsScale(modifierState);
     showUpgradeMenu = true;
@@ -1312,7 +1313,7 @@ void Game::checkCollisions() {
                 const Vec3 shotFrom = player.pos - it->dir * 10.0f;
                 notifyPlayerHit(*this, it->damage * FusionBotDamageScale(currentFusion) *
                                            EarlyWaveBotDamageScale(wave) *
-                                           difficultyScale(difficultyFromInt(difficulty)).damage, &shotFrom,
+                                           botDamageScale(), &shotFrom,
                                 DeathCause::causeForBotType(it->sourceType));
                 hit = true;
             }
@@ -1640,6 +1641,7 @@ void Game::beginWaveStats(bool resumed) {
     waveStats.begin(wave, loadout == Loadout::GHOST ? "ghost" : "arena",
                     mapArena ? mapArena->name() : std::string(), resumed);
     waveStats.setDifficulty(difficultyKey(difficultyFromInt(difficulty)));
+    waveStats.setStakes(stakesWave);
 }
 
 void Game::openShopStats() {
@@ -1712,8 +1714,7 @@ float Game::botHitRadiusFactor(const Entity& b) const {
     return (md3Bots && md3Bots->loaded()) ? BOT_HIT_RADIUS_SCALE * botModelScale(b.botType) : 1.0f;
 }
 
-void Game::rollOverclockOffers() {
-    bool eligible[OverclockRules::COUNT] = {};
+void Game::findEligibleOverclocks(bool eligible[]) {
     const bool ghost = loadout == Loadout::GHOST;
     if (overclock) {
         const auto& defs = overclock->getUpgrades();
@@ -1722,9 +1723,21 @@ void Game::rollOverclockOffers() {
                           Unlocks::isUnlocked(i, achievementProgress) &&
                           overclock->getLevel(i) < defs[i].maxLevel;
     }
-    OverclockRules::rollOffers(eligible, rand(), rand(), ocOffers);
     ocEligible = 0;
-    for (bool e : eligible) ocEligible += e ? 1 : 0;
+    for (int i = 0; i < OverclockRules::COUNT; i++) ocEligible += eligible[i] ? 1 : 0;
+}
+
+void Game::stepDropChoice(int dir) {
+    bool active[OverclockRules::COUNT] = {};
+    for (int i = 0; i < OverclockRules::COUNT && overclock; i++) active[i] = overclock->getLevel(i) > 0;
+    dropChoice = ShopRows::stepDrop(active, OverclockRules::COUNT, dropChoice, dir);
+}
+
+void Game::rollOverclockOffers() {
+    bool eligible[OverclockRules::COUNT] = {};
+    findEligibleOverclocks(eligible);
+    OverclockRules::rollOffers(eligible, rand(), rand(), ocOffers);
+    stepDropChoice(0);
     if ((upgradeSelection == 4 || upgradeSelection == 5) && ocOffers[upgradeSelection - 4] < 0)
         upgradeSelection = 0;
     if (overclock)

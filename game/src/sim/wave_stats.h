@@ -22,6 +22,8 @@ public:
     void begin(int wave, const std::string& loadout, const std::string& map, bool resumed = false);
     // Difficulty of the run ("easy" unless set); written as difficulty= when not easy.
     void setDifficulty(const std::string& d) { difficulty_ = d; }
+    // Stakes level of the wave (stakes.h); written as stakes= when above 0.
+    void setStakes(int level) { stakes_ = level; }
     bool active() const { return active_; }
     int wave() const { return wave_; }
 
@@ -65,6 +67,7 @@ private:
     bool active_ = false;
     bool resumed_ = false;
     std::string difficulty_ = "easy";
+    int stakes_ = 0;
     int wave_ = 0;
     std::string loadout_, map_;
     float time_ = 0.0f;

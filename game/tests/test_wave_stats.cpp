@@ -75,6 +75,14 @@ int main() {
     w.begin(3, "arena", "");
     line = w.end("cleared");
     T("begin_resets_to_easy", !has(line, "difficulty"));
+    T("no_stakes_not_written", !has(line, "stakes"));
+    w.begin(4, "arena", "");
+    w.setStakes(2);
+    line = w.end("cleared");
+    T("stakes_written", has(line, " stakes=2"));
+    w.begin(5, "arena", "");
+    line = w.end("cleared");
+    T("begin_resets_stakes", !has(line, "stakes"));
 
     printf("\n[Damage Kinds]\n");
     w.begin(1, "arena", "oa_dm7");
