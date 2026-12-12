@@ -2,7 +2,7 @@
 
 > **Last updated:** 2026-12-12
 > **Status:** NeonArena is developed here, in `game/` (until 2026-12-11
-> `prototypes/sdl2-gl3`; first snapshot tag `proto-v0.1`). The OpenArena
+> `prototypes/sdl2-gl3`; releases are the `proto-v*` tags, version in `VERSION`). The OpenArena
 > mod in `../mod/` has stayed at v0.91.
 > This file holds only the current state and what is open. Everything
 > done, with its numbers and reasons, is in [CHANGELOG.md](CHANGELOG.md);

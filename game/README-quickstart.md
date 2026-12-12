@@ -66,8 +66,10 @@ without a weapon hit (`kills_noshot`: nukes, chain reaction), the
 specials used (`specials=nuke:1,timeslow:2`), and per weapon the shots
 and hits in three distance bands (near <= 15, mid <= 50, far) to the
 bot nearest the crosshair. The sim uses no specials, so discount waves
-that show them. Each visit to the wave-clear shop adds a `ShopStats:`
-line: the overclocks offered, what was bought (`oc:` for overclocks),
+that show them. `stakes=N` marks a wave made harder in the shop (RAISE
+THE STAKES). Each visit to the wave-clear shop adds a `ShopStats:`
+line: the overclocks offered, what was bought (`oc:` for overclocks,
+`drop:` for removed ones),
 the points before and after, and the seconds spent there. Summarize
 both and get an `--accuracy` value for the sim:
 
