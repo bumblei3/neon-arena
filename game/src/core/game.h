@@ -24,6 +24,7 @@
 #include "ai/hive.h"
 #include "audio/movement_sounds.h"
 #include "gameplay/difficulty.h"
+#include "gameplay/stakes.h"
 #include "render/particle_ecs.h"
 #include "gameplay/wave_config.h"
 #include "gameplay/overclock.h"
@@ -257,14 +258,14 @@ public:
     void openMapSelect();
     // --options: open the options page (screenshot checks).
     void openOptions() { state = GameState::OPTIONS; menuSelection = 0; }
-    // --upgrades (with --arena): the wave-clear upgrade shop, 3 points.
+    // --upgrades (with --arena): the wave-clear upgrade shop, 12 points.
     void openUpgradeShop() {
         if (state != GameState::PLAYING) return;
         bots.clear();
         waveComplete = true;
         waveBreak = 0;
         showUpgradeMenu = true;
-        upgradePoints = 3;
+        upgradePoints = 12;
         rollOverclockOffers();
         openShopStats();
     }
@@ -378,6 +379,7 @@ public:
     friend class TestGame; // Unit tests
     friend void handleUpgradeInput(Game& game, SDL_Event& event);
     friend void moveUpgradeSelection(Game& game, int dir);
+    friend void stepUpgradeChoice(Game& game, int dir);
     friend void applyUpgrade(Game& game, int selection);
     friend void resetUpgrades(Game& game);
 
@@ -569,7 +571,7 @@ private:
     float timeSlowCooldown = 0.0f;
     const float timeSlowMaxCooldown = 20.0f;
     float shieldCooldown = 0.0f;
-    float shieldMaxCooldown = 15.0f;
+    float shieldMaxCooldown = ArenaWeapons::SHIELD_COOLDOWN;
     float timeSlowTimer = 0.0f;
     float shieldTimer = 0.0f;
     bool hasShield = false;
@@ -655,7 +657,22 @@ private:
     unsigned ocUnlockedAtRunStart = 0;  // Unlocks::unlockedMask when the run began
     bool inChainBlast = false;  // a burst kill does not burst again
     void rollOverclockOffers();
+    void findEligibleOverclocks(bool eligible[]);  // also counts them into ocEligible
     int ocEligible = 0;      // overclocks that could be offered (shop REROLL)
+    int dropChoice = -1;     // overclock picked in the shop's DROP row
+    void stepDropChoice(int dir);  // LEFT/RIGHT there; 0 keeps it valid
+    // Raise the stakes (stakes.h): levels bought for the next wave, the
+    // level the current wave runs at, purchases this run (the price).
+    int stakesNext = 0;
+    int stakesWave = 0;
+    int stakesBought = 0;
+    // Bot health and damage factors: the difficulty option and the stakes.
+    float botHealthScale() const {
+        return difficultyScale(difficultyFromInt(difficulty)).health * Stakes::healthScale(stakesWave);
+    }
+    float botDamageScale() const {
+        return difficultyScale(difficultyFromInt(difficulty)).damage * Stakes::damageScale(stakesWave);
+    }
     void openShopStats();    // starts logging a shop visit (after rollOverclockOffers)
     void finishShopStats();  // closes the shop visit, appends its line
 

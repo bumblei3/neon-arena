@@ -212,6 +212,10 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
     // Appended after the overclock list (2026-12-11): saves from before
     // end here and keep the default 1.0.
     writeVal(f, game.railDamageMult);
+    // Stakes (stakes.h), appended 2026-12-12: older saves end here.
+    writeVal(f, game.stakesNext);
+    writeVal(f, game.stakesWave);
+    writeVal(f, game.stakesBought);
 
     fclose(f);
     return true;
@@ -433,6 +437,11 @@ bool SavegameManager::load(Game& game, const std::string& path) {
             float railDamageMult = 1.0f;
             if (readVal(f, railDamageMult) && railDamageMult > 0.0f && railDamageMult < 10.0f)
                 game.railDamageMult = railDamageMult;
+            int next = 0, wave = 0, bought = 0;
+            const bool haveStakes = readVal(f, next) && readVal(f, wave) && readVal(f, bought);
+            game.stakesNext = haveStakes ? Stakes::validLevel(next) : 0;
+            game.stakesWave = haveStakes ? Stakes::validLevel(wave) : 0;
+            game.stakesBought = haveStakes && bought > 0 ? bought : 0;
         }
     }
 

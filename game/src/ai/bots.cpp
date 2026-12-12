@@ -124,7 +124,7 @@ void updateBots(Game& game, float dt) {
             const bool reallyThere = pdx * pdx + pdz * pdz <= (Juggernaut::kHitRadius + 0.5f) * (Juggernaut::kHitRadius + 0.5f);
             if (jstep.hitPlayer && reallyThere)
                 notifyPlayerHit(game, Juggernaut::kChargeDamage *
-                                          difficultyScale(difficultyFromInt(game.difficulty)).damage,
+                                          game.botDamageScale(),
                                 &bot.pos, DeathCause::causeForBotType(bot.botType));
             if (g_audio && jstep.windupStarted)
                 g_audio->playSFXAtWorld("jugg_windup", bot.pos.x, bot.pos.z, game.player.pos.x, game.player.pos.z);
@@ -153,7 +153,7 @@ void updateBots(Game& game, float dt) {
                 d.droneLife = Hive::kDroneLife;
                 float h, sp;
                 getBalancedBotStats(game.wave, 3, h, sp);
-                d.health = h * Hive::kDroneHealthScale * difficultyScale(difficultyFromInt(game.difficulty)).health;
+                d.health = h * Hive::kDroneHealthScale * game.botHealthScale();
                 d.moveSpeed = sp;
                 initBotAI(d);
                 d.attackCooldown = 0.8f;  // no hit in the first instant
@@ -401,7 +401,7 @@ void updateBots(Game& game, float dt) {
                 if (reach) {
                     notifyPlayerHit(game, 10.0f * FusionBotDamageScale(game.currentFusion) *
                                               EarlyWaveBotDamageScale(game.wave) *
-                                              difficultyScale(difficultyFromInt(game.difficulty)).damage *
+                                              game.botDamageScale() *
                                               (bot.hiveDrone ? Hive::kDroneDamageScale : 1.0f), &bot.pos,
                                     DeathCause::causeForBotType(bot.botType));
                     bot.attackCooldown = 1.0f * fireRateMult;

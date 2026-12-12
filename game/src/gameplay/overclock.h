@@ -18,6 +18,7 @@ struct UpgradeDef {
     int maxLevel = 3;
     UpgradeEffect buff;
     UpgradeEffect bug;
+    UpgradeEffect clear;  // back to the values without this overclock (all levels)
 };
 
 // Active upgrade instance
@@ -38,6 +39,10 @@ public:
 
     // Apply an upgrade (buff + bug)
     void applyUpgrade(Game& game, int upgradeIndex);
+
+    // Take an overclock out again, all levels, buff and bug (shop DROP
+    // row; the caller takes the points). False when it is not active.
+    bool removeUpgrade(Game& game, int upgradeIndex);
 
     // Get upgrade level
     int getLevel(int upgradeIndex) const;

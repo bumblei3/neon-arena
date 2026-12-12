@@ -1,6 +1,7 @@
 #include "gameplay/overclock.h"
 #include "core/game.h"
 #include "gameplay/overclock_rules.h"
+#include "gameplay/arena_weapons.h"
 
 OverclockManager::OverclockManager() {
     init();
@@ -14,19 +15,29 @@ void OverclockManager::init() {
         "Railgun Overclock", "30% more rail/sniper damage",
         "Feedback Loop", "a miss costs 5 HP", 3,
         [](Game& g) { g.railDamageMult *= RAIL_DAMAGE_STEP; },
-        [](Game& g) { g.railMissDamage += RAIL_MISS_DAMAGE; }
+        [](Game& g) { g.railMissDamage += RAIL_MISS_DAMAGE; },
+        [](Game& g) { g.railDamageMult = 1.0f; g.railMissDamage = 0.0f; }
     });
     upgrades.push_back({
         "Plasma Overdrive", "plasma fires 18% faster",
         "Overheat", "6s of fire locks it for 1s", 3,
         [](Game& g) { g.plasmaFireRate *= PLASMA_COOLDOWN_STEP; },
-        [](Game& g) { g.plasmaOverheatPenalty += PLASMA_OVERHEAT_LOCK; }
+        [](Game& g) { g.plasmaOverheatPenalty += PLASMA_OVERHEAT_LOCK; },
+        [](Game& g) {
+            g.plasmaFireRate = ArenaWeapons::PLASMA_COOLDOWN;
+            g.plasmaOverheatPenalty = 0.0f;
+            g.plasmaHeat = 0.0f;
+        }
     });
     upgrades.push_back({
         "Lightning Chain+", "lightning chains 1 more bot",
         "Backlash", "shocks you every 4s on target", 3,
         [](Game& g) { g.lightningChainCount++; },
-        [](Game& g) { g.lightningBacklashChance += BACKLASH_RATE; }
+        [](Game& g) { g.lightningBacklashChance += BACKLASH_RATE; },
+        [](Game& g) {
+            g.lightningChainCount = ArenaWeapons::LIGHTNING_CHAINS;
+            g.lightningBacklashChance = 0.0f;
+        }
     });
     upgrades.push_back({
         "Adrenaline Rush", "15% faster movement",
@@ -35,31 +46,39 @@ void OverclockManager::init() {
         [](Game& g) {
             g.maxHealth *= FRAGILE_HP_STEP;
             if (g.player.health > g.maxHealth) g.player.health = g.maxHealth;
+        },
+        [](Game& g) {  // what the MAX HEALTH and MOVE SPEED rows alone give
+            g.playerSpeed = DEFAULT_PLAYER_SPEED + (g.speedLevel - 1) * ArenaWeapons::SPEED_PER_LEVEL;
+            g.maxHealth = DEFAULT_MAX_HEALTH + (g.healthLevel - 1) * ArenaWeapons::HEALTH_PER_LEVEL;
         }
     });
     upgrades.push_back({
         "Shield Glitch", "shield recharges 25% faster",
         "System Crash", "10% chance the shield fails", 3,
         [](Game& g) { g.shieldMaxCooldown *= SHIELD_COOLDOWN_STEP; },
-        [](Game& g) { g.shieldCrashChance += SHIELD_CRASH_CHANCE; }
+        [](Game& g) { g.shieldCrashChance += SHIELD_CRASH_CHANCE; },
+        [](Game& g) { g.shieldMaxCooldown = ArenaWeapons::SHIELD_COOLDOWN; g.shieldCrashChance = 0.0f; }
     });
     upgrades.push_back({
         "Chain Reaction", "kills burst for 25 damage nearby",
         "Friendly Fire", "bursts hit you too", 2,
         [](Game& g) { g.chainBlastLevel++; },
-        [](Game& g) { g.chainBlastHurtsPlayer = true; }
+        [](Game& g) { g.chainBlastHurtsPlayer = true; },
+        [](Game& g) { g.chainBlastLevel = 0; g.chainBlastHurtsPlayer = false; }
     });
     upgrades.push_back({
         "Risky Multiplier", "1.5x score",
         "Score Leak", "lose 5 score per second", 2,
         [](Game& g) { g.scoreMultiplierFloat *= RISKY_SCORE_STEP; },
-        [](Game& g) { g.scoreDecayRate += SCORE_LEAK; }
+        [](Game& g) { g.scoreDecayRate += SCORE_LEAK; },
+        [](Game& g) { g.scoreMultiplierFloat = 1.0f; g.scoreDecayRate = 0.0f; g.scoreLeakCarry = 0.0f; }
     });
     upgrades.push_back({
         "Phase Shift", "invulnerable 0.5s after a kill",
         "Phase Lock", "no shooting while phased", 2,
         [](Game& g) { g.phaseShiftKills++; },
-        [](Game& g) { g.phaseFireLock = 1.0f; }
+        [](Game& g) { g.phaseFireLock = 1.0f; },
+        [](Game& g) { g.phaseShiftKills = 0; g.phaseShiftTimer = 0.0f; g.phaseFireLock = 0.0f; }
     });
 }
 
@@ -89,6 +108,15 @@ void OverclockManager::applyUpgrade(Game& game, int upgradeIndex) {
 
     // Add glitch for taking the upgrade
     addGlitch(5.0f * activeUpgrades[findActive(upgradeIndex)].level);
+}
+
+bool OverclockManager::removeUpgrade(Game& game, int upgradeIndex) {
+    const int idx = findActive(upgradeIndex);
+    if (idx < 0) return false;
+    activeUpgrades.erase(activeUpgrades.begin() + idx);
+    const auto& def = upgrades[upgradeIndex];
+    if (def.clear) def.clear(game);
+    return true;
 }
 
 int OverclockManager::getLevel(int upgradeIndex) const {

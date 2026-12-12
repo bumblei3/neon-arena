@@ -54,7 +54,7 @@ def parse_line(line):
         k, v = tok.split("=", 1)
         if k.endswith("_shots") or k.endswith("_hits"):
             rec[k] = [int(x) for x in v.split(",")]
-        elif k in ("wave", "kills", "downs", "resumed", "kills_noshot"):
+        elif k in ("wave", "kills", "downs", "resumed", "kills_noshot", "stakes"):
             rec[k] = int(v)
         elif k in ("time", "dmg_taken"):
             rec[k] = float(v)
@@ -86,13 +86,17 @@ def print_shop(shops):
         return
     offered = sum(1 for r in shops if r["offers"])
     oc = [b[3:] for r in shops for b in r["bought"] if b.startswith("oc:")]
-    sinks = [b for r in shops for b in r["bought"] if b in ("heal", "reroll")]
-    base = [b for r in shops for b in r["bought"] if not b.startswith("oc:") and b not in ("heal", "reroll")]
+    sinks = [b for r in shops for b in r["bought"] if b in ("heal", "reroll", "stakes") or b.startswith("drop:")]
+    base = [b for r in shops for b in r["bought"] if not b.startswith("oc:") and b not in sinks]
     print(f"  overclocks offered in {offered} visits, bought {len(oc)}" + (f": {', '.join(oc)}" if oc else ""))
     counts = {b: base.count(b) for b in sorted(set(base))}
     print("  base upgrades bought: " + (", ".join(f"{k} {v}" for k, v in counts.items()) or "none"))
     if sinks:
-        print(f"  point sinks: heal {sinks.count('heal')}, new offers {sinks.count('reroll')}")
+        print(f"  point sinks: heal {sinks.count('heal')}, new offers {sinks.count('reroll')}, "
+              f"stakes {sinks.count('stakes')}")
+        drops = [b[5:] for b in sinks if b.startswith("drop:")]
+        if drops:
+            print(f"  overclocks dropped: {', '.join(drops)}")
     unspent = sum(1 for r in shops if r["left"] > 0)
     print(f"  visits that left points unspent: {unspent}; average time in the shop {sum(r['time'] for r in shops) / len(shops):.1f} s")
 
@@ -140,7 +144,8 @@ def main(argv):
         print(f"{r.get('wave', 0):4} {r.get('result', '?'):8} {r.get('loadout', '?'):7} "
               f"{r.get('map', '?')[:12]:12} {r.get('time', 0):5.0f} {r.get('kills', 0):6} "
               f"{r.get('kills_noshot', 0):6} {r.get('downs', 0):5} {r.get('dmg_taken', 0):4.0f}  " + "  ".join(rates)
-              + "  " + r.get("specials", ""))
+              + "  " + r.get("specials", "")
+              + (f" [stakes {r['stakes']}]" if r.get("stakes") else ""))
 
     tot = {w: ([0, 0, 0], [0, 0, 0]) for w in WEAPONS}
     for r in recs:

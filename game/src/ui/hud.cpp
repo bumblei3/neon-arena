@@ -314,7 +314,8 @@ void renderHUD(Game& game) {
     // Score, Wave, Kills (using text)
     game.menuText_.drawText("SCORE: " + std::to_string(game.score), -0.95f, 0.9f, 1.0f, Vec3(1.0f, 0.8f, 0.0f));
     if (!game.tutorialActive)  // no waves in the tutorial
-        game.menuText_.drawText("WAVE: " + std::to_string(game.wave), -0.95f, 0.83f, 1.0f, Vec3(0.0f, 0.8f, 1.0f));
+        game.menuText_.drawText("WAVE: " + std::to_string(game.wave) +
+                                    (game.stakesWave > 0 ? "  STAKES " + std::to_string(game.stakesWave) : std::string()), -0.95f, 0.83f, 1.0f, Vec3(0.0f, 0.8f, 1.0f));
     game.menuText_.drawText("KILLS: " + std::to_string(game.kills), -0.95f, 0.76f, 1.0f, Vec3(0.8f, 0.3f, 0.3f));
     game.menuText_.drawText("HIGH: " + std::to_string(game.highScore), -0.95f, 0.69f, 0.8f, Vec3(0.6f, 0.6f, 0.6f));
 
@@ -522,6 +523,16 @@ void resetUpgrades(Game& game) {
     game.speedLevel = 1;
     game.showUpgradeMenu = false;
     game.upgradeSelection = 0;
+    // Back to the values of a fresh run: upgrades and overclocks change
+    // these, and a second run in one session used to start with the
+    // first run's max health, speed, plasma rate, chains and shield.
+    game.maxHealth = DEFAULT_MAX_HEALTH;
+    game.playerSpeed = DEFAULT_PLAYER_SPEED;
+    game.plasmaFireRate = ArenaWeapons::PLASMA_COOLDOWN;
+    game.lightningChainCount = ArenaWeapons::LIGHTNING_CHAINS;
+    game.shieldMaxCooldown = ArenaWeapons::SHIELD_COOLDOWN;
+    game.stakesNext = game.stakesWave = game.stakesBought = 0;
+    game.dropChoice = -1;
     game.ocOffers[0] = game.ocOffers[1] = -1;
     game.shopStats = ShopStats();  // a new run drops an open shop visit
     game.moveSounds = MovementSounds();  // no footstep from the old position
@@ -561,7 +572,7 @@ void applyUpgrade(Game& game, int selection) {
         case 3: // Move speed
             if (game.speedLevel < game.maxUpgradeLevel) {
                 game.speedLevel++;
-                game.playerSpeed += 1.5f;
+                game.playerSpeed += ArenaWeapons::SPEED_PER_LEVEL;
                 game.upgradePoints--;
                 bought = true;
             }
@@ -583,6 +594,30 @@ void applyUpgrade(Game& game, int selection) {
                 bought = true;
             }
             break;
+        case ShopRows::STAKES:  // point sink: a harder next wave for more score
+            if (Stakes::canBuy(game.upgradePoints, game.stakesBought, game.stakesNext)) {
+                game.upgradePoints -= Stakes::cost(game.stakesBought);
+                game.stakesBought++;
+                game.stakesNext++;
+                game.shopStats.bought("stakes");
+                bought = true;
+            }
+            break;
+        case ShopRows::DROP: {  // point sink: remove an overclock
+            const int id = game.dropChoice;
+            if (!game.overclock || id < 0 || game.upgradePoints < ShopRows::DROP_COST) break;
+            if (!game.overclock->removeUpgrade(game, id)) break;
+            game.upgradePoints -= ShopRows::DROP_COST;
+            game.shopStats.bought("drop:" + game.overclock->getUpgrades()[id].name);
+            printf("Overclock: %s dropped\n", game.overclock->getUpgrades()[id].name.c_str());
+            bool eligible[OverclockRules::COUNT] = {};
+            game.findEligibleOverclocks(eligible);  // it can be offered again
+            game.stepDropChoice(0);
+            // The row is gone: not onto STAKES, a second Enter would buy it.
+            if (game.dropChoice < 0) game.upgradeSelection = ShopRows::HEAL;
+            bought = true;
+            break;
+        }
         case 4:  // the two overclock offers (overclock_rules.h)
         case 5: {
             const int id = game.ocOffers[selection - 4];
@@ -591,6 +626,7 @@ void applyUpgrade(Game& game, int selection) {
             game.overclock->applyUpgrade(game, id);
             bought = game.overclock->getLevel(id) > before;
             if (bought) game.shopStats.bought(game.overclock->getUpgrades()[id].name, true);
+            game.stepDropChoice(0);  // the first one bought opens the DROP row
             break;
         }
     }
@@ -607,12 +643,19 @@ void applyUpgrade(Game& game, int selection) {
 // and the pad's d-pad both come here.
 void moveUpgradeSelection(Game& game, int dir) {
     game.upgradeSelection = ShopRows::move(game.upgradeSelection, dir, game.ocOffers[0] >= 0,
-                                           game.ocOffers[1] >= 0);
+                                           game.ocOffers[1] >= 0, game.dropChoice >= 0);
+}
+
+// LEFT/RIGHT (keyboard, d-pad): picks the overclock in the DROP row.
+void stepUpgradeChoice(Game& game, int dir) {
+    if (game.upgradeSelection == ShopRows::DROP) game.stepDropChoice(dir);
 }
 
 void handleUpgradeInput(Game& game, SDL_Event& event) {
     if (event.key.key == SDLK_UP) moveUpgradeSelection(game, -1);
     if (event.key.key == SDLK_DOWN) moveUpgradeSelection(game, 1);
+    if (event.key.key == SDLK_LEFT) stepUpgradeChoice(game, -1);
+    if (event.key.key == SDLK_RIGHT) stepUpgradeChoice(game, 1);
     // TAB continues (was SPACE, which is also jump: hopping between
     // waves skipped the shop and started the next wave).
     if (event.key.key == SDLK_RETURN || event.key.key == SDLK_TAB) {
@@ -630,14 +673,14 @@ void renderUpgradeMenu(Game& game) {
     Vertex overlay[] = {
         Vertex(Vec3(-0.7f, -0.9f, 0), Vec3(0, 0, 0.1f)),
         Vertex(Vec3(0.7f, -0.9f, 0), Vec3(0, 0, 0.1f)),
-        Vertex(Vec3(0.7f, 0.7f, 0), Vec3(0, 0, 0.1f)),
-        Vertex(Vec3(-0.7f, 0.7f, 0), Vec3(0, 0, 0.1f)),
+        Vertex(Vec3(0.7f, 0.78f, 0), Vec3(0, 0, 0.1f)),
+        Vertex(Vec3(-0.7f, 0.78f, 0), Vec3(0, 0, 0.1f)),
     };
     game.renderer_->drawQuad(overlay);
 
     // Title
-    game.menuText_.drawTextCentered("UPGRADES", 0.48f, 2.0f, Vec3(0.0f, 0.8f, 1.0f));
-    game.menuText_.drawTextCentered("POINTS: " + std::to_string(game.upgradePoints), 0.38f, 1.2f, Vec3(1.0f, 0.8f, 0.0f));
+    game.menuText_.drawTextCentered("UPGRADES", 0.62f, 2.0f, Vec3(0.0f, 0.8f, 1.0f));
+    game.menuText_.drawTextCentered("POINTS: " + std::to_string(game.upgradePoints), 0.53f, 1.2f, Vec3(1.0f, 0.8f, 0.0f));
 
     // Upgrade options
     const bool ghost = game.loadout == Loadout::GHOST;
@@ -652,7 +695,7 @@ void renderUpgradeMenu(Game& game) {
         Vec3 itemColor = (i == game.upgradeSelection) ? Vec3(0.0f, 1.0f, 0.8f) : Vec3(0.5f, 0.5f, 0.5f);
         const bool unavailable = ghost && i == 1;  // no lightning gun in a Ghost run
         if (unavailable) itemColor = itemColor * 0.4f;
-        float yPos = 0.25f - i * 0.12f;
+        float yPos = 0.44f - i * 0.10f;
 
         // Selection arrow
         if (i == game.upgradeSelection) {
@@ -685,17 +728,33 @@ void renderUpgradeMenu(Game& game) {
 
     // Point sinks (shop_rows.h): useful once the base rows are maxed.
     {
-        const bool healOk = ShopRows::healUseful(game.player.health, game.maxHealth);
-        const bool rerollOk = ShopRows::rerollUseful(game.ocEligible);
-        const struct { int row; const char* name; bool ok; } sinks[2] = {
-            {ShopRows::HEAL, game.german ? "VOLLE HEILUNG" : "FULL HEAL", healOk},
-            {ShopRows::REROLL, game.german ? "NEUE ANGEBOTE" : "NEW OFFERS", rerollOk},
+        const bool de = game.german;
+        auto points = [](int n) { return std::to_string(n) + " PT"; };
+        const bool haveDrop = game.dropChoice >= 0 && game.overclock;
+        std::string dropName;
+        if (haveDrop) {
+            dropName = game.overclock->getUpgrades()[game.dropChoice].name;
+            for (char& c : dropName) c = (char)toupper((unsigned char)c);
+        }
+        const bool stakesFull = game.stakesNext >= Stakes::MAX_PER_WAVE;
+        std::string stakesName = de ? "EINSATZ ERHOEHEN" : "RAISE THE STAKES";
+        if (game.stakesNext > 0)
+            stakesName += " " + std::to_string(game.stakesNext) + "/" + std::to_string(Stakes::MAX_PER_WAVE);
+        const struct { int row; std::string name; bool ok; std::string cost; } sinks[4] = {
+            {ShopRows::HEAL, de ? "VOLLE HEILUNG" : "FULL HEAL",
+             ShopRows::healUseful(game.player.health, game.maxHealth), points(ShopRows::SINK_COST)},
+            {ShopRows::REROLL, de ? "NEUE ANGEBOTE" : "NEW OFFERS", ShopRows::rerollUseful(game.ocEligible),
+             points(ShopRows::SINK_COST)},
+            {ShopRows::STAKES, stakesName, !stakesFull, points(Stakes::cost(game.stakesBought))},
+            {ShopRows::DROP, (de ? "WEG: " : "DROP: ") + dropName, haveDrop, points(ShopRows::DROP_COST)},
         };
-        for (int k = 0; k < 2; k++) {
+        for (int k = 0; k < 4; k++) {
+            if (sinks[k].row == ShopRows::DROP && !haveDrop) continue;
             const bool sel = sinks[k].row == game.upgradeSelection;
             Vec3 c = sel ? Vec3(1.0f, 0.85f, 0.2f) : Vec3(0.6f, 0.55f, 0.35f);
             if (!sinks[k].ok) c = c * 0.4f;
-            const float yPos = -0.21f - k * 0.085f;
+            // Without offers the sinks move up into their place.
+            const float yPos = (game.ocOffers[0] >= 0 ? -0.46f : -0.02f) - k * 0.08f;
             if (sel) {
                 Vertex arrow[] = {
                     Vertex(Vec3(-0.4f, yPos - 0.015f, 0), c),
@@ -704,10 +763,33 @@ void renderUpgradeMenu(Game& game) {
                 };
                 game.renderer_->drawLineLoop(arrow, 3, c);
             }
-            const std::string cost = sinks[k].ok ? "1 PT" : "--";
-            game.menuText_.drawText(sinks[k].name, -0.33f, yPos - 0.04f, 0.8f, c);
-            game.menuText_.drawText(cost, 0.62f - game.menuText_.getTextWidth(cost, 0.8f), yPos - 0.04f, 0.8f, c);
+            const std::string cost = sinks[k].ok ? sinks[k].cost : sinks[k].row == ShopRows::STAKES ? "MAX" : "--";
+            const float costX = 0.62f - game.menuText_.getTextWidth(cost, 0.8f);
+            // Long names (DROP: RAILGUN OVERCLOCK) shrink to end before the price.
+            const float room = costX - 0.04f + 0.33f;
+            const float width = game.menuText_.getTextWidth(sinks[k].name, 0.8f);
+            const float scale = width > room ? 0.8f * room / width : 0.8f;
+            game.menuText_.drawText(sinks[k].name, -0.33f, yPos - 0.04f, scale, c);
+            game.menuText_.drawText(cost, costX, yPos - 0.04f, 0.8f, c);
         }
+        // One line on what the selected sink does.
+        std::string hint;
+        if (game.upgradeSelection == ShopRows::STAKES) {
+            const int lv = stakesFull ? game.stakesNext : game.stakesNext + 1;
+            char buf[120];
+            snprintf(buf, sizeof(buf),
+                     de ? "STUFE %d: BOTS +%d%% HP, +%d%% SCHADEN, PUNKTE X%.1f"
+                        : "NEXT WAVE, LEVEL %d: BOTS +%d%% HP, +%d%% DAMAGE, SCORE X%.1f", lv,
+                     (int)lroundf((Stakes::healthScale(lv) - 1.0f) * 100.0f),
+                     (int)lroundf((Stakes::damageScale(lv) - 1.0f) * 100.0f), Stakes::scoreScale(lv));
+            hint = buf;
+        } else if (game.upgradeSelection == ShopRows::DROP && haveDrop) {
+            std::string bug = game.overclock->getUpgrades()[game.dropChoice].bugName;
+            for (char& c : bug) c = (char)toupper((unsigned char)c);
+            hint = (de ? "LINKS/RECHTS: WAHL   OHNE BONUS UND OHNE " : "LEFT/RIGHT: CHOOSE   LOSES THE BUFF AND ") + bug;
+        }
+        if (!hint.empty())
+            game.menuText_.drawTextCentered(hint, -0.80f, 0.5f, Vec3(1.0f, 0.85f, 0.2f));
     }
 
     // Overclock offers: a buff with a drawback, one point a level.
@@ -720,7 +802,7 @@ void renderUpgradeMenu(Game& game) {
             open += Unlocks::isUnlocked(i, game.achievementProgress) ? 1 : 0;
         }
         game.menuText_.drawTextCentered("OVERCLOCK  " + std::to_string(open) + "/" + std::to_string(pool),
-                                        -0.405f, 0.8f, Vec3(1.0f, 0.3f, 0.9f));
+                                        -0.01f, 0.8f, Vec3(1.0f, 0.3f, 0.9f));
         const auto& defs = game.overclock->getUpgrades();
         auto upper = [](std::string t) {
             for (char& c : t) c = (char)toupper((unsigned char)c);
@@ -732,7 +814,7 @@ void renderUpgradeMenu(Game& game) {
             const int row = 4 + k;
             const bool sel = row == game.upgradeSelection;
             const Vec3 c = sel ? Vec3(1.0f, 0.4f, 0.95f) : Vec3(0.55f, 0.4f, 0.55f);
-            const float yPos = -0.47f - k * 0.19f;
+            const float yPos = -0.06f - k * 0.19f;
             if (sel) {
                 Vertex arrow[] = {
                     Vertex(Vec3(-0.4f, yPos - 0.015f, 0), c),
