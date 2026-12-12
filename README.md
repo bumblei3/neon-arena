@@ -16,9 +16,16 @@ Eigenständiges Spiel auf SDL3 + OpenGL.
 
 ## Spielen
 
-Fertige Linux-Builds liegen bei den
+Fertige Builds liegen bei den
 [Releases](https://github.com/bumblei3/neon-arena/releases) mit Tags
-`proto-v*`: entpacken, `./run.sh` starten. Die SDL3-Bibliotheken liegen bei.
+`proto-v*`:
+
+- **Linux, Archiv** (`.tar.gz`): entpacken, `./run.sh` starten. Die
+  SDL3-Bibliotheken liegen bei, GLEW muss installiert sein.
+- **Linux, AppImage**: ausführbar machen und starten.
+- **Windows**: `…-windows-setup.exe` (Installer, nicht signiert).
+
+Optionen für das Linux-Archiv:
 
 ```bash
 ./run.sh                          # Menü: Arena / Ghost, Tutorial, Optionen

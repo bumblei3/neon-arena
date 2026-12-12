@@ -412,7 +412,7 @@ void renderHUD(Game& game) {
     // Damage Numbers
     renderDamageNumbers(game);
 
-    // Boss warning
+    // Boss warning (caps reach y + 0.11 at scale 1.5: 0.95 cut them off)
     bool hasBoss = false;
     for (const auto& bot : game.bots) {
         if (bot.alive && bot.botType == 4) {
@@ -421,7 +421,7 @@ void renderHUD(Game& game) {
         }
     }
     if (hasBoss) {
-        game.menuText_.drawTextCentered("!!! BOSS !!!", 0.95f, 1.5f, Vec3(1.0f, 0.2f, 0.0f));
+        game.menuText_.drawTextCentered("!!! BOSS !!!", 0.86f, 1.5f, Vec3(1.0f, 0.2f, 0.0f));
     }
 
     if (game.nukeInboundTimer > 0.0f) {
