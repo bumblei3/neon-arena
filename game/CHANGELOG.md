@@ -1418,3 +1418,5 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   two new bosses, the difficulty option, the rebuilt music and sound
   effects, the FPS cap and the four shop point sinks (entries above).
   First release with an AppImage and a Windows installer, both from CI.
+- **Fix: the boss warning was cut off (2026-12-12)**: "!!! BOSS !!!" sat
+  half above the top edge of the screen in every boss wave.
