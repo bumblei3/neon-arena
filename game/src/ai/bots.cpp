@@ -16,8 +16,9 @@
 // in bot_spawn_helpers.h so wave_system.cpp can share them.
 
 // An enemy shot, tagged with the bot type that fired it (game-over cause).
-static Projectile enemyShot(int botType, Projectile p) {
+static Projectile enemyShot(int botType, int botIndex, Projectile p) {
     p.sourceType = botType;
+    p.sourceBot = (int16_t)botIndex;
     return p;
 }
 
@@ -122,10 +123,11 @@ void updateBots(Game& game, float dt) {
             bot.juggBlocked = false;
             const float pdx = game.player.pos.x - bot.pos.x, pdz = game.player.pos.z - bot.pos.z;
             const bool reallyThere = pdx * pdx + pdz * pdz <= (Juggernaut::kHitRadius + 0.5f) * (Juggernaut::kHitRadius + 0.5f);
-            if (jstep.hitPlayer && reallyThere)
+            if (jstep.hitPlayer && reallyThere &&
                 notifyPlayerHit(game, Juggernaut::kChargeDamage *
                                           game.botDamageScale(),
-                                &bot.pos, DeathCause::causeForBotType(bot.botType));
+                                &bot.pos, DeathCause::causeForBotType(bot.botType)))
+                queueMirrorHit(game, (int)(&bot - game.bots.data()));
             if (g_audio && jstep.windupStarted)
                 g_audio->playSFXAtWorld("jugg_windup", bot.pos.x, bot.pos.z, game.player.pos.x, game.player.pos.z);
             if (g_audio && jstep.stunStarted)
@@ -402,18 +404,19 @@ void updateBots(Game& game, float dt) {
                 const float feetY = game.mapArena ? game.playerBody.feet.y : game.player.pos.y - game.playerHeight;
                 if (aboveMelee(game.modifierState, feetY - bot.groundY, game.playerGrounded)) reach = false;
                 if (reach) {
-                    notifyPlayerHit(game, 10.0f * FusionBotDamageScale(game.currentFusion) *
+                    if (notifyPlayerHit(game, 10.0f * FusionBotDamageScale(game.currentFusion) *
                                               EarlyWaveBotDamageScale(game.wave) *
                                               game.botDamageScale() *
                                               (bot.hiveDrone ? Hive::kDroneDamageScale : 1.0f), &bot.pos,
-                                    DeathCause::causeForBotType(bot.botType));
+                                    DeathCause::causeForBotType(bot.botType)))
+                        queueMirrorHit(game, (int)(&bot - game.bots.data()));
                     bot.attackCooldown = 1.0f * fireRateMult;
                 }
             }
             if (bot.botType == 1 || bot.botType == 6) {
                 Vec3 muzzlePos = bot.pos + Vec3(0, 1.0f, 0);
                 Vec3 toPlayerDir = aimFrom(muzzlePos);
-                game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, 15.0f)));
+                game.projectiles.push_back(enemyShot(bot.botType, (int)(&bot - game.bots.data()), Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, 15.0f)));
                 bot.flashTimer = 0.12f;
                 bot.attackCooldown = 2.0f * fireRateMult;
             }
@@ -438,23 +441,23 @@ void updateBots(Game& game, float dt) {
                         float angle = base + (i - atk.bolts / 2) * 0.3f;
                         const float flat = sqrtf(fmaxf(0.0f, 1.0f - aim.y * aim.y));  // on a map, up/down too
                         Vec3 dir = Vec3(sinf(angle) * flat, aim.y, -cosf(angle) * flat);
-                        game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos, dir, false, WeaponType::RAILGUN, atk.damage)));
+                        game.projectiles.push_back(enemyShot(bot.botType, (int)(&bot - game.bots.data()), Projectile(muzzlePos, dir, false, WeaponType::RAILGUN, atk.damage)));
                     }
                 } else if (phase == 2) {
                     // Aimed double shot
                     Vec3 toPlayerDir = aimFrom(muzzlePos);
-                    game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, atk.damage)));
-                    game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos + Vec3(1,0,0), toPlayerDir, false, WeaponType::RAILGUN, atk.damage)));
+                    game.projectiles.push_back(enemyShot(bot.botType, (int)(&bot - game.bots.data()), Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, atk.damage)));
+                    game.projectiles.push_back(enemyShot(bot.botType, (int)(&bot - game.bots.data()), Projectile(muzzlePos + Vec3(1,0,0), toPlayerDir, false, WeaponType::RAILGUN, atk.damage)));
                 } else if (phase == 3) {
                     // Frenzy: rapid aimed shots
                     Vec3 toPlayerDir = aimFrom(muzzlePos);
-                    game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, atk.damage)));
+                    game.projectiles.push_back(enemyShot(bot.botType, (int)(&bot - game.bots.data()), Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, atk.damage)));
                 } else {
                     // Desperation: rain of projectiles
                     for (int i = 0; i < atk.bolts; i++) {
                         float angle = (float)i / atk.bolts * 6.28318f;
                         Vec3 dir = Vec3(sinf(angle), 0, -cosf(angle));
-                        game.projectiles.push_back(enemyShot(bot.botType, Projectile(muzzlePos, dir, false, WeaponType::RAILGUN, atk.damage)));
+                        game.projectiles.push_back(enemyShot(bot.botType, (int)(&bot - game.bots.data()), Projectile(muzzlePos, dir, false, WeaponType::RAILGUN, atk.damage)));
                     }
                 }
                 bot.flashTimer = 0.12f;

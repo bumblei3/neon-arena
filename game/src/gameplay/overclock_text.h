@@ -1,0 +1,57 @@
+#pragma once
+// overclock_text.h - shop lines of the overclocks, with the numbers the
+// player has AT a level (pure; numbers from overclock_rules.h).
+//
+// The lines used to be fixed: RAILGUN OVERCLOCK said "a miss costs 5 HP"
+// when buying level 3, where it costs 15.
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include "arena_weapons.h"
+#include "overclock_rules.h"
+
+namespace OverclockRules {
+
+// Seconds of steady fire until the plasma rifle overheats at a level.
+inline float plasmaOverheatAfter(int lv) {
+    const float cooldown = ArenaWeapons::PLASMA_COOLDOWN * powf(PLASMA_COOLDOWN_STEP, (float)lv);
+    return PLASMA_HEAT_MAX / (1.0f / cooldown - PLASMA_HEAT_DECAY);
+}
+
+inline std::string buffText(int id, int lv) {
+    auto pct = [](float f) { return (int)lroundf(f * 100.0f); };
+    const float n = (float)lv;
+    char b[80] = "";
+    switch (id) {
+        case RAIL:       snprintf(b, sizeof b, "%d%% more rail/sniper damage", pct(powf(RAIL_DAMAGE_STEP, n) - 1.0f)); break;
+        case PLASMA:     snprintf(b, sizeof b, "plasma fires %d%% faster", pct(1.0f / powf(PLASMA_COOLDOWN_STEP, n) - 1.0f)); break;
+        case CHAIN:      snprintf(b, sizeof b, "lightning chains %d more bot%s", lv, lv == 1 ? "" : "s"); break;
+        case ADRENALINE: snprintf(b, sizeof b, "%d%% faster movement", pct(powf(ADRENALINE_SPEED_STEP, n) - 1.0f)); break;
+        case SHIELD:     snprintf(b, sizeof b, "shield cooldown %d%% shorter", pct(1.0f - powf(SHIELD_COOLDOWN_STEP, n))); break;
+        case BLAST:      snprintf(b, sizeof b, "kills burst for %d damage nearby", (int)(BLAST_DAMAGE * n)); break;
+        case RISKY:      snprintf(b, sizeof b, "%.3gx score", (double)powf(RISKY_SCORE_STEP, n)); break;
+        case PHASE:      snprintf(b, sizeof b, "invulnerable %.1fs after a kill", (double)(PHASE_TIME * n)); break;
+        default: break;
+    }
+    return b;
+}
+
+inline std::string bugText(int id, int lv) {
+    auto pct = [](float f) { return (int)lroundf(f * 100.0f); };
+    const float n = (float)lv;
+    char b[80] = "";
+    switch (id) {
+        case RAIL:       snprintf(b, sizeof b, "a miss costs %d HP", (int)(RAIL_MISS_DAMAGE * n)); break;
+        case PLASMA:     snprintf(b, sizeof b, "%.0fs of fire locks it for %.0fs", (double)plasmaOverheatAfter(lv), (double)(PLASMA_OVERHEAT_LOCK * n)); break;
+        case CHAIN:      snprintf(b, sizeof b, "%d HP every %.2gs on target", (int)BACKLASH_DAMAGE, (double)(1.0f / (BACKLASH_RATE * n))); break;
+        case ADRENALINE: snprintf(b, sizeof b, "%d%% less max HP", pct(1.0f - powf(FRAGILE_HP_STEP, n))); break;
+        case SHIELD:     snprintf(b, sizeof b, "%d%% chance the shield fails", pct(SHIELD_CRASH_CHANCE * n)); break;
+        case BLAST:      snprintf(b, sizeof b, "near bursts cost you %d HP", (int)BLAST_SELF_DAMAGE); break;
+        case RISKY:      snprintf(b, sizeof b, "lose %d score per second", (int)(SCORE_LEAK * n)); break;
+        case PHASE:      snprintf(b, sizeof b, "no shooting while phased"); break;
+        default: break;
+    }
+    return b;
+}
+
+}  // namespace OverclockRules

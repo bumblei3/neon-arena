@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cmath>
 #include "../src/gameplay/overclock_rules.h"
+#include "../src/gameplay/overclock_text.h"
 
 using namespace OverclockRules;
 
@@ -29,6 +30,22 @@ int main() {
         OC_TEST("ghost_no_shield", !availableFor(SHIELD, true));
         OC_TEST("ghost_rail_is_sniper", availableFor(RAIL, true));
         OC_TEST("out_of_range", !availableFor(-1, false) && !availableFor(COUNT, false));
+    }
+
+    // Drawbacks leave 1 HP; the shop names the numbers of the level.
+    {
+        OC_TEST("drawback_full_when_healthy", drawbackDamage(80.0f, 15.0f) == 15.0f);
+        OC_TEST("drawback_leaves_one_hp", drawbackDamage(15.0f, 15.0f) == 14.0f);
+        OC_TEST("drawback_none_at_one_hp", drawbackDamage(1.0f, 15.0f) == 0.0f && drawbackDamage(0.4f, 5.0f) == 0.0f);
+        OC_TEST("text_rail_1", bugText(RAIL, 1) == "a miss costs 5 HP" && buffText(RAIL, 1) == "30% more rail/sniper damage");
+        OC_TEST("text_rail_3", bugText(RAIL, 3) == "a miss costs 15 HP" && buffText(RAIL, 3) == "120% more rail/sniper damage");
+        OC_TEST("text_plasma", bugText(PLASMA, 1) == "6s of fire locks it for 1s" && bugText(PLASMA, 3) == "4s of fire locks it for 3s");
+        OC_TEST("text_backlash_2", bugText(CHAIN, 2) == "6 HP every 2s on target");
+        OC_TEST("text_risky_2", buffText(RISKY, 2) == "2.25x score" && bugText(RISKY, 2) == "lose 10 score per second");
+        bool all = true;
+        for (int i = 0; i < COUNT; i++)
+            for (int lv = 1; lv <= 3; lv++) all = all && !buffText(i, lv).empty() && !bugText(i, lv).empty();
+        OC_TEST("text_for_every_overclock", all);
     }
 
     // Offers: two distinct eligible ones, -1 when the pool runs dry.

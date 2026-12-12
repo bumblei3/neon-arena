@@ -15,7 +15,7 @@ enum ModifierType {
     MOD_VAMPIRE,     // 6: each kill heals player (lifesteal)
     MOD_FRENZY,      // 7: damage multiplier boosted
     MOD_OVERSHIELD,  // 8: bonus armor at wave start
-    MOD_MIRROR,      // 9: bots' damage partially reflected back
+    MOD_MIRROR,      // 9: a bot that hits the player loses a third of its health
     MOD_REGEN,       // 10: player regenerates HP at wave start
     MOD_SURGE,       // 11: tougher drones, x3 upgrade points
     MOD_FROST,       // 12: slowed player, frosty drones
@@ -46,7 +46,7 @@ struct ModifierState {
     float damageMultiplier = 1.0f;
     int bonusArmor = 0;
     int vampiricHeal = 0;
-    int mirrorDivisor = 3;               // damage reflected = botDmg / mirrorDivisor
+    int mirrorDivisor = 3;               // a bot that hits loses full health / mirrorDivisor
     int pointsMultiplier = 1;
     bool shieldActive = false;
     float shieldDuration = 0.0f;
@@ -101,6 +101,16 @@ inline float ModifierGravityScale(const ModifierState& s) {
 constexpr float LOWGRAV_MELEE_CLEARANCE = 2.0f;
 inline bool aboveMelee(const ModifierState& s, float feetAboveBot, bool grounded) {
     return ModifierGravityScale(s) < 1.0f && !grounded && feetAboveBot > LOWGRAV_MELEE_CLEARANCE;
+}
+
+// Mirror: what a bot loses when its hit gets through. A share of its full
+// health, not of the 10-15 damage it did: that would be 3-5 points of well
+// over a hundred, which nobody would notice. A boss loses a tenth of that share.
+// HIVE MIRROR (with Swarm) lowers the divisor to 2.
+constexpr float MIRROR_BOSS_SCALE = 0.1f;
+inline float mirrorDamage(const ModifierState& s, float botFullHealth, bool boss) {
+    const int d = s.synergyMirrorDivisor < s.mirrorDivisor ? s.synergyMirrorDivisor : s.mirrorDivisor;
+    return botFullHealth / (float)(d > 0 ? d : 1) * (boss ? MIRROR_BOSS_SCALE : 1.0f);
 }
 
 // --- Functions ---

@@ -66,14 +66,15 @@ void SelectModifiers(ModifierState& state, int wave, int dailyOffset,
         }
     } else {
         // Random selection with daily offset rotation over the modifiers
-        // that act in the game (feature audit 2026-12-11): Mirror, Chaos
-        // and Mimic set fields nothing reads, so they are left out until
-        // they are built (force hooks still reach them). The order sets
-        // which wave gets what: Low Gravity first comes in wave 6, Frost
-        // (slower player) stays off the boss waves up to 30.
+        // that act in the game (feature audit 2026-12-11): Chaos and Mimic
+        // set fields nothing reads, so they are left out until they are
+        // built (force hooks still reach them). The order sets which wave
+        // gets what: Shield 5, Low Gravity 6, Mirror 7; Frost (slower
+        // player) stays off the boss waves up to 30. The steps below (7
+        // and 11) must not share a factor with the pool size.
         static const ModifierType pool[] = {
-            MOD_GLASS, MOD_SWARM, MOD_FROST, MOD_TIMEWARP, MOD_VAMPIRE, MOD_FRENZY,
-            MOD_LOWGRAV, MOD_OVERSHIELD, MOD_REGEN, MOD_SURGE, MOD_DOUBLEPTS, MOD_SHIELD,
+            MOD_TIMEWARP, MOD_SURGE, MOD_GLASS, MOD_LOWGRAV, MOD_DOUBLEPTS, MOD_VAMPIRE, MOD_FRENZY,
+            MOD_FROST, MOD_SWARM, MOD_SHIELD, MOD_MIRROR, MOD_OVERSHIELD, MOD_REGEN,
         };
         const int poolSize = (int)(sizeof(pool) / sizeof(pool[0]));
         int idx = ((dailyOffset + wave * 7) % poolSize + poolSize) % poolSize;
@@ -81,7 +82,7 @@ void SelectModifiers(ModifierState& state, int wave, int dailyOffset,
 
         // Second modifier from wave 8 onward (different from slot 1)
         if (wave >= 8) {
-            int idx2 = ((dailyOffset + wave * 13 + 3) % poolSize + poolSize) % poolSize;
+            int idx2 = ((dailyOffset + wave * 11 + 3) % poolSize + poolSize) % poolSize;
             if (idx2 == idx) idx2 = (idx2 + 1) % poolSize;
             state.slot2 = pool[idx2];
         }

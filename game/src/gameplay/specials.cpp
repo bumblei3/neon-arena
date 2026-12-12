@@ -1,4 +1,5 @@
 // specials.cpp - Arena specials + Ghost energy/abilities
+#include "../ai/bot_spawn_helpers.h"
 #include "gameplay/specials.h"
 #include "gameplay/balancing.h"
 #include "core/game.h"
@@ -103,14 +104,18 @@ void grantKillCloak(Game& game) {
     game.ghostAmbushTimer = GhostRules::AMBUSH_WINDOW;
 }
 
-void notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::HitCause cause) {
+bool notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::HitCause cause) {
     // MOD_SHIELD: brief invulnerability at wave start
-    if (game.modifierState.shieldActive) return;
+    if (game.modifierState.shieldActive) return false;
     // Shield (Arena F) and Phase Shift (overclock) block every hit. The
     // shield used to be drawn only: hits went through it.
-    if (game.hasShield || game.phaseShiftTimer > 0.0f) return;
+    if (game.hasShield || game.phaseShiftTimer > 0.0f) return false;
     if (from) game.hitDirs.add(game.player.pos.x, game.player.pos.z, from->x, from->z, damage);
     damage = MapItems::absorb(game.armor, damage);  // map pickups: armor takes 2/3
+    if (cause == DeathCause::HitCause::Overclock) {
+        damage = OverclockRules::drawbackDamage(game.player.health, damage);
+        if (damage <= 0.0f) return false;
+    }
     game.player.health -= damage;
     if (g_audio && damage > 0.0f && game.gameTime - game.lastHurtSoundTime >= kHurtSoundGap) {
         g_audio->playSFX("player_hurt");
@@ -142,6 +147,41 @@ void notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::Hit
     if (game.renderer_) {
         game.renderer_->setHitFlash(0.6f);
         game.renderer_->setChromaticAberration(2.0f);
+    }
+    return true;
+}
+
+// MOD_MIRROR: the bot whose hit got through takes damage too (modifier.h).
+// Only queued here: a kill can add splitters to game.bots, and the callers
+// are still looping over it.
+void queueMirrorHit(Game& game, int botIndex) {
+    if (IsModifierActive(game.modifierState, MOD_MIRROR)) game.mirrorHits.push_back(botIndex);
+}
+
+void applyMirrorHits(Game& game) {
+    std::vector<int> hits;
+    hits.swap(game.mirrorHits);
+    for (int i : hits) {
+        if (i < 0 || i >= (int)game.bots.size() || !game.bots[i].alive) continue;
+        Entity& bot = game.bots[i];
+        float full = bot.spawnHealth;
+        if (full <= 0.0f) {
+            getBotMaxHealth(game.wave, bot.botType, full);
+            full *= game.botHealthScale();
+        }
+        const float dmg = mirrorDamage(game.modifierState, full, bot.botType == 4);
+        bot.health -= dmg;
+        const Vec3 silver(0.8f, 0.95f, 1.0f);
+        const Vec3 chest = bot.pos + Vec3(0, 1.0f, 0);
+        game.lightningArcs.push_back(LightningArc(game.player.pos + Vec3(0, -0.4f, 0), chest, silver, 0.35f, 6));
+        spawnExplosion(game, chest, silver, 10);
+        addDamageNumber(game, bot.pos, (int)lroundf(dmg));
+        game.hitmarkerTimer = 0.25f;
+        printf("Mirror: bot type %d takes %.0f (health %.0f)\n", bot.botType, dmg, bot.health);
+        if (bot.health <= 0.0f)
+            registerBotKill(game, bot, WeaponType::RAILGUN, false, "MIRROR KILL");
+        else if (g_audio)
+            g_audio->playHitAt(bot.pos.x, bot.pos.z, game.player.pos.x, game.player.pos.z);
     }
 }
 

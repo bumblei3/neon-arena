@@ -96,8 +96,9 @@ void Game::renderViewModel() {
 // Game::checkCollisions / updateProjectiles, the sniper from fireGhost.
 void railMissFeedback(Game& game) {
     if (game.railMissDamage <= 0.0f) return;
+    const float before = game.player.health;
     notifyPlayerHit(game, game.railMissDamage, nullptr, DeathCause::HitCause::Overclock);
-    printf("Overclock: Feedback Loop -%.0f HP (health %.0f)\n", game.railMissDamage, game.player.health);
+    printf("Overclock: Feedback Loop -%.0f HP (health %.0f)\n", before - game.player.health, game.player.health);
 }
 
 void fireRailgun(Game& game) {

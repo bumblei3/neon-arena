@@ -3,6 +3,7 @@
 #include "ui/shop_rows.h"
 #include "ui/hud.h"
 #include "gameplay/unlocks.h"
+#include "gameplay/overclock_text.h"
 #include "core/perf_profiler.h"
 #include <cmath>
 #include <cstdio>
@@ -741,7 +742,7 @@ void renderUpgradeMenu(Game& game) {
         if (game.stakesNext > 0)
             stakesName += " " + std::to_string(game.stakesNext) + "/" + std::to_string(Stakes::MAX_PER_WAVE);
         const struct { int row; std::string name; bool ok; std::string cost; } sinks[4] = {
-            {ShopRows::HEAL, de ? "VOLLE HEILUNG" : "FULL HEAL",
+            {ShopRows::HEAL, (de ? "VOLLE HEILUNG " : "FULL HEAL ") + ShopRows::healthText(game.player.health, game.maxHealth),
              ShopRows::healUseful(game.player.health, game.maxHealth), points(ShopRows::SINK_COST)},
             {ShopRows::REROLL, de ? "NEUE ANGEBOTE" : "NEW OFFERS", ShopRows::rerollUseful(game.ocEligible),
              points(ShopRows::SINK_COST)},
@@ -825,14 +826,16 @@ void renderUpgradeMenu(Game& game) {
             }
             const int lv = game.overclock->getLevel(id);
             std::string lvStr = lv >= defs[id].maxLevel ? "MAX" : "LV " + std::to_string(lv);
+            // The lines give the totals at the level a purchase leads to.
+            const int buy = lv < defs[id].maxLevel ? lv + 1 : lv;
             // Scale 0.8: the longest name (RAILGUN OVERCLOCK) ends clear of LV.
             game.menuText_.drawText(upper(defs[id].name), -0.33f, yPos - 0.04f, 0.8f, c);
             game.menuText_.drawText(lvStr, 0.62f - game.menuText_.getTextWidth(lvStr, 0.8f),
                                     yPos - 0.04f, 0.8f, c);
             const float dim = sel ? 1.0f : 0.65f;
-            game.menuText_.drawText(upper(defs[id].description), -0.33f, yPos - 0.10f, 0.5f,
+            game.menuText_.drawText(upper(OverclockRules::buffText(id, buy)), -0.33f, yPos - 0.10f, 0.5f,
                                     Vec3(0.3f, 1.0f, 0.5f) * dim);
-            game.menuText_.drawText(upper(defs[id].bugName) + ": " + upper(defs[id].bugDescription),
+            game.menuText_.drawText(upper(defs[id].bugName) + ": " + upper(OverclockRules::bugText(id, buy)),
                                     -0.33f, yPos - 0.145f, 0.5f, Vec3(1.0f, 0.35f, 0.3f) * dim);
         }
     }

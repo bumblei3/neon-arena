@@ -94,6 +94,7 @@ struct Entity {
     bool juggBlocked = false;    // last frame's charge hit a wall
     Hive::State hive;            // Hive boss state machine
     bool hiveDrone = false;      // summoned by the Hive: dies with it
+    float spawnHealth = 0.0f;    // full health, modifiers included (0: split, summoned or loaded)
     float droneLife = 0.0f;      // hive drone: seconds left before it burns out
 
     Entity() : pos(0,0,0), yaw(0), pitch(0), health(100), alive(false), type(0), botType(0), attackCooldown(0), moveSpeed(3.0f), vx(0), vy(0), vz(0), splitters(0), ghostMarked(0), ghostMarkTimer(0.0f) {}
@@ -138,6 +139,9 @@ struct Projectile {
     int sourceType = -1;  // enemy shots: bot type that fired it (game-over cause)
     int statBin = -1;  // WaveStats distance band of a player shot (-1: not counted)
     bool railMissCosts = false;  // player 1's rail shot: a miss feeds Feedback Loop
+    // Enemy shots: index in game.bots of the shooter (Mirror). 16 bits, so it
+    // fits the padding and saves (raw Projectile bytes) keep their layout.
+    int16_t sourceBot = -1;
 
     Projectile() : pos(0,0,0), prevPos(0,0,0), dir(0,0,0), speed(50.0f), life(2.0f), fromPlayer(false), weapon(WeaponType::RAILGUN), damage(50.0f) {}
     Projectile(Vec3 p, Vec3 d, bool player, WeaponType w = WeaponType::RAILGUN, float dmg = 50.0f)
@@ -363,7 +367,9 @@ public:
     friend bool spendGhostEnergy(Game& game, float amount);
     friend void breakCloak(Game& game);
     friend void grantKillCloak(Game& game);
-    friend void notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::HitCause cause);
+    friend void queueMirrorHit(Game& game, int botIndex);
+    friend void applyMirrorHits(Game& game);
+    friend bool notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::HitCause cause);
     friend void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, const char* feedOverride);
     friend void chainBlast(Game& game, Vec3 at);
     friend void railMissFeedback(Game& game);
@@ -694,6 +700,7 @@ private:
 
     // === Modifiers ===
     ModifierState modifierState;
+    std::vector<int> mirrorHits;  // bots to hit back this frame (applyMirrorHits)
     int modifierForce1 = -1;
     int modifierForce2 = -1;
     int dailyOffset = 0;

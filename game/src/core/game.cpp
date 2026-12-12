@@ -935,6 +935,7 @@ void Game::updateGameplay(float dt) {
     // speed while it runs (the timer used to run down with no effect).
     updateBots(*this, timeSlowTimer > 0.0f ? dt * TIME_SLOW_FACTOR : dt);
     updateProjectiles(dt);
+    applyMirrorHits(*this);
     if (particleSystem) particleSystem->update(dt);
 
     // Overclock effects (overclock_rules.h)
@@ -1311,10 +1312,11 @@ void Game::checkCollisions() {
             if (distance(it->pos, player.pos) < 1.0f) {
                 // The shot came from back along its path.
                 const Vec3 shotFrom = player.pos - it->dir * 10.0f;
-                notifyPlayerHit(*this, it->damage * FusionBotDamageScale(currentFusion) *
+                const bool landed = notifyPlayerHit(*this, it->damage * FusionBotDamageScale(currentFusion) *
                                            EarlyWaveBotDamageScale(wave) *
                                            botDamageScale(), &shotFrom,
                                 DeathCause::causeForBotType(it->sourceType));
+                if (landed) queueMirrorHit(*this, it->sourceBot);
                 hit = true;
             }
         }

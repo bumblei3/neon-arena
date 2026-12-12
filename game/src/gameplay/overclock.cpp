@@ -12,15 +12,13 @@ void OverclockManager::init() {
     using namespace OverclockRules;
     upgrades.clear();
     upgrades.push_back({
-        "Railgun Overclock", "30% more rail/sniper damage",
-        "Feedback Loop", "a miss costs 5 HP", 3,
+        "Railgun Overclock", "Feedback Loop", 3,
         [](Game& g) { g.railDamageMult *= RAIL_DAMAGE_STEP; },
         [](Game& g) { g.railMissDamage += RAIL_MISS_DAMAGE; },
         [](Game& g) { g.railDamageMult = 1.0f; g.railMissDamage = 0.0f; }
     });
     upgrades.push_back({
-        "Plasma Overdrive", "plasma fires 18% faster",
-        "Overheat", "6s of fire locks it for 1s", 3,
+        "Plasma Overdrive", "Overheat", 3,
         [](Game& g) { g.plasmaFireRate *= PLASMA_COOLDOWN_STEP; },
         [](Game& g) { g.plasmaOverheatPenalty += PLASMA_OVERHEAT_LOCK; },
         [](Game& g) {
@@ -30,8 +28,7 @@ void OverclockManager::init() {
         }
     });
     upgrades.push_back({
-        "Lightning Chain+", "lightning chains 1 more bot",
-        "Backlash", "shocks you every 4s on target", 3,
+        "Lightning Chain+", "Backlash", 3,
         [](Game& g) { g.lightningChainCount++; },
         [](Game& g) { g.lightningBacklashChance += BACKLASH_RATE; },
         [](Game& g) {
@@ -40,8 +37,7 @@ void OverclockManager::init() {
         }
     });
     upgrades.push_back({
-        "Adrenaline Rush", "15% faster movement",
-        "Fragile", "10% less max HP", 3,
+        "Adrenaline Rush", "Fragile", 3,
         [](Game& g) { g.playerSpeed *= ADRENALINE_SPEED_STEP; },
         [](Game& g) {
             g.maxHealth *= FRAGILE_HP_STEP;
@@ -53,29 +49,25 @@ void OverclockManager::init() {
         }
     });
     upgrades.push_back({
-        "Shield Glitch", "shield recharges 25% faster",
-        "System Crash", "10% chance the shield fails", 3,
+        "Shield Glitch", "System Crash", 3,
         [](Game& g) { g.shieldMaxCooldown *= SHIELD_COOLDOWN_STEP; },
         [](Game& g) { g.shieldCrashChance += SHIELD_CRASH_CHANCE; },
         [](Game& g) { g.shieldMaxCooldown = ArenaWeapons::SHIELD_COOLDOWN; g.shieldCrashChance = 0.0f; }
     });
     upgrades.push_back({
-        "Chain Reaction", "kills burst for 25 damage nearby",
-        "Friendly Fire", "bursts hit you too", 2,
+        "Chain Reaction", "Friendly Fire", 2,
         [](Game& g) { g.chainBlastLevel++; },
         [](Game& g) { g.chainBlastHurtsPlayer = true; },
         [](Game& g) { g.chainBlastLevel = 0; g.chainBlastHurtsPlayer = false; }
     });
     upgrades.push_back({
-        "Risky Multiplier", "1.5x score",
-        "Score Leak", "lose 5 score per second", 2,
+        "Risky Multiplier", "Score Leak", 2,
         [](Game& g) { g.scoreMultiplierFloat *= RISKY_SCORE_STEP; },
         [](Game& g) { g.scoreDecayRate += SCORE_LEAK; },
         [](Game& g) { g.scoreMultiplierFloat = 1.0f; g.scoreDecayRate = 0.0f; g.scoreLeakCarry = 0.0f; }
     });
     upgrades.push_back({
-        "Phase Shift", "invulnerable 0.5s after a kill",
-        "Phase Lock", "no shooting while phased", 2,
+        "Phase Shift", "Phase Lock", 2,
         [](Game& g) { g.phaseShiftKills++; },
         [](Game& g) { g.phaseFireLock = 1.0f; },
         [](Game& g) { g.phaseShiftKills = 0; g.phaseShiftTimer = 0.0f; g.phaseFireLock = 0.0f; }

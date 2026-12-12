@@ -1443,3 +1443,19 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   LOCK) 0.75. The pool has 12 entries now, so most waves from 5 on have
   other modifiers than before; its order keeps Frost off the boss waves
   up to 30. The sim does not model it. Tests: test_modifier.
+- **Overclock drawbacks no longer kill; the shop shows real numbers
+  (2026-12-12)**: two real runs in a row had ended on a missed shot with
+  Feedback Loop. Feedback Loop, Backlash and Friendly Fire now leave
+  1 HP. The shop lines of an overclock give the totals at the level a
+  purchase leads to ("A MISS COSTS 15 HP" for level 3; it always said 5),
+  for the buff as well (gameplay/overclock_text.h), and FULL HEAL shows
+  the health, e.g. "(45/90)". Tests: test_overclock.
+- **Mirror works (2026-12-12)**: a bot whose hit gets through loses a
+  third of its full health, with an arc, sparks and a damage number; with
+  Swarm (HIVE MIRROR) half, a boss a thirtieth. Planned was a third of
+  the damage dealt, but that is 3-5 points of well over a hundred. Hits
+  stopped by a shield or Phase Shift do not reflect. Mirror is in the
+  random pool, first in wave 7. The pool has 13 entries in a new order,
+  and the second slot steps by 11 (13 would have given every wave the
+  same second modifier), so waves from 7 on have other modifiers again.
+  The sim does not model it. Tests: test_modifier.
