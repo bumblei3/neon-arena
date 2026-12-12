@@ -33,6 +33,9 @@ struct Md3PartData {
     int numFrames = 0;
     struct TagX { float originQ[3] = {0, 0, 0}; float axisQ[3][3] = {}; };
     std::vector<TagX> weaponTags; // upper part only, per frame
+    // Where the next part up sits, per frame: tag_torso on the lower
+    // part, tag_head on the upper part.
+    std::vector<TagX> bodyTags;
     TagX flashTag;                // tag_flash (weapons, frame 0)
     bool hasFlashTag = false;
     // GL handles (0 until uploadPart)
@@ -89,10 +92,21 @@ public:
     // Returns false on any structural problem; `out` is untouched then.
     static bool parsePart(const std::vector<unsigned char>& bytes, Md3PartData& out);
 
+    // One named tag of every frame; a frame without it repeats the one
+    // before. Empty when no frame has it.
+    static std::vector<Md3PartData::TagX> readTags(const std::vector<unsigned char>& bytes, const char* name);
+    // animation.cfg counts the torso-only frames into the LEGS_ ranges,
+    // lower.md3 does not have them: what to take off a LEGS_ first frame
+    // (as Quake 3 does it). 0 when either range is missing (-1).
+    static int legsFrameOffset(int torsoGestureFirst, int legsWalkcrFirst);
+    // parent * tag (column-major, GL axes): the matrix of what hangs on it.
+    static void attachToTag(const float parent[16], const Md3PartData::TagX& tag, float out[16]);
+
 private:
     bool uploadPart(Md3PartData& part, const std::string& texDir,
                     const std::vector<std::string>& pk3Paths);
     bool ensureShader();
+    void drawFlash(const Md3PartData& fp, const float m[16], const Vec3& tint);
     void deletePartGL(Md3PartData& part);
 
     struct DeathRange { int first = 0, num = 1; float fps = 20.0f; };
@@ -113,6 +127,7 @@ private:
     GLuint shaderProgram_ = 0;
     bool shaderTried_ = false;
     GLuint whiteTex_ = 0;
+    GLuint glowTex_ = 0;  // muzzle flash surfaces without an image
     // Cached uniform locations
     int locProj_ = -1, locView_ = -1, locModel_ = -1, locTint_ = -1, locCamPos_ = -1;
 };
