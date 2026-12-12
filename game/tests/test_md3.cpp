@@ -140,6 +140,49 @@ int main() {
     T("reject_truncated", !Md3Library::parsePart(truncated, bad));
     T("out_untouched_on_failure", bad.verts.empty() && bad.surfs.empty());
 
+    printf("\n[MD3 Tags]\n");
+    T("legs_offset_sarge", Md3Library::legsFrameOffset(90, 153) == 63);
+    T("legs_offset_none_when_equal", Md3Library::legsFrameOffset(74, 74) == 0);
+    T("legs_offset_missing_range", Md3Library::legsFrameOffset(-1, 153) == 0 && Md3Library::legsFrameOffset(90, -1) == 0);
+    {
+        // The test MD3 has 2 frames but tag data for one: too short.
+        T("tags_short_data_rejected", Md3Library::readTags(bytes, "tag_flash").empty());
+        auto two = bytes;
+        const size_t tagOfs = two.size() - 112;
+        two.insert(two.end(), two.begin() + (long)tagOfs, two.end());
+        putF(two, tagOfs + 112 + 64, 11.0f);
+        auto tags = Md3Library::readTags(two, "tag_flash");
+        T("tags_per_frame", tags.size() == 2 && tags[0].originQ[0] == 10.0f && tags[1].originQ[0] == 11.0f);
+        T("tags_unknown_name_empty", Md3Library::readTags(two, "tag_nope").empty());
+        memcpy(&two[tagOfs + 112], "tag_other", 9);
+        tags = Md3Library::readTags(two, "tag_flash");
+        T("tags_missing_frame_repeats", tags.size() == 2 && tags[1].originQ[0] == 10.0f);
+    }
+    {
+        const float id[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 6, 7, 1};
+        Md3PartData::TagX tag;
+        for (int a = 0; a < 3; a++) tag.axisQ[a][a] = 1.0f;
+        tag.originQ[0] = 1.0f; tag.originQ[1] = 2.0f; tag.originQ[2] = 3.0f;
+        float m[16];
+        Md3Library::attachToTag(id, tag, m);
+        bool plain = true;
+        for (int c = 0; c < 3; c++)
+            for (int rw = 0; rw < 3; rw++) plain = plain && std::abs(m[c * 4 + rw] - (c == rw ? 1.0f : 0.0f)) < 1e-6f;
+        T("attach_unrotated_tag_keeps_axes", plain);
+        T("attach_moves_to_origin", std::abs(m[12] - 6.0f) < 1e-6f && std::abs(m[13] - 9.0f) < 1e-6f &&
+                                    std::abs(m[14] - 5.0f) < 1e-6f);
+        // Quarter turn about Q3 z (up): forward (x) becomes left (Q3 y = GL -z).
+        Md3PartData::TagX turn;
+        turn.axisQ[0][1] = 1.0f; turn.axisQ[1][0] = -1.0f; turn.axisQ[2][2] = 1.0f;
+        Md3Library::attachToTag(id, turn, m);
+        T("attach_turn_keeps_up", std::abs(m[5] - 1.0f) < 1e-6f && std::abs(m[4]) < 1e-6f);
+        for (auto& row : turn.axisQ) for (float& v : row) v *= 1.84f;
+        float m2[16];
+        Md3Library::attachToTag(id, turn, m2);
+        T("attach_ignores_tag_scale", std::abs(m2[5] - 1.0f) < 1e-5f && std::abs(m2[2] + 1.0f) < 1e-5f);
+        T("attach_turn_forward_to_left", std::abs(m[2] + 1.0f) < 1e-6f && std::abs(m[0]) < 1e-6f);
+    }
+
     printf("\n[MD3 Library]\n");
     Md3Library lib;
     T("load_no_pk3s_fails_cleanly", !lib.load({}) && !lib.loaded());

@@ -107,10 +107,30 @@ void testModifierSelection() {
             memset(&st, 0, sizeof(st));
             SelectModifiers(st, w, off);
             for (ModifierType m : {st.slot1, st.slot2})
-                if (m == MOD_LOWGRAV || m == MOD_MIRROR || m == MOD_CHAOS || m == MOD_MIMIC) clean = false;
+                if (m == MOD_MIRROR || m == MOD_CHAOS || m == MOD_MIMIC) clean = false;
             if (w >= 8 && st.slot1 == st.slot2) clean = false;
         }
     MOD_TEST("pool_skips_dead_modifiers", clean);
+    {
+        ModifierState st;
+        SelectModifiers(st, 6);
+        MOD_TEST("lowgrav_first_in_wave_6", st.slot1 == MOD_LOWGRAV);
+        ApplyModifiers(st);
+        MOD_TEST("lowgrav_halves_gravity", ModifierGravityScale(st) == 0.5f);
+        MOD_TEST("lowgrav_high_jump_clears_melee", aboveMelee(st, 2.5f, false));
+        MOD_TEST("lowgrav_low_or_standing_does_not", !aboveMelee(st, 1.5f, false) && !aboveMelee(st, 2.5f, true));
+        ModifierState none;
+        MOD_TEST("normal_gravity_unchanged", ModifierGravityScale(none) == 1.0f && !aboveMelee(none, 5.0f, false));
+        SelectModifiers(st, 5, 0, MOD_LOWGRAV, MOD_DOUBLEPTS);
+        ApplyModifiers(st);
+        MOD_TEST("aerial_assault_sets_total_gravity", ModifierGravityScale(st) == 0.35f);
+        bool frostOnBoss = false;
+        for (int w = 5; w <= 30; w += 5) {
+            SelectModifiers(st, w);
+            frostOnBoss = frostOnBoss || st.slot1 == MOD_FROST || st.slot2 == MOD_FROST;
+        }
+        MOD_TEST("frost_not_on_boss_waves_to_30", !frostOnBoss);
+    }
 }
 
 void testSynergies() {

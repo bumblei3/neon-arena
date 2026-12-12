@@ -371,6 +371,29 @@ bool Md3Library::ensureShader() {
     locCamPos_ = glGetUniformLocation(shaderProgram_, "uCamPos");
     // White fallback texture for surfaces without a skin image
     unsigned char px[16] = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
+    // Soft round glow for muzzle flashes: OA draws those with shaders, not
+    // images, so they came out as opaque white squares.
+    {
+        const int N = 32;
+        std::vector<unsigned char> px((size_t)N * N * 4);
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++) {
+                const float dx = (x + 0.5f) / N * 2.0f - 1.0f, dy = (y + 0.5f) / N * 2.0f - 1.0f;
+                const float v = fmaxf(0.0f, 1.0f - sqrtf(dx * dx + dy * dy));
+                unsigned char* t = &px[((size_t)y * N + x) * 4];
+                t[0] = (unsigned char)(255.0f * powf(v, 0.5f));
+                t[1] = (unsigned char)(255.0f * powf(v, 0.7f));
+                t[2] = (unsigned char)(255.0f * v);
+                t[3] = 255;
+            }
+        glGenTextures(1, &glowTex_);
+        glBindTexture(GL_TEXTURE_2D, glowTex_);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, N, N, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
     glGenTextures(1, &whiteTex_);
     glBindTexture(GL_TEXTURE_2D, whiteTex_);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 2, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
@@ -447,6 +470,63 @@ bool Md3Library::uploadPart(Md3PartData& part, const std::string& texDir,
     return part.vao != 0;
 }
 
+int Md3Library::legsFrameOffset(int torsoGestureFirst, int legsWalkcrFirst) {
+    if (torsoGestureFirst < 0 || legsWalkcrFirst < 0) return 0;
+    const int skip = legsWalkcrFirst - torsoGestureFirst;
+    return skip > 0 ? skip : 0;
+}
+
+std::vector<Md3PartData::TagX> Md3Library::readTags(const std::vector<unsigned char>& bytes, const char* name) {
+    std::vector<Md3PartData::TagX> out;
+    if (bytes.size() < 108) return out;
+    const int numFrames = rdi32(&bytes[76]), numTags = rdi32(&bytes[80]), ofsTags = rdi32(&bytes[96]);
+    if (numFrames <= 0 || numTags <= 0 || ofsTags < 0) return out;
+    if ((size_t)ofsTags + (size_t)numFrames * (size_t)numTags * 112 > bytes.size()) return out;
+    bool any = false;
+    out.assign((size_t)numFrames, Md3PartData::TagX{});
+    for (int f = 0; f < numFrames; f++) {
+        bool found = false;
+        for (int t = 0; t < numTags && !found; t++) {
+            const size_t to = (size_t)ofsTags + ((size_t)f * numTags + t) * 112;
+            if (std::string((const char*)&bytes[to], strnlen((const char*)&bytes[to], 64)) != name) continue;
+            for (int a = 0; a < 3; a++) out[f].originQ[a] = rdf32(&bytes[to + 64 + a * 4]);
+            for (int a = 0; a < 3; a++)
+                for (int b = 0; b < 3; b++) out[f].axisQ[a][b] = rdf32(&bytes[to + 76 + (a * 3 + b) * 4]);
+            found = any = true;
+        }
+        if (!found && f > 0) out[f] = out[f - 1];
+    }
+    if (!any) out.clear();
+    return out;
+}
+
+void Md3Library::attachToTag(const float parent[16], const Md3PartData::TagX& tag, float out[16]) {
+    // Model space: GL x = Q3 x, GL y = Q3 z, GL z = -Q3 y. A vertex
+    // (x, y, z) in GL is x * axis0 + y * axis2 - z * axis1 in Q3.
+    // Some models (beret, the weapons' tag_flash) have scaled tag axes;
+    // Quake 3 normalizes them, else the next part comes out too big.
+    const float* ax[3] = {tag.axisQ[0], tag.axisQ[2], tag.axisQ[1]};
+    const float sign[3] = {1.0f, 1.0f, -1.0f};
+    float tm[16] = {};
+    for (int c = 0; c < 3; c++) {
+        const float len = sqrtf(ax[c][0] * ax[c][0] + ax[c][1] * ax[c][1] + ax[c][2] * ax[c][2]);
+        const float k = len > 1e-6f ? sign[c] / len : 0.0f;
+        tm[c * 4 + 0] = k * ax[c][0];
+        tm[c * 4 + 1] = k * ax[c][2];
+        tm[c * 4 + 2] = k * -ax[c][1];
+    }
+    tm[12] = tag.originQ[0];
+    tm[13] = tag.originQ[2];
+    tm[14] = -tag.originQ[1];
+    tm[15] = 1.0f;
+    for (int c = 0; c < 4; c++)
+        for (int row = 0; row < 4; row++) {
+            float sum = 0.0f;
+            for (int k = 0; k < 4; k++) sum += parent[k * 4 + row] * tm[c * 4 + k];
+            out[c * 4 + row] = sum;
+        }
+}
+
 bool Md3Library::load(const std::vector<std::string>& pk3Paths) {
     if (loaded_) return true;
     // Candidate model dirs: prefer sarge, else first complete found.
@@ -512,11 +592,24 @@ bool Md3Library::load(const std::vector<std::string>& pk3Paths) {
             float fps = 0;
             if (sscanf(line.c_str(), "%d %d %d %f", &f0, &nf, &lf, &fps) == 4) {
                 name.erase(0, name.find_first_not_of(" \t\r"));
-                size_t lastNz = name.find_last_not_of(" \t\r");
-                if (lastNz != std::string::npos) name.erase(lastNz + 1);
+                // The first word only: gargoyle's file has notes behind the
+                // name ("LEGS_WALK 124"), and without a match the legs fell
+                // back to frames 92-101, the end of its death animation.
+                size_t end = name.find_first_of(" \t\r");
+                if (end != std::string::npos) name.erase(end);
                 anims.push_back({name, f0, nf, fps});
             }
         }
+        // The LEGS_ ranges used to be taken as written: past the end or
+        // in the jump frames, so the legs did not walk.
+        int gesture = -1, walkcr = -1;
+        for (const auto& a : anims) {
+            if (a.name == "TORSO_GESTURE") gesture = a.first;
+            if (a.name == "LEGS_WALKCR") walkcr = a.first;
+        }
+        const int skip = legsFrameOffset(gesture, walkcr);
+        for (auto& a : anims)
+            if (a.name.rfind("LEGS_", 0) == 0) a.first -= skip;
     };
     auto animFramesFor = [&](const char* partName, const char* want1, const char* want2,
                              std::vector<int>& frames, float& fpsOut) {
@@ -564,33 +657,10 @@ bool Md3Library::load(const std::vector<std::string>& pk3Paths) {
             // Clamp frames to the part's frame count
             for (int& f : loadedParts[pi].walkFrames)
                 f = f < 0 ? 0 : (f >= loadedParts[pi].numFrames ? loadedParts[pi].numFrames - 1 : f);
+            if (pi == 0) loadedParts[pi].bodyTags = readTags(bytes, "tag_torso");
             if (pi == 1) {
-                // tag_weapon per frame (upper part) for future weapon attach
-                int numFrames = rdi32(&bytes[76]);
-                int numTags = rdi32(&bytes[80]);
-                int ofsTags = rdi32(&bytes[96]);
-                loadedParts[pi].weaponTags.assign(numFrames, Md3PartData::TagX{});
-                bool anyFound = false;
-                for (int f = 0; f < numFrames; f++) {
-                    bool found = false;
-                    for (int t = 0; t < numTags; t++) {
-                        size_t to = (size_t)ofsTags + ((size_t)f * numTags + t) * 112;
-                        if (to + 112 > bytes.size()) break;
-                        std::string tn((const char*)&bytes[to], strnlen((const char*)&bytes[to], 64));
-                        if (tn == "tag_weapon") {
-                            auto& tg = loadedParts[pi].weaponTags[f];
-                            for (int a = 0; a < 3; a++) tg.originQ[a] = rdf32(&bytes[to + 64 + a * 4]);
-                            for (int a = 0; a < 3; a++)
-                                for (int b = 0; b < 3; b++)
-                                    tg.axisQ[a][b] = rdf32(&bytes[to + 76 + (a * 3 + b) * 4]);
-                            found = true;
-                            anyFound = true;
-                            break;
-                        }
-                    }
-                    if (!found && f > 0) loadedParts[pi].weaponTags[f] = loadedParts[pi].weaponTags[f - 1];
-                }
-                if (!anyFound) loadedParts[pi].weaponTags.clear();
+                loadedParts[pi].bodyTags = readTags(bytes, "tag_head");
+                loadedParts[pi].weaponTags = readTags(bytes, "tag_weapon");
             }
         }
         if (!okAll) continue;
@@ -663,6 +733,8 @@ bool Md3Library::load(const std::vector<std::string>& pk3Paths) {
                 if (!parsePart(fbytes, fp)) continue;
                 fp.walkFrames = {0};
                 if (!uploadPart(fp, flashTexDirs[wi], pk3Paths)) continue;
+                for (auto& sf : fp.surfs)
+                    if (sf.tex == whiteTex_) sf.tex = glowTex_;
                 flashParts_[wi] = std::move(fp);
                 flashLoaded_[wi] = true;
                 loadedFlashes++;
@@ -692,7 +764,7 @@ void Md3Library::deletePartGL(Md3PartData& part) {
     if (part.ebo) glDeleteBuffers(1, &part.ebo);
     part.vao = part.vbo = part.ebo = 0;
     for (auto& sf : part.surfs) {
-        if (sf.tex && sf.tex != whiteTex_) glDeleteTextures(1, &sf.tex);
+        if (sf.tex && sf.tex != whiteTex_ && sf.tex != glowTex_) glDeleteTextures(1, &sf.tex);
         sf.tex = 0;
     }
 }
@@ -704,10 +776,31 @@ void Md3Library::shutdown() {
     for (auto& p : flashParts_) deletePartGL(p);
     if (whiteTex_) glDeleteTextures(1, &whiteTex_);
     whiteTex_ = 0;
+    if (glowTex_) glDeleteTextures(1, &glowTex_);
+    glowTex_ = 0;
     if (shaderProgram_) glDeleteProgram(shaderProgram_);
     shaderProgram_ = 0;
     shaderTried_ = false;
     loaded_ = false;
+}
+
+// Muzzle flash: additive, so its dark edges vanish; no depth write.
+void Md3Library::drawFlash(const Md3PartData& fp, const float m[16], const Vec3& tint) {
+    const GLboolean blendWasOn = glIsEnabled(GL_BLEND);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+    glDepthMask(GL_FALSE);
+    glBindVertexArray(fp.vao);
+    glUniformMatrix4fv(locModel_, 1, GL_FALSE, m);
+    glUniform3f(locTint_, tint.x, tint.y, tint.z);
+    for (const auto& sf : fp.surfs) {
+        glBindTexture(GL_TEXTURE_2D, sf.tex ? sf.tex : whiteTex_);
+        glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
+                                 (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
+    }
+    glDepthMask(GL_TRUE);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    if (!blendWasOn) glDisable(GL_BLEND);
 }
 
 void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
@@ -726,6 +819,12 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
     glUniform3f(locCamPos_, viewPos.x, viewPos.y, viewPos.z);
     glActiveTexture(GL_TEXTURE0);
     int upperFrame = -1;
+    // Each part hangs on the tag of the one below. All three used to be
+    // drawn at the pelvis: heads sat inside the torso, and a crouching
+    // pose left the torso floating above the legs.
+    float partM[16], upperM[16];
+    memcpy(partM, model, sizeof(partM));
+    memcpy(upperM, model, sizeof(upperM));
     for (int pi = 0; pi < 3; pi++) {
         const auto& part = mdl.parts[pi];
         if (part.vao == 0 || part.walkFrames.empty()) continue;
@@ -742,7 +841,11 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
             if (idx < 0) idx += (int)part.walkFrames.size();
             frame = part.walkFrames[idx];
         }
-        if (pi == 1) upperFrame = frame;
+        if (pi == 1) {
+            upperFrame = frame;
+            memcpy(upperM, partM, sizeof(upperM));
+        }
+        glUniformMatrix4fv(locModel_, 1, GL_FALSE, partM);
         glBindVertexArray(part.vao);
         for (const auto& sf : part.surfs) {
             glBindTexture(GL_TEXTURE_2D, sf.tex ? sf.tex : whiteTex_);
@@ -750,30 +853,18 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
                                      (void*)(sf.indexOffset * sizeof(uint32_t)),
                                      sf.baseVert + frame * sf.numVerts);
         }
+        if (frame < (int)part.bodyTags.size()) {
+            float next[16];
+            attachToTag(partM, part.bodyTags[frame], next);
+            memcpy(partM, next, sizeof(partM));
+        }
     }
-    // Weapon attached via the upper part's tag_weapon (frame-matched,
-    // same Q3->GL axis conversion as the vertex data).
+    // Weapon attached via the upper part's tag_weapon (frame-matched).
     if (deathKind < 0 && weaponIdx >= 0 && weaponIdx < 5 && weaponLoaded_[weaponIdx] &&
         upperFrame >= 0 && upperFrame < (int)mdl.parts[1].weaponTags.size() &&
         !mdl.parts[1].weaponTags.empty()) {
-        const auto& tg = mdl.parts[1].weaponTags[upperFrame];
-        auto conv = [](const float a[3], float o[3]) { o[0] = a[0]; o[1] = a[2]; o[2] = -a[1]; };
-        float c0[3], c1[3], c2[3];
-        conv(tg.axisQ[0], c0);
-        conv(tg.axisQ[1], c1);
-        conv(tg.axisQ[2], c2);
-        float tm[16] = {c0[0], c0[1], c0[2], 0,
-                        c1[0], c1[1], c1[2], 0,
-                        c2[0], c2[1], c2[2], 0,
-                        tg.originQ[0], tg.originQ[2], -tg.originQ[1], 1};
-        float wm[16] = {};
-        for (int col = 0; col < 4; col++) {
-            for (int row = 0; row < 4; row++) {
-                float sum = 0;
-                for (int k = 0; k < 4; k++) sum += model[k * 4 + row] * tm[col * 4 + k];
-                wm[col * 4 + row] = sum;
-            }
-        }
+        float wm[16];
+        attachToTag(upperM, mdl.parts[1].weaponTags[upperFrame], wm);
         const Md3PartData& wp = weaponParts_[weaponIdx];
         glBindVertexArray(wp.vao);
         glUniformMatrix4fv(locModel_, 1, GL_FALSE, wm);
@@ -784,32 +875,9 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
         }
         // Muzzle flash at the weapon's tag_flash while the flash timer runs
         if (flashTimer > 0.0f && flashLoaded_[weaponIdx] && wp.hasFlashTag) {
-            const auto& ftg = wp.flashTag;
-            float fc0[3], fc1[3], fc2[3];
-            conv(ftg.axisQ[0], fc0);
-            conv(ftg.axisQ[1], fc1);
-            conv(ftg.axisQ[2], fc2);
-            float ftm[16] = {fc0[0], fc0[1], fc0[2], 0,
-                             fc1[0], fc1[1], fc1[2], 0,
-                             fc2[0], fc2[1], fc2[2], 0,
-                             ftg.originQ[0], ftg.originQ[2], -ftg.originQ[1], 1};
-            float fm[16] = {};
-            for (int col = 0; col < 4; col++) {
-                for (int row = 0; row < 4; row++) {
-                    float sum = 0;
-                    for (int k = 0; k < 4; k++) sum += wm[k * 4 + row] * ftm[col * 4 + k];
-                    fm[col * 4 + row] = sum;
-                }
-            }
-            const Md3PartData& fp = flashParts_[weaponIdx];
-            glBindVertexArray(fp.vao);
-            glUniformMatrix4fv(locModel_, 1, GL_FALSE, fm);
-            glUniform3f(locTint_, 1.6f, 1.4f, 1.0f);
-            for (const auto& sf : fp.surfs) {
-                glBindTexture(GL_TEXTURE_2D, sf.tex ? sf.tex : whiteTex_);
-                glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
-                                         (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
-            }
+            float fm[16];
+            attachToTag(wm, wp.flashTag, fm);
+            drawFlash(flashParts_[weaponIdx], fm, Vec3(1.6f, 1.4f, 1.0f));
             glUniform3f(locTint_, tint.x, tint.y, tint.z);
         }
         glUniformMatrix4fv(locModel_, 1, GL_FALSE, model);
@@ -857,22 +925,8 @@ bool Md3Library::drawViewmodel(const float* proj, const float* view, const Vec3&
     }
     // Muzzle flash while the recoil kick is high (just fired)
     if (kick > 0.35f && flashLoaded_[weaponIdx] && wp.hasFlashTag) {
-        const auto& ftg = wp.flashTag;
-        float fc0[3] = {ftg.axisQ[0][0], ftg.axisQ[0][2], -ftg.axisQ[0][1]};
-        float fc1[3] = {ftg.axisQ[1][0], ftg.axisQ[1][2], -ftg.axisQ[1][1]};
-        float fc2[3] = {ftg.axisQ[2][0], ftg.axisQ[2][2], -ftg.axisQ[2][1]};
-        float ftm[16] = {fc0[0], fc0[1], fc0[2], 0,
-                         fc1[0], fc1[1], fc1[2], 0,
-                         fc2[0], fc2[1], fc2[2], 0,
-                         ftg.originQ[0], ftg.originQ[2], -ftg.originQ[1], 1};
-        float fm[16] = {};
-        for (int col = 0; col < 4; col++) {
-            for (int row = 0; row < 4; row++) {
-                float sum = 0;
-                for (int k = 0; k < 4; k++) sum += vm[k * 4 + row] * ftm[col * 4 + k];
-                fm[col * 4 + row] = sum;
-            }
-        }
+        float fm[16];
+        attachToTag(vm, wp.flashTag, fm);
         // Viewmodel flash is ~1.4u from the camera: shrink it so the
         // burst frames the muzzle instead of filling the screen.
         const float flashScale = 0.35f;
@@ -881,15 +935,7 @@ bool Md3Library::drawViewmodel(const float* proj, const float* view, const Vec3&
             fm[i * 4 + 1] *= flashScale;
             fm[i * 4 + 2] *= flashScale;
         }
-        const Md3PartData& fp = flashParts_[weaponIdx];
-        glBindVertexArray(fp.vao);
-        glUniformMatrix4fv(locModel_, 1, GL_FALSE, fm);
-        glUniform3f(locTint_, 0.95f, 0.85f, 0.65f);
-        for (const auto& sf : fp.surfs) {
-            glBindTexture(GL_TEXTURE_2D, sf.tex ? sf.tex : whiteTex_);
-            glDrawElementsBaseVertex(GL_TRIANGLES, (GLsizei)sf.indexCount, GL_UNSIGNED_INT,
-                                     (void*)(sf.indexOffset * sizeof(uint32_t)), sf.baseVert);
-        }
+        drawFlash(flashParts_[weaponIdx], fm, Vec3(0.95f, 0.85f, 0.65f));
         glUniform3f(locTint_, 1.0f, 1.0f, 1.0f);
     }
     glBindVertexArray(0);

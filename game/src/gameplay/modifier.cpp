@@ -66,12 +66,14 @@ void SelectModifiers(ModifierState& state, int wave, int dailyOffset,
         }
     } else {
         // Random selection with daily offset rotation over the modifiers
-        // that act in the game (feature audit 2026-12-11): Low Gravity,
-        // Mirror, Chaos and Mimic set fields nothing reads, so they are
-        // left out until they are built (force hooks still reach them).
+        // that act in the game (feature audit 2026-12-11): Mirror, Chaos
+        // and Mimic set fields nothing reads, so they are left out until
+        // they are built (force hooks still reach them). The order sets
+        // which wave gets what: Low Gravity first comes in wave 6, Frost
+        // (slower player) stays off the boss waves up to 30.
         static const ModifierType pool[] = {
-            MOD_GLASS, MOD_SWARM, MOD_DOUBLEPTS, MOD_TIMEWARP, MOD_VAMPIRE, MOD_FRENZY,
-            MOD_OVERSHIELD, MOD_REGEN, MOD_SURGE, MOD_FROST, MOD_SHIELD,
+            MOD_GLASS, MOD_SWARM, MOD_FROST, MOD_TIMEWARP, MOD_VAMPIRE, MOD_FRENZY,
+            MOD_LOWGRAV, MOD_OVERSHIELD, MOD_REGEN, MOD_SURGE, MOD_DOUBLEPTS, MOD_SHIELD,
         };
         const int poolSize = (int)(sizeof(pool) / sizeof(pool[0]));
         int idx = ((dailyOffset + wave * 7) % poolSize + poolSize) % poolSize;

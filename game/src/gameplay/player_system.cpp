@@ -107,6 +107,10 @@ void PlayerSystem::update(Game& game, float dt) {
                       game.keys[SDL_SCANCODE_C];
     if (crouchHeld) speedMult *= CROUCH_SPEED_MULT;
 
+    // Low Gravity; a jump pad's flight keeps the gravity it was aimed with.
+    const float gravity = PLAYER_GRAVITY *
+        (game.mapArena && game.playerBody.launched ? 1.0f : ModifierGravityScale(game.modifierState));
+
     if (game.mapArena) {
         // Map mode: the BSP decides walls, floors, stairs and falls.
         // External nudges to player.pos (knockback etc.) are folded into
@@ -123,7 +127,7 @@ void PlayerSystem::update(Game& game, float dt) {
         bool jump = game.keys[SDL_SCANCODE_SPACE] && !game.showUpgradeMenu;
         game.playerBody.swimUp = jump;  // in a liquid: jump swims up, else it sinks
         game.mapArena->collision().move(game.playerBody, dx, dz, dt, jump,
-                                        JUMP_VELOCITY, PLAYER_GRAVITY);
+                                        JUMP_VELOCITY, gravity);
         if (game.playerBody.feet.y < game.mapArena->killY()) game.placePlayerOnMap();
         float exitYaw = 0.0f;
         if (game.mapArena->teleport(game.playerBody, &exitYaw)) {
@@ -216,7 +220,7 @@ void PlayerSystem::update(Game& game, float dt) {
             game.playerGrounded = false;
         }
         if (!game.playerGrounded) {
-            game.playerVy -= PLAYER_GRAVITY * dt;
+            game.playerVy -= gravity * dt;
             game.player.pos.y += game.playerVy * dt;
             float groundY = groundEyeFor();
             if (game.player.pos.y <= groundY) {

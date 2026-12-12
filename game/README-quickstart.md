@@ -197,6 +197,6 @@ compare sums over a few seeds).
   primitive shapes otherwise. Menus use a baked Orbitron Bold atlas
   (assets/fonts/); HUD text uses a 5x7 bitmap font. Without the atlas
   next to the binary the menus fall back to the bitmap font.
-- Four wave modifiers (Low Gravity, Mirror, Chaos, Mimic) are out of
+- Three wave modifiers (Mirror, Chaos, Mimic) are out of
   the pool until they are built. Status and plans: ROADMAP.md; what was
   done and why: CHANGELOG.md.

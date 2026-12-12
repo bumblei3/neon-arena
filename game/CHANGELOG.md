@@ -1420,3 +1420,26 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   First release with an AppImage and a Windows installer, both from CI.
 - **Fix: the boss warning was cut off (2026-12-12)**: "!!! BOSS !!!" sat
   half above the top edge of the screen in every boss wave.
+- **Fix: bot models put together properly (2026-12-12)**: found on the
+  Juggernaut, whose torso floated above its legs; all bots were affected.
+  `render/md3.cpp` drew legs, torso and head at the same point, so heads
+  sat inside the torso; they now hang on tag_torso / tag_head per frame.
+  The LEGS_ ranges of animation.cfg count the torso-only frames, which
+  was never taken off (Quake 3 does), so the legs played other moves
+  than walking. Gargoyle's file has notes behind the animation names, so
+  no name matched and its legs showed the end of a death animation.
+  Weapons hung a quarter turn off in the hands. Muzzle flashes were
+  opaque white squares (OA draws them with shaders, not images); they
+  are now an additive round glow. Hit tests did not change: they already
+  assumed the full height with the head on. Tests: test_md3.
+- **Low Gravity works (2026-12-12)**: the modifier is back in the random
+  pool, first in wave 6 (modifiers follow a fixed wave pattern). Player
+  gravity is halved: a jump peaks at 2.75 units instead of 1.34 and lasts
+  1.5 s instead of 0.7 (measured in the game). More than 2 units above a
+  bot's ground, in the air, melee cannot reach the player; shots still
+  can. Jump pads keep the gravity their flight was aimed with, and bots
+  keep normal gravity, since their leaps are planned with it. With
+  Double Points (AERIAL ASSAULT) gravity is 0.35, with Time Warp (DRIFT
+  LOCK) 0.75. The pool has 12 entries now, so most waves from 5 on have
+  other modifiers than before; its order keeps Frost off the boss waves
+  up to 30. The sim does not model it. Tests: test_modifier.
