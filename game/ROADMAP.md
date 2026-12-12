@@ -50,8 +50,9 @@
    an overclock, 3 points). Next real runs: check with
    `tools/wave_stats.py` ("point sinks") that they get used. For the
    refit, leave out waves with `stakes=`.
-5. Left from the feature audit (CHANGELOG.md, "Feature audit"): build Low Gravity /
-   Mirror / Chaos / Mimic and put them back in the pool; Surge's
+5. Left from the feature audit (CHANGELOG.md, "Feature audit"): build
+   Mirror / Chaos / Mimic and put them back in the pool (Low Gravity is
+   done); Surge's
    tougher drones, Frost's frosty drones; the glitch meter; the
    Tac-Nuke flash.
 6. Small: main menu on the gamepad.

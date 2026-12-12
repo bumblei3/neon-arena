@@ -9,7 +9,7 @@ enum ModifierType {
     MOD_NONE = 0,
     MOD_GLASS,       // 1: drones die to one hit, +2 skill aggression
     MOD_SWARM,       // 2: double drone count, skill capped lower
-    MOD_LOWGRAV,     // 3: gravity halved
+    MOD_LOWGRAV,     // 3: player gravity halved, jumps clear melee
     MOD_DOUBLEPTS,   // 4: wave clear grants x2 upgrade points
     MOD_TIMEWARP,    // 5: player speed scaled up
     MOD_VAMPIRE,     // 6: each kill heals player (lifesteal)
@@ -87,6 +87,20 @@ inline int ModifierPointsScale(const ModifierState& s) {
     int a = s.pointsMultiplier > 0 ? s.pointsMultiplier : 1;
     int b = s.synergyPointsMultiplier > 0 ? s.synergyPointsMultiplier : 1;
     return a * b;
+}
+
+// Player gravity (Low Gravity: 0.5). A synergy names the total scale
+// (AERIAL ASSAULT 0.35, DRIFT LOCK 0.75), it does not add to the modifier.
+// Bots keep normal gravity: their jumps are planned with it.
+inline float ModifierGravityScale(const ModifierState& s) {
+    const float v = s.synergyGravityScale != 1.0f ? s.synergyGravityScale : s.gravityScale;
+    return v > 0.0f ? v : 1.0f;
+}
+// In low gravity a player this far above a bot's ground is out of reach
+// of its melee (a normal jump, 1.4 units, never gets there).
+constexpr float LOWGRAV_MELEE_CLEARANCE = 2.0f;
+inline bool aboveMelee(const ModifierState& s, float feetAboveBot, bool grounded) {
+    return ModifierGravityScale(s) < 1.0f && !grounded && feetAboveBot > LOWGRAV_MELEE_CLEARANCE;
 }
 
 // --- Functions ---

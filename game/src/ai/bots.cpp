@@ -398,6 +398,9 @@ void updateBots(Game& game, float dt) {
                     reach = std::fabs(dy) < 1.5f &&
                             game.mapArena->collision().trace(game.player.pos, Vec3(bot.pos.x, bot.groundY + 1.0f, bot.pos.z)) >= 1.0f;
                 }
+                // Low Gravity: a high jump clears melee (modifier.h).
+                const float feetY = game.mapArena ? game.playerBody.feet.y : game.player.pos.y - game.playerHeight;
+                if (aboveMelee(game.modifierState, feetY - bot.groundY, game.playerGrounded)) reach = false;
                 if (reach) {
                     notifyPlayerHit(game, 10.0f * FusionBotDamageScale(game.currentFusion) *
                                               EarlyWaveBotDamageScale(game.wave) *
