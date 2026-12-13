@@ -5,6 +5,7 @@
 #include <cassert>
 #include <cstring>
 #include "gameplay/modifier.h"
+#include "gameplay/chaos.h"
 
 static int modTestsPassed = 0;
 static int modTestsFailed = 0;
@@ -108,7 +109,7 @@ void testModifierSelection() {
             memset(&st, 0, sizeof(st));
             SelectModifiers(st, w, off);
             for (ModifierType m : {st.slot1, st.slot2})
-                if (m == MOD_CHAOS || m == MOD_MIMIC) clean = false;
+                if (m == MOD_MIMIC) clean = false;
             if (w >= 8 && st.slot1 == st.slot2) clean = false;
         }
     MOD_TEST("pool_skips_dead_modifiers", clean);
@@ -116,12 +117,12 @@ void testModifierSelection() {
         // Both slots reach the whole pool (a step sharing a factor with the
         // pool size would keep a slot on a few modifiers, or on one).
         unsigned seen1 = 0, seen2 = 0;
-        for (int w = 8; w < 8 + 13; w++) {
+        for (int w = 8; w < 8 + 14; w++) {
             ModifierState st;
             SelectModifiers(st, w);
             seen1 |= 1u << st.slot1; seen2 |= 1u << st.slot2;
         }
-        MOD_TEST("slot1_reaches_whole_pool", __builtin_popcount(seen1) == 13);
+        MOD_TEST("slot1_reaches_whole_pool", __builtin_popcount(seen1) == 14);
         MOD_TEST("slot2_reaches_most_of_pool", __builtin_popcount(seen2) >= 11);
         ModifierState st;
         SelectModifiers(st, 7);
@@ -152,6 +153,28 @@ void testModifierSelection() {
             frostOnBoss = frostOnBoss || st.slot1 == MOD_FROST || st.slot2 == MOD_FROST;
         }
         MOD_TEST("frost_not_on_boss_waves_to_30", !frostOnBoss);
+    }
+    {
+        ModifierState st;
+        SelectModifiers(st, 8);
+        ApplyModifiers(st);
+        MOD_TEST("chaos_first_in_wave_8", st.slot1 == MOD_CHAOS && st.chaosActive);
+        bool fair = true, mixed = true;
+        for (int n = 0; n <= 15; n++)
+            for (int rep = 0; rep < 20; rep++) {
+                const std::vector<int> hand = Chaos::deal(n);
+                int wild = 0, dull = 0;
+                for (int t : hand) { wild += t == Chaos::WILD; dull += t == Chaos::DULL; }
+                if ((int)hand.size() != n || wild > dull) fair = false;
+                if (n >= 2 && (wild == 0 || dull == 0)) mixed = false;
+            }
+        MOD_TEST("chaos_never_more_wild_than_dull", fair);
+        MOD_TEST("chaos_always_mixed", mixed);
+        float hp = 0.0f, rate = 0.0f;
+        for (int t : Chaos::deal(15)) { hp += Chaos::healthScale(t); rate += 1.0f / Chaos::cooldownScale(t); }
+        MOD_TEST("chaos_keeps_total_health", std::abs(hp / 15.0f - 1.0f) < 0.01f);
+        MOD_TEST("chaos_keeps_total_attack_rate", std::abs(rate / 15.0f - 1.0f) < 0.05f);
+        MOD_TEST("chaos_normal_unchanged", Chaos::healthScale(0) == 1.0f && Chaos::speedScale(0) == 1.0f && Chaos::cooldownScale(0) == 1.0f);
     }
 }
 

@@ -449,11 +449,9 @@ void renderHUD(Game& game) {
         const char* mod1 = ModifierName(game.modifierState.slot1);
         const char* mod2 = ModifierName(game.modifierState.slot2);
         if (mod1 && mod1[0]) {
-            game.menuText_.drawTextCentered(mod1, -0.25f, 1.5f, Vec3(0.8f, 0.6f, 1.0f) * alpha);
-            if (mod2 && mod2[0]) {
-                std::string both = std::string(mod1) + " + " + mod2;
-                game.menuText_.drawTextCentered(both, -0.25f, 1.5f, Vec3(0.8f, 0.6f, 1.0f) * alpha);
-            }
+            std::string mods = mod1;
+            if (mod2 && mod2[0]) mods += std::string(" + ") + mod2;
+            game.menuText_.drawTextCentered(mods, -0.25f, 1.5f, Vec3(0.8f, 0.6f, 1.0f) * alpha);
         }
 
         // Show synergy name

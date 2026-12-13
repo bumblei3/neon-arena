@@ -7,6 +7,7 @@
 #include "gameplay/wave_config.h"
 #include "gameplay/wave_editor.h"
 #include "gameplay/modifier.h"
+#include "gameplay/chaos.h"
 #include "gameplay/balancing.h"
 #include "ai/bot_ai.h"
 #include "gameplay/ghost_rules.h"
@@ -70,6 +71,22 @@ void WaveSystem::spawnWave(Game& game) {
         int count = config.baseBotCount * (game.modifierState.swarmActive ? 2 : 1);
         count = scaledBotCount(count, difficultyFromInt(game.difficulty));  // opt-in difficulty
         spawnNormalWave(game, game.wave, count);
+    }
+    // MOD_CHAOS: every non-boss drone gets its own temper (chaos.h)
+    if (game.modifierState.chaosActive) {
+        int drones = 0, wild = 0, dull = 0;
+        for (const auto& bot : game.bots) if (!bot.isBoss) drones++;
+        const std::vector<int> hand = Chaos::deal(drones);
+        int next = 0;
+        for (auto& bot : game.bots) {
+            if (bot.isBoss) continue;
+            bot.temper = hand[next++];
+            bot.health *= Chaos::healthScale(bot.temper);
+            bot.moveSpeed *= Chaos::speedScale(bot.temper);
+            wild += bot.temper == Chaos::WILD;
+            dull += bot.temper == Chaos::DULL;
+        }
+        printf("Chaos: %d wild, %d dull of %d drones\n", wild, dull, drones);
     }
     // MOD_GLASS: non-boss drones die to a single hit
     if (game.modifierState.glassActive) {

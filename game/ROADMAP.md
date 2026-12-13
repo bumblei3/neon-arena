@@ -51,7 +51,7 @@
    `tools/wave_stats.py` ("point sinks") that they get used. For the
    refit, leave out waves with `stakes=`.
 5. Left from the feature audit (CHANGELOG.md, "Feature audit"): build
-   Chaos / Mimic and put them back in the pool (Low Gravity and Mirror
+   Mimic and put it back in the pool (Low Gravity, Mirror and Chaos
    are done); Surge's
    tougher drones, Frost's frosty drones; the glitch meter; the
    Tac-Nuke flash.

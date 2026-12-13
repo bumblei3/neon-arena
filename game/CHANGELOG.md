@@ -1459,3 +1459,20 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   and the second slot steps by 11 (13 would have given every wave the
   same second modifier), so waves from 7 on have other modifiers again.
   The sim does not model it. Tests: test_modifier.
+- **Chaos works (2026-12-13)**: every drone of the wave has its own
+  temper: a third dull (60 % health, 70 % speed, 1.6 times
+  the pause between attacks), a third wild (140 %, 135 %, 0.7 times),
+  the rest normal.
+  They are dealt from a shuffled hand, so a wave is never all wild and
+  its total health and attack rate stay the same within 5 %. Wild drones
+  are red with a pulsing ring on the ground, dull ones blue; a stealth
+  drone shows nothing until scanned. Bosses, split drones and the Hive's
+  drones are not affected; a loaded savegame keeps health and speed, not
+  the look and attack rate. Chaos is in the random pool, first in wave 8
+  (with Regen). The pool has 14 entries in a new order and new steps
+  (11 and 13, checked at compile time to reach every entry), so waves
+  from 8 on have other modifiers again. The sim does not model it.
+  Tests: test_modifier.
+- **Wave announcement (2026-12-13)**: from wave 8 on the first modifier's
+  name was drawn under the line with both names, which made it
+  unreadable.
