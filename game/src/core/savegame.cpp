@@ -329,6 +329,7 @@ bool SavegameManager::load(Game& game, const std::string& path) {
 
     // Projectiles
     readVec(f, game.projectiles);
+    for (auto& p : game.projectiles) p.sourceBot = -1;  // padding bytes in older saves
 
     // Power-ups
     readVec(f, game.powerUps);

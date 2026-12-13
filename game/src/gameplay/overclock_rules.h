@@ -76,6 +76,13 @@ constexpr float SCORE_LEAK = 5.0f;
 // (Game::phaseFireLock).
 constexpr float PHASE_TIME = 0.5f;
 
+// Drawbacks (Feedback Loop, Backlash, Friendly Fire) hurt but never kill:
+// they leave 1 HP. Two real runs in a row had ended on a missed shot.
+inline float drawbackDamage(float health, float damage) {
+    const float most = health > 1.0f ? health - 1.0f : 0.0f;
+    return damage < most ? damage : most;
+}
+
 inline bool availableFor(int id, bool ghost) {
     if (id < 0 || id >= COUNT) return false;
     if (!ghost) return true;

@@ -1,4 +1,5 @@
 // test_modifier.cpp - Standalone tests for the Wave-Survival Modifier System
+#include <cmath>
 #include <cstdio>
 #include <initializer_list>
 #include <cassert>
@@ -107,10 +108,31 @@ void testModifierSelection() {
             memset(&st, 0, sizeof(st));
             SelectModifiers(st, w, off);
             for (ModifierType m : {st.slot1, st.slot2})
-                if (m == MOD_MIRROR || m == MOD_CHAOS || m == MOD_MIMIC) clean = false;
+                if (m == MOD_CHAOS || m == MOD_MIMIC) clean = false;
             if (w >= 8 && st.slot1 == st.slot2) clean = false;
         }
     MOD_TEST("pool_skips_dead_modifiers", clean);
+    {
+        // Both slots reach the whole pool (a step sharing a factor with the
+        // pool size would keep a slot on a few modifiers, or on one).
+        unsigned seen1 = 0, seen2 = 0;
+        for (int w = 8; w < 8 + 13; w++) {
+            ModifierState st;
+            SelectModifiers(st, w);
+            seen1 |= 1u << st.slot1; seen2 |= 1u << st.slot2;
+        }
+        MOD_TEST("slot1_reaches_whole_pool", __builtin_popcount(seen1) == 13);
+        MOD_TEST("slot2_reaches_most_of_pool", __builtin_popcount(seen2) >= 11);
+        ModifierState st;
+        SelectModifiers(st, 7);
+        ApplyModifiers(st);
+        MOD_TEST("mirror_first_in_wave_7", st.slot1 == MOD_MIRROR);
+        MOD_TEST("mirror_third_of_bot_health", std::abs(mirrorDamage(st, 150.0f, false) - 50.0f) < 0.01f);
+        MOD_TEST("mirror_boss_thirtieth", std::abs(mirrorDamage(st, 900.0f, true) - 30.0f) < 0.01f);
+        SelectModifiers(st, 7, 0, MOD_SWARM, MOD_MIRROR);
+        ApplyModifiers(st);
+        MOD_TEST("hive_mirror_half", std::abs(mirrorDamage(st, 150.0f, false) - 75.0f) < 0.01f);
+    }
     {
         ModifierState st;
         SelectModifiers(st, 6);

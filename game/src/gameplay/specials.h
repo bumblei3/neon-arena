@@ -27,7 +27,10 @@ void grantKillCloak(Game& game);
 // shown as a HUD hit-direction arc. nullptr: no direction.
 // cause: what dealt it, named on the game-over panel if it was fatal.
 void chainBlast(Game& game, Vec3 at);  // Chain Reaction overclock
-void notifyPlayerHit(Game& game, float damage, const Vec3* from = nullptr,
+void queueMirrorHit(Game& game, int botIndex);
+void applyMirrorHits(Game& game);
+// True when the hit got through (no shield, no phase).
+bool notifyPlayerHit(Game& game, float damage, const Vec3* from = nullptr,
                      DeathCause::HitCause cause = DeathCause::HitCause::Unknown);
 void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, const char* feedOverride = nullptr);
 

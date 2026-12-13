@@ -10,11 +10,10 @@ class Game;
 // Buff/Bug effect functions
 using UpgradeEffect = std::function<void(Game&)>;
 
+// What buff and bug do at a level: overclock_text.h.
 struct UpgradeDef {
     std::string name;
-    std::string description;
     std::string bugName;
-    std::string bugDescription;
     int maxLevel = 3;
     UpgradeEffect buff;
     UpgradeEffect bug;

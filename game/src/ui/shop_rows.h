@@ -7,6 +7,8 @@
 // (remove an overclock, buff and drawback; only when one is active).
 // The order is the order on screen, top to bottom.
 #pragma once
+#include <cmath>
+#include <string>
 
 namespace ShopRows {
 
@@ -44,6 +46,12 @@ inline int move(int current, int dir, bool offerA, bool offerB, bool canDrop) {
 
 // HEAL is worth buying only when health is not full.
 inline bool healUseful(float health, float maxHealth) { return health < maxHealth - 0.5f; }
+
+// "(45/90)" beside FULL HEAL: nothing else in the shop shows health.
+// Rounded up, so a living player never reads 0.
+inline std::string healthText(float health, float maxHealth) {
+    return "(" + std::to_string((int)std::ceil(health)) + "/" + std::to_string((int)std::lround(maxHealth)) + ")";
+}
 
 // REROLL is worth buying only when more overclocks qualify than the two
 // on offer (otherwise the same ones come back).

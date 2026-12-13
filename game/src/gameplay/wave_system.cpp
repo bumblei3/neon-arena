@@ -77,6 +77,7 @@ void WaveSystem::spawnWave(Game& game) {
             if (!bot.isBoss) bot.health = 1.0f;
         }
     }
+    for (auto& bot : game.bots) bot.spawnHealth = bot.health;  // Mirror takes a share of it
     game.waveComplete = false;
 }
 
