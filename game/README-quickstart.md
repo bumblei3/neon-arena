@@ -197,6 +197,6 @@ compare sums over a few seeds).
   primitive shapes otherwise. Menus use a baked Orbitron Bold atlas
   (assets/fonts/); HUD text uses a 5x7 bitmap font. Without the atlas
   next to the binary the menus fall back to the bitmap font.
-- Two wave modifiers (Chaos, Mimic) are out of
-  the pool until they are built. Status and plans: ROADMAP.md; what was
+- One wave modifier (Mimic) is out of
+  the pool until it is built. Status and plans: ROADMAP.md; what was
   done and why: CHANGELOG.md.

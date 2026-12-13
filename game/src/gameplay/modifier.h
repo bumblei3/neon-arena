@@ -19,7 +19,7 @@ enum ModifierType {
     MOD_REGEN,       // 10: player regenerates HP at wave start
     MOD_SURGE,       // 11: tougher drones, x3 upgrade points
     MOD_FROST,       // 12: slowed player, frosty drones
-    MOD_CHAOS,       // 13: chaotic spawns (random skill per drone)
+    MOD_CHAOS,       // 13: every drone dull, normal or wild (chaos.h)
     MOD_MIMIC,       // 14: drones copy random upgrade from human
     MOD_SHIELD,      // 15: temporary invulnerability at wave start
     MOD_POOL_SIZE    // 16: count

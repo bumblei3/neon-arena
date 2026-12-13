@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cmath>
+#include <numeric>
 
 // --- Synergy Table (6 pairs, matching OA-Mod nwSynergies[]) ---
 static const SynergyPair synergyTable[] = {
@@ -65,24 +66,28 @@ void SelectModifiers(ModifierState& state, int wave, int dailyOffset,
             state.slot2 = (ModifierType)forceMod2;
         }
     } else {
-        // Random selection with daily offset rotation over the modifiers
-        // that act in the game (feature audit 2026-12-11): Chaos and Mimic
-        // set fields nothing reads, so they are left out until they are
-        // built (force hooks still reach them). The order sets which wave
-        // gets what: Shield 5, Low Gravity 6, Mirror 7; Frost (slower
-        // player) stays off the boss waves up to 30. The steps below (7
-        // and 11) must not share a factor with the pool size.
-        static const ModifierType pool[] = {
-            MOD_TIMEWARP, MOD_SURGE, MOD_GLASS, MOD_LOWGRAV, MOD_DOUBLEPTS, MOD_VAMPIRE, MOD_FRENZY,
-            MOD_FROST, MOD_SWARM, MOD_SHIELD, MOD_MIRROR, MOD_OVERSHIELD, MOD_REGEN,
+        // Rotation (with a daily offset) over the modifiers that act in the
+        // game. Mimic sets a field nothing reads, so it is left out until it
+        // is built (force hooks still reach it). Pool order and steps
+        // together set which wave gets what: Shield 5, Low Gravity 6,
+        // Mirror 7, Chaos 8; Frost (slower player) stays off the boss waves
+        // up to 30, and Surge (x3 points) away until wave 13.
+        static constexpr ModifierType pool[] = {
+            MOD_DOUBLEPTS, MOD_VAMPIRE, MOD_REGEN, MOD_TIMEWARP, MOD_CHAOS, MOD_SWARM, MOD_FROST,
+            MOD_MIRROR, MOD_GLASS, MOD_FRENZY, MOD_LOWGRAV, MOD_SURGE, MOD_OVERSHIELD, MOD_SHIELD,
         };
-        const int poolSize = (int)(sizeof(pool) / sizeof(pool[0]));
-        int idx = ((dailyOffset + wave * 7) % poolSize + poolSize) % poolSize;
+        constexpr int poolSize = (int)(sizeof(pool) / sizeof(pool[0]));
+        constexpr int STEP1 = 11, STEP2 = 13, OFFSET2 = 10;
+        // A step sharing a factor with the pool size would skip modifiers;
+        // a common factor in the difference only limits the pairs.
+        static_assert(std::gcd(STEP1, poolSize) == 1 && std::gcd(STEP2, poolSize) == 1,
+                      "pool steps must be coprime with the pool size");
+        int idx = ((dailyOffset + wave * STEP1) % poolSize + poolSize) % poolSize;
         state.slot1 = pool[idx];
 
         // Second modifier from wave 8 onward (different from slot 1)
         if (wave >= 8) {
-            int idx2 = ((dailyOffset + wave * 11 + 3) % poolSize + poolSize) % poolSize;
+            int idx2 = ((dailyOffset + wave * STEP2 + OFFSET2) % poolSize + poolSize) % poolSize;
             if (idx2 == idx) idx2 = (idx2 + 1) % poolSize;
             state.slot2 = pool[idx2];
         }

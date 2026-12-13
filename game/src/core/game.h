@@ -96,6 +96,7 @@ struct Entity {
     bool hiveDrone = false;      // summoned by the Hive: dies with it
     float spawnHealth = 0.0f;    // full health, modifiers included (0: split, summoned or loaded)
     float droneLife = 0.0f;      // hive drone: seconds left before it burns out
+    int temper = 0;              // Chaos::Temper (chaos.h); not saved, a loaded drone is normal
 
     Entity() : pos(0,0,0), yaw(0), pitch(0), health(100), alive(false), type(0), botType(0), attackCooldown(0), moveSpeed(3.0f), vx(0), vy(0), vz(0), splitters(0), ghostMarked(0), ghostMarkTimer(0.0f) {}
 };

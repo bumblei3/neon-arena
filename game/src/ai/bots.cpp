@@ -4,6 +4,7 @@
 #include "ai/bot_ai.h"
 #include "gameplay/balancing.h"
 #include "gameplay/specials.h"
+#include "gameplay/chaos.h"
 #include "gameplay/ghost_rules.h"
 #include "ai/bot_spawn_helpers.h"
 #include "render/md3.h"
@@ -384,6 +385,7 @@ void updateBots(Game& game, float dt) {
         if (BotAI::shouldAttack(bot.aiState, dist, bot.botType) && bot.attackCooldown <= 0.0f) {
             // Frenzy modifier: faster fire rate
             float fireRateMult = (bot.aiState.frenzyTimer > 0.0f) ? 0.6f : 1.0f;
+            fireRateMult *= Chaos::cooldownScale(bot.temper);
             
             if (bot.botType == 0 || bot.botType == 2 || bot.botType == 3 || bot.botType == 5) {
                 // Melee only if the real player is actually in range
@@ -561,6 +563,21 @@ void renderSolidBots(Game& game) {
             game.renderer_->drawLineLoop(ring, 36, markColor * (0.35f + 0.65f * pulse));
         }
 
+        // Chaos (chaos.h): red ring = wild, blue ring = dull. Stealth bots
+        // show none until they are scanned.
+        const bool showTemper = bot.temper != Chaos::NORMAL && (bot.botType != 5 || bot.ghostMarked);
+        const Vec3 temperColor = bot.temper == Chaos::WILD ? Vec3(1.0f, 0.15f, 0.1f) : Vec3(0.25f, 0.5f, 1.0f);
+        if (showTemper) {
+            const float r = 1.1f + (bot.temper == Chaos::WILD ? 0.2f * sinf(game.gameTime * 12.0f) : 0.0f);
+            Vertex ring[24];
+            for (int i = 0; i < 24; i++) {
+                const float a = (float)i / 24.0f * 6.28318f;
+                ring[i] = Vertex(Vec3(bot.pos.x + cosf(a) * r, bot.groundY + 0.12f, bot.pos.z + sinf(a) * r), temperColor);
+            }
+            game.renderer_->drawLineLoop(ring, 24, temperColor);
+            botColor = temperColor;
+        }
+
         // Juggernaut tells: a line on the ground where the charge will go
         // (wind-up), a spinning ring over its head while it is stunned.
         if (bot.botType == 4 && bot.bossKind == (int)BossKind::JUGGERNAUT) {
@@ -639,6 +656,7 @@ void renderSolidBots(Game& game) {
             Vec3 tint = Vec3(1.0f, 1.0f, 1.0f) * 0.70f + botColor * 0.30f;
             if (bot.botType == 4 && bot.bossKind != (int)BossKind::WARDEN)
                 tint = Vec3(1.0f, 1.0f, 1.0f) * 0.30f + botColor * 0.70f;  // telegraphs must read
+            if (showTemper) tint = Vec3(1.0f, 1.0f, 1.0f) * 0.30f + temperColor * 0.70f;
             if (bot.hiveDrone) tint = Vec3(0.75f, 1.0f, 0.3f);  // the Hive's drones: its green
             if (bot.botType == 5 && !bot.ghostMarked)
                 tint = Vec3(0.22f, 0.22f, 0.45f); // stealth: dim silhouette
