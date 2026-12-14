@@ -1476,3 +1476,22 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
 - **Wave announcement (2026-12-13)**: from wave 8 on the first modifier's
   name was drawn under the line with both names, which made it
   unreadable.
+- **Mimic works (2026-12-14)**: the drones of the wave copy one base
+  upgrade the player has bought (damage, range, health or speed), and the
+  announcement names it ("MIMIC: HEALTH + SHIELD"). The copy is weak, 5 %
+  per level bought and at most 20 %, speed half of that. Bosses, split
+  drones and the Hive's drones do not copy; with Glass, health is not
+  picked; without any upgrade the wave gets another modifier. A loaded
+  savegame keeps the copied health and speed, not damage and range. The
+  sim has `--mimic KIND`, the strongest copy in every wave from 5 on.
+  Mean max wave over 24 seeds, `--realistic`, flat Arena: 16.4 without,
+  15.6 damage, 14.8 range, 15.3 health, 13.3 speed; Ghost 5.4 without,
+  5.2-5.5 with. With speed at 20 % too, 8 seeds fell from 14.5 to 9.3,
+  hence the half. In the game Mimic is in about one wave in seven.
+  `--upgrade-levels N` starts a scripted run with upgrades. Tests:
+  test_modifier.
+- **Modifier rotation (2026-12-14)**: all 15 modifiers are in the pool,
+  Mimic first in wave 9; 5 to 8 keep theirs, waves from 8 on have other
+  pairs again. The rotation moves one entry further every 15 waves: with
+  15 entries and a boss every 5 waves, boss waves would otherwise get the
+  same few modifiers forever. All six synergies come up by wave 35.

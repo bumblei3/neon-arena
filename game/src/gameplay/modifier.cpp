@@ -1,5 +1,6 @@
 // modifier.cpp - Wave-Survival Modifier System implementation
 #include "gameplay/modifier.h"
+#include "gameplay/mimic.h"
 #include <cstdio>
 #include <cstring>
 #include <cmath>
@@ -37,12 +38,24 @@ const char* ModifierName(ModifierType mod) {
     }
 }
 
+std::string ModifierLine(const ModifierState& state) {
+    std::string line;
+    for (ModifierType m : {state.slot1, state.slot2}) {
+        if (m == MOD_NONE) continue;
+        if (!line.empty()) line += " + ";
+        line += ModifierName(m);
+        if (m == MOD_MIMIC && state.mimicUpgrade != Mimic::NONE)
+            line += std::string(": ") + Mimic::name(state.mimicUpgrade);
+    }
+    return line;
+}
+
 bool IsModifierActive(const ModifierState& state, ModifierType mod) {
     return (state.slot1 == mod || state.slot2 == mod);
 }
 
 void SelectModifiers(ModifierState& state, int wave, int dailyOffset,
-                     int forceMod1, int forceMod2) {
+                     int forceMod1, int forceMod2, bool canMimic) {
     // Reset state
     state.slot1 = MOD_NONE;
     state.slot2 = MOD_NONE;
@@ -53,6 +66,7 @@ void SelectModifiers(ModifierState& state, int wave, int dailyOffset,
     state.surgeActive = false;
     state.frostActive = false;
     state.mimicActive = false;
+    state.mimicUpgrade = Mimic::NONE;
     state.glassActive = false;
     state.swarmActive = false;
 
@@ -66,31 +80,35 @@ void SelectModifiers(ModifierState& state, int wave, int dailyOffset,
             state.slot2 = (ModifierType)forceMod2;
         }
     } else {
-        // Rotation (with a daily offset) over the modifiers that act in the
-        // game. Mimic sets a field nothing reads, so it is left out until it
-        // is built (force hooks still reach it). Pool order and steps
-        // together set which wave gets what: Shield 5, Low Gravity 6,
-        // Mirror 7, Chaos 8; Frost (slower player) stays off the boss waves
-        // up to 30, and Surge (x3 points) away until wave 13.
+        // Rotation (with a daily offset). Pool order and steps together set
+        // which wave gets what: Shield 5, Low Gravity 6, Mirror 7, Chaos 8,
+        // Mimic 9; Frost (slower player) stays off the boss waves up to 30,
+        // Surge (x3 points) away until wave 20, and all six synergies come
+        // up by wave 35.
         static constexpr ModifierType pool[] = {
-            MOD_DOUBLEPTS, MOD_VAMPIRE, MOD_REGEN, MOD_TIMEWARP, MOD_CHAOS, MOD_SWARM, MOD_FROST,
-            MOD_MIRROR, MOD_GLASS, MOD_FRENZY, MOD_LOWGRAV, MOD_SURGE, MOD_OVERSHIELD, MOD_SHIELD,
+            MOD_TIMEWARP, MOD_DOUBLEPTS, MOD_MIRROR, MOD_FROST, MOD_FRENZY, MOD_VAMPIRE, MOD_LOWGRAV, MOD_SWARM,
+            MOD_REGEN, MOD_MIMIC, MOD_SHIELD, MOD_SURGE, MOD_OVERSHIELD, MOD_CHAOS, MOD_GLASS,
         };
         constexpr int poolSize = (int)(sizeof(pool) / sizeof(pool[0]));
-        constexpr int STEP1 = 11, STEP2 = 13, OFFSET2 = 10;
+        constexpr int STEP1 = 11, STEP2 = 13, OFFSET2 = 13;
         // A step sharing a factor with the pool size would skip modifiers;
         // a common factor in the difference only limits the pairs.
         static_assert(std::gcd(STEP1, poolSize) == 1 && std::gcd(STEP2, poolSize) == 1,
                       "pool steps must be coprime with the pool size");
-        int idx = ((dailyOffset + wave * STEP1) % poolSize + poolSize) % poolSize;
+        // One further per round: 15 entries and a boss every 5 waves would
+        // otherwise give the bosses the same three modifiers forever.
+        const int round = wave / poolSize;
+        auto at = [&](int i) { return ((dailyOffset + round + i) % poolSize + poolSize) % poolSize; };
+        // Next entry that can be played and is not the other slot's.
+        auto settle = [&](int i, int taken) {
+            while (i == taken || (pool[i] == MOD_MIMIC && !canMimic)) i = (i + 1) % poolSize;
+            return i;
+        };
+        const int idx = settle(at(wave * STEP1), -1);
         state.slot1 = pool[idx];
 
         // Second modifier from wave 8 onward (different from slot 1)
-        if (wave >= 8) {
-            int idx2 = ((dailyOffset + wave * STEP2 + OFFSET2) % poolSize + poolSize) % poolSize;
-            if (idx2 == idx) idx2 = (idx2 + 1) % poolSize;
-            state.slot2 = pool[idx2];
-        }
+        if (wave >= 8) state.slot2 = pool[settle(at(wave * STEP2 + OFFSET2), idx)];
     }
 
     // Track modifiers seen this run
@@ -149,6 +167,7 @@ int ApplyModifiers(ModifierState& state) {
     state.surgeActive = false;
     state.frostActive = false;
     state.mimicActive = false;
+    state.mimicUpgrade = Mimic::NONE;
     state.glassActive = false;
     state.swarmActive = false;
 

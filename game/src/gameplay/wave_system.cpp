@@ -8,6 +8,7 @@
 #include "gameplay/wave_editor.h"
 #include "gameplay/modifier.h"
 #include "gameplay/chaos.h"
+#include "gameplay/mimic.h"
 #include "gameplay/balancing.h"
 #include "ai/bot_ai.h"
 #include "gameplay/ghost_rules.h"
@@ -27,7 +28,7 @@ void WaveSystem::nextWave(Game& game) {
     game.arenaSize = game.baseArenaSize; // undo last wave's fusion shrink
     // Select and apply wave modifiers (from wave 5+)
     SelectModifiers(game.modifierState, game.wave + 1, game.dailyOffset,
-                    game.modifierForce1, game.modifierForce2);
+                    game.modifierForce1, game.modifierForce2, game.mimicLevels().any());
     ApplyModifiers(game.modifierState);
 
     // MOD_OVERSHIELD: temporary overheal above maxHealth for this wave
@@ -87,6 +88,22 @@ void WaveSystem::spawnWave(Game& game) {
             dull += bot.temper == Chaos::DULL;
         }
         printf("Chaos: %d wild, %d dull of %d drones\n", wild, dull, drones);
+    }
+    // MOD_MIMIC: the non-boss drones copy one of the player's upgrades (mimic.h)
+    if (game.modifierState.mimicActive) {
+        const Mimic::Levels levels = game.mimicLevels();
+        const int copied = Mimic::pick(levels, game.modifierState.glassActive, rand());
+        const float scale = Mimic::scale(copied, levels.of(copied));
+        game.modifierState.mimicUpgrade = copied;
+        for (auto& bot : game.bots) {
+            if (bot.isBoss) continue;
+            if (copied == Mimic::DAMAGE) bot.damageScale = scale;
+            if (copied == Mimic::RANGE) bot.reachScale = scale;
+            if (copied == Mimic::HEALTH) bot.health *= scale;
+            if (copied == Mimic::SPEED) bot.moveSpeed *= scale;
+        }
+        if (copied != Mimic::NONE) printf("Mimic: drones copy %s x%.2f\n", Mimic::name(copied), scale);
+        else printf("Mimic: no upgrade to copy\n");
     }
     // MOD_GLASS: non-boss drones die to a single hit
     if (game.modifierState.glassActive) {

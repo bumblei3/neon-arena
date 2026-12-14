@@ -382,7 +382,7 @@ void updateBots(Game& game, float dt) {
             return Vec3(hunt.x - bot.pos.x, dyAim, hunt.z - bot.pos.z).normalized();
         };
         bot.attackCooldown -= dt;
-        if (BotAI::shouldAttack(bot.aiState, dist, bot.botType) && bot.attackCooldown <= 0.0f) {
+        if (BotAI::shouldAttack(bot.aiState, dist / bot.reachScale, bot.botType) && bot.attackCooldown <= 0.0f) {
             // Frenzy modifier: faster fire rate
             float fireRateMult = (bot.aiState.frenzyTimer > 0.0f) ? 0.6f : 1.0f;
             fireRateMult *= Chaos::cooldownScale(bot.temper);
@@ -396,7 +396,7 @@ void updateBots(Game& game, float dt) {
                 // same level and nothing solid between: bots under a floor
                 // or behind a wall hit through it otherwise (the sim's
                 // canSee rule).
-                bool reach = realDist < 4.0f;
+                bool reach = realDist < 4.0f * bot.reachScale;
                 if (reach && game.mapArena) {
                     const float dy = game.playerBody.feet.y - bot.groundY;
                     reach = std::fabs(dy) < 1.5f &&
@@ -409,6 +409,7 @@ void updateBots(Game& game, float dt) {
                     if (notifyPlayerHit(game, 10.0f * FusionBotDamageScale(game.currentFusion) *
                                               EarlyWaveBotDamageScale(game.wave) *
                                               game.botDamageScale() *
+                                              bot.damageScale *
                                               (bot.hiveDrone ? Hive::kDroneDamageScale : 1.0f), &bot.pos,
                                     DeathCause::causeForBotType(bot.botType)))
                         queueMirrorHit(game, (int)(&bot - game.bots.data()));
@@ -418,7 +419,7 @@ void updateBots(Game& game, float dt) {
             if (bot.botType == 1 || bot.botType == 6) {
                 Vec3 muzzlePos = bot.pos + Vec3(0, 1.0f, 0);
                 Vec3 toPlayerDir = aimFrom(muzzlePos);
-                game.projectiles.push_back(enemyShot(bot.botType, (int)(&bot - game.bots.data()), Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, 15.0f)));
+                game.projectiles.push_back(enemyShot(bot.botType, (int)(&bot - game.bots.data()), Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, 15.0f * bot.damageScale)));
                 bot.flashTimer = 0.12f;
                 bot.attackCooldown = 2.0f * fireRateMult;
             }

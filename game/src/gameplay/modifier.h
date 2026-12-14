@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstring>
+#include <string>
 
 // --- Modifier Types (15 total) ---
 enum ModifierType {
@@ -20,7 +21,7 @@ enum ModifierType {
     MOD_SURGE,       // 11: tougher drones, x3 upgrade points
     MOD_FROST,       // 12: slowed player, frosty drones
     MOD_CHAOS,       // 13: every drone dull, normal or wild (chaos.h)
-    MOD_MIMIC,       // 14: drones copy random upgrade from human
+    MOD_MIMIC,       // 14: drones copy one of the player's upgrades (mimic.h)
     MOD_SHIELD,      // 15: temporary invulnerability at wave start
     MOD_POOL_SIZE    // 16: count
 };
@@ -55,6 +56,7 @@ struct ModifierState {
     bool surgeActive = false;
     bool frostActive = false;
     bool mimicActive = false;
+    int mimicUpgrade = 0;                // Mimic::Upgrade the drones copy (picked at spawn)
     bool glassActive = false;
     bool swarmActive = false;
 
@@ -118,14 +120,19 @@ inline float mirrorDamage(const ModifierState& s, float botFullHealth, bool boss
 // Get display name for a modifier
 const char* ModifierName(ModifierType mod);
 
+// The wave's modifiers as announced: "MIMIC: SPEED + FROST" (empty if none)
+std::string ModifierLine(const ModifierState& state);
+
 // Check if a modifier is active in current state
 bool IsModifierActive(const ModifierState& state, ModifierType mod);
 
 // Select modifiers for a given wave (slot1 always, slot2 from wave 8+)
 // dailyOffset: rotation offset for daily challenges
 // forceMod1/forceMod2: test hooks (-1 = random)
+// canMimic: the player owns an upgrade to copy; without one the rotation
+// gives the next modifier instead of Mimic
 void SelectModifiers(ModifierState& state, int wave, int dailyOffset = 0,
-                     int forceMod1 = -1, int forceMod2 = -1);
+                     int forceMod1 = -1, int forceMod2 = -1, bool canMimic = true);
 
 // Detect synergy pair from active modifiers
 void DetectSynergy(ModifierState& state);

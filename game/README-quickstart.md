@@ -175,6 +175,9 @@ optimistic from wave 12 onward. `--force-mod 0xNN` forces a modifier
 mask for every wave instead of using the curve (0x01 SPEED_BOOST,
 0x02 SHIELD, 0x04 REGENERATION, 0x08 SPLITTER, 0x10 FROST, 0x20 FRENZY,
 0x40 VAMPIRE, 0x80 TIMELAPSE) — useful for isolated balance tests.
+`--mimic damage|range|health|speed` gives the drones the strongest Mimic
+copy of that upgrade in every wave from 5 on (an upper bound; the game
+has Mimic in single waves).
 `--arena-map <name>` runs the sim on an OpenArena map (walls, sight
 lines, bot paths; `--realistic` for the human-like aim and reaction
 preset: `--accuracy 60 --reaction 2 --kite-speed 1`, any of them given
@@ -197,6 +200,4 @@ compare sums over a few seeds).
   primitive shapes otherwise. Menus use a baked Orbitron Bold atlas
   (assets/fonts/); HUD text uses a 5x7 bitmap font. Without the atlas
   next to the binary the menus fall back to the bitmap font.
-- One wave modifier (Mimic) is out of
-  the pool until it is built. Status and plans: ROADMAP.md; what was
-  done and why: CHANGELOG.md.
+- Status and plans: ROADMAP.md; what was done and why: CHANGELOG.md.
