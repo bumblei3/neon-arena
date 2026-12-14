@@ -1,6 +1,6 @@
 # NeonArena — ROADMAP
 
-> **Last updated:** 2026-12-12
+> **Last updated:** 2026-12-14
 > **Status:** NeonArena is developed here, in `game/` (until 2026-12-11
 > `prototypes/sdl2-gl3`; releases are the `proto-v*` tags, version in `VERSION`). The OpenArena
 > mod in `../mod/` has stayed at v0.91.
@@ -50,10 +50,8 @@
    an overclock, 3 points). Next real runs: check with
    `tools/wave_stats.py` ("point sinks") that they get used. For the
    refit, leave out waves with `stakes=`.
-5. Left from the feature audit (CHANGELOG.md, "Feature audit"): build
-   Mimic and put it back in the pool (Low Gravity, Mirror and Chaos
-   are done); Surge's
-   tougher drones, Frost's frosty drones; the glitch meter; the
+5. Left from the feature audit (CHANGELOG.md, "Feature audit"; all 15
+   wave modifiers are in the pool now): Surge's tougher drones, Frost's frosty drones; the glitch meter; the
    Tac-Nuke flash.
 6. Small: main menu on the gamepad.
 7. Phase 2 balance pass and milestones 4-6 below.

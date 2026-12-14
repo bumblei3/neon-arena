@@ -9,6 +9,7 @@
 #include "audio/audio_polish.h"
 #include "audio/music_generator.h"
 #include "sim/playtest.h"
+#include "gameplay/mimic.h"
 #include "world/sim_map.h"
 #include <memory>
 #include <string>
@@ -33,6 +34,7 @@ int main(int argc, char* argv[]) {
     // --playtest [waves] --reaction S       seconds to line up each new target (default 0 = instant)
     // --playtest [waves] --kite-speed V     u/s the player backs away from close bots (default 6)
     // --playtest [waves] --no-items         map runs ignore the map's pickups (default: use them)
+    // --playtest [waves] --mimic damage|range|health|speed  drones copy that upgrade at full level from wave 5 on
     // --playtest [waves] --realistic        a real player, fitted to the 2026-12-10 wave-stats:
     //                                       --accuracy 60 --reaction 2 --kite-speed 1
     //                                       (flags given as well override it)
@@ -49,6 +51,7 @@ int main(int argc, char* argv[]) {
             float reaction = 0.0f;
             float kiteSpeed = 6.0f;
             bool useItems = true;
+            int mimic = Mimic::NONE;
             for (int j = 1; j < argc; j++) {
                 if (strcmp(argv[j], "--no-items") == 0) {
                     useItems = false;
@@ -82,6 +85,14 @@ int main(int argc, char* argv[]) {
                     if (kiteSpeed > 20.0f) kiteSpeed = 20.0f;
                 } else if (strcmp(argv[j], "--arena-map") == 0 && j + 1 < argc) {
                     simMapName = argv[++j];
+                } else if (strcmp(argv[j], "--mimic") == 0 && j + 1 < argc) {
+                    j++;
+                    for (int u = Mimic::DAMAGE; u < Mimic::COUNT; u++)
+                        if (SDL_strcasecmp(argv[j], Mimic::name(u)) == 0) mimic = u;
+                    if (mimic == Mimic::NONE) {
+                        fprintf(stderr, "--mimic %s: use damage, range, health or speed\n", argv[j]);
+                        return 1;
+                    }
                 } else if (strcmp(argv[j], "--max-deaths") == 0 && j + 1 < argc) {
                     maxDeaths = atoi(argv[++j]);
                     if (maxDeaths < 1) maxDeaths = 1;
@@ -103,7 +114,7 @@ int main(int argc, char* argv[]) {
                 PlaytestSimulator::run(waves, 1, loadout, maxDeaths, modifiers,
                     haveForcedMods ? static_cast<EnemyModifier>(forcedMods)
                                    : EnemyModifier::NONE,
-                    true, accuracy, simMap.get(), reaction, kiteSpeed, useItems);
+                    true, accuracy, simMap.get(), reaction, kiteSpeed, useItems, mimic);
             PlaytestSimulator::printReport(result);
             fflush(stdout);
             return 0;
@@ -259,6 +270,7 @@ int main(int argc, char* argv[]) {
     float lookDx = 0.0f, lookDy = 0.0f;
     int weaponNum = 0;
     int startWave = 0;
+    int upgradeLevels = 1;
     const char* arenaMap = nullptr;
     bool upgradeShop = false;
     const char* overclockList = nullptr;
@@ -297,6 +309,9 @@ int main(int argc, char* argv[]) {
         else if (strcmp(argv[i], "--weapon") == 0 && i + 1 < argc) weaponNum = atoi(argv[++i]);
         // --start-wave N: a scripted run jumps to wave N (boss checks).
         else if (strcmp(argv[i], "--start-wave") == 0 && i + 1 < argc) startWave = atoi(argv[++i]);
+        // --upgrade-levels N: a scripted run starts with the base upgrades
+        // at level N (1-5; Mimic checks with --start-wave 9).
+        else if (strcmp(argv[i], "--upgrade-levels") == 0 && i + 1 < argc) upgradeLevels = atoi(argv[++i]);
         else if (strcmp(argv[i], "--fire") == 0) holdFire = true;
         // --overclock 0,0,5: buy these overclocks at the start, one level
         // per entry (ids: overclock_rules.h; checks and quick tries).
@@ -339,6 +354,7 @@ int main(int argc, char* argv[]) {
         printf("\n=== NEON ARENA — TUTORIAL ===\n");
     } else if (arenaRun && !ghost && !arenaMap) {
         game.startNewRun(Loadout::ARENA);
+        game.grantUpgrades(upgradeLevels);
         game.jumpToWave(startWave);
         printf("\n=== NEON ARENA — ARENA RUN ===\n");
     }

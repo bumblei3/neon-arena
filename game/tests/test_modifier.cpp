@@ -6,6 +6,7 @@
 #include <cstring>
 #include "gameplay/modifier.h"
 #include "gameplay/chaos.h"
+#include "gameplay/mimic.h"
 
 static int modTestsPassed = 0;
 static int modTestsFailed = 0;
@@ -101,28 +102,28 @@ void testModifierSelection() {
     MOD_TEST("daily_offset_1_has_mod", state1.slot1 != MOD_NONE);
     MOD_TEST("daily_offset_2_has_mod", state2.slot1 != MOD_NONE);
 
-    // Random picks never land on the modifiers without an effect
+    // Without an upgrade to copy the rotation never gives Mimic
     bool clean = true;
     for (int off = 0; off < 30; off++)
         for (int w = 5; w < 60; w++) {
             ModifierState st;
             memset(&st, 0, sizeof(st));
-            SelectModifiers(st, w, off);
+            SelectModifiers(st, w, off, -1, -1, false);
             for (ModifierType m : {st.slot1, st.slot2})
                 if (m == MOD_MIMIC) clean = false;
             if (w >= 8 && st.slot1 == st.slot2) clean = false;
         }
-    MOD_TEST("pool_skips_dead_modifiers", clean);
+    MOD_TEST("no_mimic_without_upgrades", clean);
     {
         // Both slots reach the whole pool (a step sharing a factor with the
         // pool size would keep a slot on a few modifiers, or on one).
         unsigned seen1 = 0, seen2 = 0;
-        for (int w = 8; w < 8 + 14; w++) {
+        for (int w = 15; w < 15 + 15; w++) {  // one round of the rotation
             ModifierState st;
             SelectModifiers(st, w);
             seen1 |= 1u << st.slot1; seen2 |= 1u << st.slot2;
         }
-        MOD_TEST("slot1_reaches_whole_pool", __builtin_popcount(seen1) == 14);
+        MOD_TEST("slot1_reaches_whole_pool", __builtin_popcount(seen1) == 15);
         MOD_TEST("slot2_reaches_most_of_pool", __builtin_popcount(seen2) >= 11);
         ModifierState st;
         SelectModifiers(st, 7);
@@ -153,6 +154,65 @@ void testModifierSelection() {
             frostOnBoss = frostOnBoss || st.slot1 == MOD_FROST || st.slot2 == MOD_FROST;
         }
         MOD_TEST("frost_not_on_boss_waves_to_30", !frostOnBoss);
+        bool surgeEarly = false;
+        for (int w = 5; w < 13; w++) {
+            SelectModifiers(st, w);
+            surgeEarly = surgeEarly || IsModifierActive(st, MOD_SURGE);
+        }
+        MOD_TEST("surge_not_before_wave_13", !surgeEarly);
+        // 15 pool entries and a boss every 5 waves: without the shift per
+        // round the bosses would only ever see the same few modifiers.
+        unsigned onBoss = 0;
+        for (int w = 10; w <= 50; w += 5) {
+            SelectModifiers(st, w);
+            onBoss |= (1u << st.slot1) | (1u << st.slot2);
+        }
+        MOD_TEST("boss_waves_vary", __builtin_popcount(onBoss) >= 12);
+        unsigned synergies = 0;
+        for (int w = 8; w <= 35; w++) {
+            SelectModifiers(st, w);
+            if (st.synergyIndex >= 0) synergies |= 1u << st.synergyIndex;
+        }
+        MOD_TEST("all_synergies_by_wave_35", synergies == 0x3fu);
+    }
+    {
+        ModifierState st;
+        SelectModifiers(st, 9);
+        ApplyModifiers(st);
+        MOD_TEST("mimic_first_in_wave_9", st.slot1 == MOD_MIMIC && st.mimicActive);
+        bool distinct = true;
+        for (int w = 8; w < 80; w++)
+            for (bool can : {true, false}) {
+                ModifierState s2;
+                SelectModifiers(s2, w, 0, -1, -1, can);
+                if (s2.slot1 == s2.slot2 || s2.slot1 == MOD_NONE || s2.slot2 == MOD_NONE) distinct = false;
+            }
+        MOD_TEST("slots_always_differ", distinct);
+
+        Mimic::Levels none;
+        MOD_TEST("mimic_nothing_owned", !none.any() && Mimic::pick(none, false, 7) == Mimic::NONE);
+        Mimic::Levels two;
+        two.health = 3; two.speed = 2;
+        bool owned = true, sawHealth = false, sawSpeed = false, glassOk = true;
+        for (int roll = 0; roll < 20; roll++) {
+            const int u = Mimic::pick(two, false, roll);
+            owned = owned && (u == Mimic::HEALTH || u == Mimic::SPEED);
+            sawHealth = sawHealth || u == Mimic::HEALTH;
+            sawSpeed = sawSpeed || u == Mimic::SPEED;
+            glassOk = glassOk && Mimic::pick(two, true, roll) == Mimic::SPEED;
+        }
+        MOD_TEST("mimic_copies_only_owned", owned && sawHealth && sawSpeed);
+        MOD_TEST("mimic_no_health_with_glass", glassOk);
+        MOD_TEST("mimic_weak_copy", Mimic::scale(Mimic::HEALTH, 1) == 1.0f && std::abs(Mimic::scale(Mimic::DAMAGE, 3) - 1.1f) < 1e-5f &&
+                                    std::abs(Mimic::scale(Mimic::HEALTH, 5) - 1.2f) < 1e-5f &&
+                                    std::abs(Mimic::scale(Mimic::SPEED, 5) - 1.1f) < 1e-5f);
+
+        st.slot1 = MOD_MIMIC; st.slot2 = MOD_FROST; st.mimicUpgrade = Mimic::SPEED;
+        MOD_TEST("announced_with_the_copy", ModifierLine(st) == "MIMIC: SPEED + FROST");
+        SelectModifiers(st, 5);
+        MOD_TEST("announced_single", ModifierLine(st) == "SHIELD" && st.mimicUpgrade == Mimic::NONE);
+        SelectModifiers(st, 4);
+        MOD_TEST("announced_none", ModifierLine(st).empty());
     }
     {
         ModifierState st;

@@ -1,3 +1,4 @@
+#include "gameplay/mimic.h"
 #include "sim/playtest.h"
 #include "world/map_items.h"
 #include "gameplay/arena_weapons.h"
@@ -70,7 +71,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                                                             const SimMap* map,
                                                             float reaction,
                                                             float kiteSpeed,
-                                                            bool useItems) {
+                                                            bool useItems,
+                                                            int mimic) {
     const bool ghost = (loadout == SimLoadout::Ghost);
     accuracy = std::clamp(accuracy, 0.0f, 1.0f);
     // Fixed seed: --playtest numbers must be reproducible run-to-run so
@@ -419,6 +421,13 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 if (waveMods & EnemyModifier::SPLITTER) bot.splitters = 2;
             }
             bot.attackDamage *= currentBotDamageScale;
+            if (mimic != Mimic::NONE && wave >= 5 && bot.type != 4) {
+                const float copy = Mimic::scale(mimic, ArenaWeapons::UPGRADE_MAX_LEVEL);
+                if (mimic == Mimic::DAMAGE) bot.attackDamage *= copy;
+                if (mimic == Mimic::RANGE) bot.attackRange *= copy;
+                if (mimic == Mimic::HEALTH) bot.health *= copy;
+                if (mimic == Mimic::SPEED) bot.moveSpeed *= copy;
+            }
             if (bot.type == 4) {  // boss waves take turns, as in wave_system.cpp
                 bot.bossKind = (int)bossKindForWave(wave);
                 if (bot.bossKind == (int)BossKind::HIVE) bot.health *= Hive::kHealthScale;

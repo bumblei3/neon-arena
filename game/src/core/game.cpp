@@ -1748,6 +1748,17 @@ void Game::rollOverclockOffers() {
                ocOffers[1] >= 0 ? overclock->getUpgrades()[ocOffers[1]].name.c_str() : "-");
 }
 
+void Game::grantUpgrades(int level) {
+    const int rows = 4;  // the shop's base upgrades (shop_rows.h)
+    for (int i = 0; i < rows; i++)
+        for (int l = 1; l < level && l < maxUpgradeLevel; l++) {
+            upgradePoints++;
+            const int before = upgradePoints;
+            applyUpgrade(*this, i);
+            if (upgradePoints == before) upgradePoints--;  // not sold (Ghost has no lightning gun)
+        }
+}
+
 void Game::buyOverclocks(const char* idList) {
     if (!overclock || state != GameState::PLAYING) return;
     for (const char* p = idList; *p;) {

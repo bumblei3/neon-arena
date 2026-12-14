@@ -119,6 +119,9 @@ public:
     // within 25u (--kite-speed). 6 is the old perfect kiting (faster than
     // melee bots, so they never close in); real players turn, aim and
     // strafe, so they give ground much slower than they could run.
+    // mimic: a Mimic::Upgrade (mimic.h) the drones copy at full strength in
+    // every wave from 5 on (--mimic): the upper bound of the modifier. The
+    // game does it in single waves, at the level the player owns.
     static SimulationResult run(int numWaves = 50, int startWave = 1,
                                 SimLoadout loadout = SimLoadout::Arena,
                                 int maxDeaths = 1, bool modifiers = false,
@@ -127,7 +130,8 @@ public:
                                 const SimMap* map = nullptr,
                                 float reaction = 0.0f,
                                 float kiteSpeed = 6.0f,
-                                bool items = true);
+                                bool items = true,
+                                int mimic = 0);
 
     static void printReport(const SimulationResult& r);
     

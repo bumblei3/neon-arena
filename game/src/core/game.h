@@ -39,6 +39,7 @@
 #include "gameplay/wave_editor.h"
 #include "gameplay/ghost_rules.h"
 #include "gameplay/modifier.h"
+#include "gameplay/mimic.h"
 #include "core/config.h"
 #include "world/map_arena.h"
 #include <vector>
@@ -96,6 +97,9 @@ struct Entity {
     bool hiveDrone = false;      // summoned by the Hive: dies with it
     float spawnHealth = 0.0f;    // full health, modifiers included (0: split, summoned or loaded)
     float droneLife = 0.0f;      // hive drone: seconds left before it burns out
+    // Mimic (mimic.h): copied damage and reach; not saved, a loaded drone has 1.
+    float damageScale = 1.0f;
+    float reachScale = 1.0f;
     int temper = 0;              // Chaos::Temper (chaos.h); not saved, a loaded drone is normal
 
     Entity() : pos(0,0,0), yaw(0), pitch(0), health(100), alive(false), type(0), botType(0), attackCooldown(0), moveSpeed(3.0f), vx(0), vy(0), vz(0), splitters(0), ghostMarked(0), ghostMarkTimer(0.0f) {}
@@ -294,6 +298,7 @@ public:
     void shutdown();
     void run();
     void startNewRun(Loadout kit);
+    void grantUpgrades(int level);  // --upgrade-levels (scripted runs)
     void jumpToWave(int n) { if (n > 1) { wave = n - 1; nextWave(); } }  // --start-wave (scripted runs)
     void startTutorial();                  // main menu TUTORIAL
     void tutorialSkipTo(int stepNumber);   // 1-based, scene option --tutorial-step
@@ -630,6 +635,8 @@ private:
     Tutorial::Keys tutorialKeys() const;
     float viewmodelKick = 0.0f;   // weapon recoil animation (weapons.cpp)
     int upgradeSelection = 0;
+    // What Mimic can copy (a Ghost's lightningLevel stays 1).
+    Mimic::Levels mimicLevels() const { return {railgunLevel, lightningLevel, healthLevel, speedLevel}; }
     const int maxUpgradeLevel = ArenaWeapons::UPGRADE_MAX_LEVEL;
 
     // === Power-Ups ===
