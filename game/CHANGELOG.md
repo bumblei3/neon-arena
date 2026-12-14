@@ -1495,3 +1495,7 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   pairs again. The rotation moves one entry further every 15 waves: with
   15 entries and a boss every 5 waves, boss waves would otherwise get the
   same few modifiers forever. All six synergies come up by wave 35.
+- **Version 0.3 (2026-12-14)**: release `proto-v0.3`. Since `proto-v0.2`:
+  the four missing wave modifiers (Low Gravity, Mirror, Chaos, Mimic),
+  bot models assembled properly, overclock drawbacks that no longer kill
+  and real numbers in the shop (entries above).
