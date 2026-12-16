@@ -25,6 +25,9 @@
   modifiers, cover and shop offers for every try, best result and the
   last days kept in `daily.dat` (gameplay/daily.h). One rule plays on
   the map of the day.
+- Missions (one at a time, each done one pays 10 % more score) and a
+  score bonus in the shop for spare points (gameplay/missions.h); damage
+  numbers on every hit; all ten fusions take turns from wave 9 on.
 - Results after a run: hits per weapon, worst damage, the last ten runs
   of the same kind (`runs.dat`, gameplay/run_results.h).
 - Flat neon arena, or any of the 85 OpenArena maps (MAP in the main

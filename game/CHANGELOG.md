@@ -1735,3 +1735,6 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
     to firing or jumping.
   - Fixed: German title of the page ran over its frame; the help page's
     title was English.
+- **Version 0.6 (2026-12-16)**: everything since proto-v0.5: damage
+  numbers, German in the game, ten working fusions, missions and the score
+  bonus, pad buttons of your choice.
