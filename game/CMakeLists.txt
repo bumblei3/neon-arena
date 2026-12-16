@@ -41,6 +41,11 @@ add_executable(neon-arena
     src/render/shader.cpp
     src/render/renderer.cpp
     src/core/game.cpp
+    src/core/game_options.cpp
+    src/core/game_map.cpp
+    src/core/game_runs.cpp
+    src/core/game_tutorial.cpp
+    src/core/game_render.cpp
     src/render/stb_image_impl.cpp
     src/audio/audio_manager.cpp
     src/audio/sfx_synth.cpp
@@ -72,6 +77,7 @@ add_executable(neon-arena
     src/gameplay/powerups.cpp
     src/gameplay/specials.cpp
     src/ui/hud.cpp
+    src/ui/shop.cpp
     src/render/md3.cpp
     src/world/world_bsp.cpp
     src/world/map_arena.cpp

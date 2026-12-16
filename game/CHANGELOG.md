@@ -1722,3 +1722,7 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
     player stronger.
   - Saved with the run; savegames of 0.5 still load. In a daily run the
     draw is fixed by day and wave.
+- **Files by subject (2026-12-16)**: `game.cpp` (2055 lines) is now six
+  files `core/game*.cpp`, the shop left `hud.cpp` for `ui/shop.cpp`.
+  Functions moved unchanged. Fixed: the longest mission ran over its
+  strip in the shop.
