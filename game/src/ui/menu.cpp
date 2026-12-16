@@ -112,7 +112,7 @@ void Game::renderMenu() {
     const Vec3 ctrlColor(0.55f, 0.6f, 0.72f);
     menuText_.drawTextCentered("ARENA: RAIL / LG / PLASMA", footerY - 0.045f, 0.5f, ctrlColor);
     menuText_.drawTextCentered(tr("GHOST: SNIPER + CLOAK", "GHOST: SNIPER + TARNUNG"), footerY - 0.095f, 0.5f, ctrlColor);
-    menuText_.drawTextCentered(tr("WASD+MOUSE AIM / LMB FIRE", "WASD+MAUS ZIELEN / LMB FEUER"), footerY - 0.145f, 0.5f, ctrlColor);
+    menuText_.drawTextCentered(hint("WASD+MOUSE AIM / LMB FIRE", "WASD+MAUS ZIELEN / LMB FEUER", "STICKS MOVE+AIM / A FIRE", "STICKS LAUFEN+ZIELEN / A FEUER"), footerY - 0.145f, 0.5f, ctrlColor);
 
     present();
 }
@@ -164,8 +164,8 @@ void Game::renderPauseMenu() {
         Vertex(Vec3(0.26f, 0.045f, 0), Vec3(0.0f, 0.5f, 0.55f)),
     };
     renderer_->drawLineLoop(divider, 2, Vec3(0.0f, 0.5f, 0.55f));
-    menuText_.drawTextCentered(tr("ESC: RESUME", "ESC: WEITER"), -0.02f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
-    menuText_.drawTextCentered(tr("Q: QUIT TO MENU", "Q: ZUM MENUE"), -0.11f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
+    menuText_.drawTextCentered(hint("ESC: RESUME", "ESC: WEITER", "START: RESUME", "START: WEITER"), -0.02f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
+    menuText_.drawTextCentered(hint("Q: QUIT TO MENU", "Q: ZUM MENUE", "Y: QUIT TO MENU", "Y: ZUM MENUE"), -0.11f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
 
     present();
 }
@@ -242,7 +242,8 @@ void Game::renderOptions() {
             float vx = -0.42f + menuText_.getTextWidth(label, 0.65f) + 0.015f;
             menuText_.drawText(val, vx, y, 0.65f, c);
         }
-        menuText_.drawTextCentered(tr("ENTER REBIND  0 RESET  ESC BACK", "ENTER BELEGEN  0 RESET  ESC ZURUECK"), -0.575f, 0.5f,
+        menuText_.drawTextCentered(hint("ENTER REBIND  0 RESET  ESC BACK", "ENTER BELEGEN  0 RESET  ESC ZURUECK",
+                                        "A: REBIND (KEYBOARD)   B: BACK", "A: BELEGEN (TASTATUR)   B: ZURUECK"), -0.575f, 0.5f,
                                    Vec3(0.45f, 0.5f, 0.6f));
         present();
         return;
@@ -386,7 +387,8 @@ void Game::renderOptions() {
     menuText_.drawTextCentered(tr("BACK", "ZURUECK"), -0.535f, 1.0f, backColor);
 
     // Controls (short enough to fit the panel)
-    menuText_.drawTextCentered(tr("LEFT/RIGHT: CHANGE    ESC: BACK", "LINKS/RECHTS: AENDERN  ESC: ZURUECK"), -0.58f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
+    menuText_.drawTextCentered(hint("LEFT/RIGHT: CHANGE    ESC: BACK", "LINKS/RECHTS: AENDERN  ESC: ZURUECK",
+                                    "LEFT/RIGHT: CHANGE    B: BACK", "LINKS/RECHTS: AENDERN  B: ZURUECK"), -0.58f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
 
     present();
 }
@@ -482,7 +484,8 @@ void Game::renderGameOver() {
                                                          : tr("NEW OVERCLOCK: ", "NEUER OVERCLOCK: ")) + names,
                                        -0.225f, 0.5f, Vec3(1.0f, 0.35f, 0.9f));
     }
-    menuText_.drawTextCentered(tr("SPACE: RETRY   ESC: MENU", "LEERTASTE: NEUSTART  ESC: MENUE"), -0.30f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
+    menuText_.drawTextCentered(hint("SPACE: RETRY   ESC: MENU", "LEERTASTE: NEUSTART  ESC: MENUE",
+                                    "START: RETRY   Y: MENU", "START: NEUSTART   Y: MENUE"), -0.30f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     present();
 }
@@ -541,7 +544,7 @@ void Game::renderHelp() {
     menuText_.drawTextCentered(tr("J CLOAK - RMB ADS SCOPE", "J TARNUNG - RMB ZIELFERNROHR"), -0.26f, 0.55f, bodyC);
 
     menuText_.drawTextCentered("NEONARENA - SDL3/GL3", -0.40f, 0.55f, Vec3(0.45f, 0.5f, 0.6f));
-    menuText_.drawTextCentered(tr("ESC: BACK", "ESC: ZURUECK"), -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
+    menuText_.drawTextCentered(hint("ESC: BACK", "ESC: ZURUECK", "B: BACK", "B: ZURUECK"), -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     present();
 }
@@ -609,11 +612,11 @@ void Game::renderMapSelect() {
         menuText_.drawTextCentered(tr("NO OPENARENA MAPS FOUND (NEON_OA_BASE)", "KEINE OPENARENA-KARTEN (NEON_OA_BASE)"),
                                    0.25f, 0.5f, Vec3(1.0f, 0.5f, 0.3f));
     menuText_.drawTextCentered(std::to_string(mapSelection + 1) + " / " + std::to_string(rows) + "    " +
-                                   tr("N: NEON LOOK ", "N: NEON-LOOK ") + (mapNeon ? "ON" : tr("OFF", "AUS")),
+                                   hint("N: NEON LOOK ", "N: NEON-LOOK ", "X: NEON LOOK ", "X: NEON-LOOK ") + (mapNeon ? "ON" : tr("OFF", "AUS")),
                                -0.46f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
-    menuText_.drawTextCentered(tr("UP/DOWN  PGUP/PGDN", "HOCH/RUNTER  BILD AUF/AB"), -0.51f, 0.5f,
+    menuText_.drawTextCentered(hint("UP/DOWN  PGUP/PGDN", "HOCH/RUNTER  BILD AUF/AB", "UP/DOWN   LB/RB: PAGE", "HOCH/RUNTER   LB/RB: SEITE"), -0.51f, 0.5f,
                                Vec3(0.45f, 0.5f, 0.6f));
-    menuText_.drawTextCentered(tr("ENTER: SELECT  ESC: BACK", "ENTER: WAEHLEN  ESC: ZURUECK"), -0.56f, 0.5f,
+    menuText_.drawTextCentered(hint("ENTER: SELECT  ESC: BACK", "ENTER: WAEHLEN  ESC: ZURUECK", "A: SELECT  B: BACK", "A: WAEHLEN  B: ZURUECK"), -0.56f, 0.5f,
                                Vec3(0.45f, 0.5f, 0.6f));
     present();
 }
@@ -695,7 +698,7 @@ void Game::renderDaily() {
         const std::string s = d ? std::to_string(d->score) + tr("  WAVES ", "  WELLEN ") + std::to_string(d->waves) : std::string("-");
         menuText_.drawText(s, 0.57f - menuText_.getTextWidth(s, 0.55f), y, 0.55f, c);
     }
-    menuText_.drawTextCentered(tr("ENTER: START   ESC: BACK", "ENTER: STARTEN   ESC: ZURUECK"), -0.59f, 0.65f,
+    menuText_.drawTextCentered(hint("ENTER: START   ESC: BACK", "ENTER: STARTEN   ESC: ZURUECK", "A: START   B: BACK", "A: STARTEN   B: ZURUECK"), -0.59f, 0.65f,
                                Vec3(0.25f, 1.0f, 0.85f));
     present();
 }
@@ -775,7 +778,8 @@ void Game::renderAchievements() {
     }
     menuText_.drawTextCentered(std::to_string(achSelection + 1) + " / " + std::to_string(total), -0.55f, 0.5f,
                                Vec3(0.45f, 0.5f, 0.6f));
-    menuText_.drawTextCentered(tr("UP/DOWN  PGUP/PGDN   ESC: BACK", "HOCH/RUNTER  BILD AUF/AB   ESC: ZURUECK"),
+    menuText_.drawTextCentered(hint("UP/DOWN  PGUP/PGDN   ESC: BACK", "HOCH/RUNTER  BILD AUF/AB   ESC: ZURUECK",
+                                    "UP/DOWN   LB/RB: PAGE   B: BACK", "HOCH/RUNTER   LB/RB: SEITE   B: ZURUECK"),
                                -0.61f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
     present();
 }

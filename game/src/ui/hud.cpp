@@ -484,14 +484,14 @@ void renderHUD(Game& game) {
     if (game.waveComplete && !game.gameOver) {
         Vec3 msgColor(0.0f, 1.0f, 0.5f);
         game.menuText_.drawTextCentered("WAVE CLEARED!", 0.05f, 1.5f, msgColor);
-        game.menuText_.drawTextCentered("TAB: NEXT WAVE", -0.05f, 0.8f, Vec3(0.5f, 0.5f, 0.5f));
+        game.menuText_.drawTextCentered(game.padHints ? "START: NEXT WAVE" : "TAB: NEXT WAVE", -0.05f, 0.8f, Vec3(0.5f, 0.5f, 0.5f));
     }
 
     // Game over message area
     if (game.gameOver) {
         Vec3 goColor(1.0f, 0.2f, 0.2f);
         game.menuText_.drawTextCentered("GAME OVER", 0.05f, 1.8f, goColor);
-        game.menuText_.drawTextCentered("SPACE: RETRY", -0.05f, 0.8f, Vec3(0.5f, 0.5f, 0.5f));
+        game.menuText_.drawTextCentered(game.padHints ? "START: RETRY" : "SPACE: RETRY", -0.05f, 0.8f, Vec3(0.5f, 0.5f, 0.5f));
     }
 
     // Perf overlay (F1 toggle): live metrics from PerfProfiler,
@@ -844,7 +844,7 @@ void renderUpgradeMenu(Game& game) {
             hintColor = Vec3(0.4f, 0.8f, 1.0f);
         }
         if (warnHealth && game.healReminded && game.upgradeSelection == ShopRows::HEAL) {
-            hint = game.gamepad_ ? (de ? "WENIG LEBEN: A HEILT, START GEHT TROTZDEM WEITER" : "LOW HEALTH: A HEALS, START GOES ON ANYWAY")
+            hint = game.padHints ? (de ? "WENIG LEBEN: A HEILT, START GEHT TROTZDEM WEITER" : "LOW HEALTH: A HEALS, START GOES ON ANYWAY")
                                  : (de ? "WENIG LEBEN: ENTER HEILT, TAB GEHT TROTZDEM WEITER" : "LOW HEALTH: ENTER HEALS, TAB GOES ON ANYWAY");
             hintColor = Vec3(1.0f, 0.3f, 0.25f);
         }
@@ -908,7 +908,7 @@ void renderUpgradeMenu(Game& game) {
     }
 
     // Controls
-    game.menuText_.drawTextCentered(game.gamepad_ ? "D-PAD: SELECT  A: BUY  START: NEXT WAVE"
+    game.menuText_.drawTextCentered(game.padHints ? "D-PAD: SELECT  A: BUY  START: NEXT WAVE"
                                                   : "UP/DOWN: SELECT  ENTER: BUY  TAB: NEXT WAVE",
                                     -0.875f, 0.6f, Vec3(0.3f, 0.3f, 0.4f));
 

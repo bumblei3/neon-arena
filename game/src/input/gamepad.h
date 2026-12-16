@@ -21,6 +21,7 @@ public:
     static void update();
     static void handleDeviceEvent(const SDL_Event& event);
     static State& get() { return state; }
+    static void rumble(float strength, int ms);  // nothing without a pad
 
 private:
     static State state;

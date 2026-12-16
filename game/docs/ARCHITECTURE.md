@@ -39,6 +39,12 @@ these folders (bots, weapons, specials, HUD, menus, waves ...).
   `world/map_picks.h`, `ui/shop_rows.h` ...); `Game` applies them, and the
   sim reads the same ones where it models the feature
 
+### Gamepad
+- `GamepadInput` owns the one open pad (hot-plug, sticks, rumble);
+  `PlayerSystem` reads the sticks in play. In menus `InputSystem` passes a
+  button on as the key it stands for on that page (`input/pad_menu.h`), so
+  a page handles keys only. On-screen hints: `Game::hint(en, de, padEn, padDe)`.
+
 ### Daily challenge
 - `gameplay/daily.h`: the day key (YYYYMMDD), the rules, the rotation, the
   results file. `Game::dailyKey` is the day being played, 0 in any other run.

@@ -2,6 +2,8 @@
 #pragma once
 #include <SDL3/SDL.h>
 
+#include "input/pad_menu.h"
+
 class Game;
 
 // InputSystem owns the input *logic* (event dispatch + key/mouse/gamepad
@@ -20,4 +22,10 @@ public:
     void handleOptionsKeyDown(Game& game, SDL_Event& event);
 private:
     void cycleWeapon(Game& game, int dir);
+    PadMenu::Screen padScreen(const Game& game) const;
+    void sendKey(Game& game, SDL_Keycode key, bool repeat);
+    // The button as the key it stands for on this page (pad_menu.h).
+    // false: the game is being played and the button is a game action.
+    bool padMenuPress(Game& game, int button, bool repeat);
+    void handlePadAxis(Game& game, SDL_Event& event);
 };

@@ -19,7 +19,8 @@
   run: railgun Pierce / Arc after wave 9, sniper Hunter / Saboteur
   after wave 3), echo, savegame, achievements,
   tutorial. Arena specials E/R/F (Nuclear Blast: drones die, a boss
-  takes 400), Ghost specials G/H/N/J. Shop works on a gamepad.
+  takes 400), Ghost specials G/H/N/J. Menus and shop
+  work on a gamepad.
 - Daily challenge (main menu): one of eight rules a day, the same
   modifiers, cover and shop offers for every try, best result and the
   last days kept in `daily.dat` (gameplay/daily.h). One rule plays on
@@ -62,7 +63,8 @@
    Tac-Nuke flash.
 6. Weapon paths for lightning and plasma, once real runs show that the
    railgun and sniper ones are fun (`tools/wave_stats.py`, "weapon path
-   levels"). Small: menus on the gamepad (main menu, map and daily page).
+   levels"). Small: specials, sprint and ADS on
+   the gamepad (the tutorial cannot be finished on it without).
 7. Phase 2 balance pass and milestones 4-6 below.
 
 **Run and check**
@@ -99,6 +101,7 @@
 - [x] Gamepad input mapping (sticks/buttons)
 - [x] Aim assist for controllers
 - [x] Haptic feedback (rumble on fire)
+- [x] Menus on the pad (input/pad_menu.h, 2026-12-16)
 - [ ] Touch input (future: mobile port consideration)
 
 ### Milestone 5: Content & Progression 📋 PLANNED

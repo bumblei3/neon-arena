@@ -55,32 +55,26 @@ void InputSystem::pollEvents(Game& game) {
             // reach the menus (Enter selects / buys).
             game.setFullscreen(!game.fullscreen);
         } else if (event.type == SDL_EVENT_KEY_DOWN) {
+            game.padHints = false;
             handleKeyDown(game, event);
         } else if (event.type == SDL_EVENT_KEY_UP) {
             handleKeyUp(game, event);
         } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
             handleMouseMotion(game, event);
         } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+            game.padHints = false;
             handleMouseButton(game, event);
         } else if (event.type == SDL_EVENT_MOUSE_WHEEL) {
             if (game.state == GameState::PLAYING && event.wheel.y != 0)
                 cycleWeapon(game, event.wheel.y > 0 ? -1 : 1);
         } else if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
-            if (!game.gamepad_) return;
-            const int DEAD = game.padDeadzone;
-            int16_t v = event.gaxis.value;
-            if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX) {
-                game.keys[SDL_SCANCODE_A] = v < -DEAD;
-                game.keys[SDL_SCANCODE_D] = v > DEAD;
-            } else if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) {
-                game.keys[SDL_SCANCODE_W] = v < -DEAD;
-                game.keys[SDL_SCANCODE_S] = v > DEAD;
-            } else if (event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHTX) {
-                game.mouseX += (float)v / 32767.0f * 4.0f;
-            } else if (event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHTY) {
-                game.mouseY += (float)v / 32767.0f * 4.0f;
-            }
+            handlePadAxis(game, event);  // menus only: PlayerSystem reads the sticks in play
         } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+            game.padHints = true;
+            if (padMenuPress(game, event.gbutton.button, false)) {
+                game.padNav.press(event.gbutton.button, SDL_GetTicks());
+                continue;
+            }
             // Wave-clear shop: d-pad picks a row, A buys, START goes on
             // (the pad could only skip the shop before).
             if (game.showUpgradeMenu && game.state == GameState::PLAYING) {
@@ -97,23 +91,86 @@ void InputSystem::pollEvents(Game& game) {
             }
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH) {
                 game.shootRequested = true;
-                if (game.gamepad_) SDL_RumbleGamepad(game.gamepad_, 0x4000, 0x4000, 80);
+                GamepadInput::rumble(0.25f, 80);
             }
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) game.keys[SDL_SCANCODE_SPACE] = true;
             // START = next wave (the pad had no way to skip the break)
-            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_START &&
-                game.state == GameState::PLAYING && game.waveComplete) {
-                game.showUpgradeMenu = false;
-                game.nextWave();
+            // or, in a fight, pause.
+            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_START && game.state == GameState::PLAYING) {
+                if (game.waveComplete) {
+                    game.showUpgradeMenu = false;
+                    game.nextWave();
+                } else {
+                    sendKey(game, SDLK_ESCAPE, false);
+                }
             }
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_LEFT) cycleWeapon(game, -1);
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) cycleWeapon(game, 1);
         } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
+            game.padNav.release(event.gbutton.button);
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH) game.shootRequested = false;
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) game.keys[SDL_SCANCODE_SPACE] = false;
         } else if (event.type == SDL_EVENT_GAMEPAD_ADDED || event.type == SDL_EVENT_GAMEPAD_REMOVED) {
             GamepadInput::handleDeviceEvent(event);
+            if (!GamepadInput::get().connected) {
+                game.padHints = false;
+                game.padNav = PadMenu::Nav();
+                game.shootRequested = false;
+            }
         }
+    }
+    const int again = game.padNav.due(SDL_GetTicks());
+    if (again >= 0) padMenuPress(game, again, true);
+}
+
+PadMenu::Screen InputSystem::padScreen(const Game& game) const {
+    using S = PadMenu::Screen;
+    switch (game.state) {
+    case GameState::PLAYING:
+        return game.tutorialActive && game.tutorial.done() ? S::TUTORIAL_DONE : S::PLAYING;
+    case GameState::PAUSED: return S::PAUSED;
+    case GameState::GAME_OVER: return S::GAME_OVER;
+    case GameState::MAP_SELECT:
+    case GameState::ACHIEVEMENTS: return S::LIST;
+    case GameState::OPTIONS: return game.bindingPage && game.bindingCapture >= 0 ? S::CAPTURE : S::MENU;
+    default: return S::MENU;
+    }
+}
+
+// Straight to the handler, not through keys[]: a pad button is no held key.
+void InputSystem::sendKey(Game& game, SDL_Keycode key, bool repeat) {
+    SDL_Event e;
+    SDL_zero(e);
+    e.type = SDL_EVENT_KEY_DOWN;
+    e.key.down = true;
+    e.key.repeat = repeat;
+    e.key.key = key;  // scancode stays UNKNOWN: matches no binding
+    handleKeyDown(game, e);
+    game.keys[SDL_SCANCODE_UNKNOWN] = false;
+}
+
+bool InputSystem::padMenuPress(Game& game, int button, bool repeat) {
+    const PadMenu::Screen screen = padScreen(game);
+    const SDL_Keycode key = PadMenu::keyFor(screen, button);
+    if (key != SDLK_UNKNOWN) sendKey(game, key, repeat);
+    // In play an unused button goes on to the game actions.
+    return key != SDLK_UNKNOWN || screen != PadMenu::Screen::PLAYING;
+}
+
+void InputSystem::handlePadAxis(Game& game, SDL_Event& event) {
+    const float v = event.gaxis.value / 32767.0f;
+    if (v > PadMenu::ON || v < -PadMenu::ON) game.padHints = true;
+    PadMenu::Nav& nav = game.padNav;
+    if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX) nav.x = v;
+    else if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) nav.y = v;
+    else return;
+    const int dir = PadMenu::stickButton(nav.x, nav.y, nav.stick);
+    if (dir == nav.stick) return;
+    if (nav.stick >= 0) nav.release(nav.stick);
+    nav.stick = dir;
+    if (dir >= 0 && game.state != GameState::PLAYING) {
+        padMenuPress(game, dir, false);
+        nav.press(dir, SDL_GetTicks());
     }
 }
 

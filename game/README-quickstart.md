@@ -149,7 +149,13 @@ Ghost (StarCraft-style kit):
 
 Gamepad: left stick move, right stick aim, A fire, B jump, d-pad
 left/right weapons, START next wave; in the shop d-pad select, A buy,
-START next wave. The menus still need the keyboard.
+START next wave (in a fight: pause), BACK pause. Menus: left stick or
+d-pad select, A choose, B back; LB/RB page through maps and
+achievements, X neon look on the map page. Paused: START on, Y main
+menu. Game over: START retry, Y main menu (not A or B, which fire and
+jump). A pad can be plugged in at any time; the hints on screen follow
+the device used last. Still keyboard only: the specials, sprint, crouch,
+ADS and binding keys, so the tutorial cannot be finished on the pad.
 
 Both:
 - ESC pause (saves the run on the flat arena; Continue in the menu),
