@@ -321,13 +321,20 @@ void renderHUD(Game& game) {
     // Score, Wave, Kills (using text). Not grown in the tutorial, whose
     // panel sits next to them.
     if (!game.tutorialActive) game.hudGroup(-0.97f, 0.97f);
-    game.menuText_.drawText(game.tr("SCORE: ", "PUNKTE: ") + std::to_string(game.score), -0.95f, 0.9f, 1.0f, Vec3(1.0f, 0.8f, 0.0f));
+    game.menuText_.drawText(game.tr("SCORE: ", "PUNKTE: ") + std::to_string(game.score) +
+                                (Missions::percent(game.missions) > 0 ? "  +" + std::to_string(Missions::percent(game.missions)) + "%" : std::string()), -0.95f, 0.9f, 1.0f, Vec3(1.0f, 0.8f, 0.0f));
     if (!game.tutorialActive)  // no waves in the tutorial
         game.menuText_.drawText(game.tr("WAVE: ", "WELLE: ") + std::to_string(game.wave) +
                                     (game.stakesWave > 0 ? game.tr("  STAKES ", "  EINSATZ ") + std::to_string(game.stakesWave) : std::string()), -0.95f, 0.83f, 1.0f, Vec3(0.0f, 0.8f, 1.0f));
     game.menuText_.drawText("KILLS: " + std::to_string(game.kills), -0.95f, 0.76f, 1.0f, Vec3(0.8f, 0.3f, 0.3f));
     game.menuText_.drawText((game.dailyKey ? std::string(game.tr("TODAY: ", "HEUTE: ")) + std::to_string(game.dailyBest())
                                            : game.tr("HIGH: ", "REKORD: ") + std::to_string(game.highScore)), -0.95f, 0.69f, 0.8f, Vec3(0.6f, 0.6f, 0.6f));
+
+    game.hudGroupEnd();
+    if (game.missions.kind != Missions::NONE && !game.tutorialActive && !game.waveComplete)
+        game.menuText_.drawTextCentered(Missions::text(game.missions.kind, game.loadout == Loadout::GHOST, game.german) + "  " + Missions::progressText(game.missions),
+                                        0.70f, 0.5f, Vec3(0.75f, 0.65f, 0.25f));
+    if (!game.tutorialActive) game.hudGroup(-0.97f, 0.97f);
 
     // Multiplier display with timer bar
     if (game.scoreMultiplier > 1) {
@@ -445,7 +452,7 @@ void renderHUD(Game& game) {
     if (hasBoss) {
         // Moved right when the texts on the left reach the middle.
         const char* boss = "!!! BOSS !!!";
-        const float mid = game.largeHud || game.stakesWave > 0 ? 0.16f : 0.0f;
+        const float mid = game.largeHud || game.stakesWave > 0 || Missions::percent(game.missions) > 0 ? 0.24f : 0.0f;
         game.menuText_.drawText(boss, mid - 0.5f * game.menuText_.getTextWidth(boss, 1.5f), 0.86f, 1.5f, Vec3(1.0f, 0.2f, 0.0f));
     }
 
@@ -633,6 +640,14 @@ void applyUpgrade(Game& game, int selection) {
                 bought = true;
             }
             break;
+        case ShopRows::BONUS:  // point sink: more score for the rest of the run
+            if (game.upgradePoints >= Missions::cost(game.missions.bought)) {
+                game.upgradePoints -= Missions::cost(game.missions.bought);
+                game.missions.bought++;
+                game.shopStats.bought("bonus");
+                bought = true;
+            }
+            break;
         case ShopRows::DROP: {  // point sink: remove an overclock
             const int id = game.dropChoice;
             if (!game.overclock || id < 0 || game.upgradePoints < ShopRows::DROP_COST) break;
@@ -719,6 +734,20 @@ void renderUpgradeMenu(Game& game) {
     };
     game.renderer_->drawQuad(overlay);
 
+    // The mission for the next waves, on a strip above the panel
+    if (game.missions.kind != Missions::NONE || game.missionDoneShown) {
+        const Vec3 c = game.missionDoneShown ? Vec3(0.02f, 0.12f, 0.06f) : Vec3(0.0f, 0.0f, 0.1f);
+        Vertex strip[] = {Vertex(Vec3(-0.7f, 0.80f, 0), c), Vertex(Vec3(0.7f, 0.80f, 0), c), Vertex(Vec3(0.7f, 0.97f, 0), c), Vertex(Vec3(-0.7f, 0.97f, 0), c)};
+        game.renderer_->drawQuad(strip);
+        std::string head = game.missionDoneShown ? game.tr("MISSION DONE!   SCORE +", "AUFTRAG GESCHAFFT!   PUNKTE +") + std::to_string(Missions::percent(game.missions)) + "%"
+                                                 : std::string(game.tr("MISSION FOR +10% SCORE", "AUFTRAG FUER +10% PUNKTE"));
+        game.menuText_.drawTextCentered(head, 0.895f, 0.6f, game.missionDoneShown ? Vec3(0.3f, 1.0f, 0.6f) : Vec3(0.6f, 0.65f, 0.75f));
+        if (game.missions.kind != Missions::NONE)
+            game.menuText_.drawTextCentered((game.missionDoneShown ? std::string(game.tr("NEXT: ", "NAECHSTER: ")) : std::string()) +
+                                                Missions::text(game.missions.kind, game.loadout == Loadout::GHOST, game.german) + "   " + Missions::progressText(game.missions),
+                                            0.825f, 0.7f, Vec3(1.0f, 0.85f, 0.2f));
+    }
+
     // Title
     game.menuText_.drawTextCentered("UPGRADES", 0.62f, 2.0f, Vec3(0.0f, 0.8f, 1.0f));
     game.menuText_.drawTextCentered(game.tr("POINTS: ", "PUNKTE: ") + std::to_string(game.upgradePoints), 0.53f, 1.2f, Vec3(1.0f, 0.8f, 0.0f));
@@ -804,18 +833,20 @@ void renderUpgradeMenu(Game& game) {
         std::string stakesName = de ? "EINSATZ ERHOEHEN" : "RAISE THE STAKES";
         if (game.stakesNext > 0)
             stakesName += " " + std::to_string(game.stakesNext) + "/" + std::to_string(Stakes::MAX_PER_WAVE);
-        const struct { int row; std::string name; bool ok; std::string cost; } sinks[4] = {
+        const struct { int row; std::string name; bool ok; std::string cost; } sinks[5] = {
             {ShopRows::HEAL, (de ? "VOLLE HEILUNG " : "FULL HEAL ") + ShopRows::healthText(game.player.health, game.maxHealth),
              ShopRows::healUseful(game.player.health, game.maxHealth), points(ShopRows::SINK_COST)},
             {ShopRows::REROLL, de ? "NEUE ANGEBOTE" : "NEW OFFERS", ShopRows::rerollUseful(game.ocEligible),
              points(ShopRows::SINK_COST)},
             {ShopRows::STAKES, stakesName, !stakesFull, points(Stakes::cost(game.stakesBought))},
+            {ShopRows::BONUS, (de ? "PUNKTE-BONUS +10%" : "SCORE BONUS +10%"), game.upgradePoints >= Missions::cost(game.missions.bought),
+             points(Missions::cost(game.missions.bought))},
             {ShopRows::DROP, (de ? "WEG: " : "DROP: ") + dropName, haveDrop, points(ShopRows::DROP_COST)},
         };
         // Hurt and able to pay: FULL HEAL in red and a line at the bottom.
         const bool warnHealth = ShopRows::healthLow(game.player.health, game.maxHealth) &&
                                 game.upgradePoints >= ShopRows::SINK_COST;
-        for (int k = 0; k < 4; k++) {
+        for (int k = 0; k < 5; k++) {
             if (sinks[k].row == ShopRows::DROP && !haveDrop) continue;
             const bool sel = sinks[k].row == game.upgradeSelection;
             Vec3 c = sel ? Vec3(1.0f, 0.85f, 0.2f) : Vec3(0.6f, 0.55f, 0.35f);
@@ -823,7 +854,7 @@ void renderUpgradeMenu(Game& game) {
                 c = sel ? Vec3(1.0f, 0.55f, 0.45f) : Vec3(1.0f, 0.3f, 0.25f);
             if (!sinks[k].ok) c = c * 0.4f;
             // Without offers the sinks move up into their place.
-            const float yPos = (game.ocOffers[0] >= 0 ? -0.46f : -0.02f) - k * 0.08f;
+            const float yPos = (game.ocOffers[0] >= 0 ? -0.46f : -0.02f) - k * 0.066f;
             if (sel) {
                 Vertex arrow[] = {
                     Vertex(Vec3(-0.4f, yPos - 0.015f, 0), c),
@@ -832,7 +863,7 @@ void renderUpgradeMenu(Game& game) {
                 };
                 game.renderer_->drawLineLoop(arrow, 3, c);
             }
-            const std::string cost = sinks[k].ok ? sinks[k].cost : sinks[k].row == ShopRows::STAKES ? "MAX" : "--";
+            const std::string cost = sinks[k].ok || sinks[k].row == ShopRows::BONUS ? sinks[k].cost : sinks[k].row == ShopRows::STAKES ? "MAX" : "--";
             const float costX = 0.62f - game.menuText_.getTextWidth(cost, 0.8f);
             // Long names (DROP: RAILGUN OVERCLOCK) shrink to end before the price.
             const float room = costX - 0.04f + 0.33f;
@@ -852,6 +883,9 @@ void renderUpgradeMenu(Game& game) {
                      (int)lroundf((Stakes::healthScale(lv) - 1.0f) * 100.0f),
                      (int)lroundf((Stakes::damageScale(lv) - 1.0f) * 100.0f), Stakes::scoreScale(lv));
             hint = buf;
+        } else if (game.upgradeSelection == ShopRows::BONUS) {
+            hint = de ? "GILT FUER DEN REST DES RUNS, JETZT +" : "FOR THE REST OF THE RUN, NOW +";
+            hint += std::to_string(Missions::percent(game.missions)) + "%";
         } else if (game.upgradeSelection == ShopRows::DROP && haveDrop) {
             std::string bug = OverclockRules::bugNameText(game.dropChoice, game.overclock->getUpgrades()[game.dropChoice].bugName, de);
             for (char& c : bug) c = (char)toupper((unsigned char)c);

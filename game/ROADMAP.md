@@ -128,6 +128,7 @@
 - [x] Localization DE/EN for menus, HUD, shop and announcements (logs
   stay English, the fonts have no umlauts)
 - [x] Fusions: every one has its effect, all ten take turns (wave_config.h)
+- [x] Missions per run and a score bonus to buy (missions.h)
 - [x] Main menu background (animated arena preview)
 - [ ] Splash screen + intro
 - [x] Icon + desktop integration (`neon-arena.desktop`, icons in

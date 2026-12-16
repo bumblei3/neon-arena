@@ -11,13 +11,13 @@ int main() {
     printf("\n[Shop rows]\n");
     using namespace ShopRows;
     int rows[MAX_ROWS];
-    TEST("all_rows", visible(true, true, true, rows) == 10 && rows[4] == 4 && rows[6] == HEAL && rows[9] == DROP);
+    TEST("all_rows", visible(true, true, true, rows) == 11 && rows[4] == 4 && rows[6] == HEAL && rows[9] == BONUS && rows[10] == DROP);
     const int n = visible(false, false, false, rows);
-    TEST("no_offers_no_drop", n == 7 && rows[4] == HEAL && rows[5] == REROLL && rows[6] == STAKES);
+    TEST("no_offers_no_drop", n == 8 && rows[4] == HEAL && rows[5] == REROLL && rows[6] == STAKES && rows[7] == BONUS);
     TEST("down_from_speed_to_offer", move(3, 1, true, true, true) == 4);
     TEST("down_from_speed_without_offers_to_heal", move(3, 1, false, false, true) == HEAL);
     TEST("up_from_top_wraps_to_drop", move(0, -1, true, false, true) == DROP);
-    TEST("up_from_top_wraps_to_stakes_without_drop", move(0, -1, true, false, false) == STAKES);
+    TEST("up_from_top_wraps_to_bonus_without_drop", move(0, -1, true, false, false) == BONUS);
     TEST("down_from_last_wraps_to_top", move(DROP, 1, true, true, true) == 0);
     TEST("vanished_offer_restarts_at_top", move(5, 1, true, false, true) == 0);
     TEST("vanished_drop_restarts_at_top", move(DROP, 1, true, true, false) == 0);

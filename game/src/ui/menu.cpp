@@ -481,11 +481,11 @@ void Game::renderGameOver() {
                 tr(" ENTERED WITH ", " BEGONNEN MIT ") + std::to_string(hp) + " HP",
             0.31f, 0.55f, warm);
     }
-    menuText_.drawTextCentered("SCORE: " + std::to_string(score), 0.215f, 0.95f, Vec3(1.0f, 0.8f, 0.0f));
+    menuText_.drawTextCentered(tr("SCORE: ", "PUNKTE: ") + std::to_string(score) + (Missions::percent(missions) > 0 ? "   (+" + std::to_string(Missions::percent(missions)) + "%)" : std::string()), 0.215f, 0.95f, Vec3(1.0f, 0.8f, 0.0f));
     menuText_.drawTextCentered((dailyKey ? std::string(dailyNewBest ? tr("BEST TODAY!   ", "TAGESBESTER!   ")
                                                            : tr("TODAY: ", "HEUTE: ")) +
                                                   (dailyNewBest ? std::string() : std::to_string(dailyBest()) + "   ")
-                                        : "HIGH: " + std::to_string(highScore) + "   ") +
+                                        : tr("HIGH: ", "REKORD: ") + std::to_string(highScore) + "   ") +
                                    tr("WAVES: ", "WELLEN: ") + std::to_string(wave - 1) + "   KILLS: " +
                                    std::to_string(kills) + tr("   TIME: ", "   ZEIT: ") + RunResults::timeText(runTotals.time),
                                0.15f, 0.55f, dim);

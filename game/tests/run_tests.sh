@@ -89,6 +89,7 @@ gamepad         | input/gamepad                                          | sdl  
 pad_menu        |                                                        | sdl       |
 hit_feel        |                                                        |           |
 damage_numbers  |                                                        |           |
+missions        |                                                        |           |
 color_aid       |                                                        |           |
 run_results     |                                                        |           |
 balancing       | gameplay/balancing                                     |           |

@@ -62,6 +62,7 @@ bool SavegameManager::exists(const std::string& path) {
 const std::string& SavegameManager::getLastError() { return lastError_; }
 void SavegameManager::clearError() { lastError_.clear(); }
 
+static const unsigned MISSION_MAGIC = 0x4e4d4931;  // "NMI1"
 static const unsigned RUN_MAGIC = 0x314E5552;  // "RUN1"
 
 bool SavegameManager::save(const Game& game, const std::string& path) {
@@ -229,6 +230,10 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
     // Weapon path (weapon_spec.h), appended 2026-12-16: older saves end here.
     writeVal(f, game.specPath);
     writeVal(f, game.specLevel);
+    // Missions, appended 2026-12-16. With a mark of their own: in older saves
+    // the run's numbers follow here.
+    writeVal(f, MISSION_MAGIC);
+    writeVal(f, game.missions);
     // The run's numbers, always last: readRun() finds them from the end.
     RunResults::Run run = game.runTotals;
     run.loadout = loadoutIdx;
@@ -479,10 +484,15 @@ bool SavegameManager::load(Game& game, const std::string& path) {
             game.stakesWave = haveStakes ? Stakes::validLevel(wave) : 0;
             game.stakesBought = haveStakes && bought > 0 ? bought : 0;
             int path = 0, specLevel = 0;
-            const bool haveSpec = readVal(f, path) && readVal(f, specLevel) && WeaponSpec::validState(path, specLevel);
+            const bool specRead = readVal(f, path) && readVal(f, specLevel);
+            const bool haveSpec = specRead && WeaponSpec::validState(path, specLevel);
             game.specPath = haveSpec ? path : 0;
             game.specLevel = haveSpec ? specLevel : 0;
             game.specChoice = haveSpec ? path : 1;
+            unsigned missionMark = 0;
+            Missions::State missions;
+            game.missions = specRead && readVal(f, missionMark) && missionMark == MISSION_MAGIC && readVal(f, missions) && Missions::valid(missions)
+                                ? missions : Missions::State();
         }
     }
 
@@ -492,6 +502,7 @@ bool SavegameManager::load(Game& game, const std::string& path) {
     fclose(f);
     game.runTotals = RunResults::Run();
     readRun(game.runTotals, path);
+    RunResults::aimed(game.runTotals, game.waveShots0, game.waveHits0);
     // Not in the file: the wave number gives it. Without this a continued
     // fusion wave was a plain one.
     game.currentFusion = game.wave > 0 ? detectFusion(WaveEditor::configWithOverrides(game.wave).modifiers) : WaveFusion::NONE;

@@ -13,6 +13,7 @@
 #include "core/savegame.h"
 #include "ui/hit_direction.h"
 #include "gameplay/hit_feel.h"
+#include "gameplay/missions.h"
 #include "gameplay/damage_numbers.h"
 #include "render/color_aid.h"
 #include "gameplay/run_results.h"
@@ -736,6 +737,11 @@ private:
     void stepDropChoice(int dir);  // LEFT/RIGHT there; 0 keeps it valid
     // Raise the stakes (stakes.h): levels bought for the next wave, the
     // level the current wave runs at, purchases this run (the price).
+    Missions::State missions;       // the run's task and score bonus (missions.h)
+    bool missionDoneShown = false;  // done in the wave just cleared: the shop says so
+    int waveShots0 = 0, waveHits0 = 0;  // aimed shots of the run when the wave began
+    void offerMission(int nextWave);
+    void missionDone();
     int stakesNext = 0;
     int stakesWave = 0;
     int stakesBought = 0;
