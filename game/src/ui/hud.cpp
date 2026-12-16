@@ -654,6 +654,16 @@ void stepUpgradeChoice(Game& game, int dir) {
     if (game.upgradeSelection == ShopRows::SPEC && game.specPath == 0) game.specChoice = 3 - game.specChoice;
 }
 
+void Game::leaveShop() {
+    if (ShopRows::remindHeal(player.health, maxHealth, upgradePoints, upgradeSelection, healReminded)) {
+        healReminded = true;
+        upgradeSelection = ShopRows::HEAL;
+        return;
+    }
+    showUpgradeMenu = false;
+    nextWave();
+}
+
 void handleUpgradeInput(Game& game, SDL_Event& event) {
     if (event.key.key == SDLK_UP) moveUpgradeSelection(game, -1);
     if (event.key.key == SDLK_DOWN) moveUpgradeSelection(game, 1);
@@ -665,8 +675,7 @@ void handleUpgradeInput(Game& game, SDL_Event& event) {
         if (event.key.key == SDLK_RETURN) {
             applyUpgrade(game, game.upgradeSelection);
         } else {
-            game.showUpgradeMenu = false;
-            game.nextWave();
+            game.leaveShop();
         }
     }
 }
@@ -826,6 +835,11 @@ void renderUpgradeMenu(Game& game) {
                                                       full ? game.specLevel : game.specLevel + 1, de);
             hint = (game.specPath ? std::string() : std::string(de ? "LINKS/RECHTS: WAHL   " : "LEFT/RIGHT: CHOOSE   ")) + what;
             hintColor = Vec3(0.4f, 0.8f, 1.0f);
+        }
+        if (warnHealth && game.healReminded && game.upgradeSelection == ShopRows::HEAL) {
+            hint = game.gamepad_ ? (de ? "WENIG LEBEN: A HEILT, START GEHT TROTZDEM WEITER" : "LOW HEALTH: A HEALS, START GOES ON ANYWAY")
+                                 : (de ? "WENIG LEBEN: ENTER HEILT, TAB GEHT TROTZDEM WEITER" : "LOW HEALTH: ENTER HEALS, TAB GOES ON ANYWAY");
+            hintColor = Vec3(1.0f, 0.3f, 0.25f);
         }
         if (hint.empty() && warnHealth) {
             hint = de ? "WENIG LEBEN: VOLLE HEILUNG KOSTET 1 PUNKT" : "LOW HEALTH: FULL HEAL COSTS 1 POINT";

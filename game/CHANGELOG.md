@@ -1524,3 +1524,12 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   17.0 with 1 s reaction, 15.5 / 19.5 / 17.1 with 0.5 s: Hunter pays off
   for quick aim. Scripted runs: `--spec PATH,LEVEL`, and `--start-wave`
   now works with `--ghost`. Tests: test_weapon_spec, test_shop_rows.
+- **A hit returns the last miss, TAB stops at FULL HEAL (2026-12-16)**:
+  in a real Ghost run to wave 8, 156 of the 241 damage in waves 6-8 came
+  from Feedback Loop (17 hits in 34 shots), and the run ended after a
+  shop visit left with 45 of 90 HP and 3 points unspent. Now the next
+  railgun or sniper hit gives back the HP the last miss took (not past
+  max health, not a whole row of misses). At half health or less with a
+  point to spend, the first TAB (START on the pad) in the shop moves to
+  FULL HEAL and says so; the next one starts the wave. The sim does not
+  buy overclocks. Tests: test_overclock, test_shop_rows.

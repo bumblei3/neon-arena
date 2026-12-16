@@ -54,6 +54,13 @@ inline bool healUseful(float health, float maxHealth) { return health < maxHealt
 // every badly hurt player lands here.
 inline bool healthLow(float health, float maxHealth) { return health <= maxHealth * 0.5f + 0.5f; }
 
+// Leaving the shop: stop once at FULL HEAL when badly hurt and able to
+// pay. A real run left with 45 of 90 HP and 3 points and died (2026-12-16).
+// Not when the player is on that row already: then it is a decision.
+inline bool remindHeal(float health, float maxHealth, int points, int selection, bool reminded) {
+    return !reminded && selection != HEAL && points >= SINK_COST && healthLow(health, maxHealth);
+}
+
 // "(45/90)" beside FULL HEAL: nothing else in the shop shows health.
 // Rounded up, so a living player never reads 0.
 inline std::string healthText(float health, float maxHealth) {

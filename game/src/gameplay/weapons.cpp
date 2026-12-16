@@ -99,7 +99,16 @@ void railMissFeedback(Game& game) {
     if (game.railMissDamage <= 0.0f) return;
     const float before = game.player.health;
     notifyPlayerHit(game, game.railMissDamage, nullptr, DeathCause::HitCause::Overclock);
-    printf("Overclock: Feedback Loop -%.0f HP (health %.0f)\n", before - game.player.health, game.player.health);
+    game.railMissOwed = before - game.player.health;
+    printf("Overclock: Feedback Loop -%.0f HP (health %.0f)\n", game.railMissOwed, game.player.health);
+}
+
+void railHitRefund(Game& game) {
+    const float back = OverclockRules::railMissRefund(game.player.health, game.maxHealth, game.railMissOwed);
+    game.railMissOwed = 0.0f;
+    if (back <= 0.0f || game.player.health <= 0.0f) return;
+    game.player.health += back;
+    printf("Overclock: Feedback Loop +%.0f HP back (health %.0f)\n", back, game.player.health);
 }
 
 bool Game::specOffered() const { return WeaponSpec::offered(loadout == Loadout::GHOST, wave); }
@@ -309,6 +318,7 @@ void fireGhost(Game& game) {
     }
 
     game.waveStats.hit(WaveStats::SNIPER, statBin);
+    railHitRefund(game);
     hit->health -= damage * game.comboBonusDamage * game.playerDamageScale() * bossDamageTakenScale(*hit);
     game.hitmarkerTimer = 0.25f;
     bool killed = hit->health <= 0.0f;

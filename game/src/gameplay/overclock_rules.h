@@ -34,6 +34,14 @@ inline float railMissDamageAt(int level) {
     return level == 1 ? 5.0f : level == 2 ? 8.0f : 10.0f;
 }
 
+// The next hit gives back what the last miss took, up to max health: one
+// miss can be made good, a row of them cannot. Returns the HP to add.
+inline float railMissRefund(float health, float maxHealth, float lastMissCost) {
+    const float room = maxHealth - health;
+    if (lastMissCost <= 0.0f || room <= 0.0f) return 0.0f;
+    return lastMissCost < room ? lastMissCost : room;
+}
+
 // Plasma Overdrive: plasma cooldown x0.85 per level. Overheat: every shot
 // adds one heat, heat cools by PLASMA_HEAT_DECAY per second; at
 // PLASMA_HEAT_MAX the rifle locks for 1 s per level

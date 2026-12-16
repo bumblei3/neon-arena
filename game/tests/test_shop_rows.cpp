@@ -41,6 +41,9 @@ int main() {
     TEST("heal_useless_at_full", !ShopRows::healUseful(100.0f, 100.0f));
     TEST("health_low_at_wave_clear_floor", ShopRows::healthLow(45.0f, 90.0f));
     TEST("health_not_low_above_half", !ShopRows::healthLow(60.0f, 100.0f));
+    TEST("remind_heal_once", remindHeal(45.0f, 90.0f, 3, 0, false) && !remindHeal(45.0f, 90.0f, 3, 0, true));
+    TEST("remind_heal_not_needed", !remindHeal(80.0f, 90.0f, 3, 0, false) && !remindHeal(45.0f, 90.0f, 0, 0, false) &&
+                                   !remindHeal(45.0f, 90.0f, 3, HEAL, false));
     TEST("heal_useful_when_hurt", ShopRows::healUseful(60.0f, 100.0f));
     TEST("reroll_needs_more_than_two", !ShopRows::rerollUseful(2) && ShopRows::rerollUseful(3));
     TEST("sink_costs_one", ShopRows::SINK_COST == 1);

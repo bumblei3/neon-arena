@@ -858,6 +858,7 @@ void Game::resetGame() {
     }
     // Reset bug effects
     railMissDamage = 0.0f;
+    railMissOwed = 0.0f;
     plasmaOverheatPenalty = 0.0f;
     lightningBacklashChance = 0.0f;
     shieldCrashChance = 0.0f;
@@ -1297,6 +1298,7 @@ void Game::checkCollisions() {
                     if (it->statBin >= 0) waveStats.hit(weaponStat(it->weapon), it->statBin);
                     bot.health -= it->damage * playerDamageScale() * bossDamageTakenScale(bot);
                     hitmarkerTimer = 0.25f;
+                    if (it->railMissCosts) railHitRefund(*this);
                     // Weapon path (weapon_spec.h): found before the kill,
                     // which can move `bots`, and hit after it.
                     std::vector<int> more;
@@ -1653,6 +1655,7 @@ void Game::beginWaveStats(bool resumed) {
 }
 
 void Game::openShopStats() {
+    healReminded = false;
     if (!overclock) return;
     const auto& defs = overclock->getUpgrades();
     shopStats.open(wave, loadout == Loadout::GHOST ? "ghost" : "arena", upgradePoints,

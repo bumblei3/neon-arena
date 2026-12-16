@@ -380,6 +380,7 @@ public:
     friend void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, const char* feedOverride);
     friend void chainBlast(Game& game, Vec3 at);
     friend void railMissFeedback(Game& game);
+    friend void railHitRefund(Game& game);
     friend void stunAroundKill(Game& game, const Vec3& at);
     
     friend void renderHUD(Game& game);
@@ -654,6 +655,7 @@ private:
 
     // === Bug Effects ===
     float railMissDamage = 0.0f;
+    float railMissOwed = 0.0f;  // HP the last miss took; the next hit returns them
     float plasmaOverheatPenalty = 0.0f;
     float lightningBacklashChance = 0.0f;
     float shieldCrashChance = 0.0f;
@@ -699,6 +701,10 @@ private:
     // Bots a rail hit on bots[hitIdx] also reaches (pierce or arc).
     std::vector<int> railSpecTargets(int hitIdx, const Vec3& at, const Vec3& dir, float range);
     void hitRailSpecTargets(const std::vector<int>& targets, const Vec3& at, float damage);
+    // TAB / START in the shop. Badly hurt with a point to spend, the first
+    // press only moves the selection to FULL HEAL.
+    void leaveShop();
+    bool healReminded = false;
     void openShopStats();    // starts logging a shop visit (after rollOverclockOffers)
     void finishShopStats();  // closes the shop visit, appends its line
 
