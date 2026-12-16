@@ -1776,3 +1776,12 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
     their neighbours when Swarm doubles the bots to 30 in a shrinking
     arena. Two real runs with 30 bots in wave 21 say the same (51 and 75
     damage).
+- **Waves 21 and 26 softened (2026-12-16)**: Swarm brings half as many more
+  drones instead of twice as many when the arena shrinks (22 instead of 30;
+  maps have no walls to move and keep 30). Automatic player, damage per
+  wave before and after: lightning 39 to 29 (wave 21) and 45 to 34 (wave
+  26), mixed weapons 24 to 12 and 26 to 17, Ghost 92 to 74 and 123 to 98.
+  With lightning both still cost about twice as much as their neighbours.
+- **Version 0.6.1 (2026-12-16)**: the fixes since proto-v0.6: bots no
+  longer stuck on cover, the last bots come, a new run starts clean,
+  Speedrunner counts fighting time, waves 21 and 26 softened.

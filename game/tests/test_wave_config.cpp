@@ -216,11 +216,20 @@ void testEarlyWaveBotDamage() {
     WAVE_TEST("early_damage_never_drops", rising);
 }
 
+void testSwarmCount() {
+    printf("\n=== Swarm Count Tests ===\n");
+    WAVE_TEST("swarm_doubles", swarmBotCount(15, false) == 30);
+    WAVE_TEST("swarm_half_more_when_shrinking", swarmBotCount(15, true) == 22);
+    for (int w : {21, 26})  // the waves this is for
+        WAVE_TEST("wave_shrinks", FusionArenaShrinkRate(detectFusion(generateWaveConfig(w).modifiers)) > 0.0f);
+}
+
 int main() {
     printf("=== Wave Config Test Suite ===\n");
     testWaveConfig();
     testWaveFusions();
     testEarlyWaveBotDamage();
+    testSwarmCount();
     printf("\n=== Test Suite Complete ===\n");
     
     return 0;
