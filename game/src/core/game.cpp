@@ -1,4 +1,5 @@
 // game.cpp - Game logic implementation with wave survival gameplay
+#include "world/map_picks.h"
 #include "core/game.h"
 #include "core/frame_pacing.h"
 #include "gameplay/overclock_rules.h"
@@ -140,27 +141,36 @@ void Game::unloadMap() {
     player.pos = Vec3(0, playerHeight, 0);
 }
 
-bool Game::applyMapChoice() {
-    mapStatus.clear();
-    if (chosenMap.empty()) {
+bool Game::useMap(const std::string& name) {
+    if (name.empty()) {
         unloadMap();
         return true;
     }
-    if (mapArena && mapArena->name() == chosenMap) return true;
+    if (mapArena && mapArena->name() == name) return true;
     // Parsing + the walk graph take 20 ms - 1.5 s: show it instead of a
     // frozen menu.
-    renderLoading(chosenMap);
-    if (loadMap(chosenMap)) return true;
+    renderLoading(name);
+    if (loadMap(name)) return true;
+    unloadMap();
+    return false;
+}
+
+bool Game::applyMapChoice() {
+    mapStatus.clear();
+    if (useMap(chosenMap)) return true;
     mapStatus = std::string(tr("MAP FAILED: ", "KARTE FEHLGESCHLAGEN: ")) + mapChoiceLabel(chosenMap, german);
     fprintf(stderr, "map %s failed to load, back to the flat arena\n", chosenMap.c_str());
     chosenMap.clear();
-    unloadMap();
     saveOptions();
     return false;
 }
 
+void Game::findMaps() {
+    if (mapList.empty()) mapList = MapPicks::sorted(MapArena::listMaps(findOaPk3s()));
+}
+
 void Game::openMapSelect() {
-    if (mapList.empty()) mapList = MapArena::listMaps(findOaPk3s());
+    findMaps();
     mapSelection = 0;
     for (size_t i = 0; i < mapList.size(); i++)
         if (mapList[i] == chosenMap) mapSelection = (int)i + 1;
@@ -708,12 +718,28 @@ void Game::openDaily() {
 
 void Game::startDaily(int key) {
     const Daily::Rule& r = Daily::ruleOf(key);
-    unloadMap();  // always the flat arena; chosenMap is kept
+    // The flat arena or the map of the day; chosenMap is kept.
+    const std::string map = dailyMap(key);
+    if (!useMap(map)) fprintf(stderr, "map %s failed to load, daily on the flat arena\n", map.c_str());
     resetGame();
     dailyKey = key;
     dailyOffset = Daily::dayNumber(key);
-    printf("Daily challenge %d: %s\n", key, r.key);
+    printf("Daily challenge %d: %s%s%s\n", key, r.key, mapArena ? " on " : "", mapArena ? mapArena->name().c_str() : "");
     beginRun(r.ghost ? Loadout::GHOST : Loadout::ARENA);
+}
+
+std::string Game::dailyMap(int key) {
+    if (!Daily::ruleOf(key).onMap) return "";
+    findMaps();
+    return MapPicks::turn(Daily::ruleRound(key), mapList);
+}
+
+std::string Game::dailyText(int key) {
+    const Daily::Rule& r = Daily::ruleOf(key);
+    if (!r.onMap) return tr(r.text, r.textDe);
+    const std::string map = dailyMap(key);
+    if (map.empty()) return tr("NO MAPS FOUND: FLAT ARENA", "KEINE KARTEN GEFUNDEN: FLACHE ARENA");
+    return mapChoiceLabel(map, german);
 }
 
 ModifierPlan Game::modifierPlan() const {

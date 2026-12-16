@@ -22,17 +22,23 @@ int main() {
     TEST("date_text", dateText(20261216, true) == "16.12.2026" && dateText(20261216, false) == "2026-12-16");
 
     printf("\n[Rules]\n");
-    bool noRepeat = true, weekHasAll = true;
+    bool noRepeat = true, allInTurn = true, mapMoves = true;
     const int start = dayNumber(20261214) / 7 * 7;
     for (int n = start; n < start + 700; n++)
-        for (int d = 1; d < 6; d++) noRepeat = noRepeat && ruleIndex(keyOfDay(n)) != ruleIndex(keyOfDay(n + d));
+        for (int d = 1; d < RULES; d++) noRepeat = noRepeat && ruleIndex(keyOfDay(n)) != ruleIndex(keyOfDay(n + d));
     for (int w = 0; w < 100; w++) {
         std::set<int> seen;
-        for (int d = 0; d < 7; d++) seen.insert(ruleIndex(keyOfDay(start + w * 7 + d)));
-        weekHasAll = weekHasAll && (int)seen.size() == RULES;
+        for (int d = 0; d < RULES; d++) seen.insert(ruleIndex(keyOfDay(start + w * 7 + d)));
+        allInTurn = allInTurn && (int)seen.size() == RULES;
     }
-    TEST("same_rule_six_days_apart", noRepeat);
-    TEST("every_rule_once_in_seven_days", weekHasAll);
+    for (int n = start; n < start + 80; n++) {
+        const int k = keyOfDay(n);
+        if (ruleOf(k).onMap) mapMoves = mapMoves && ruleRound(keyOfDay(n + RULES)) == ruleRound(k) + 1;
+    }
+    TEST("same_rule_eight_days_apart", noRepeat);
+    TEST("every_rule_once_in_eight_days", allInTurn);
+    TEST("map_moves_on_each_round", mapMoves);
+    TEST("rules_on_fixed_days", !strcmp(ruleOf(20261216).key, "double") && ruleOf(20261217).onMap);
     bool filled = true;
     std::set<std::string> keys;
     for (int i = 0; i < RULES; i++) {

@@ -1,4 +1,5 @@
 // menu.cpp - Menu system
+#include "world/map_picks.h"
 #include "gameplay/unlocks.h"
 #include <cctype>
 #include <cmath>
@@ -581,6 +582,7 @@ void Game::renderMapSelect() {
     // arena, the rest the OA maps found in the pk3s.
     const int rows = (int)mapList.size() + 1, shown = 12;
     int first = std::clamp(mapSelection - shown / 2, 0, std::max(0, rows - shown));
+    const int picks = MapPicks::installed(mapList);  // rows 1..picks: the recommended ones
     for (int r = first; r < std::min(rows, first + shown); r++) {
         float y = 0.29f - (r - first) * 0.06f;
         bool sel = r == mapSelection;
@@ -591,6 +593,17 @@ void Game::renderMapSelect() {
         Vec3 c = sel ? Vec3(0.25f, 1.0f, 0.85f) : (current ? Vec3(0.3f, 0.75f, 1.0f) : Vec3(0.55f, 0.58f, 0.62f));
         if (current) menuText_.drawText("*", -0.39f, y, 0.75f, c);
         menuText_.drawText(name, -0.34f, y, 0.75f, c);
+        if (const MapPicks::Pick* p = r > 0 ? MapPicks::find(mapList[(size_t)r - 1]) : nullptr) {
+            const bool easy = p->level == MapPicks::Level::EASY, hard = p->level == MapPicks::Level::HARD;
+            const std::string lv = easy ? tr("EASY", "LEICHT") : hard ? tr("HARD", "SCHWER") : tr("MEDIUM", "MITTEL");
+            const Vec3 lc = easy ? Vec3(0.3f, 0.9f, 0.5f) : hard ? Vec3(1.0f, 0.45f, 0.35f) : Vec3(1.0f, 0.8f, 0.3f);
+            menuText_.drawText(lv, 0.39f - menuText_.getTextWidth(lv, 0.55f), y + 0.006f, 0.55f, lc * (sel ? 1.0f : 0.75f));
+        }
+        if (r == picks && picks > 0 && r + 1 < std::min(rows, first + shown)) {
+            Vertex line[] = {Vertex(Vec3(-0.39f, y + 0.002f, 0), Vec3(0.0f, 0.4f, 0.45f)),
+                             Vertex(Vec3(0.39f, y + 0.002f, 0), Vec3(0.0f, 0.4f, 0.45f))};
+            renderer_->drawLineLoop(line, 2, Vec3(0.0f, 0.4f, 0.45f));
+        }
     }
     if (mapList.empty())
         menuText_.drawTextCentered(tr("NO OPENARENA MAPS FOUND (NEON_OA_BASE)", "KEINE OPENARENA-KARTEN (NEON_OA_BASE)"),
@@ -656,7 +669,7 @@ void Game::renderDaily() {
     const Vec3 grey(0.5f, 0.55f, 0.6f);
     menuText_.drawTextCentered(Daily::dateText(dailyPageKey, german), 0.375f, 0.6f, grey);
     menuText_.drawTextCentered(tr(r.name, r.nameDe), 0.26f, 1.2f, Vec3(1.0f, 0.8f, 0.2f));
-    menuText_.drawTextCentered(tr(r.text, r.textDe), 0.19f, 0.6f, Vec3(0.8f, 0.75f, 0.6f));
+    menuText_.drawTextCentered(dailyText(dailyPageKey), 0.19f, 0.6f, Vec3(0.8f, 0.75f, 0.6f));
     auto result = [&](const Daily::Result& d) {
         return std::to_string(d.score) + tr("   WAVES ", "   WELLEN ") + std::to_string(d.waves) +
                tr("   TRIES ", "   VERSUCHE ") + std::to_string(d.tries);

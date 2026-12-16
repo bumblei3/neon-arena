@@ -266,6 +266,8 @@ public:
     std::string mapStatus;
     bool mapNeon = true;  // neon look for map textures (N on the MAP page)
     bool applyMapChoice();
+    bool useMap(const std::string& name);  // load it ("" = flat arena) unless it is the one in use
+    void findMaps();                       // fills mapList, the recommended ones first
     void openMapSelect();
     // --options: open the options page (screenshot checks).
     void openOptions() { state = GameState::OPTIONS; menuSelection = 0; }
@@ -742,6 +744,10 @@ private:
     bool dailyNewBest = false;
     int dailyDraws = 0;        // overclock offers rolled in this shop
     std::vector<Daily::Result> dailyResults;
+    // The map of that day ("" = flat arena: another rule, or no
+    // recommended map installed), and the rule's line with it.
+    std::string dailyMap(int key);
+    std::string dailyText(int key);
     const Daily::Rule& dailyRule() const { return Daily::ruleOf(dailyKey); }
     Difficulty runDifficulty() const { return dailyKey ? dailyRule().difficulty : difficultyFromInt(difficulty); }
     float dailyScoreScale() const { return dailyKey ? dailyRule().score : 1.0f; }

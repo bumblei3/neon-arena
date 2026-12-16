@@ -6,10 +6,11 @@ NeonArena is developed; the earlier OpenArena mod rests in ../mod/
 
 ## Run
 
-    ./neon-arena            # menu: Start Arena / Start Ghost
+    ./neon-arena            # menu: Start Arena / Start Ghost / Daily Challenge
     ./neon-arena --ghost    # skip the menu, Ghost loadout
     ./neon-arena --arena-map oa_dm1          # waves on an OpenArena map
     ./neon-arena --arena-map oa_dm1 --ghost  # same with the Ghost loadout
+    ./neon-arena --daily 0  # straight into today's challenge (or YYYYMMDD)
 
 `--arena-map` loads `maps/<name>.bsp` from the OpenArena pk3s
 (`/usr/share/games/openarena/baseoa` or `NEON_OA_BASE`). Bots route
@@ -22,7 +23,8 @@ walk into them, and some doors and buttons open when shot; bots ride
 lifts and walk through doors that open by themselves. Pits and traps
 (the map's trigger_hurt) work: falling onto a pit's death floor puts
 you back at a spawn for 25 HP instead of leaving you stuck, and bots
-keep off them. Map mode has no savegames yet.
+keep off them. A bot that is cut off from you for 12 s and out of sight
+comes back in at another spawn. Map mode has no savegames yet.
 
 The main menu also has Tutorial, Options (incl. key bindings) and
 Achievements: all 25 with progress, and which overclock each one
@@ -30,10 +32,38 @@ unlocks. Three overclocks are open from the start, the other five
 unlock with an achievement and stay unlocked across runs.
 
 The main menu's MAP entry picks the map without the command line
-(flat arena or any OA map; N toggles the neon look). The choice is
+(flat arena or any OA map; N toggles the neon look). Ten recommended
+maps stand on top, marked EASY, MEDIUM or HARD by how far the sim gets
+on them (src/world/map_picks.h). The choice is
 saved as `arena_map`/`map_neon` in `neon-prototype-options.cfg`.
 `--screenshot <file.png> [--screenshot-frame N]` saves frame N and
 quits; `NEON_NO_PVS=1` turns visibility culling off for comparisons.
+
+## Daily challenge
+
+One run setup per calendar day, the same for every try: the rule, the
+wave modifiers, the cover, the draws of Chaos and Mimic, and the
+overclock offers while the same ones can be offered. Bot aim, drops and
+the start point on a map stay random. Eight rules take turns, so each
+comes back after eight days:
+
+| Rule | What it changes |
+|---|---|
+| Sharpshooter | Ghost kit, 3 extra points |
+| Made of Glass | half health, double score |
+| Double Trouble | two modifiers from wave 3 |
+| Map of the Day | one of the recommended maps, the next one each round |
+| Rail Only | no lightning, no plasma |
+| Moon Walk | Ghost kit, Low Gravity in every wave |
+| Hard Day | HARD difficulty, score x1.5 |
+| Rich Start | 8 extra points in the first shop |
+
+The page in the main menu shows today's rule, your best try and the six
+days before; SPACE after a game over tries the same day again. The other
+rules play on the flat arena, and so does the map day when none of the
+recommended maps is installed. A daily run leaves the savegame and the
+high score alone and cannot be saved: quitting ends the try.
+Achievements count. The difficulty is the rule's, not the option's.
 
 ## Visual check
 
@@ -48,7 +78,9 @@ neonarena-game-visual-check). Scene options, usable by hand:
 (turn like a mouse motion, dy > 0 = down), `--weapon 1..3`, `--fire`,
 `--upgrades` (open the wave-clear shop), `--overclock 0,0,5` (buy
 overclocks by id at the start, ignoring the locks), `--options`,
-`--map-select`, `--achievements` (open that menu page),
+`--map-select`, `--achievements`, `--daily-page` (open that menu page),
+`--start-wave N` and `--upgrade-levels N` (flat arena only), `--spec
+PATH[,LEVEL]` (start with a weapon path),
 `--hurt-zone N` (drop into the map's trigger_hurt N), `--view-mover N`
 / `--ride-mover N` (look at map mover N, a door, lift or button, or
 stand on it), `--view-liquid N` / `--swim-liquid N` (look at liquid N
@@ -67,7 +99,8 @@ specials used (`specials=nuke:1,timeslow:2`), and per weapon the shots
 and hits in three distance bands (near <= 15, mid <= 50, far) to the
 bot nearest the crosshair. The sim uses no specials, so discount waves
 that show them. `stakes=N` marks a wave made harder in the shop (RAISE
-THE STAKES). Each visit to the wave-clear shop adds a `ShopStats:`
+THE STAKES), `daily=RULE` one of a daily challenge; leave both out when
+fitting the sim. Each visit to the wave-clear shop adds a `ShopStats:`
 line: the overclocks offered, what was bought (`oc:` for overclocks,
 `drop:` for removed ones),
 the points before and after, and the seconds spent there. Summarize
@@ -100,14 +133,23 @@ Arena:
   R Time Slow, F Shield
 - Wave-clear shop: UP/DOWN select, ENTER buy, TAB next wave. It stays
   open while you have points left; once they are spent, the next wave
-  starts after 3 s.
+  starts after 3 s. Besides the upgrades and the two overclock offers it
+  sells FULL HEAL and NEW OFFERS (1 point each), RAISE THE STAKES (a
+  harder next wave for more score, from 2 points, 1 more each time) and
+  DROP (remove an overclock, LEFT/RIGHT picks which, 3 points). At half
+  health or less TAB stops at FULL HEAL once; press it again to go on.
+- Weapon path: one of two per run, three levels for 2, 4 and 6 points.
+  Railgun after wave 9: Pierce (hits the bots behind) or Arc (jumps to
+  bots nearby). Ghost sniper after wave 3: Hunter (reloads faster after
+  hits) or Saboteur (a kill stuns the drones around it).
+- Difficulty is in the options: EASY (default), NORMAL, HARD.
 
 Ghost (StarCraft-style kit):
 - G Scanner, H EMP, N/I Tac Nuke, J Cloak, RMB ADS scope; 1 or 4 sniper
 
 Gamepad: left stick move, right stick aim, A fire, B jump, d-pad
 left/right weapons, START next wave; in the shop d-pad select, A buy,
-START next wave. The main menu still needs the keyboard.
+START next wave. The menus still need the keyboard.
 
 Both:
 - ESC pause (saves the run on the flat arena; Continue in the menu),
@@ -118,8 +160,8 @@ Both:
   to the monitor's refresh rate (60, 144, 200 Hz ...).
 - Music adapts to the fight: layer intensity follows alive bots/boss,
   reverb widens in large arenas, boss waves play the BOSS scene
-- Options, savegame, highscore, achievements and the wave stats log
-  live in the per-user data directory: `~/.local/share/neon-arena/` on
+- Options, savegame, highscore, daily results, achievements and the wave
+  stats log live in the per-user data directory: `~/.local/share/neon-arena/` on
   Linux, `neon-arena` in `%APPDATA%` on Windows; `NEON_DATA_DIR`
   overrides it. Files from older versions in the working directory are
   copied there on first start (the old ones stay).
@@ -168,7 +210,7 @@ Headless balance sim: `./neon-arena --playtest 20` (Arena) or
 `--max-deaths N` runs until N deaths instead of the default 1 (one
 death ends a solo run, as in the game), so
 longer curves can be measured (`--playtest 50 --max-deaths 10`).
-`--modifiers` additionally models the implemented wave modifiers
+`--modifiers` additionally models eight of the 15 wave modifiers
 (SPEED_BOOST, SHIELD, REGENERATION, SPLITTER, FROST, FRENZY, VAMPIRE,
 TIMELAPSE — including their fusions) — without it the sim is
 optimistic from wave 12 onward. `--force-mod 0xNN` forces a modifier
@@ -183,6 +225,7 @@ lines, bot paths; `--realistic` for the human-like aim and reaction
 preset: `--accuracy 60 --reaction 2 --kite-speed 1`, any of them given
 as well overrides it; `--reaction S` is the time to line up each new
 target, `--kite-speed V` how fast the player backs away from close bots,
+`--spec 1|2` buys that weapon path as soon as it can,
 `--no-items` ignores the map's pickups). `--playtest-ghost N` is short
 for `--playtest N --ghost`. A wave whose bots cannot reach the player in 120 s ends there
 and counts as cleared; the report then shows how many waves timed out
@@ -190,7 +233,7 @@ and `Max Wave w/o Timeout`, the last wave before the first timeout,
 which is the number to trust on that map. `NEON_SIM_DEBUG=1` prints
 where the player and the bots left were at each timeout;
 `NEON_SIM_SEED=n` runs another fixed seed (a single map run is chaotic:
-compare sums over a few seeds).
+compare sums over a few seeds). The sim does not know the daily rules.
 
 ## Known limits
 

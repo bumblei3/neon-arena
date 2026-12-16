@@ -97,6 +97,7 @@ hive            |                                                        |      
 shop_rows       |                                                        |           |
 weapon_spec     |                                                        |           |
 daily           |                                                        |           |
+map_picks       |                                                        |           |
 achievements    | gameplay/achievements                                  |           |
 unlocks         | gameplay/achievements                                  |           |
 '

@@ -1570,3 +1570,22 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
     Checked in the real game: bots cut off above the player on delta come
     back in after 12 s; no false alarm on six maps with the player at the
     spawn. Tests: test_map_arena (marooned_*).
+- **Recommended maps and the map of the day (2026-12-16)**: the MAP page
+  now starts with ten of the 85 maps, marked EASY, MEDIUM or HARD; the
+  rest follows below a line, in the old order (`world/map_picks.h`).
+  Chosen from the sim: 22 maps without a wave timeout and without long
+  waves in the 510 runs above, then 24 more runs each (12 seeds, Arena
+  and Ghost); aggressor and oa_dm6 dropped out with a timeout there; of
+  the rest, ten that look different. Level = mean waves reached, Arena
+  plus Ghost (capped at 15 each): ps37ctf 25.3 ... oa_dm5 13.6. Sim
+  numbers, not yet held against real runs.
+  - Daily challenge: an eighth rule, Map of the Day, plays on one of
+    them, the next one each round; on the flat arena when none is
+    installed. The rotation is now simply one rule a day: each comes back
+    after eight days, on the next weekday. The player's own map choice
+    stays. Checked in the game: wrackdm17 and am_thornish as daily maps,
+    game over and retry on the same map, a new Arena run on the chosen
+    map afterwards, no OA data. Tests: test_map_picks, test_daily.
+  - Docs: quickstart (daily challenge, shop, weapon paths, difficulty,
+    new options), architecture notes and README brought up to date; the
+    stealth bot's speed there was wrong (about 1.7x a flanker, not 1.4x).
