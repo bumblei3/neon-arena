@@ -95,6 +95,7 @@ difficulty      |                                                        |      
 juggernaut      |                                                        |           |
 hive            |                                                        |           |
 shop_rows       |                                                        |           |
+weapon_spec     |                                                        |           |
 achievements    | gameplay/achievements                                  |           |
 unlocks         | gameplay/achievements                                  |           |
 '

@@ -1,6 +1,6 @@
 # NeonArena — ROADMAP
 
-> **Last updated:** 2026-12-14
+> **Last updated:** 2026-12-16
 > **Status:** NeonArena is developed here, in `game/` (until 2026-12-11
 > `prototypes/sdl2-gl3`; releases are the `proto-v*` tags, version in `VERSION`). The OpenArena
 > mod in `../mod/` has stayed at v0.91.
@@ -15,7 +15,9 @@
 - Arena and Ghost loadouts, endless waves with modifiers, fusions,
   bosses (four phases), upgrade shop with two overclock offers (a buff
   with a drawback) per wave, overclocks unlocked by achievements across
-  runs (achievements page in the menu), echo, savegame, achievements,
+  runs (achievements page in the menu), weapon paths (one of two per
+  run: railgun Pierce / Arc after wave 9, sniper Hunter / Saboteur
+  after wave 3), echo, savegame, achievements,
   tutorial. Arena specials E/R/F (Nuclear Blast: drones die, a boss
   takes 400), Ghost specials G/H/N/J. Shop works on a gamepad.
 - Flat neon arena, or any of the 85 OpenArena maps (MAP in the main
@@ -53,7 +55,9 @@
 5. Left from the feature audit (CHANGELOG.md, "Feature audit"; all 15
    wave modifiers are in the pool now): Surge's tougher drones, Frost's frosty drones; the glitch meter; the
    Tac-Nuke flash.
-6. Small: main menu on the gamepad.
+6. Weapon paths for lightning and plasma, once real runs show that the
+   railgun and sniper ones are fun (`tools/wave_stats.py`, "weapon path
+   levels"). Small: main menu on the gamepad.
 7. Phase 2 balance pass and milestones 4-6 below.
 
 **Run and check**

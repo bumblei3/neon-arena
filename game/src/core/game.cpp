@@ -1297,12 +1297,18 @@ void Game::checkCollisions() {
                     if (it->statBin >= 0) waveStats.hit(weaponStat(it->weapon), it->statBin);
                     bot.health -= it->damage * playerDamageScale() * bossDamageTakenScale(bot);
                     hitmarkerTimer = 0.25f;
+                    // Weapon path (weapon_spec.h): found before the kill,
+                    // which can move `bots`, and hit after it.
+                    std::vector<int> more;
+                    if (it->weapon == WeaponType::RAILGUN)
+                        more = railSpecTargets((int)(&bot - bots.data()), it->pos, it->dir, it->life * it->speed);
                     if (bot.health <= 0) {
                         bool ambush = cloakTimer > 0.0f || ghostAmbushActive;
                         registerBotKill(*this, bot, it->weapon, ambush);
                     } else if (g_audio) {
                         g_audio->playHitAt(bot.pos.x, bot.pos.z, player.pos.x, player.pos.z);
                     }
+                    hitRailSpecTargets(more, it->pos, it->damage);
                     hit = true;
                     hitBot = true;
                     break;

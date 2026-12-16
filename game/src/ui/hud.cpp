@@ -4,6 +4,7 @@
 #include "ui/hud.h"
 #include "gameplay/unlocks.h"
 #include "gameplay/overclock_text.h"
+#include "gameplay/weapon_spec.h"
 #include "core/perf_profiler.h"
 #include <cmath>
 #include <cstdio>
@@ -527,6 +528,8 @@ void resetUpgrades(Game& game) {
     game.lightningChainCount = ArenaWeapons::LIGHTNING_CHAINS;
     game.shieldMaxCooldown = ArenaWeapons::SHIELD_COOLDOWN;
     game.stakesNext = game.stakesWave = game.stakesBought = 0;
+    game.specPath = game.specLevel = 0;
+    game.specChoice = 1;
     game.dropChoice = -1;
     game.ocOffers[0] = game.ocOffers[1] = -1;
     game.shopStats = ShopStats();  // a new run drops an open shop visit
@@ -571,6 +574,9 @@ void applyUpgrade(Game& game, int selection) {
                 game.upgradePoints--;
                 bought = true;
             }
+            break;
+        case ShopRows::SPEC:  // weapon path
+            bought = game.buySpec();
             break;
         case ShopRows::HEAL:  // point sink: full health
             if (ShopRows::healUseful(game.player.health, game.maxHealth) &&
@@ -638,12 +644,14 @@ void applyUpgrade(Game& game, int selection) {
 // and the pad's d-pad both come here.
 void moveUpgradeSelection(Game& game, int dir) {
     game.upgradeSelection = ShopRows::move(game.upgradeSelection, dir, game.ocOffers[0] >= 0,
-                                           game.ocOffers[1] >= 0, game.dropChoice >= 0);
+                                           game.ocOffers[1] >= 0, game.dropChoice >= 0, game.specOffered());
 }
 
-// LEFT/RIGHT (keyboard, d-pad): picks the overclock in the DROP row.
+// LEFT/RIGHT (keyboard, d-pad): picks the overclock in the DROP row, or
+// the weapon path while none is taken.
 void stepUpgradeChoice(Game& game, int dir) {
     if (game.upgradeSelection == ShopRows::DROP) game.stepDropChoice(dir);
+    if (game.upgradeSelection == ShopRows::SPEC && game.specPath == 0) game.specChoice = 3 - game.specChoice;
 }
 
 void handleUpgradeInput(Game& game, SDL_Event& event) {
@@ -686,11 +694,34 @@ void renderUpgradeMenu(Game& game) {
         "MOVE SPEED"
     };
 
+    // The weapon path makes it five rows in the same space.
+    const bool spec = game.specOffered();
+    const float baseStep = spec ? 0.078f : 0.10f;
+    if (spec) {
+        const bool sel = game.upgradeSelection == ShopRows::SPEC;
+        const bool full = game.specLevel >= WeaponSpec::LEVELS;
+        const Vec3 c = sel ? Vec3(0.4f, 0.8f, 1.0f) : Vec3(0.35f, 0.5f, 0.75f);
+        const float yPos = 0.44f - 4 * baseStep;
+        if (sel) {
+            Vertex arrow[] = {
+                Vertex(Vec3(-0.4f, yPos - 0.015f, 0), c),
+                Vertex(Vec3(-0.37f, yPos, 0), c),
+                Vertex(Vec3(-0.4f, yPos + 0.015f, 0), c),
+            };
+            game.renderer_->drawLineLoop(arrow, 3, c);
+        }
+        std::string name = WeaponSpec::name(ghost, game.specPath ? game.specPath : game.specChoice, game.german);
+        name = game.specPath ? name + " LV " + std::to_string(game.specLevel) : (game.german ? "PFAD: " : "PATH: ") + name;
+        const std::string price = full ? "MAX" : std::to_string(WeaponSpec::cost(game.specLevel)) + " PT";
+        game.menuText_.drawText(name, -0.33f, yPos - 0.049f, 0.9f, c);
+        game.menuText_.drawText(price, 0.62f - game.menuText_.getTextWidth(price, 0.9f), yPos - 0.049f, 0.9f, c);
+    }
+
     for (int i = 0; i < 4; i++) {
         Vec3 itemColor = (i == game.upgradeSelection) ? Vec3(0.0f, 1.0f, 0.8f) : Vec3(0.5f, 0.5f, 0.5f);
         const bool unavailable = ghost && i == 1;  // no lightning gun in a Ghost run
         if (unavailable) itemColor = itemColor * 0.4f;
-        float yPos = 0.44f - i * 0.10f;
+        float yPos = 0.44f - i * baseStep;
 
         // Selection arrow
         if (i == game.upgradeSelection) {
@@ -789,9 +820,20 @@ void renderUpgradeMenu(Game& game) {
             hint = (de ? "LINKS/RECHTS: WAHL   OHNE BONUS UND OHNE " : "LEFT/RIGHT: CHOOSE   LOSES THE BUFF AND ") + bug;
         }
         Vec3 hintColor(1.0f, 0.85f, 0.2f);
+        if (spec && game.upgradeSelection == ShopRows::SPEC) {
+            const bool full = game.specLevel >= WeaponSpec::LEVELS;
+            const std::string what = WeaponSpec::text(ghost, game.specPath ? game.specPath : game.specChoice,
+                                                      full ? game.specLevel : game.specLevel + 1, de);
+            hint = (game.specPath ? std::string() : std::string(de ? "LINKS/RECHTS: WAHL   " : "LEFT/RIGHT: CHOOSE   ")) + what;
+            hintColor = Vec3(0.4f, 0.8f, 1.0f);
+        }
         if (hint.empty() && warnHealth) {
             hint = de ? "WENIG LEBEN: VOLLE HEILUNG KOSTET 1 PUNKT" : "LOW HEALTH: FULL HEAL COSTS 1 POINT";
             hintColor = Vec3(1.0f, 0.3f, 0.25f);
+        }
+        if (hint.empty() && spec && game.specPath == 0 && WeaponSpec::canBuy(game.upgradePoints, 0)) {
+            hint = de ? "NEU: WAFFEN-PFAD WAEHLEN, NUR EINER PRO RUN" : "NEW: TAKE A WEAPON PATH, ONLY ONE PER RUN";
+            hintColor = Vec3(0.4f, 0.8f, 1.0f);
         }
         if (!hint.empty())
             game.menuText_.drawTextCentered(hint, -0.80f, 0.5f, hintColor);

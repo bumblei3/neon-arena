@@ -8,6 +8,7 @@
 #include "gameplay/score.h"
 #include "gameplay/balancing.h"
 #include "gameplay/overclock_rules.h"
+#include "gameplay/weapon_spec.h"
 #include <cstdio>
 #include <cstring>
 
@@ -217,6 +218,9 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
     writeVal(f, game.stakesNext);
     writeVal(f, game.stakesWave);
     writeVal(f, game.stakesBought);
+    // Weapon path (weapon_spec.h), appended 2026-12-16: older saves end here.
+    writeVal(f, game.specPath);
+    writeVal(f, game.specLevel);
 
     fclose(f);
     return true;
@@ -449,6 +453,11 @@ bool SavegameManager::load(Game& game, const std::string& path) {
             game.stakesNext = haveStakes ? Stakes::validLevel(next) : 0;
             game.stakesWave = haveStakes ? Stakes::validLevel(wave) : 0;
             game.stakesBought = haveStakes && bought > 0 ? bought : 0;
+            int path = 0, specLevel = 0;
+            const bool haveSpec = readVal(f, path) && readVal(f, specLevel) && WeaponSpec::validState(path, specLevel);
+            game.specPath = haveSpec ? path : 0;
+            game.specLevel = haveSpec ? specLevel : 0;
+            game.specChoice = haveSpec ? path : 1;
         }
     }
 
