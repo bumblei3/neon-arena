@@ -37,12 +37,12 @@ enum EnemyModifier : uint32_t {
 enum class WaveFusion : uint32_t {
     NONE = 0,
     PERMAFROST = 1,       // FROST + SHIELD: Bots freezable, player -20% speed
-    BLOOD_MOON = 2,       // VAMPIRE + SPLITTER: Kills heal, bots faster
+    BLOOD_MOON = 2,       // VAMPIRE + FROST/FRENZY/TIMELAPSE: kills heal, bots faster
     BULLET_HELL = 3,      // FRENZY + TIMELAPSE: +50% fire rate, arena shrinks
     UNSTOPPABLE = 4,      // SPEED_BOOST + REGENERATION: Bots fast + regen
     GLASS_RAIN = 5,       // FRENZY + SPLITTER: Explosive splitter chaos
     ETERNAL_WINTER = 6,   // FROST + TIMELAPSE: Slow + shrinking arena
-    LEECH_SWARM = 7,      // VAMPIRE + SPLITTER: Splitters heal on hit
+    LEECH_SWARM = 7,      // VAMPIRE + SPLITTER: bots split and heal when they hit
     FRENZY_FROST = 8,     // FRENZY + FROST: Fast + slow player
     OVERCHARGE = 9,       // SHIELD + REGENERATION: Double HP regen
     TIMESHIFT = 10        // SPEED_BOOST + TIMELAPSE: Speed boost accelerates
@@ -67,26 +67,26 @@ inline const FusionEffect* getFusionEffect(WaveFusion fusion) {
     static const FusionEffect effects[] = {
         { WaveFusion::NONE, "None", "No fusion active", 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0,
           "Keine", "Keine Fusion aktiv" },
-        { WaveFusion::PERMAFROST, "Permafrost", "Bots freezable, player -20% speed", 0.8f, 1.0f, 1.0f, 1.0f, 0.0f, 50,
-          "Permafrost", "Bots einfrierbar, du bist 20% langsamer" },
-        { WaveFusion::BLOOD_MOON, "Blood Moon", "Kills heal you, bots become faster", 1.0f, 1.3f, 1.0f, 1.2f, 0.0f, 75,
+        { WaveFusion::PERMAFROST, "Permafrost", "Hits freeze bots, you are 20% slower", 0.8f, 1.0f, 1.0f, 1.0f, 0.0f, 50,
+          "Permafrost", "Treffer frieren Bots ein, Tempo -20%" },
+        { WaveFusion::BLOOD_MOON, "Blood Moon", "Kills heal you, bots become faster", 1.0f, 1.2f, 1.0f, 1.0f, 0.0f, 75,
           "Blutmond", "Kills heilen dich, Bots werden schneller" },
-        { WaveFusion::BULLET_HELL, "Bullet Hell", "+50% fire rate, arena shrinks!", 1.0f, 1.0f, 1.5f, 1.0f, 0.5f, 100,
-          "Kugelhagel", "+50% Feuerrate, Arena schrumpft!" },
+        { WaveFusion::BULLET_HELL, "Bullet Hell", "+50% damage, arena shrinks!", 1.0f, 1.0f, 1.5f, 1.0f, 0.5f, 100,
+          "Kugelhagel", "+50% Schaden, Arena schrumpft!" },
         { WaveFusion::UNSTOPPABLE, "Unstoppable", "Fast bots that regenerate", 1.0f, 1.5f, 1.0f, 1.0f, 0.0f, 60,
           "Unaufhaltsam", "Schnelle Bots, die sich heilen" },
-        { WaveFusion::GLASS_RAIN, "Glass Rain", "Explosive splitter chaos", 1.0f, 1.0f, 1.0f, 1.3f, 0.0f, 80,
-          "Glasregen", "Explosives Splitter-Chaos" },
+        { WaveFusion::GLASS_RAIN, "Glass Rain", "Killed bots split and explode", 1.0f, 1.0f, 1.0f, 1.3f, 0.0f, 80,
+          "Glasregen", "Bots teilen sich und explodieren" },
         { WaveFusion::ETERNAL_WINTER, "Eternal Winter", "Slow + shrinking arena", 0.7f, 0.8f, 1.0f, 1.0f, 0.3f, 90,
           "Ewiger Winter", "Langsam, und die Arena schrumpft" },
-        { WaveFusion::LEECH_SWARM, "Leech Swarm", "Splitters heal on hit", 1.0f, 1.0f, 1.0f, 1.1f, 0.0f, 70,
-          "Egelschwarm", "Splitter heilen sich bei Treffern" },
-        { WaveFusion::FRENZY_FROST, "Frost Frenzy", "Fast bots, slow player", 0.75f, 1.4f, 1.0f, 1.0f, 0.0f, 65,
+        { WaveFusion::LEECH_SWARM, "Leech Swarm", "Bots split and heal when they hit you", 1.0f, 1.0f, 1.0f, 1.1f, 0.0f, 70,
+          "Egelschwarm", "Bots teilen sich, Treffer heilen sie" },
+        { WaveFusion::FRENZY_FROST, "Frost Frenzy", "Fast bots, slow player", 0.85f, 1.2f, 1.0f, 1.0f, 0.0f, 65,
           "Frostrausch", "Schnelle Bots, langsamer Spieler" },
         { WaveFusion::OVERCHARGE, "Overcharge", "Double HP regen on bots", 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 55,
           "Ueberladung", "Bots heilen sich doppelt so schnell" },
-        { WaveFusion::TIMESHIFT, "Timeshift", "Speed boost accelerates over time", 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 85,
-          "Zeitsprung", "Tempo steigt mit der Zeit" }
+        { WaveFusion::TIMESHIFT, "Timeshift", "You and the bots get faster and faster", 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 85,
+          "Zeitsprung", "Du und die Bots werden immer schneller" }
     };
     
     for (const auto& e : effects) {
@@ -115,7 +115,7 @@ inline WaveFusion detectFusion(EnemyModifier mods) {
     // Priority order as defined in FusionEffect enum
     if (frenzy && timelapse) return WaveFusion::BULLET_HELL;
     if (frost && timelapse) return WaveFusion::ETERNAL_WINTER;
-    if (vampire && splitter) return WaveFusion::BLOOD_MOON;
+    if (vampire && splitter) return WaveFusion::LEECH_SWARM;
     if (frenzy && splitter) return WaveFusion::GLASS_RAIN;
     if (speed && timelapse) return WaveFusion::TIMESHIFT;
     if (vampire && timelapse) return WaveFusion::BLOOD_MOON;
@@ -137,6 +137,63 @@ inline float FusionPlayerSpeedScale(WaveFusion f) { return getFusionEffect(f)->p
 inline float FusionPlayerDamageScale(WaveFusion f) { return getFusionEffect(f)->playerDamageMult; }
 inline float FusionBotSpeedScale(WaveFusion f) { return getFusionEffect(f)->botSpeedMult; }
 inline float FusionBotDamageScale(WaveFusion f) { return getFusionEffect(f)->botDamageMult; }
+
+// What the fusion texts promise beyond the table (until 2026-12-16 some
+// of them had no effect at all).
+constexpr float PERMAFROST_FREEZE = 0.6f;  // seconds a hit freezes a bot
+constexpr float PERMAFROST_PAUSE = 2.5f;   // before the same bot can freeze again
+constexpr int BLOOD_MOON_HEAL = 8;         // HP per kill
+constexpr float LEECH_HEAL = 0.2f;         // share of its health a bot gets back per hit on you
+// Share of full health a bot with REGENERATION heals per second, on top
+// of the flag's flat 1 HP.
+inline float FusionBotRegenShare(WaveFusion f) {
+    return f == WaveFusion::OVERCHARGE ? 0.04f : f == WaveFusion::UNSTOPPABLE ? 0.02f : 0.0f;
+}
+// TIMESHIFT: speed of player and bots after `seconds` of the wave.
+inline float FusionTimeSpeedScale(WaveFusion f, float seconds) {
+    if (f != WaveFusion::TIMESHIFT || seconds <= 0.0f) return 1.0f;
+    return seconds * 0.03f < 0.5f ? 1.0f + seconds * 0.03f : 1.5f;
+}
+
+// Flags that form a fusion (detectFusion gives the same one back).
+inline EnemyModifier fusionModifiers(WaveFusion f) {
+    uint32_t m = 0;
+    switch (f) {
+        case WaveFusion::PERMAFROST:     m = FROST | SHIELD; break;
+        case WaveFusion::BLOOD_MOON:     m = VAMPIRE | FROST; break;
+        case WaveFusion::BULLET_HELL:    m = FRENZY | TIMELAPSE; break;
+        case WaveFusion::UNSTOPPABLE:    m = SPEED_BOOST | SHIELD | REGENERATION; break;
+        case WaveFusion::GLASS_RAIN:     m = FRENZY | SPLITTER; break;
+        case WaveFusion::ETERNAL_WINTER: m = FROST | TIMELAPSE; break;
+        case WaveFusion::LEECH_SWARM:    m = VAMPIRE | SPLITTER; break;
+        case WaveFusion::FRENZY_FROST:   m = FRENZY | FROST; break;
+        case WaveFusion::OVERCHARGE:     m = SHIELD | REGENERATION; break;
+        case WaveFusion::TIMESHIFT:      m = SPEED_BOOST | TIMELAPSE; break;
+        default: break;
+    }
+    return static_cast<EnemyModifier>(m);
+}
+
+// The fusion of a wave. Waves 16-20 used to be ETERNAL_WINTER and all from
+// 21 on BULLET_HELL; six of the ten never came, so the achievement for
+// all of them could not be earned. Now every one is seen by wave 24 and
+// none twice in a row.
+inline WaveFusion fusionForWave(int wave) {
+    if (wave < 9 || wave == 14) return WaveFusion::NONE;
+    if (wave % 5 == 0)
+        return wave >= 20 && wave % 10 == 0 ? WaveFusion::UNSTOPPABLE : WaveFusion::OVERCHARGE;
+    if (wave == 11) return WaveFusion::PERMAFROST;
+    if (wave == 13) return WaveFusion::BLOOD_MOON;
+    if (wave < 16) return WaveFusion::UNSTOPPABLE;
+    static const WaveFusion turns[] = {
+        WaveFusion::ETERNAL_WINTER, WaveFusion::TIMESHIFT, WaveFusion::PERMAFROST, WaveFusion::LEECH_SWARM,
+        WaveFusion::BULLET_HELL, WaveFusion::BLOOD_MOON, WaveFusion::GLASS_RAIN, WaveFusion::FRENZY_FROST};
+    const int normalWaves = (wave - 16) - (wave / 5 - 3);  // without the boss waves
+    return turns[normalWaves % 8];
+}
+
+// A splitter bot is five in the end (itself, two, and one more from each).
+constexpr int kSplitterWaveBots = 3;
 
 // Bot damage ramp for the first waves: 50 % in wave 1, +10 % per wave,
 // full damage from wave 6 on. Real runs (2026-12-10 wave-stats) mostly
@@ -177,12 +234,6 @@ inline WaveConfig generateWaveConfig(int wave) {
         config.minionCount = 1 + wave / 5;
         config.healthMultiplier = botHealthMultiplier(wave);
         
-        if (wave >= 10) {
-            config.modifiers = static_cast<EnemyModifier>(EnemyModifier::SHIELD | EnemyModifier::REGENERATION);
-        }
-        if (wave >= 20) {
-            config.modifiers = static_cast<EnemyModifier>(config.modifiers | EnemyModifier::SPEED_BOOST);
-        }
     } else {
         // Normal waves grow with the wave number, but stay capped: an
         // uncapped curve (wave+1) hit 22 drones at wave 21 and became
@@ -198,35 +249,13 @@ inline WaveConfig generateWaveConfig(int wave) {
         if (wave >= 6) {
             config.modifiers = static_cast<EnemyModifier>(EnemyModifier::SPEED_BOOST | EnemyModifier::SHIELD);
         }
-        if (wave >= 9) {
-            config.modifiers = static_cast<EnemyModifier>(EnemyModifier::SPEED_BOOST | EnemyModifier::SHIELD | EnemyModifier::REGENERATION);
-        }
-        if (wave >= 12) {
-            // SPLITTER stays out until the fusion waves: it doubles the
-            // spawn count and, measured with --modifiers, was the
-            // wall at wave 12-13.
-            config.modifiers = static_cast<EnemyModifier>(
-                EnemyModifier::SPEED_BOOST | EnemyModifier::SHIELD | EnemyModifier::REGENERATION);
-        }
-        if (wave >= 14) {
-            // SPEED+SHIELD only — no fusion, no splitter
+        if (wave == 14)  // a breather before the boss: no fusion
             config.modifiers = static_cast<EnemyModifier>(EnemyModifier::SPEED_BOOST | EnemyModifier::SHIELD);
-        }
-        if (wave >= 16 && wave < 21) {
-            // ETERNAL_WINTER: FROST + TIMELAPSE. The earlier
-            // "all modifiers" bitfield applied every effect at once
-            // (SPLITTER/REGEN/SHIELD/...) and was the wave-16 wall;
-            // the fusion is the intended set.
-            config.modifiers = static_cast<EnemyModifier>(
-                EnemyModifier::FROST | EnemyModifier::TIMELAPSE);
-        }
-        if (wave >= 21) {
-            // BULLET_HELL: FRENZY + TIMELAPSE.
-            config.modifiers = static_cast<EnemyModifier>(
-                EnemyModifier::FRENZY | EnemyModifier::TIMELAPSE);
-        }
     }
-    
+    const WaveFusion fusion = fusionForWave(wave);
+    if (fusion != WaveFusion::NONE) config.modifiers = fusionModifiers(fusion);
+    if (!config.isBossWave && (config.modifiers & EnemyModifier::SPLITTER)) config.baseBotCount = kSplitterWaveBots;
+
     return config;
 }
 

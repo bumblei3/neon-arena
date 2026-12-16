@@ -108,6 +108,15 @@ void hurtBot(Game& game, Entity& bot, float damage) {
     // Beside the head, so it does not cover the target.
     const Vec3 at = game.botHitCenter(bot) + Vec3(0, game.botHitHalfHeight(bot) + 0.3f, 0);
     DamageNumbers::add(game.damageNumbers, game.damageNumberId, bot.damageNumber, at, shown, bot.health <= 0.0f);
+    // PERMAFROST: a hit freezes the bot for a moment. A longer stun stays.
+    if (game.currentFusion == WaveFusion::PERMAFROST && bot.botType != 4 && bot.health > 0.0f && bot.freezePause <= 0.0f &&
+        bot.aiState.state != BotAI::State::STUNNED) {
+        BotAI::setState(bot.aiState, BotAI::State::STUNNED);
+        bot.aiState.stunDuration = PERMAFROST_FREEZE;
+        bot.aiState.stateTimer = 0.0f;
+        bot.freezePause = PERMAFROST_PAUSE;
+        spawnExplosion(game, game.botHitCenter(bot), Vec3(0.6f, 0.9f, 1.0f), 12);
+    }
 }
 
 void updateDamageNumbers(float dt, Game& game) { DamageNumbers::update(game.damageNumbers, dt); }

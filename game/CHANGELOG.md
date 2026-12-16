@@ -1691,3 +1691,21 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
     fusions, overclocks, kill feed and achievements are German. Names of
     weapons and bosses stay. REGEN is REGENERATION (the word is "rain").
   - Damage numbers are no longer saved; 0.5 savegames still load.
+- **Fusions that do what they say, and all ten of them (2026-12-16)**:
+  a real run to wave 24 met four of the ten fusions, four times BULLET
+  HELL in a row, and OVERCHARGE changed nothing.
+  - `fusionForWave` plans them: one from wave 9 on (14 is a breather),
+    never twice in a row, all ten by wave 24, so the achievement Fusion
+    Scholar can be earned.
+  - New effects: PERMAFROST hits freeze a bot for 0.6 s (every 2.5 s);
+    BLOOD MOON kills heal 8 HP; GLASS RAIN bots explode among each other;
+    LEECH SWARM bots regain 20 % when they hit you; UNSTOPPABLE and
+    OVERCHARGE bots heal 2 and 4 % a second; TIMESHIFT speeds up you and
+    the bots, up to 1.5x after 17 s. BULLET HELL says damage, not fire rate.
+  - Waves of splitting bots start with 3 bots (15 in the end; 15 would
+    have become 75). BLOOD MOON and FROST FRENZY are milder.
+  - Simulated deaths over waves 8-30 stay about the same (21 instead of
+    22 per run, 12 seeds, --modifiers --realistic); waves 11-14 easier,
+    17-24 harder. The sim has no freeze, explosion or speed-up.
+  - Fixed: regeneration healed bots past their full health; a continued
+    run lost the wave's fusion; a new run could keep the old one's.

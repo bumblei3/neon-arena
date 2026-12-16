@@ -137,41 +137,31 @@ void testWaveConfig() {
 void testWaveFusions() {
     printf("\n[Wave Fusion Tests]\n");
     
-    // Wave 14: SPEED + SHIELD + REGEN + SPLITTER (no frost/frenzy/timelapse/vampire)
     {
-        WaveConfig cfg = generateWaveConfig(14);
-        WaveFusion f = detectFusion(cfg.modifiers);
-        WAVE_TEST("fusion_wave14_none", f == WaveFusion::NONE);
+        bool same = true, twice = false;
+        int seen = 0;
+        for (int w = 1; w <= 60; w++) {
+            const WaveFusion f = detectFusion(generateWaveConfig(w).modifiers);
+            if (f != fusionForWave(w)) same = false;
+            if (w > 1 && f != WaveFusion::NONE && f == fusionForWave(w - 1)) twice = true;
+            if (w <= 24) seen |= 1 << (int)f;
+        }
+        WAVE_TEST("flags_form_the_planned_fusion", same);
+        WAVE_TEST("never_twice_in_a_row", !twice);
+        WAVE_TEST("all_ten_by_wave_24", (seen & 0x7fe) == 0x7fe);
+        WAVE_TEST("wave14_none", fusionForWave(14) == WaveFusion::NONE && fusionForWave(8) == WaveFusion::NONE);
+        WAVE_TEST("wave16_and_21_as_before", fusionForWave(16) == WaveFusion::ETERNAL_WINTER && fusionForWave(21) == WaveFusion::BULLET_HELL);
+        WAVE_TEST("turns_go_on_after_a_boss", fusionForWave(26) == WaveFusion::ETERNAL_WINTER);
+        // 15 splitter bots would be 75.
+        WAVE_TEST("splitter_waves_start_small", generateWaveConfig(19).baseBotCount == kSplitterWaveBots &&
+                                                generateWaveConfig(23).baseBotCount == kSplitterWaveBots &&
+                                                generateWaveConfig(24).baseBotCount == kMaxBotsPerWave);
+        WAVE_TEST("overcharge_heals_double", FusionBotRegenShare(WaveFusion::OVERCHARGE) == 2.0f * FusionBotRegenShare(WaveFusion::UNSTOPPABLE) &&
+                                             FusionBotRegenShare(WaveFusion::NONE) == 0.0f);
+        WAVE_TEST("timeshift_speeds_up", FusionTimeSpeedScale(WaveFusion::TIMESHIFT, 0.0f) == 1.0f && FusionTimeSpeedScale(WaveFusion::TIMESHIFT, 10.0f) > 1.29f &&
+                                         FusionTimeSpeedScale(WaveFusion::TIMESHIFT, 99.0f) == 1.5f && FusionTimeSpeedScale(WaveFusion::NONE, 99.0f) == 1.0f);
     }
-    
-    // Wave 16: FROST + FRENZY + VAMPIRE + TIMELAPSE
-    {
-        WaveConfig cfg = generateWaveConfig(16);
-        WaveFusion f = detectFusion(cfg.modifiers);
-        WAVE_TEST("fusion_wave16_eternal_winter", f == WaveFusion::ETERNAL_WINTER);
-    }
-    
-    // Wave 19: FROST + FRENZY + VAMPIRE + TIMELAPSE
-    {
-        WaveConfig cfg = generateWaveConfig(19);
-        WaveFusion f = detectFusion(cfg.modifiers);
-        WAVE_TEST("fusion_wave19_eternal_winter", f == WaveFusion::ETERNAL_WINTER);
-    }
-    
-    // Wave 21: FROST + FRENZY + VAMPIRE + TIMELAPSE
-    {
-        WaveConfig cfg = generateWaveConfig(21);
-        WaveFusion f = detectFusion(cfg.modifiers);
-        WAVE_TEST("fusion_wave21_bullet_hell", f == WaveFusion::BULLET_HELL);
-    }
-    
-    // Wave 24: FROST + FRENZY + VAMPIRE + TIMELAPSE
-    {
-        WaveConfig cfg = generateWaveConfig(24);
-        WaveFusion f = detectFusion(cfg.modifiers);
-        WAVE_TEST("fusion_wave24_bullet_hell", f == WaveFusion::BULLET_HELL);
-    }
-    
+
     // Test fusion effects
     {
         const FusionEffect* eff = getFusionEffect(WaveFusion::NONE);

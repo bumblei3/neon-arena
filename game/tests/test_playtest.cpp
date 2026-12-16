@@ -288,8 +288,8 @@ void testModifierProfiles() {
         static_cast<EnemyModifier>(EnemyModifier::VAMPIRE | EnemyModifier::SPLITTER),
         WaveFusion::BLOOD_MOON);
     TEST("profile_blood_moon",
-         blood.vampireHealPerHit == 2 && blood.botSpeedScale == 1.3f &&
-         blood.botDamageScale == 1.2f);
+         blood.vampireHealPerHit == 2 && blood.botSpeedScale == 1.2f &&
+         blood.botDamageScale == 1.0f);
 }
 
 void testModifierIntegration() {

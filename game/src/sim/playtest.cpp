@@ -216,8 +216,11 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
 
     // Single kill path for railgun/lightning/plasma so kill accounting
     // (alive-time, boss intervals) cannot drift between weapons.
+    WaveFusion waveFusion = WaveFusion::NONE;  // set per wave below
     auto killBot = [&](SimBot& b) {
         b.alive = false;
+        if (waveFusion == WaveFusion::BLOOD_MOON && player.alive)
+            player.health = std::min(player.maxHealth, player.health + (float)BLOOD_MOON_HEAL);
         b.deathTime = gameTime;
         kills++;
         totalBotDeathTime += (int)(gameTime - b.spawnTime);
@@ -267,6 +270,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                                           : (modifiers ? generateWaveConfig(wave).modifiers
                                                        : EnemyModifier::NONE);
         const WaveFusion fusion = detectFusion(waveMods);
+        waveFusion = fusion;
         const ModifierProfile profile = buildModifierProfile(waveMods, fusion);
         // Same early-wave ramp as the game (bots.cpp, game.cpp).
         currentBotDamageScale = profile.botDamageScale * EarlyWaveBotDamageScale(wave);
@@ -275,6 +279,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         const float playerSpeedScale = profile.playerSpeedScale;
         const float shrinkRate = profile.arenaShrinkRate;
         int botsToSpawn = waveCfg.botCount;
+        if (!waveCfg.isBoss && (waveMods & EnemyModifier::SPLITTER)) botsToSpawn = std::min(botsToSpawn, kSplitterWaveBots);
         float waveStartTime = gameTime;
         const int waveKills = kills;
         const int waveDeaths = result.deaths;
@@ -483,6 +488,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     bot.health += dt;
                     bot.regenTimer -= dt;
                 }
+                if (bot.health < bot.maxHealth && (waveMods & EnemyModifier::REGENERATION) && bot.type != 4)
+                    bot.health = std::min(bot.maxHealth, bot.health + bot.maxHealth * FusionBotRegenShare(fusion) * dt);
 
                 // Move toward player. Ghost cloak: bots hunt the last-known
                 // position instead (GhostRules::huntPosition semantics);
@@ -621,6 +628,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                             bot.health += profile.vampireHealPerHit;
                             if (bot.health > bot.maxHealth) bot.health = bot.maxHealth;
                         }
+                        if (fusion == WaveFusion::LEECH_SWARM)
+                            bot.health = std::min(bot.maxHealth, bot.health + bot.maxHealth * LEECH_HEAL);
                         if (ghost && player.nukePaintTimer > 0.0f)
                             player.nukePaintTimer = 0.0f;  // notifyPlayerHit cancels paint
                         // Each type's own cadence as in bots.cpp (shooters
