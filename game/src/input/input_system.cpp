@@ -90,8 +90,7 @@ void InputSystem::pollEvents(Game& game) {
                 else if (b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) stepUpgradeChoice(game, 1);
                 else if (b == SDL_GAMEPAD_BUTTON_SOUTH) applyUpgrade(game, game.upgradeSelection);
                 else if (b == SDL_GAMEPAD_BUTTON_START) {
-                    game.showUpgradeMenu = false;
-                    game.nextWave();
+                    game.leaveShop();
                 }
                 continue;  // no shot, jump or weapon change in the shop
             }

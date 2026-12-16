@@ -8,6 +8,7 @@ void fireLightning(Game& game);
 void firePlasma(Game& game);
 void fireGhost(Game& game);
 void stunAroundKill(Game& game, const Vec3& at);  // Saboteur path (weapon_spec.h)
+void railHitRefund(Game& game);     // the hit after it returns the HP
 void railMissFeedback(Game& game);  // Feedback Loop overclock bug
 void updateWeapons(float dt, Game& game);
 void renderLightning(Game& game);
