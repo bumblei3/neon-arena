@@ -1,4 +1,5 @@
 // game.cpp - Game logic implementation with wave survival gameplay
+#include "gameplay/overclock_text.h"
 #include "ui/hud_space.h"
 #include "world/map_picks.h"
 #include "core/game.h"
@@ -1141,7 +1142,7 @@ void Game::updateEchoSystem(float dt) {
             BotAI::setState(bots[i].aiState, BotAI::State::STUNNED);
             bots[i].aiState.stunDuration = EchoSystem::BOT_STUN_DURATION;
             bots[i].aiState.stateTimer = 0.0f;
-            addKillFeed(*this, "ECHO STUN", Vec3(0.4f, 0.9f, 1.0f));
+            addKillFeed(*this, tr("ECHO STUN", "ECHO BETAEUBT"), Vec3(0.4f, 0.9f, 1.0f));
             printf("Echo: bot stunned (wave %d)\n", wave);
         }
     }
@@ -1198,15 +1199,14 @@ void Game::updateAchievements() {
     if (achievementPopupTimer <= 0.0f && !pendingAchievements.empty()) {
         AchievementSystem::ID id = pendingAchievements.front();
         pendingAchievements.erase(pendingAchievements.begin());
-        const auto& ach = AchievementSystem::getAchievement(id);
-        achievementPopupText = ach.name;
-        achievementPopupDesc = ach.description;
+        achievementPopupText = AchievementSystem::nameOf(id, german);
+        achievementPopupDesc = AchievementSystem::descriptionOf(id, german);
         // An achievement that opens an overclock says so (unlocks.h).
         const int oc = Unlocks::overclockFor(id);
         if (oc >= 0 && overclock) {
-            std::string name = overclock->getUpgrades()[oc].name;
+            std::string name = OverclockRules::nameText(oc, overclock->getUpgrades()[oc].name, german);
             for (char& c : name) c = (char)toupper((unsigned char)c);
-            achievementPopupDesc = "NEW OVERCLOCK: " + name;
+            achievementPopupDesc = tr("NEW OVERCLOCK: ", "NEUER OVERCLOCK: ") + name;
         }
         achievementPopupColor = Vec3(0.0f, 1.0f, 0.8f);
         achievementPopupTimer = 3.0f;
@@ -1473,7 +1473,7 @@ void Game::checkCollisions() {
                 c.y = fmaxf(c.y - hh, fminf(c.y + hh, it->pos.y));
                 if (distance(it->pos, c) < 1.5f * botHitRadiusFactor(bot)) {
                     if (it->statBin >= 0) countHit(weaponStat(it->weapon), it->statBin);
-                    bot.health -= it->damage * playerDamageScale() * bossDamageTakenScale(bot);
+                    hurtBot(*this, bot, it->damage * playerDamageScale() * bossDamageTakenScale(bot));
                     hitmarkerTimer = 0.25f;
                     if (bot.health > 0.0f)  // a kill bursts by itself
                         spawnExplosion(*this, it->pos, weaponSparkColor(it->weapon), 6);
@@ -1672,6 +1672,8 @@ void Game::render() {
     
     renderer_->setView(view);
     renderer_->setProjection(proj);
+    worldView = view;
+    worldProjection = proj;
     renderer_->setViewPos(eye);
     
     renderer_->setBloomIntensity(bloomIntensity);
@@ -1703,7 +1705,7 @@ void Game::render() {
         float alpha = fminf(1.0f, achievementPopupTimer / 0.5f);
         if (achievementPopupTimer > 2.5f) alpha = fminf(1.0f, (3.0f - achievementPopupTimer) / 0.5f);
         Vec3 popupColor = achievementPopupColor * alpha;
-        menuText_.drawTextCentered("ACHIEVEMENT UNLOCKED", popupY, 0.8f, popupColor);
+        menuText_.drawTextCentered(tr("ACHIEVEMENT UNLOCKED", "ERFOLG FREIGESCHALTET"), popupY, 0.8f, popupColor);
         menuText_.drawTextCentered(achievementPopupText, popupY - 0.06f, 1.0f, popupColor);
         menuText_.drawTextCentered(achievementPopupDesc, popupY - 0.12f, 0.7f, popupColor * 0.7f);
     }

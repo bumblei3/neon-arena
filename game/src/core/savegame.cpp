@@ -168,7 +168,8 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
     writeVal(f, (size_t)0);
 
     // Damage Numbers
-    writeVec(f, game.damageNumbers);
+    // Not saved, they last a second. An empty list keeps the layout.
+    writeVal(f, (size_t)0);
 
     // Achievement progress
     AchievementSystem::saveProgress(game.achievementProgress, f);
@@ -372,7 +373,12 @@ bool SavegameManager::load(Game& game, const std::string& path) {
     }
 
     // Damage Numbers
-    readVec(f, game.damageNumbers);
+    {
+        struct Old { Vec3 pos; int damage; float life, vy; };  // up to version 0.5
+        std::vector<Old> old;
+        readVec(f, old);
+        game.damageNumbers.clear();
+    }
 
     // Achievement progress. save() has written this since v1, but
     // load() used to stop before it — unlocked achievements were

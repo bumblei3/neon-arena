@@ -44,6 +44,8 @@ int main() {
         OC_TEST("miss_refund_none", railMissRefund(50.0f, 90.0f, 0.0f) == 0.0f && railMissRefund(140.0f, 90.0f, 10.0f) == 0.0f);
         OC_TEST("text_rail_3", bugText(RAIL, 3) == "miss -10 HP, next hit +10" && buffText(RAIL, 3) == "120% more rail/sniper damage");
         OC_TEST("text_plasma", bugText(PLASMA, 1) == "6s of fire locks it for 1s" && bugText(PLASMA, 3) == "4s of fire locks it for 3s");
+        OC_TEST("text_german", buffText(RAIL, 3, true) == "120% mehr Rail-/Sniper-Schaden" && buffText(CHAIN, 1, true) == "Blitz springt auf 1 Bot mehr" &&
+                                   nameText(BLAST, "x", true) == "Kettenreaktion" && nameText(BLAST, "x", false) == "x" && bugNameText(PHASE, "x", true) == "Phasensperre");
         OC_TEST("text_backlash_2", bugText(CHAIN, 2) == "6 HP every 2s on target");
         OC_TEST("text_risky_2", buffText(RISKY, 2) == "2.25x score" && bugText(RISKY, 2) == "lose 10 score per second");
         bool all = true;

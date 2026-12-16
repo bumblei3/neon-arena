@@ -1680,3 +1680,14 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
 - **Version 0.5 (2026-12-16)**: everything since proto-v0.4: hits you can
   feel, particles in their real colours, results after a run, high score
   fixes, color aid, HUD size, reduced effects.
+- **Damage numbers and German in the game (2026-12-16)**:
+  - Every hit of the player shows what it took, over the bot
+    (`gameplay/damage_numbers.h`). Fast hits on one bot add up, so the
+    lightning beam is one counting number; kills are larger and red. Nukes
+    show what the bot had left. Before, only kills and specials made a
+    number, always "50" for a kill, drawn at the world position as if it
+    were a screen position. All damage goes through `hurtBot`.
+  - With LANGUAGE: DE the HUD, shop, announcements, modifiers, synergies,
+    fusions, overclocks, kill feed and achievements are German. Names of
+    weapons and bosses stay. REGEN is REGENERATION (the word is "rain").
+  - Damage numbers are no longer saved; 0.5 savegames still load.

@@ -182,10 +182,10 @@ void Game::hitRailSpecTargets(const std::vector<int>& targets, const Vec3& at, f
         if (!arc) beam.jitter = 0.0f;  // the same straight shot going on
         lightningArcs.push_back(beam);
         spawnExplosion(*this, c, beam.color, 10);
-        bots[i].health -= damage * playerDamageScale() * bossDamageTakenScale(bots[i]);
+        hurtBot(*this, bots[i], damage * playerDamageScale() * bossDamageTakenScale(bots[i]));
         if (bots[i].health <= 0.0f) {
             killed++;
-            registerBotKill(*this, bots[i], WeaponType::RAILGUN, false, arc ? "ARC KILL" : "PIERCE KILL");
+            registerBotKill(*this, bots[i], WeaponType::RAILGUN, false, arc ? tr("ARC KILL", "KETTENBLITZ-KILL") : tr("PIERCE KILL", "DURCHSCHLAG-KILL"));
         }
     }
     if (!targets.empty())
@@ -237,7 +237,7 @@ void firePlasma(Game& game) {
     // Overheat (overclock bug): a quick burst locks the rifle.
     if (game.plasmaOverheatPenalty > 0.0f && OverclockRules::plasmaShotOverheats(game.plasmaHeat)) {
         game.plasmaCooldown = game.plasmaOverheatPenalty;
-        addKillFeed(game, "PLASMA OVERHEAT", Vec3(1.0f, 0.4f, 0.1f));
+        addKillFeed(game, game.tr("PLASMA OVERHEAT", "PLASMA UEBERHITZT"), Vec3(1.0f, 0.4f, 0.1f));
         printf("Overclock: Overheat, plasma locked %.1fs\n", game.plasmaOverheatPenalty);
     }
     game.viewmodelKick = 1.0f;
@@ -323,7 +323,7 @@ void fireGhost(Game& game) {
 
     game.countHit(WaveStats::SNIPER, statBin);
     railHitRefund(game);
-    hit->health -= damage * game.comboBonusDamage * game.playerDamageScale() * bossDamageTakenScale(*hit);
+    hurtBot(game, *hit, damage * game.comboBonusDamage * game.playerDamageScale() * bossDamageTakenScale(*hit));
     game.hitmarkerTimer = 0.25f;
     bool killed = hit->health <= 0.0f;
     if (!killed) spawnExplosion(game, impact, weaponSparkColor(WeaponType::GHOST_SNIPER), 8);
@@ -379,7 +379,7 @@ void fireLightning(Game& game) {
         (rand() % 10000) < (int)(10000.0f * OverclockRules::backlashChancePerBeam(
                                      game.lightningBacklashChance, game.lightningFireRate))) {
         notifyPlayerHit(game, OverclockRules::BACKLASH_DAMAGE, nullptr, DeathCause::HitCause::Overclock);
-        addKillFeed(game, "BACKLASH", Vec3(0.5f, 0.7f, 1.0f));
+        addKillFeed(game, game.tr("BACKLASH", "RUECKSCHLAG"), Vec3(0.5f, 0.7f, 1.0f));
         printf("Overclock: Backlash (health %.0f)\n", game.player.health);
     }
 
@@ -394,8 +394,8 @@ void fireLightning(Game& game) {
             Vec3 start = game.player.pos + forward * 0.5f;
             Vec3 end = game.botHitCenter(*targets[i]);  // arc to the body
             game.lightningArcs.push_back(LightningArc(start, end, lightningColor, 0.15f, 10));
-            targets[i]->health -= ArenaWeapons::lightningDamage(game.lightningLevel) * game.playerDamageScale() *
-                                  bossDamageTakenScale(*targets[i]);
+            hurtBot(game, *targets[i], ArenaWeapons::lightningDamage(game.lightningLevel) * game.playerDamageScale() *
+                                           bossDamageTakenScale(*targets[i]));
             game.hitmarkerTimer = 0.25f;
             if (targets[i]->health <= 0 && targets[i]->alive) {
                 killIdx.push_back((int)(targets[i] - &game.bots[0]));

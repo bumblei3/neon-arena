@@ -13,6 +13,7 @@
 #include "core/savegame.h"
 #include "ui/hit_direction.h"
 #include "gameplay/hit_feel.h"
+#include "gameplay/damage_numbers.h"
 #include "render/color_aid.h"
 #include "gameplay/run_results.h"
 #include "gameplay/death_cause.h"
@@ -107,6 +108,7 @@ struct Entity {
     // Mimic (mimic.h): copied damage and reach; not saved, a loaded drone has 1.
     float damageScale = 1.0f;
     float reachScale = 1.0f;
+    int damageNumber = 0;        // its latest number (damage_numbers.h); not saved
     int temper = 0;              // Chaos::Temper (chaos.h); not saved, a loaded drone is normal
 
     Entity() : pos(0,0,0), yaw(0), pitch(0), health(100), alive(false), type(0), botType(0), attackCooldown(0), moveSpeed(3.0f), vx(0), vy(0), vz(0), splitters(0), ghostMarked(0), ghostMarkTimer(0.0f) {}
@@ -210,13 +212,6 @@ struct KillFeedEntry {
     std::string text;
     Vec3 color;
     float life;
-};
-
-struct DamageNumber {
-    Vec3 pos;
-    int damage;
-    float life;
-    float vy;
 };
 
 class Game {
@@ -383,7 +378,7 @@ public:
     friend void addKillFeed(Game& game, const std::string& text, Vec3 color);
     friend void updateKillFeed(float dt, Game& game);
     friend void renderKillFeed(Game& game);
-    friend void addDamageNumber(Game& game, Vec3 pos, int damage);
+    friend void hurtBot(Game& game, Entity& bot, float damage);
     friend void updateDamageNumbers(float dt, Game& game);
     friend void renderDamageNumbers(Game& game);
     
@@ -667,7 +662,9 @@ private:
     const float multiplierDecay = 5.0f;
     int comboCount = 0;
     std::vector<KillFeedEntry> killFeed;
-    std::vector<DamageNumber> damageNumbers;
+    std::vector<DamageNumbers::Number> damageNumbers;  // not saved
+    int damageNumberId = 0;
+    Mat4 worldView, worldProjection;  // this frame's, for things drawn over the world
 
     // === Upgrades ===
     int upgradePoints = 0;

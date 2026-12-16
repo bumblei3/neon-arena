@@ -1,4 +1,5 @@
 // score.cpp - Score system implementation
+#include "ui/hud_space.h"
 #include "gameplay/score.h"
 #include "core/user_paths.h"
 #include <algorithm>
@@ -101,32 +102,24 @@ void renderKillFeed(Game& game) {
 // Damage numbers
 // ──────────────────────────────────────────────────────────
 
-void addDamageNumber(Game& game, Vec3 pos, int damage) {
-    DamageNumber dn;
-    dn.pos = pos;
-    dn.damage = damage;
-    dn.life = 1.0f;
-    dn.vy = 2.0f;
-    game.damageNumbers.push_back(dn);
+void hurtBot(Game& game, Entity& bot, float damage) {
+    const float shown = DamageNumbers::taken(damage, bot.health);
+    bot.health -= damage;
+    // Beside the head, so it does not cover the target.
+    const Vec3 at = game.botHitCenter(bot) + Vec3(0, game.botHitHalfHeight(bot) + 0.3f, 0);
+    DamageNumbers::add(game.damageNumbers, game.damageNumberId, bot.damageNumber, at, shown, bot.health <= 0.0f);
 }
 
-void updateDamageNumbers(float dt, Game& game) {
-    for (auto& dn : game.damageNumbers) {
-        dn.life -= dt;
-        dn.pos.y += dn.vy * dt;
-        dn.vy -= 5.0f * dt;
-    }
-    game.damageNumbers.erase(
-        std::remove_if(game.damageNumbers.begin(), game.damageNumbers.end(),
-            [](const DamageNumber& d) { return d.life <= 0.0f; }),
-        game.damageNumbers.end());
-}
+void updateDamageNumbers(float dt, Game& game) { DamageNumbers::update(game.damageNumbers, dt); }
 
 void renderDamageNumbers(Game& game) {
-    for (const auto& dn : game.damageNumbers) {
-        float alpha = dn.life;
-        Vec3 color = Vec3(1.0f, 0.3f, 0.0f) * alpha;
-        std::string text = std::to_string(dn.damage);
-        game.menuText_.drawText(text, dn.pos.x, dn.pos.y, 0.8f, color);
+    const Mat4 hud = hudOrtho();
+    for (const DamageNumbers::Number& n : game.damageNumbers) {
+        float x, y;
+        if (!DamageNumbers::onScreen(game.worldView, game.worldProjection, n.pos, x, y)) continue;
+        const std::string text = DamageNumbers::text(n.amount);
+        const float scale = n.kill ? 0.9f : 0.7f;
+        const Vec3 color = (n.kill ? Vec3(1.0f, 0.35f, 0.15f) : Vec3(1.0f, 0.9f, 0.5f)) * DamageNumbers::strength(n.age);
+        game.menuText_.drawText(text, (x - hud(0, 3)) / hud(0, 0) + 0.02f, (y - hud(1, 3)) / hud(1, 1), scale, color);
     }
 }

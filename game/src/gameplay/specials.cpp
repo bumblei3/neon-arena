@@ -34,12 +34,11 @@ void activateNuclearBlast(Game& game) {
         Entity& bot = game.bots[(size_t)i];
         if (!bot.alive) continue;
         const bool isBoss = bot.botType == 4 || bot.isBoss;
-        bot.health -= nuclearBlastDamageFor(isBoss);
+        hurtBot(game, bot, nuclearBlastDamageFor(isBoss));
         if (bot.health <= 0.0f) {
             registerBotKill(game, game.bots[(size_t)i], WeaponType::RAILGUN, false,
-                            isBoss ? "BOSS NUKED" : "NUCLEAR BLAST");
+                            isBoss ? game.tr("BOSS NUKED", "BOSS GENUKT") : game.tr("NUCLEAR BLAST", "NUKLEARSCHLAG"));
         } else {
-            addDamageNumber(game, bot.pos, (int)NUCLEAR_BLAST_BOSS_DAMAGE);
             game.hitmarkerTimer = 0.25f;
         }
     }
@@ -69,7 +68,7 @@ void activateShield(Game& game) {
     // System Crash (overclock bug): the shield may fail; cooldown spent.
     if (game.shieldCrashChance > 0.0f &&
         (rand() % 1000) < (int)(game.shieldCrashChance * 1000.0f)) {
-        addKillFeed(game, "SHIELD CRASHED", Vec3(1.0f, 0.3f, 0.3f));
+        addKillFeed(game, game.tr("SHIELD CRASHED", "SCHILD ABGESTUERZT"), Vec3(1.0f, 0.3f, 0.3f));
         printf("Overclock: System Crash, shield failed\n");
         return;
     }
@@ -175,16 +174,15 @@ void applyMirrorHits(Game& game) {
             full *= game.botHealthScale();
         }
         const float dmg = mirrorDamage(game.modifierState, full, bot.botType == 4);
-        bot.health -= dmg;
+        hurtBot(game, bot, dmg);
         const Vec3 silver(0.8f, 0.95f, 1.0f);
         const Vec3 chest = bot.pos + Vec3(0, 1.0f, 0);
         game.lightningArcs.push_back(LightningArc(game.player.pos + Vec3(0, -0.4f, 0), chest, silver, 0.35f, 6));
         spawnExplosion(game, chest, silver, 10);
-        addDamageNumber(game, bot.pos, (int)lroundf(dmg));
         game.hitmarkerTimer = 0.25f;
         printf("Mirror: bot type %d takes %.0f (health %.0f)\n", bot.botType, dmg, bot.health);
         if (bot.health <= 0.0f)
-            registerBotKill(game, bot, WeaponType::RAILGUN, false, "MIRROR KILL");
+            registerBotKill(game, bot, WeaponType::RAILGUN, false, game.tr("MIRROR KILL", "SPIEGEL-KILL"));
         else if (g_audio)
             g_audio->playHitAt(bot.pos.x, bot.pos.z, game.player.pos.x, game.player.pos.z);
     }
@@ -210,16 +208,15 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
     if (feedOverride) {
         addKillFeed(game, feedOverride, Vec3(1.0f, 0.35f, 0.1f));
     } else if (bot.botType == 4) {
-        addKillFeed(game, "BOSS KILLED!", Vec3(1.0f, 0.8f, 0.0f));
+        addKillFeed(game, game.tr("BOSS KILLED!", "BOSS BESIEGT!"), Vec3(1.0f, 0.8f, 0.0f));
     } else if (weapon == WeaponType::GHOST_SNIPER && ambush) {
-        addKillFeed(game, "GHOST ASSASSINATE", Vec3(0.3f, 0.9f, 1.0f));
+        addKillFeed(game, game.tr("GHOST ASSASSINATE", "GHOST-ATTENTAT"), Vec3(0.3f, 0.9f, 1.0f));
     } else if (weapon == WeaponType::GHOST_SNIPER) {
-        addKillFeed(game, "GHOST KILL", Vec3(0.2f, 0.6f, 1.0f));
+        addKillFeed(game, game.tr("GHOST KILL", "GHOST-KILL"), Vec3(0.2f, 0.6f, 1.0f));
     } else {
         addKillFeed(game, "KILL", Vec3(0.0f, 1.0f, 0.5f));
     }
 
-    addDamageNumber(game, bot.pos, 50);
     {
         const HitFeel::KillLook look = HitFeel::killLook(bot.botType, bot.isBoss);
         const Vec3 color = bot.botType == 4 ? Vec3(1.0f, 0.75f, 0.2f) : weaponSparkColor(weapon);
@@ -325,7 +322,7 @@ void chainBlast(Game& game, Vec3 at) {
         if (game.mapArena && game.mapArena->collision().trace(at + Vec3(0, 0.5f, 0),
                                                               b.pos + Vec3(0, 0.5f, 0)) < 1.0f)
             continue;  // a wall between
-        b.health -= dmg * bossDamageTakenScale(b);
+        hurtBot(game, b, dmg * bossDamageTakenScale(b));
         burstHits++;
         if (b.health <= 0.0f) killIdx.push_back(i);
     }
@@ -338,7 +335,7 @@ void chainBlast(Game& game, Vec3 at) {
     game.inChainBlast = true;
     for (int idx : killIdx)
         if (idx < (int)game.bots.size() && game.bots[idx].alive)
-            registerBotKill(game, game.bots[idx], WeaponType::RAILGUN, false, "CHAIN REACTION");
+            registerBotKill(game, game.bots[idx], WeaponType::RAILGUN, false, game.tr("CHAIN REACTION", "KETTENREAKTION"));
     game.inChainBlast = false;
 }
 
@@ -442,11 +439,9 @@ void detonateTacNuke(Game& game) {
         if (!bot.alive) continue;
         if (!GhostRules::inNukeRadius(bot.pos.x, bot.pos.z, game.nukeX, game.nukeZ)) continue;
         bool isBoss = (bot.botType == 4 || bot.isBoss);
-        bot.health -= GhostRules::nukeDamageFor(isBoss);
+        hurtBot(game, bot, GhostRules::nukeDamageFor(isBoss));
         if (bot.health <= 0.0f) {
-            registerBotKill(game, bot, WeaponType::RAILGUN, false, isBoss ? "BOSS NUKED" : "NUKED");
-        } else {
-            addDamageNumber(game, bot.pos, (int)GhostRules::NUKE_BOSS_DAMAGE);
+            registerBotKill(game, bot, WeaponType::RAILGUN, false, isBoss ? game.tr("BOSS NUKED", "BOSS GENUKT") : game.tr("NUKED", "GENUKT"));
         }
     }
 
@@ -620,26 +615,26 @@ void renderGhostEnergyBar(Game& game) {
     }
 
     char buf[40];
-    snprintf(buf, sizeof(buf), "ENERGY %.0f/%.0f", game.ghostEnergy, GhostRules::ENERGY_MAX);
+    snprintf(buf, sizeof(buf), game.tr("ENERGY %.0f/%.0f", "ENERGIE %.0f/%.0f"), game.ghostEnergy, GhostRules::ENERGY_MAX);
     // Large: under the bar, or it would reach the middle of the view.
     game.menuText_.drawText(buf, game.largeHud ? x : x + barW + 0.03f, game.largeHud ? y - 0.055f : y + 0.004f, 0.55f, Vec3(0.0f, 1.0f, 0.8f));
 
     if (game.nukePaintTimer > 0.0f) {
         char nbuf[40];
-        snprintf(nbuf, sizeof(nbuf), "DESIGNATING %.1f", game.nukePaintTimer);
+        snprintf(nbuf, sizeof(nbuf), game.tr("DESIGNATING %.1f", "MARKIERE %.1f"), game.nukePaintTimer);
         game.menuText_.drawText(nbuf, x, y + 0.045f, 0.6f, Vec3(1.0f, 0.3f, 0.1f));
     } else if (game.nukeInboundTimer > 0.0f) {
         char nbuf[40];
-        snprintf(nbuf, sizeof(nbuf), "NUKE INBOUND %d", (int)ceilf(game.nukeInboundTimer));
+        snprintf(nbuf, sizeof(nbuf), game.tr("NUKE INBOUND %d", "NUKE IM ANFLUG %d"), (int)ceilf(game.nukeInboundTimer));
         game.menuText_.drawText(nbuf, x, y + 0.045f, 0.6f, Vec3(1.0f, 0.15f, 0.05f));
     } else if (game.cloakTimer > 0.0f) {
         char cloakBuf[32];
-        snprintf(cloakBuf, sizeof(cloakBuf), "CLOAKED %.1fs", game.cloakTimer);
+        snprintf(cloakBuf, sizeof(cloakBuf), game.tr("CLOAKED %.1fs", "GETARNT %.1fs"), game.cloakTimer);
         game.menuText_.drawText(cloakBuf, x, y + 0.045f, 0.6f, Vec3(0.4f, 0.9f, 1.0f));
     } else if (game.ghostAmbushActive) {
-        game.menuText_.drawText("AMBUSH", x, y + 0.045f, 0.6f, Vec3(1.0f, 0.5f, 0.2f));
+        game.menuText_.drawText(game.tr("AMBUSH", "HINTERHALT"), x, y + 0.045f, 0.6f, Vec3(1.0f, 0.5f, 0.2f));
     } else if (game.detectorSwarmTimer > 0.0f) {
-        game.menuText_.drawText("DETECTED", x, y + 0.045f, 0.6f, Vec3(1.0f, 0.2f, 0.2f));
+        game.menuText_.drawText(game.tr("DETECTED", "ENTDECKT"), x, y + 0.045f, 0.6f, Vec3(1.0f, 0.2f, 0.2f));
     }
 }
 

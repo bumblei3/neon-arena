@@ -146,6 +146,8 @@ Arena:
 - EFFECTS in the options: REDUCED takes out the view shake and weakens
   flashes. COLOR AID shifts colours for a red or green weakness, HUD SIZE
   makes the displays in the corners larger.
+- The numbers over a hit bot are the damage it took; fast hits add up,
+  kills are red.
 
 Ghost (StarCraft-style kit):
 - G Scanner, H EMP, N/I Tac Nuke, J Cloak, RMB ADS scope; 1 or 4 sniper

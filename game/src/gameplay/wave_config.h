@@ -59,21 +59,34 @@ struct FusionEffect {
     float botDamageMult;        // Multiplier for bot damage
     float arenaShrinkRate;      // Arena shrink per second (0 = no shrink)
     int bonusPoints;            // Bonus points for surviving this fusion
+    const char* nameDe;
+    const char* descriptionDe;
 };
 
 inline const FusionEffect* getFusionEffect(WaveFusion fusion) {
     static const FusionEffect effects[] = {
-        { WaveFusion::NONE, "None", "No fusion active", 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0 },
-        { WaveFusion::PERMAFROST, "Permafrost", "Bots freezable, player -20% speed", 0.8f, 1.0f, 1.0f, 1.0f, 0.0f, 50 },
-        { WaveFusion::BLOOD_MOON, "Blood Moon", "Kills heal you, bots become faster", 1.0f, 1.3f, 1.0f, 1.2f, 0.0f, 75 },
-        { WaveFusion::BULLET_HELL, "Bullet Hell", "+50% fire rate, arena shrinks!", 1.0f, 1.0f, 1.5f, 1.0f, 0.5f, 100 },
-        { WaveFusion::UNSTOPPABLE, "Unstoppable", "Fast bots that regenerate", 1.0f, 1.5f, 1.0f, 1.0f, 0.0f, 60 },
-        { WaveFusion::GLASS_RAIN, "Glass Rain", "Explosive splitter chaos", 1.0f, 1.0f, 1.0f, 1.3f, 0.0f, 80 },
-        { WaveFusion::ETERNAL_WINTER, "Eternal Winter", "Slow + shrinking arena", 0.7f, 0.8f, 1.0f, 1.0f, 0.3f, 90 },
-        { WaveFusion::LEECH_SWARM, "Leech Swarm", "Splitters heal on hit", 1.0f, 1.0f, 1.0f, 1.1f, 0.0f, 70 },
-        { WaveFusion::FRENZY_FROST, "Frost Frenzy", "Fast bots, slow player", 0.75f, 1.4f, 1.0f, 1.0f, 0.0f, 65 },
-        { WaveFusion::OVERCHARGE, "Overcharge", "Double HP regen on bots", 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 55 },
-        { WaveFusion::TIMESHIFT, "Timeshift", "Speed boost accelerates over time", 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 85 }
+        { WaveFusion::NONE, "None", "No fusion active", 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0,
+          "Keine", "Keine Fusion aktiv" },
+        { WaveFusion::PERMAFROST, "Permafrost", "Bots freezable, player -20% speed", 0.8f, 1.0f, 1.0f, 1.0f, 0.0f, 50,
+          "Permafrost", "Bots einfrierbar, du bist 20% langsamer" },
+        { WaveFusion::BLOOD_MOON, "Blood Moon", "Kills heal you, bots become faster", 1.0f, 1.3f, 1.0f, 1.2f, 0.0f, 75,
+          "Blutmond", "Kills heilen dich, Bots werden schneller" },
+        { WaveFusion::BULLET_HELL, "Bullet Hell", "+50% fire rate, arena shrinks!", 1.0f, 1.0f, 1.5f, 1.0f, 0.5f, 100,
+          "Kugelhagel", "+50% Feuerrate, Arena schrumpft!" },
+        { WaveFusion::UNSTOPPABLE, "Unstoppable", "Fast bots that regenerate", 1.0f, 1.5f, 1.0f, 1.0f, 0.0f, 60,
+          "Unaufhaltsam", "Schnelle Bots, die sich heilen" },
+        { WaveFusion::GLASS_RAIN, "Glass Rain", "Explosive splitter chaos", 1.0f, 1.0f, 1.0f, 1.3f, 0.0f, 80,
+          "Glasregen", "Explosives Splitter-Chaos" },
+        { WaveFusion::ETERNAL_WINTER, "Eternal Winter", "Slow + shrinking arena", 0.7f, 0.8f, 1.0f, 1.0f, 0.3f, 90,
+          "Ewiger Winter", "Langsam, und die Arena schrumpft" },
+        { WaveFusion::LEECH_SWARM, "Leech Swarm", "Splitters heal on hit", 1.0f, 1.0f, 1.0f, 1.1f, 0.0f, 70,
+          "Egelschwarm", "Splitter heilen sich bei Treffern" },
+        { WaveFusion::FRENZY_FROST, "Frost Frenzy", "Fast bots, slow player", 0.75f, 1.4f, 1.0f, 1.0f, 0.0f, 65,
+          "Frostrausch", "Schnelle Bots, langsamer Spieler" },
+        { WaveFusion::OVERCHARGE, "Overcharge", "Double HP regen on bots", 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 55,
+          "Ueberladung", "Bots heilen sich doppelt so schnell" },
+        { WaveFusion::TIMESHIFT, "Timeshift", "Speed boost accelerates over time", 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 85,
+          "Zeitsprung", "Tempo steigt mit der Zeit" }
     };
     
     for (const auto& e : effects) {

@@ -94,6 +94,9 @@ public:
     
     // Get achievement definition
     static const Achievement& getAchievement(ID id);
+    // Shown texts; getAchievement() holds the English ones.
+    static const char* nameOf(ID id, bool german);
+    static const char* descriptionOf(ID id, bool german);
     static const Achievement& getAchievement(int idx) { return getAchievement((ID)idx); }
     static int getAchievementCount() { return (int)ID::COUNT; }
     

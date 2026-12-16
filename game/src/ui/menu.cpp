@@ -1,4 +1,5 @@
 // menu.cpp - Menu system
+#include "gameplay/overclock_text.h"
 #include "world/map_picks.h"
 #include "gameplay/unlocks.h"
 #include <cctype>
@@ -542,7 +543,7 @@ void Game::renderGameOver() {
         for (int i = 0; i < OverclockRules::COUNT && overclock; i++) {
             if (!(fresh & (1u << i))) continue;
             if (n < 2) {
-                std::string nm = overclock->getUpgrades()[i].name;
+                std::string nm = OverclockRules::nameText(i, overclock->getUpgrades()[i].name, german);
                 for (char& c : nm) c = (char)toupper((unsigned char)c);
                 names += (n ? ", " : "") + nm;
             }
@@ -836,7 +837,7 @@ void Game::renderAchievements() {
         const float y = 0.26f - (r - first) * 0.135f;
         if (sel) quad(-0.595f, y - 0.075f, 0.595f, y + 0.068f, Vec3(0.0f, 0.16f + 0.05f * pulse, 0.16f + 0.04f * pulse));
         const Vec3 nameCol = done ? Vec3(0.3f, 1.0f, 0.6f) : (sel ? Vec3(0.85f, 0.9f, 0.95f) : Vec3(0.55f, 0.58f, 0.62f));
-        menuText_.drawText(hidden ? tr("SECRET", "GEHEIM") : upper(a.name), -0.57f, y, 0.7f, nameCol);
+        menuText_.drawText(hidden ? tr("SECRET", "GEHEIM") : upper(AchievementSystem::nameOf(id, german)), -0.57f, y, 0.7f, nameCol);
         std::string status;
         int cur = 0, goal = 0;
         if (done) status = tr("DONE", "GESCHAFFT");
@@ -846,10 +847,10 @@ void Game::renderAchievements() {
             menuText_.drawText(status, 0.57f - menuText_.getTextWidth(status, 0.6f), y, 0.6f,
                                done ? Vec3(0.3f, 1.0f, 0.6f) : Vec3(0.9f, 0.75f, 0.3f));
         const Vec3 descCol = Vec3(0.5f, 0.55f, 0.6f) * (sel ? 1.3f : 1.0f);
-        menuText_.drawText(hidden ? "???" : upper(a.description), -0.57f, y - 0.055f, 0.45f, descCol);
+        menuText_.drawText(hidden ? "???" : upper(AchievementSystem::descriptionOf(id, german)), -0.57f, y - 0.055f, 0.45f, descCol);
         const int oc = Unlocks::overclockFor(id);
         if (oc >= 0 && overclock) {
-            const std::string tag = "> " + upper(overclock->getUpgrades()[oc].name);
+            const std::string tag = "> " + upper(OverclockRules::nameText(oc, overclock->getUpgrades()[oc].name, german));
             menuText_.drawText(tag, 0.57f - menuText_.getTextWidth(tag, 0.45f), y - 0.055f, 0.45f,
                                Vec3(1.0f, 0.35f, 0.9f) * (done ? 1.0f : 0.6f));
         }

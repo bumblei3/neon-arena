@@ -15,6 +15,8 @@ void updateKillFeed(float dt, Game& game);
 void renderKillFeed(Game& game);
 
 // Damage numbers
-void addDamageNumber(Game& game, Vec3 pos, int damage);
+// The player deals damage to a bot: health down, and a number over it.
+// Kills are up to the caller (registerBotKill).
+void hurtBot(Game& game, Entity& bot, float damage);
 void updateDamageNumbers(float dt, Game& game);
 void renderDamageNumbers(Game& game);
