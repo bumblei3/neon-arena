@@ -224,6 +224,13 @@ struct WaveConfig {
     float speedFactor = 1.0f;
 };
 
+// MOD_SWARM: twice the drones, but only half as many more in a shrinking
+// arena: 30 drones with no room to back off cost three times the damage of
+// the waves around it (waves 21 and 26, real runs and --autoplay).
+inline int swarmBotCount(int count, bool arenaShrinks) {
+    return arenaShrinks ? count + count / 2 : count * 2;
+}
+
 // Generate wave config for a given wave number
 inline WaveConfig generateWaveConfig(int wave) {
     WaveConfig config;

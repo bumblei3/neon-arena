@@ -69,7 +69,9 @@ void WaveSystem::spawnWave(Game& game) {
                       scaledBotCount(config.minionCount, game.runDifficulty()));
     } else {
         // MOD_SWARM: double drone count
-        int count = config.baseBotCount * (game.modifierState.swarmActive ? 2 : 1);
+        // (half as many more when the arena shrinks; a map has no walls to move)
+        const bool shrinks = !game.mapArena && FusionArenaShrinkRate(detectFusion(config.modifiers)) > 0.0f;
+        int count = game.modifierState.swarmActive ? swarmBotCount(config.baseBotCount, shrinks) : config.baseBotCount;
         count = scaledBotCount(count, game.runDifficulty());  // opt-in difficulty
         spawnNormalWave(game, game.wave, count);
     }

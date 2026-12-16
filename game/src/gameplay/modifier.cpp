@@ -237,7 +237,7 @@ int ApplyModifiers(ModifierState& state) {
     }
     if (IsModifierActive(state, MOD_SWARM)) {
         state.swarmActive = true;
-        extraBots = 1; // doubles the count (caller multiplies by 2)
+        extraBots = 1; // more drones (wave_config.h swarmBotCount)
     }
     if (IsModifierActive(state, MOD_MIMIC)) {
         state.mimicActive = true;
