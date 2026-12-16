@@ -33,9 +33,12 @@ void addScore(Game& game, int points) {
     // scoreMultiplierFloat: Risky Multiplier overclock (1.0 without it)
     game.score += (int)(points * ModifierPointsScale(game.modifierState) * game.scoreMultiplier *
                         game.scoreMultiplierFloat * Stakes::scoreScale(game.stakesWave) * game.dailyScoreScale());
-    if (game.score > game.highScore && !game.tutorialActive && !game.dailyKey) {  // tutorial points do not count
-        game.highScore = game.score;
-    }
+    raiseHighScore(game);
+}
+
+// Tutorial and daily points do not count.
+void raiseHighScore(Game& game) {
+    if (game.score > game.highScore && !game.tutorialActive && !game.dailyKey) game.highScore = game.score;
 }
 
 void saveHighScore(Game& game) {

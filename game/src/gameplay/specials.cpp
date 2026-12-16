@@ -144,6 +144,7 @@ bool notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::Hit
         if (cause == HC::Melee || cause == HC::Tank || cause == HC::Flanker || cause == HC::Stealth) k = WaveStats::MELEE;
         else if (cause == HC::Shooter || cause == HC::Detector || cause == HC::Boss) k = WaveStats::SHOT;
         game.waveStats.damageTaken(damage, k);
+        if (game.waveStats.active()) game.runTotals.hurt((int)cause, damage);
     }
     game.tookDamageThisWave = true;
     game.tookDamageThisRun = true;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/user_paths.h"
+#include "gameplay/run_results.h"
 // savegame.h - Spielstand speichern und laden
 #include <string>
 
@@ -24,6 +25,10 @@ public:
     static bool load(Game& game, const std::string& path = UserPaths::file("savegame.dat"));
 
     // Löscht das Savegame
+    // Numbers of the saved run (gameplay/run_results.h). False for saves
+    // from before 2026-12-17, which do not have them.
+    static bool readRun(RunResults::Run& run, const std::string& path = UserPaths::file("savegame.dat"));
+
     static bool remove(const std::string& path = UserPaths::file("savegame.dat"));
 
     // Letzte Fehlermeldung

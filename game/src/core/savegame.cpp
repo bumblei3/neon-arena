@@ -61,6 +61,8 @@ bool SavegameManager::exists(const std::string& path) {
 const std::string& SavegameManager::getLastError() { return lastError_; }
 void SavegameManager::clearError() { lastError_.clear(); }
 
+static const unsigned RUN_MAGIC = 0x314E5552;  // "RUN1"
+
 bool SavegameManager::save(const Game& game, const std::string& path) {
     if (game.dailyKey) {
         lastError_ = "A daily challenge is not saved";
@@ -225,6 +227,16 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
     // Weapon path (weapon_spec.h), appended 2026-12-16: older saves end here.
     writeVal(f, game.specPath);
     writeVal(f, game.specLevel);
+    // The run's numbers, always last: readRun() finds them from the end.
+    RunResults::Run run = game.runTotals;
+    run.loadout = loadoutIdx;
+    run.onMap = 0;
+    run.difficulty = game.difficulty;
+    run.waves = game.waveComplete ? game.wave : (game.wave > 0 ? game.wave - 1 : 0);
+    run.score = game.score;
+    run.kills = game.kills;
+    writeVal(f, RUN_MAGIC);
+    writeVal(f, run);
 
     fclose(f);
     return true;
@@ -260,7 +272,9 @@ bool SavegameManager::load(Game& game, const std::string& path) {
     // Game state
     readVal(f, game.wave);
     readVal(f, game.score);
-    readVal(f, game.highScore);
+    int savedHigh = 0;
+    readVal(f, savedHigh);
+    if (savedHigh > game.highScore) game.highScore = savedHigh;  // never down to an old one
     readVal(f, game.kills);
     readVal(f, game.gameTime);
     readVal(f, game.gameOver);
@@ -469,7 +483,21 @@ bool SavegameManager::load(Game& game, const std::string& path) {
     if (game.wave > 0) generateCoverBlocks(game);
 
     fclose(f);
+    game.runTotals = RunResults::Run();
+    readRun(game.runTotals, path);
     return true;
+}
+
+bool SavegameManager::readRun(RunResults::Run& run, const std::string& path) {
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) return false;
+    unsigned magic = 0;
+    RunResults::Run r;
+    const bool ok = fseek(f, -(long)(sizeof(magic) + sizeof(r)), SEEK_END) == 0 && readVal(f, magic) &&
+                    magic == RUN_MAGIC && readVal(f, r) && r.waves >= 0 && r.time >= 0.0f;
+    fclose(f);
+    if (ok) run = r;
+    return ok;
 }
 
 bool SavegameManager::remove(const std::string& path) {

@@ -13,6 +13,7 @@
 #include "core/savegame.h"
 #include "ui/hit_direction.h"
 #include "gameplay/hit_feel.h"
+#include "gameplay/run_results.h"
 #include "gameplay/death_cause.h"
 #include "ui/tutorial.h"
 #include "world/map_items.h"
@@ -329,7 +330,7 @@ public:
     void openDaily();              // menu page; looks up today
     void startDaily(int key);      // a run of that day (YYYYMMDD)
     void grantSpec(int path, int level);  // --spec (scripted runs)
-    void jumpToWave(int n) { if (n > 1) { wave = n - 1; nextWave(); } }  // --start-wave (scripted runs)
+    void jumpToWave(int n) { if (n > 1) { wave = n - 1; nextWave(); runTotals.skip = 1; } }  // --start-wave (scripted runs)
     void startTutorial();                  // main menu TUTORIAL
     void tutorialSkipTo(int stepNumber);   // 1-based, scene option --tutorial-step
 
@@ -370,6 +371,7 @@ public:
     friend class MenuSystem;
     
     friend void updateScore(float dt, Game& game);
+    friend void raiseHighScore(Game& game);
     friend void addScore(Game& game, int points);
     friend void saveHighScore(Game& game);
     friend void loadHighScore(Game& game);
@@ -535,6 +537,17 @@ private:
     // Per-wave playtest stats (shots/hits per weapon and distance band),
     // one line per wave appended to neon-wave-stats.log.
     WaveStats waveStats;
+    // The run so far, the runs before it, and what the game over page
+    // compares it with (run_results.h).
+    RunResults::Run runTotals;
+    std::vector<RunResults::Past> pastRuns;
+    std::vector<int> runWavesBefore;
+    void countShot(WaveStats::Weapon w, int bin) { waveStats.shot(w, bin); if (waveStats.active()) runTotals.shot(w); }
+    void countHit(WaveStats::Weapon w, int bin) { waveStats.hit(w, bin); if (waveStats.active()) runTotals.hit(w); }
+    void stampRun(RunResults::Run& r) const;
+    void endRun(bool died);                         // once per run
+    void leaveRun();
+    void keepRun(RunResults::Run& r, bool died);    // into runs.dat
     ShopStats shopStats;  // one ShopStats line per wave-clear shop visit
     void beginWaveStats(bool resumed);
     void finishWaveStats(const char* result);  // cleared / failed / quit

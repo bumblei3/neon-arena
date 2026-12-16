@@ -1646,3 +1646,18 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   - Checked on screenshots of each effect, full and reduced. Not judged:
     how strong it should be in real play. Tests: test_hit_feel,
     test_particle_ecs (gap, round burst).
+- **Results after a run (2026-12-16)**: the game over page now tells how
+  the run went (`gameplay/run_results.h`): time, hits per weapon in
+  percent, what cost the most health, and the waves of the last ten runs
+  as bars with your average and best. Compared are runs of the same kind
+  only (loadout, flat or map, difficulty).
+  - Runs are kept in `runs.dat` (the last 200). One counts when it is
+    over: by death, or left for a new one; a run that can be continued
+    does not count yet, its numbers travel in the savegame (older saves
+    still load). Not counted: tutorial, daily challenge, `--start-wave`,
+    runs left before clearing a wave. Runs from before today are not in
+    the list.
+  - Fixed: HIGH missed the bonus for clearing waves, was saved on death
+    only, and went down to the old value when a savegame was continued.
+  - Checked in the game: death, window closed and continued, a new run
+    over a savegame, a map run left. Tests: test_run_results.

@@ -466,6 +466,7 @@ bool Game::init(SDL_Window* window) {
     window_ = window;
     loadOptions();
     dailyResults = Daily::load(UserPaths::file("daily.dat"));
+    pastRuns = RunResults::load(UserPaths::file("runs.dat"));
 
     renderer_ = new Renderer();
     if (!renderer_->init(window, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)) {
@@ -544,6 +545,7 @@ bool Game::init(SDL_Window* window) {
 
 void Game::shutdown() {
     finishWaveStats("quit");
+    leaveRun();
     saveAchievements();
     if (mapArena) {
         mapArena->shutdown();
@@ -746,6 +748,36 @@ int Game::dailyBest() const {
     return std::max(score, r ? r->score : 0);
 }
 
+void Game::stampRun(RunResults::Run& r) const {
+    r.loadout = loadout == Loadout::GHOST ? 1 : 0;
+    r.difficulty = difficulty;
+    r.waves = waveComplete ? wave : std::max(0, wave - 1);
+    r.score = score;
+    r.kills = kills;
+}
+
+// The run is dropped for another one or the program ends. One in the flat
+// arena with a savegame can still go on (the menu removes the save before
+// a new run); a map run cannot.
+void Game::leaveRun() {
+    if (runTotals.onMap || !SavegameManager::exists()) endRun(false);
+}
+
+void Game::endRun(bool died) {
+    if (runTotals.over) return;
+    stampRun(runTotals);
+    if (runTotals.waves > 0) saveHighScore(*this);  // was written on death only
+    if (dailyKey || tutorialActive) runTotals.skip = 1;
+    runWavesBefore = RunResults::wavesBefore(pastRuns, runTotals);
+    keepRun(runTotals, died);
+}
+
+void Game::keepRun(RunResults::Run& r, bool died) {
+    if (!RunResults::record(pastRuns, r, died)) return;
+    if (!RunResults::save(pastRuns, UserPaths::file("runs.dat"))) printf("Runs: could not write runs.dat\n");
+    printf("Run ended: %d waves, score %d, %s (%zu in the list)\n", r.waves, r.score, died ? "died" : "left", pastRuns.size());
+}
+
 void Game::recordDaily() {
     if (!dailyKey || dailyRecorded) return;
     dailyRecorded = true;
@@ -874,6 +906,8 @@ void Game::handleMenuInput(SDL_Event& event) {
 
 void Game::resetGame() {
     finishWaveStats("quit");  // a run abandoned mid-wave
+    leaveRun();
+    runTotals = RunResults::Run();
     recordDaily();
     clearDaily();
     gameOver = false;
@@ -1000,6 +1034,7 @@ void Game::update(float dt) {
     }
     if (!waveStats.active()) beginWaveStats(true);  // resumed mid-wave (savegame)
     waveStats.tick(dt);
+    runTotals.time += dt;
     updateGameplay(dt);
     updateEchoSystem(dt);
     updateSpatialHash();
@@ -1258,6 +1293,7 @@ void Game::checkWaveComplete() {
     if (echoSystem) echoSystem->stopRecording();
     score += (int)(wave * 100 * ModifierPointsScale(modifierState) * Stakes::scoreScale(stakesWave) * dailyScoreScale());
     score += FusionBonusPoints(currentFusion); // fusion clear bonus
+    raiseHighScore(*this);  // only kills did: the bonus was missing from HIGH
     upgradePoints += ArenaWeapons::upgradePointsForWave(wave) * ModifierPointsScale(modifierState);
     showUpgradeMenu = true;
     rollOverclockOffers();
@@ -1293,6 +1329,7 @@ void Game::checkPlayerDeath() {
     gameOver = true;
     saveHighScore(*this);
     recordDaily();
+    if (!wasGameOver) endRun(true);
     saveAchievements();
     printf("Game Over! Waves survived: %d, Kills: %d\n", wave - 1, kills);
 
@@ -1420,7 +1457,7 @@ void Game::checkCollisions() {
                 float hh = botHitHalfHeight(bot);
                 c.y = fmaxf(c.y - hh, fminf(c.y + hh, it->pos.y));
                 if (distance(it->pos, c) < 1.5f * botHitRadiusFactor(bot)) {
-                    if (it->statBin >= 0) waveStats.hit(weaponStat(it->weapon), it->statBin);
+                    if (it->statBin >= 0) countHit(weaponStat(it->weapon), it->statBin);
                     bot.health -= it->damage * playerDamageScale() * bossDamageTakenScale(bot);
                     hitmarkerTimer = 0.25f;
                     if (bot.health > 0.0f)  // a kill bursts by itself
@@ -1794,6 +1831,7 @@ void Game::beginWaveStats(bool resumed) {
                     mapArena ? mapArena->name() : std::string(), resumed);
     waveStats.setDifficulty(difficultyKey(runDifficulty()));
     waveStats.setStakes(stakesWave);
+    runTotals.onMap = mapArena ? 1 : 0;  // here: the map is gone when the run is left
     if (dailyKey) waveStats.setDaily(dailyRule().key);
 }
 

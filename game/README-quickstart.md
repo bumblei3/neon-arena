@@ -176,7 +176,7 @@ Both:
   to the monitor's refresh rate (60, 144, 200 Hz ...).
 - Music adapts to the fight: layer intensity follows alive bots/boss,
   reverb widens in large arenas, boss waves play the BOSS scene
-- Options, savegame, highscore, daily results, achievements and the wave
+- Options, savegame, highscore, daily results, past runs, achievements and the wave
   stats log live in the per-user data directory: `~/.local/share/neon-arena/` on
   Linux, `neon-arena` in `%APPDATA%` on Windows; `NEON_DATA_DIR`
   overrides it. Files from older versions in the working directory are

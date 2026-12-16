@@ -440,15 +440,19 @@ void Game::renderGameOver() {
         renderer_->drawQuad(box);
     };
     // Wide enough for the German lines (cause, title, controls).
-    quad(-0.615f, -0.415f, 0.615f, 0.415f, Vec3(0.5f, 0.12f, 0.12f));
-    quad(-0.60f, -0.40f, 0.60f, 0.40f, Vec3(0.05f, 0.01f, 0.02f));
+    quad(-0.615f, -0.635f, 0.615f, 0.635f, Vec3(0.5f, 0.12f, 0.12f));
+    quad(-0.60f, -0.62f, 0.60f, 0.62f, Vec3(0.05f, 0.01f, 0.02f));
 
-    menuText_.drawTextCentered(tr("GAME OVER", "SPIEL VORBEI"), 0.24f, 1.5f, Vec3(1.0f, 0.2f, 0.2f));
-    Vertex divider[] = {
-        Vertex(Vec3(-0.45f, 0.18f, 0), Vec3(0.5f, 0.15f, 0.15f)),
-        Vertex(Vec3(0.45f, 0.18f, 0), Vec3(0.5f, 0.15f, 0.15f)),
+    menuText_.drawTextCentered(tr("GAME OVER", "SPIEL VORBEI"), 0.47f, 1.5f, Vec3(1.0f, 0.2f, 0.2f));
+    auto divider = [&](float y) {
+        Vertex line[] = {
+            Vertex(Vec3(-0.5f, y, 0), Vec3(0.5f, 0.15f, 0.15f)),
+            Vertex(Vec3(0.5f, y, 0), Vec3(0.5f, 0.15f, 0.15f)),
+        };
+        renderer_->drawLineLoop(line, 2, Vec3(0.5f, 0.15f, 0.15f));
     };
-    renderer_->drawLineLoop(divider, 2, Vec3(0.5f, 0.15f, 0.15f));
+    divider(0.44f);
+    const Vec3 dim(0.55f, 0.55f, 0.55f), warm(0.75f, 0.6f, 0.55f);
     // What killed the player, then the health they entered that wave with.
     if (lastHit.valid) {
         std::string cause = tr("KILLED BY ", "GETOETET VON ");
@@ -457,21 +461,67 @@ void Game::renderGameOver() {
             cause += tr(" FROM ", " VON ");
             cause += DeathCause::directionName(lastHit.screenAngle, german);
         }
-        menuText_.drawTextCentered(cause, 0.10f, 0.55f, Vec3(1.0f, 0.5f, 0.4f));
+        menuText_.drawTextCentered(cause, 0.365f, 0.55f, Vec3(1.0f, 0.5f, 0.4f));
         const int hp = (int)std::lround(std::max(0.0f, waveStartHealth));
         menuText_.drawTextCentered(
             std::string(tr("WAVE ", "WELLE ")) + std::to_string(wave) +
                 tr(" ENTERED WITH ", " BEGONNEN MIT ") + std::to_string(hp) + " HP",
-            0.035f, 0.55f, Vec3(0.75f, 0.6f, 0.55f));
+            0.31f, 0.55f, warm);
     }
-    menuText_.drawTextCentered("SCORE: " + std::to_string(score), -0.06f, 0.95f, Vec3(1.0f, 0.8f, 0.0f));
+    menuText_.drawTextCentered("SCORE: " + std::to_string(score), 0.215f, 0.95f, Vec3(1.0f, 0.8f, 0.0f));
     menuText_.drawTextCentered((dailyKey ? std::string(dailyNewBest ? tr("BEST TODAY!   ", "TAGESBESTER!   ")
                                                            : tr("TODAY: ", "HEUTE: ")) +
                                                   (dailyNewBest ? std::string() : std::to_string(dailyBest()) + "   ")
                                         : "HIGH: " + std::to_string(highScore) + "   ") +
                                    tr("WAVES: ", "WELLEN: ") + std::to_string(wave - 1) + "   KILLS: " +
-                                   std::to_string(kills),
-                               -0.15f, 0.6f, Vec3(0.55f, 0.55f, 0.55f));
+                                   std::to_string(kills) + tr("   TIME: ", "   ZEIT: ") + RunResults::timeText(runTotals.time),
+                               0.15f, 0.55f, dim);
+    divider(0.135f);
+    // How the run went: hits per weapon, and what cost the most health.
+    {
+        static const char* const names[RunResults::WEAPONS] = {"RAIL", "LG", "PLASMA", "SNIPER"};
+        std::string acc;
+        for (int w = 0; w < RunResults::WEAPONS; w++) {
+            const int pc = RunResults::accuracy(runTotals, w);
+            if (pc >= 0) acc += std::string(acc.empty() ? "" : "   ") + names[w] + " " + std::to_string(pc) + "%";
+        }
+        menuText_.drawTextCentered(std::string(tr("HITS: ", "TREFFER: ")) + (acc.empty() ? "-" : acc), 0.06f, 0.55f,
+                                   Vec3(0.35f, 0.85f, 1.0f));
+        int share = 0;
+        const int worst = RunResults::worstCause(runTotals, &share);
+        if (worst >= 0)
+            menuText_.drawTextCentered(std::string(tr("MOST DAMAGE: ", "AM MEISTEN SCHADEN: ")) +
+                                           DeathCause::causeName((DeathCause::HitCause)worst, german) + " " +
+                                           std::to_string(share) + "%",
+                                       0.005f, 0.55f, warm);
+    }
+    // The last runs of the same kind as bars, this one bright at the end.
+    // A daily run has its own list.
+    if (!runTotals.skip) {
+        const RunResults::Compare cmp = RunResults::compare(runWavesBefore, runTotals.waves);
+        char text[96];
+        if (cmp.first)
+            snprintf(text, sizeof text, "%s", tr("FIRST RUN OF THIS KIND", "ERSTER RUN DIESER ART"));
+        else if (cmp.best)
+            snprintf(text, sizeof text, tr("YOUR BEST RUN! BEFORE: %d WAVES", "DEIN BESTER RUN! BISHER: %d WELLEN"), cmp.bestBefore);
+        else
+            snprintf(text, sizeof text, tr("YOUR AVERAGE: %.1f WAVES   BEST: %d", "DEIN SCHNITT: %.1f WELLEN   BESTER: %d"), cmp.average, cmp.bestBefore);
+        menuText_.drawTextCentered(text, -0.075f, 0.55f, cmp.best ? Vec3(0.3f, 1.0f, 0.6f) : dim);
+        std::vector<int> bars(runWavesBefore.end() - std::min<size_t>(runWavesBefore.size(), 9), runWavesBefore.end());
+        bars.push_back(runTotals.waves);
+        const int top = std::max(1, *std::max_element(bars.begin(), bars.end()));
+        const float step = 0.09f, wide = 0.055f, base = -0.36f, high = 0.17f;
+        const float left = -0.5f * (step * bars.size() - (step - wide));
+        for (size_t i = 0; i < bars.size(); i++) {
+            const bool now = i + 1 == bars.size();
+            const float x = left + step * i, h = 0.006f + high * bars[i] / top;
+            quad(x, base, x + wide, base + h, now ? Vec3(1.0f, 0.8f, 0.0f) : Vec3(0.45f, 0.2f, 0.22f));
+            const std::string n = std::to_string(bars[i]);
+            menuText_.drawText(n, x + 0.5f * (wide - menuText_.getTextWidth(n, 0.45f)), base + h + 0.004f, 0.45f,
+                               now ? Vec3(1.0f, 0.8f, 0.0f) : dim);
+        }
+        menuText_.drawTextCentered(tr("WAVES CLEARED, LAST RUNS", "GESCHAFFTE WELLEN, LETZTE RUNS"), -0.425f, 0.42f, dim);
+    }
     // Overclocks this run unlocked for the shop (unlocks.h).
     {
         const unsigned fresh = Unlocks::unlockedMask(achievementProgress) & ~ocUnlockedAtRunStart;
@@ -488,12 +538,15 @@ void Game::renderGameOver() {
         }
         if (n > 2) names += " +" + std::to_string(n - 2);
         if (n > 0)
-            menuText_.drawTextCentered(std::string(n > 1 ? tr("NEW OVERCLOCKS: ", "NEUE OVERCLOCKS: ")
-                                                         : tr("NEW OVERCLOCK: ", "NEUER OVERCLOCK: ")) + names,
-                                       -0.225f, 0.5f, Vec3(1.0f, 0.35f, 0.9f));
+{
+            const std::string text = std::string(n > 1 ? tr("NEW OVERCLOCKS: ", "NEUE OVERCLOCKS: ")
+                                                       : tr("NEW OVERCLOCK: ", "NEUER OVERCLOCK: ")) + names;
+            const float wide = menuText_.getTextWidth(text, 0.5f);  // two long names: smaller, inside the frame
+            menuText_.drawTextCentered(text, -0.485f, wide > 1.14f ? 0.5f * 1.14f / wide : 0.5f, Vec3(1.0f, 0.35f, 0.9f));
+        }
     }
     menuText_.drawTextCentered(hint("SPACE: RETRY   ESC: MENU", "LEERTASTE: NEUSTART  ESC: MENUE",
-                                    "START: RETRY   Y: MENU", "START: NEUSTART   Y: MENUE"), -0.30f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
+                                    "START: RETRY   Y: MENU", "START: NEUSTART   Y: MENUE"), -0.57f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     present();
 }
