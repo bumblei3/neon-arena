@@ -47,6 +47,11 @@ inline int move(int current, int dir, bool offerA, bool offerB, bool canDrop) {
 // HEAL is worth buying only when health is not full.
 inline bool healUseful(float health, float maxHealth) { return health < maxHealth - 0.5f; }
 
+// The shop warns when the next wave would start at half health or less.
+// Clearing a wave tops health up to exactly half (arena_weapons.h), so
+// every badly hurt player lands here.
+inline bool healthLow(float health, float maxHealth) { return health <= maxHealth * 0.5f + 0.5f; }
+
 // "(45/90)" beside FULL HEAL: nothing else in the shop shows health.
 // Rounded up, so a living player never reads 0.
 inline std::string healthText(float health, float maxHealth) {

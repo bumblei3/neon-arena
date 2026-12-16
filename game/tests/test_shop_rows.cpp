@@ -36,6 +36,8 @@ int main() {
 
     printf("\n[Point sinks]\n");
     TEST("heal_useless_at_full", !ShopRows::healUseful(100.0f, 100.0f));
+    TEST("health_low_at_wave_clear_floor", ShopRows::healthLow(45.0f, 90.0f));
+    TEST("health_not_low_above_half", !ShopRows::healthLow(60.0f, 100.0f));
     TEST("heal_useful_when_hurt", ShopRows::healUseful(60.0f, 100.0f));
     TEST("reroll_needs_more_than_two", !ShopRows::rerollUseful(2) && ShopRows::rerollUseful(3));
     TEST("sink_costs_one", ShopRows::SINK_COST == 1);

@@ -26,9 +26,13 @@ enum Id {
 
 // Railgun Overclock: railgun and Ghost sniper damage x1.3 per level
 // (Game::railDamageMult). Feedback Loop: a shot that hits no bot costs
-// 5 HP per level (Game::railMissDamage).
+// 5 / 8 / 10 HP at level 1 / 2 / 3 (Game::railMissDamage). It was 5 per
+// level: 15 HP a miss, a sixth of a Ghost's health with Fragile.
 constexpr float RAIL_DAMAGE_STEP = 1.3f;
-constexpr float RAIL_MISS_DAMAGE = 5.0f;
+inline float railMissDamageAt(int level) {
+    if (level <= 0) return 0.0f;
+    return level == 1 ? 5.0f : level == 2 ? 8.0f : 10.0f;
+}
 
 // Plasma Overdrive: plasma cooldown x0.85 per level. Overheat: every shot
 // adds one heat, heat cools by PLASMA_HEAT_DECAY per second; at

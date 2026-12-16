@@ -7,6 +7,7 @@
 #include "gameplay/specials.h"
 #include "gameplay/score.h"
 #include "gameplay/balancing.h"
+#include "gameplay/overclock_rules.h"
 #include <cstdio>
 #include <cstring>
 
@@ -434,7 +435,12 @@ bool SavegameManager::load(Game& game, const std::string& path) {
             game.plasmaOverheatPenalty = plasmaOverheatPenalty;
             game.lightningBacklashChance = lightningBacklashChance;
             game.shieldCrashChance = shieldCrashChance;
-            if (game.overclock) game.overclock->restoreState(ocActive, ocUses, ocGlitch);
+            if (game.overclock) {
+                game.overclock->restoreState(ocActive, ocUses, ocGlitch);
+                // From the level, not the file: older saves hold 5 HP a level.
+                game.railMissDamage = OverclockRules::railMissDamageAt(
+                    game.overclock->getLevel(OverclockRules::RAIL));
+            }
             float railDamageMult = 1.0f;
             if (readVal(f, railDamageMult) && railDamageMult > 0.0f && railDamageMult < 10.0f)
                 game.railDamageMult = railDamageMult;

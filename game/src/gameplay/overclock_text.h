@@ -41,7 +41,7 @@ inline std::string bugText(int id, int lv) {
     const float n = (float)lv;
     char b[80] = "";
     switch (id) {
-        case RAIL:       snprintf(b, sizeof b, "a miss costs %d HP", (int)(RAIL_MISS_DAMAGE * n)); break;
+        case RAIL:       snprintf(b, sizeof b, "a miss costs %d HP", (int)railMissDamageAt(lv)); break;
         case PLASMA:     snprintf(b, sizeof b, "%.0fs of fire locks it for %.0fs", (double)plasmaOverheatAfter(lv), (double)(PLASMA_OVERHEAT_LOCK * n)); break;
         case CHAIN:      snprintf(b, sizeof b, "%d HP every %.2gs on target", (int)BACKLASH_DAMAGE, (double)(1.0f / (BACKLASH_RATE * n))); break;
         case ADRENALINE: snprintf(b, sizeof b, "%d%% less max HP", pct(1.0f - powf(FRAGILE_HP_STEP, n))); break;
