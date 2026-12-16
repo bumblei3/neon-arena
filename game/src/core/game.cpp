@@ -452,6 +452,7 @@ void Game::applyAudioOptions() {
 bool Game::init(SDL_Window* window) {
     window_ = window;
     loadOptions();
+    dailyResults = Daily::load(UserPaths::file("daily.dat"));
 
     // Gamepad detection (Milestone 4)
     int numGamepads = 0;
@@ -678,6 +679,14 @@ void Game::updateMenuItems() {
 
 void Game::startNewRun(Loadout kit) {
     resetGame();
+    beginRun(kit);
+}
+
+void Game::beginRun(Loadout kit) {
+    if (dailyKey) {
+        maxHealth = player.health = baseMaxHealth();
+        upgradePoints = dailyRule().startPoints;
+    }
     loadout = kit;
     adsHeld = false;
     if (kit == Loadout::GHOST) {
@@ -690,6 +699,44 @@ void Game::startNewRun(Loadout kit) {
     state = GameState::PLAYING;
     SDL_SetWindowRelativeMouseMode(window_, true);
     nextWave();
+}
+
+void Game::openDaily() {
+    dailyPageKey = Daily::today();
+    state = GameState::DAILY;
+}
+
+void Game::startDaily(int key) {
+    const Daily::Rule& r = Daily::ruleOf(key);
+    unloadMap();  // always the flat arena; chosenMap is kept
+    resetGame();
+    dailyKey = key;
+    dailyOffset = Daily::dayNumber(key);
+    printf("Daily challenge %d: %s\n", key, r.key);
+    beginRun(r.ghost ? Loadout::GHOST : Loadout::ARENA);
+}
+
+ModifierPlan Game::modifierPlan() const {
+    ModifierPlan p;
+    if (!dailyKey) return p;
+    p.firstWave = dailyRule().modsFrom;
+    p.twoFrom = dailyRule().twoModsFrom;
+    if (dailyRule().lowGravity) p.always = MOD_LOWGRAV;
+    return p;
+}
+
+int Game::dailyBest() const {
+    const Daily::Result* r = Daily::find(dailyResults, dailyKey);
+    return std::max(score, r ? r->score : 0);
+}
+
+void Game::recordDaily() {
+    if (!dailyKey || dailyRecorded) return;
+    dailyRecorded = true;
+    const int cleared = waveComplete ? wave : std::max(0, wave - 1);
+    dailyNewBest = Daily::record(dailyResults, dailyKey, score, cleared);
+    if (!Daily::save(dailyResults, UserPaths::file("daily.dat"))) printf("Daily: could not write daily.dat\n");
+    printf("Daily %d: score %d, waves %d%s\n", dailyKey, score, cleared, dailyNewBest ? " (best of the day)" : "");
 }
 
 void Game::startTutorial() {
@@ -802,6 +849,8 @@ void Game::handleMenuInput(SDL_Event& event) {
 
 void Game::resetGame() {
     finishWaveStats("quit");  // a run abandoned mid-wave
+    recordDaily();
+    clearDaily();
     gameOver = false;
     wave = 0;
     score = 0;
@@ -895,7 +944,7 @@ void Game::update(float dt) {
         finishWaveStats("failed");
         if (g_music) g_music->playScene(MusicScene::GAME_OVER);
         if (echoSystem) echoSystem->stopRecording();
-        SavegameManager::remove();
+        if (!dailyKey) SavegameManager::remove();  // that save is another run's
         return;
     }
 
@@ -931,6 +980,7 @@ void Game::update(float dt) {
 
 void Game::updateGameplay(float dt) {
     if (mapArena) updateMapMovers(dt);
+    if (railOnly()) currentWeapon = WeaponType::RAILGUN;
     updatePlayer(dt);
     // Time Slow (Arena R): bots move, turn and attack at a third of the
     // speed while it runs (the timer used to run down with no effect).
@@ -1132,7 +1182,7 @@ void Game::checkWaveComplete() {
     waveBreak = 0;
     killStreak = 0;
     if (echoSystem) echoSystem->stopRecording();
-    score += (int)(wave * 100 * ModifierPointsScale(modifierState) * Stakes::scoreScale(stakesWave));
+    score += (int)(wave * 100 * ModifierPointsScale(modifierState) * Stakes::scoreScale(stakesWave) * dailyScoreScale());
     score += FusionBonusPoints(currentFusion); // fusion clear bonus
     upgradePoints += ArenaWeapons::upgradePointsForWave(wave) * ModifierPointsScale(modifierState);
     showUpgradeMenu = true;
@@ -1168,6 +1218,7 @@ void Game::checkPlayerDeath() {
     if (!wasGameOver) waveStats.down();
     gameOver = true;
     saveHighScore(*this);
+    recordDaily();
     saveAchievements();
     printf("Game Over! Waves survived: %d, Kills: %d\n", wave - 1, kills);
 
@@ -1342,6 +1393,7 @@ void Game::checkCollisions() {
 
 
 void Game::nextWave() {
+    dailyDraws = 0;
     // The shop closes with the break. When the break timed out instead
     // of TAB, the (hidden) menu stayed up all wave: TAB skipped the live
     // wave, SPACE could not jump and Enter bought upgrades mid-fight.
@@ -1378,7 +1430,8 @@ void Game::render() {
     PerfProfiler::beginSection("render");
     // Menus show no underwater tint (updatePostProcessing runs in play).
     if (renderer_ && (state == GameState::MENU || state == GameState::OPTIONS || state == GameState::HELP ||
-                      state == GameState::MAP_SELECT || state == GameState::ACHIEVEMENTS))
+                      state == GameState::MAP_SELECT || state == GameState::ACHIEVEMENTS ||
+                      state == GameState::DAILY))
         renderer_->setUnderLiquid(0);
     if (state == GameState::MENU) {
         renderMenu();
@@ -1398,6 +1451,10 @@ void Game::render() {
         return;
     }
 
+    if (state == GameState::DAILY) {
+        renderDaily();
+        return;
+    }
     if (state == GameState::ACHIEVEMENTS) {
         renderAchievements();
         PerfProfiler::endFrame();
@@ -1650,8 +1707,9 @@ void Game::beginWaveStats(bool resumed) {
     waveStartHealth = player.health;  // after the wave-clear heal (game-over panel)
     waveStats.begin(wave, loadout == Loadout::GHOST ? "ghost" : "arena",
                     mapArena ? mapArena->name() : std::string(), resumed);
-    waveStats.setDifficulty(difficultyKey(difficultyFromInt(difficulty)));
+    waveStats.setDifficulty(difficultyKey(runDifficulty()));
     waveStats.setStakes(stakesWave);
+    if (dailyKey) waveStats.setDaily(dailyRule().key);
 }
 
 void Game::openShopStats() {
@@ -1731,6 +1789,7 @@ void Game::findEligibleOverclocks(bool eligible[]) {
         const auto& defs = overclock->getUpgrades();
         for (int i = 0; i < OverclockRules::COUNT && i < (int)defs.size(); i++)
             eligible[i] = OverclockRules::availableFor(i, ghost) &&
+                          !(railOnly() && (i == OverclockRules::PLASMA || i == OverclockRules::CHAIN)) &&
                           Unlocks::isUnlocked(i, achievementProgress) &&
                           overclock->getLevel(i) < defs[i].maxLevel;
     }
@@ -1747,7 +1806,9 @@ void Game::stepDropChoice(int dir) {
 void Game::rollOverclockOffers() {
     bool eligible[OverclockRules::COUNT] = {};
     findEligibleOverclocks(eligible);
-    OverclockRules::rollOffers(eligible, rand(), rand(), ocOffers);
+    Daily::Rng rnd = drawRng(100 + dailyDraws++);
+    const int r1 = rnd(), r2 = rnd();
+    OverclockRules::rollOffers(eligible, r1, r2, ocOffers);
     stepDropChoice(0);
     if ((upgradeSelection == 4 || upgradeSelection == 5) && ocOffers[upgradeSelection - 4] < 0)
         upgradeSelection = 0;

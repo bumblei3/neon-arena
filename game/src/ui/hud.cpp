@@ -319,7 +319,8 @@ void renderHUD(Game& game) {
         game.menuText_.drawText("WAVE: " + std::to_string(game.wave) +
                                     (game.stakesWave > 0 ? "  STAKES " + std::to_string(game.stakesWave) : std::string()), -0.95f, 0.83f, 1.0f, Vec3(0.0f, 0.8f, 1.0f));
     game.menuText_.drawText("KILLS: " + std::to_string(game.kills), -0.95f, 0.76f, 1.0f, Vec3(0.8f, 0.3f, 0.3f));
-    game.menuText_.drawText("HIGH: " + std::to_string(game.highScore), -0.95f, 0.69f, 0.8f, Vec3(0.6f, 0.6f, 0.6f));
+    game.menuText_.drawText((game.dailyKey ? std::string(game.tr("TODAY: ", "HEUTE: ")) + std::to_string(game.dailyBest())
+                                           : "HIGH: " + std::to_string(game.highScore)), -0.95f, 0.69f, 0.8f, Vec3(0.6f, 0.6f, 0.6f));
 
     // Multiplier display with timer bar
     if (game.scoreMultiplier > 1) {
@@ -446,6 +447,12 @@ void renderHUD(Game& game) {
                                             -0.15f, 1.5f, Vec3(1.0f, 0.5f, 0.0f) * alpha);
         }
 
+        if (game.dailyKey && game.wave == 1) {
+            const Daily::Rule& r = game.dailyRule();
+            game.menuText_.drawTextCentered(game.tr(r.name, r.nameDe), 0.30f, 1.3f, Vec3(1.0f, 0.8f, 0.2f) * alpha);
+            game.menuText_.drawTextCentered(game.tr(r.text, r.textDe), 0.22f, 0.7f, Vec3(0.8f, 0.75f, 0.6f) * alpha);
+        }
+
         // Show active modifiers
         const std::string mods = ModifierLine(game.modifierState);
         if (!mods.empty())
@@ -522,7 +529,7 @@ void resetUpgrades(Game& game) {
     // Back to the values of a fresh run: upgrades and overclocks change
     // these, and a second run in one session used to start with the
     // first run's max health, speed, plasma rate, chains and shield.
-    game.maxHealth = DEFAULT_MAX_HEALTH;
+    game.maxHealth = game.baseMaxHealth();
     game.playerSpeed = DEFAULT_PLAYER_SPEED;
     game.plasmaFireRate = ArenaWeapons::PLASMA_COOLDOWN;
     game.lightningChainCount = ArenaWeapons::LIGHTNING_CHAINS;
@@ -551,7 +558,7 @@ void applyUpgrade(Game& game, int selection) {
             }
             break;
         case 1: // Lightning range (Ghost has no lightning gun)
-            if (game.loadout != Loadout::GHOST && game.lightningLevel < game.maxUpgradeLevel) {
+            if (game.hasLightning() && game.lightningLevel < game.maxUpgradeLevel) {
                 game.lightningLevel++;
                 game.lightningRange = ArenaWeapons::lightningRange(game.lightningLevel);
                 game.upgradePoints--;
@@ -728,7 +735,7 @@ void renderUpgradeMenu(Game& game) {
 
     for (int i = 0; i < 4; i++) {
         Vec3 itemColor = (i == game.upgradeSelection) ? Vec3(0.0f, 1.0f, 0.8f) : Vec3(0.5f, 0.5f, 0.5f);
-        const bool unavailable = ghost && i == 1;  // no lightning gun in a Ghost run
+        const bool unavailable = i == 1 && !game.hasLightning();  // Ghost runs, the rail-only day
         if (unavailable) itemColor = itemColor * 0.4f;
         float yPos = 0.44f - i * baseStep;
 

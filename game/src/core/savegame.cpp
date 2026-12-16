@@ -62,6 +62,10 @@ const std::string& SavegameManager::getLastError() { return lastError_; }
 void SavegameManager::clearError() { lastError_.clear(); }
 
 bool SavegameManager::save(const Game& game, const std::string& path) {
+    if (game.dailyKey) {
+        lastError_ = "A daily challenge is not saved";
+        return false;
+    }
     if (game.mapArena) {
         // The format has no map name or map bodies yet: no saves on maps.
         lastError_ = "Savegames are not supported in map mode";

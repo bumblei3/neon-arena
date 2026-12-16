@@ -148,6 +148,7 @@ def main(argv):
               f"{r.get('map', '?')[:12]:12} {r.get('time', 0):5.0f} {r.get('kills', 0):6} "
               f"{r.get('kills_noshot', 0):6} {r.get('downs', 0):5} {r.get('dmg_taken', 0):4.0f}  " + "  ".join(rates)
               + "  " + r.get("specials", "")
+              + (f" [daily {r['daily']}]" if r.get("daily") else "")
               + (f" [stakes {r['stakes']}]" if r.get("stakes") else ""))
 
     tot = {w: ([0, 0, 0], [0, 0, 0]) for w in WEAPONS}

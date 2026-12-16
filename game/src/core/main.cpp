@@ -279,6 +279,7 @@ int main(int argc, char* argv[]) {
     bool upgradeShop = false;
     const char* overclockList = nullptr;
     const char* specArg = nullptr;
+    int dailyArg = -1;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--ghost") == 0) ghost = true;
         // Scripted scenes (tests/visual_check.sh): --arena starts an
@@ -332,6 +333,9 @@ int main(int argc, char* argv[]) {
         else if (strcmp(argv[i], "--map-select") == 0) game.openMapSelect();
         else if (strcmp(argv[i], "--options") == 0) game.openOptions();
         else if (strcmp(argv[i], "--achievements") == 0) game.openAchievements();
+        else if (strcmp(argv[i], "--daily-page") == 0) game.openDaily();
+        // --daily KEY: straight into the challenge of that day (YYYYMMDD, 0 = today).
+        else if (strcmp(argv[i], "--daily") == 0 && i + 1 < argc) dailyArg = atoi(argv[++i]);
         else if (strcmp(argv[i], "--upgrades") == 0) upgradeShop = true;
     }
     // --arena-map <name>: waves on maps/<name>.bsp from the OA pk3s,
@@ -364,6 +368,10 @@ int main(int argc, char* argv[]) {
         game.grantUpgrades(upgradeLevels);
         game.jumpToWave(startWave);
         printf("\n=== NEON ARENA — ARENA RUN ===\n");
+    }
+    if (dailyArg >= 0) {
+        game.startDaily(Daily::validKey(dailyArg) ? dailyArg : Daily::today());
+        game.jumpToWave(startWave);
     }
     if (ghost) {
         game.startNewRun(Loadout::GHOST);

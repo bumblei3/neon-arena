@@ -20,6 +20,9 @@
   after wave 3), echo, savegame, achievements,
   tutorial. Arena specials E/R/F (Nuclear Blast: drones die, a boss
   takes 400), Ghost specials G/H/N/J. Shop works on a gamepad.
+- Daily challenge (main menu): one of seven rules a day, the same
+  modifiers, cover and shop offers for every try, best result and the
+  last days kept in `daily.dat` (gameplay/daily.h).
 - Flat neon arena, or any of the 85 OpenArena maps (MAP in the main
   menu, `--arena-map NAME`): BSP rendering with textures, Q3 movement
   and collision, bots routing on a nav graph (walk, drop, leap, jump
@@ -65,6 +68,8 @@
 - Sim: `--playtest 15 --realistic --arena-map MAP [--ghost]`, with
   `NEON_SIM_SEED=n` for other seeds and `NEON_SIM_DEBUG=1` for the
   stuck bots of each timed-out wave (`TIMEOUT` lines).
+- Daily challenge: `--daily YYYYMMDD` (0 = today), `--daily-page`. Its
+  waves carry `daily=RULE` in the log; leave them out of a refit.
 - Real runs: one `WaveStats:` line per wave and one `ShopStats:` line
   per shop visit (offers, purchases, points left, time) in
   `~/.local/share/neon-arena/neon-wave-stats.log` (damage split into

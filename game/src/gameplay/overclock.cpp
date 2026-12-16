@@ -45,7 +45,7 @@ void OverclockManager::init() {
         },
         [](Game& g) {  // what the MAX HEALTH and MOVE SPEED rows alone give
             g.playerSpeed = DEFAULT_PLAYER_SPEED + (g.speedLevel - 1) * ArenaWeapons::SPEED_PER_LEVEL;
-            g.maxHealth = DEFAULT_MAX_HEALTH + (g.healthLevel - 1) * ArenaWeapons::HEALTH_PER_LEVEL;
+            g.maxHealth = g.baseMaxHealth() + (g.healthLevel - 1) * ArenaWeapons::HEALTH_PER_LEVEL;
         }
     });
     upgrades.push_back({

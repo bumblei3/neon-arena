@@ -131,8 +131,14 @@ bool IsModifierActive(const ModifierState& state, ModifierType mod);
 // forceMod1/forceMod2: test hooks (-1 = random)
 // canMimic: the player owns an upgrade to copy; without one the rotation
 // gives the next modifier instead of Mimic
+struct ModifierPlan {  // the daily challenge's rules change it (daily.h)
+    int firstWave = 5;       // first wave with a modifier
+    int twoFrom = 8;         // first wave with two
+    ModifierType always = MOD_NONE;  // in every wave, next to the rotation's
+};
 void SelectModifiers(ModifierState& state, int wave, int dailyOffset = 0,
-                     int forceMod1 = -1, int forceMod2 = -1, bool canMimic = true);
+                     int forceMod1 = -1, int forceMod2 = -1, bool canMimic = true,
+                     const ModifierPlan& plan = ModifierPlan());
 
 // Detect synergy pair from active modifiers
 void DetectSynergy(ModifierState& state);

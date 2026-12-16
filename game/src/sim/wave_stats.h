@@ -24,6 +24,7 @@ public:
     void setDifficulty(const std::string& d) { difficulty_ = d; }
     // Stakes level of the wave (stakes.h); written as stakes= when above 0.
     void setStakes(int level) { stakes_ = level; }
+    void setDaily(const std::string& rule) { daily_ = rule; }  // the daily challenge's rule (daily.h)
     bool active() const { return active_; }
     int wave() const { return wave_; }
 
@@ -68,6 +69,7 @@ private:
     bool resumed_ = false;
     std::string difficulty_ = "easy";
     int stakes_ = 0;
+    std::string daily_;
     int wave_ = 0;
     std::string loadout_, map_;
     float time_ = 0.0f;

@@ -24,6 +24,7 @@
 #include "ai/hive.h"
 #include "audio/movement_sounds.h"
 #include "gameplay/difficulty.h"
+#include "gameplay/daily.h"
 #include "gameplay/stakes.h"
 #include "render/particle_ecs.h"
 #include "gameplay/wave_config.h"
@@ -57,7 +58,8 @@ enum class GameState {
     GAME_OVER,
     WAVE_COMPLETE,
     MAP_SELECT,  // menu page: flat arena or an OpenArena map
-    ACHIEVEMENTS // menu page: achievements, progress, overclock unlocks
+    ACHIEVEMENTS, // menu page: achievements, progress, overclock unlocks
+    DAILY         // menu page: the daily challenge and the last days
 };
 
 // AudioManager
@@ -298,7 +300,10 @@ public:
     void shutdown();
     void run();
     void startNewRun(Loadout kit);
+    void beginRun(Loadout kit);    // after resetGame
     void grantUpgrades(int level);  // --upgrade-levels (scripted runs)
+    void openDaily();              // menu page; looks up today
+    void startDaily(int key);      // a run of that day (YYYYMMDD)
     void grantSpec(int path, int level);  // --spec (scripted runs)
     void jumpToWave(int n) { if (n > 1) { wave = n - 1; nextWave(); } }  // --start-wave (scripted runs)
     void startTutorial();                  // main menu TUTORIAL
@@ -686,10 +691,10 @@ private:
     int stakesBought = 0;
     // Bot health and damage factors: the difficulty option and the stakes.
     float botHealthScale() const {
-        return difficultyScale(difficultyFromInt(difficulty)).health * Stakes::healthScale(stakesWave);
+        return difficultyScale(runDifficulty()).health * Stakes::healthScale(stakesWave);
     }
     float botDamageScale() const {
-        return difficultyScale(difficultyFromInt(difficulty)).damage * Stakes::damageScale(stakesWave);
+        return difficultyScale(runDifficulty()).damage * Stakes::damageScale(stakesWave);
     }
     // Weapon path (weapon_spec.h): the one taken (0 none) and its level,
     // and the one the shop row shows while none is taken.
@@ -730,6 +735,28 @@ private:
     int modifierForce1 = -1;
     int modifierForce2 = -1;
     int dailyOffset = 0;
+    // Daily challenge (daily.h): the day this run plays, 0 for any other run.
+    int dailyKey = 0;
+    int dailyPageKey = 0;      // the day the menu page shows
+    bool dailyRecorded = false;
+    bool dailyNewBest = false;
+    int dailyDraws = 0;        // overclock offers rolled in this shop
+    std::vector<Daily::Result> dailyResults;
+    const Daily::Rule& dailyRule() const { return Daily::ruleOf(dailyKey); }
+    Difficulty runDifficulty() const { return dailyKey ? dailyRule().difficulty : difficultyFromInt(difficulty); }
+    float dailyScoreScale() const { return dailyKey ? dailyRule().score : 1.0f; }
+    float baseMaxHealth() const { return DEFAULT_MAX_HEALTH * (dailyKey ? dailyRule().health : 1.0f); }
+    bool railOnly() const { return dailyKey && dailyRule().railOnly; }
+    bool hasLightning() const { return loadout != Loadout::GHOST && !railOnly(); }
+    ModifierPlan modifierPlan() const;
+    // Draws that shape a run: fixed per day, wave and salt, else random.
+    Daily::Rng drawRng(int salt) const {
+        return Daily::Rng(dailyKey ? Daily::mix(dailyKey, wave, salt) : (uint32_t)rand());
+    }
+    void clearDaily() { dailyKey = dailyOffset = dailyDraws = 0; dailyRecorded = dailyNewBest = false; }
+    void recordDaily();        // the run ended (death, quit); once per run
+    int dailyBest() const;     // of the day being played, with this run
+    void renderDaily();
 
     // === Rival Ghost ===
     struct RivalGhost {

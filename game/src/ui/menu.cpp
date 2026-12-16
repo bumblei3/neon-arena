@@ -454,7 +454,10 @@ void Game::renderGameOver() {
             0.035f, 0.55f, Vec3(0.75f, 0.6f, 0.55f));
     }
     menuText_.drawTextCentered("SCORE: " + std::to_string(score), -0.06f, 0.95f, Vec3(1.0f, 0.8f, 0.0f));
-    menuText_.drawTextCentered("HIGH: " + std::to_string(highScore) + "   " +
+    menuText_.drawTextCentered((dailyKey ? std::string(dailyNewBest ? tr("BEST TODAY!   ", "TAGESBESTER!   ")
+                                                           : tr("TODAY: ", "HEUTE: ")) +
+                                                  (dailyNewBest ? std::string() : std::to_string(dailyBest()) + "   ")
+                                        : "HIGH: " + std::to_string(highScore) + "   ") +
                                    tr("WAVES: ", "WELLEN: ") + std::to_string(wave - 1) + "   KILLS: " +
                                    std::to_string(kills),
                                -0.15f, 0.6f, Vec3(0.55f, 0.55f, 0.55f));
@@ -620,6 +623,68 @@ void Game::renderLoading(const std::string& what) {
     menuText_.drawTextCentered(tr("LOADING", "LADE"), 0.03f, 0.9f, Vec3(0.25f, 0.95f, 1.0f));
     menuText_.drawTextCentered(mapChoiceLabel(what, german), -0.05f, 0.6f, Vec3(0.55f, 0.6f, 0.72f));
     SDL_GL_SwapWindow(window_);  // not present(): a load frame is no screenshot frame
+}
+
+void Game::renderDaily() {
+    renderer_->beginFrame();
+    renderer_->clear(0.02f, 0.02f, 0.05f, 1.0f);
+    const float ang = gameTime * 0.12f;
+    const Vec3 eye(cosf(ang) * 20.0f, 5.0f, sinf(ang) * 20.0f);
+    renderer_->setView(Mat4::lookAt(eye, Vec3(0, 1.0f, 0), Vec3(0, 1, 0)));
+    renderer_->setProjection(Mat4::perspective(1.1f, (float)renderer_->getWidth() / renderer_->getHeight(), 0.1f, 200.0f));
+    renderer_->setViewPos(eye);
+    renderArena();
+    renderer_->endFrame();
+    renderer_->beginOverlay();
+
+    auto quad = [&](float x0, float y0, float x1, float y1, Vec3 c) {
+        Vertex box[] = {
+            Vertex(Vec3(x0, y0, 0), c), Vertex(Vec3(x1, y0, 0), c),
+            Vertex(Vec3(x1, y1, 0), c), Vertex(Vec3(x0, y1, 0), c),
+        };
+        renderer_->drawQuad(box);
+    };
+    const float pulse = 0.5f + 0.5f * sinf(gameTime * 2.2f);
+    quad(-0.635f, -0.66f, 0.635f, 0.62f, Vec3(0.0f, 0.45f + 0.17f * pulse, 0.5f + 0.22f * pulse));
+    quad(-0.62f, -0.645f, 0.62f, 0.605f, Vec3(0.01f, 0.02f, 0.06f));
+    const char* title = tr("DAILY CHALLENGE", "TAGES-CHALLENGE");
+    menuText_.drawTextCentered(title, 0.45f - 0.008f, 1.35f, Vec3(0.0f, 0.10f, 0.14f));
+    menuText_.drawTextCentered(title, 0.45f, 1.35f, Vec3(0.25f, 0.95f, 1.0f));
+
+    // Today: date, rule, best try.
+    const Daily::Rule& r = Daily::ruleOf(dailyPageKey);
+    const Vec3 grey(0.5f, 0.55f, 0.6f);
+    menuText_.drawTextCentered(Daily::dateText(dailyPageKey, german), 0.375f, 0.6f, grey);
+    menuText_.drawTextCentered(tr(r.name, r.nameDe), 0.26f, 1.2f, Vec3(1.0f, 0.8f, 0.2f));
+    menuText_.drawTextCentered(tr(r.text, r.textDe), 0.19f, 0.6f, Vec3(0.8f, 0.75f, 0.6f));
+    auto result = [&](const Daily::Result& d) {
+        return std::to_string(d.score) + tr("   WAVES ", "   WELLEN ") + std::to_string(d.waves) +
+               tr("   TRIES ", "   VERSUCHE ") + std::to_string(d.tries);
+    };
+    const Daily::Result* now = Daily::find(dailyResults, dailyPageKey);
+    menuText_.drawTextCentered(now ? tr("BEST ", "BESTER ") + result(*now) : std::string(tr("NOT PLAYED YET", "NOCH NICHT GESPIELT")),
+                               0.10f, 0.65f, now ? Vec3(0.3f, 1.0f, 0.6f) : Vec3(0.75f, 0.8f, 0.85f));
+
+    // The six days before, played or not.
+    Vertex divider[] = {
+        Vertex(Vec3(-0.54f, 0.06f, 0), Vec3(0.0f, 0.5f, 0.55f)),
+        Vertex(Vec3(0.54f, 0.06f, 0), Vec3(0.0f, 0.5f, 0.55f)),
+    };
+    renderer_->drawLineLoop(divider, 2, Vec3(0.0f, 0.5f, 0.55f));
+    for (int i = 1; i <= 6; i++) {
+        const int key = Daily::keyOfDay(Daily::dayNumber(dailyPageKey) - i);
+        const Daily::Rule& old = Daily::ruleOf(key);
+        const Daily::Result* d = Daily::find(dailyResults, key);
+        const float y = -0.02f - (i - 1) * 0.08f;
+        const Vec3 c = d ? Vec3(0.75f, 0.8f, 0.85f) : Vec3(0.35f, 0.38f, 0.42f);
+        menuText_.drawText(Daily::dateText(key, german).substr(german ? 0 : 5, german ? 6 : 5), -0.57f, y, 0.55f, c);
+        menuText_.drawText(tr(old.name, old.nameDe), -0.40f, y, 0.55f, c);
+        const std::string s = d ? std::to_string(d->score) + tr("  WAVES ", "  WELLEN ") + std::to_string(d->waves) : std::string("-");
+        menuText_.drawText(s, 0.57f - menuText_.getTextWidth(s, 0.55f), y, 0.55f, c);
+    }
+    menuText_.drawTextCentered(tr("ENTER: START   ESC: BACK", "ENTER: STARTEN   ESC: ZURUECK"), -0.59f, 0.65f,
+                               Vec3(0.25f, 1.0f, 0.85f));
+    present();
 }
 
 void Game::renderAchievements() {

@@ -55,7 +55,7 @@ bool IsModifierActive(const ModifierState& state, ModifierType mod) {
 }
 
 void SelectModifiers(ModifierState& state, int wave, int dailyOffset,
-                     int forceMod1, int forceMod2, bool canMimic) {
+                     int forceMod1, int forceMod2, bool canMimic, const ModifierPlan& plan) {
     // Reset state
     state.slot1 = MOD_NONE;
     state.slot2 = MOD_NONE;
@@ -71,7 +71,7 @@ void SelectModifiers(ModifierState& state, int wave, int dailyOffset,
     state.swarmActive = false;
 
     // Modifiers start from wave 5 through max-1 (including boss waves)
-    if (wave < 5) return;
+    if (wave < plan.firstWave && plan.always == MOD_NONE) return;
 
     // Test hooks: force specific modifiers
     if (forceMod1 >= 0 && forceMod1 < MOD_POOL_SIZE) {
@@ -105,10 +105,17 @@ void SelectModifiers(ModifierState& state, int wave, int dailyOffset,
             return i;
         };
         const int idx = settle(at(wave * STEP1), -1);
-        state.slot1 = pool[idx];
+        if (wave >= plan.firstWave) state.slot1 = pool[idx];
 
         // Second modifier from wave 8 onward (different from slot 1)
-        if (wave >= 8) state.slot2 = pool[settle(at(wave * STEP2 + OFFSET2), idx)];
+        if (wave >= plan.twoFrom) state.slot2 = pool[settle(at(wave * STEP2 + OFFSET2), idx)];
+    }
+
+    // One that runs in every wave takes the first slot, the rotation's
+    // first one moves to the second.
+    if (plan.always != MOD_NONE && state.slot1 != plan.always) {
+        if (state.slot1 != MOD_NONE) state.slot2 = state.slot1;
+        state.slot1 = plan.always;
     }
 
     // Track modifiers seen this run
