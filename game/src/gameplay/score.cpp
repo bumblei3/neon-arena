@@ -87,7 +87,8 @@ void updateKillFeed(float dt, Game& game) {
 
 void renderKillFeed(Game& game) {
     float x = -0.95f;
-    float y = 0.5f;
+    // Ghost: below the energy bar (they were drawn on top of each other).
+    float y = game.loadout == Loadout::GHOST ? (game.largeHud ? 0.22f : 0.36f) : 0.5f;
     for (const auto& entry : game.killFeed) {
         float alpha = entry.life / 3.0f;
         Vec3 color = entry.color * alpha;

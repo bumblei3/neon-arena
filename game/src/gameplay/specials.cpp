@@ -621,7 +621,8 @@ void renderGhostEnergyBar(Game& game) {
 
     char buf[40];
     snprintf(buf, sizeof(buf), "ENERGY %.0f/%.0f", game.ghostEnergy, GhostRules::ENERGY_MAX);
-    game.menuText_.drawText(buf, x + barW + 0.03f, y + 0.004f, 0.55f, Vec3(0.0f, 1.0f, 0.8f));
+    // Large: under the bar, or it would reach the middle of the view.
+    game.menuText_.drawText(buf, game.largeHud ? x : x + barW + 0.03f, game.largeHud ? y - 0.055f : y + 0.004f, 0.55f, Vec3(0.0f, 1.0f, 0.8f));
 
     if (game.nukePaintTimer > 0.0f) {
         char nbuf[40];
@@ -721,7 +722,9 @@ void renderSpecialEffects(Game& game) {
 }
 
 void renderSpecialsHUD(Game& game) {
+    game.hudGroup(-0.97f, 0.97f);
     renderGhostEnergyBar(game);
+    game.hudGroup(-0.63f, -1.3f);  // clear of the health bar, which grows toward it
 
     struct Box { const char* key; float cooldown; float maxCooldown; };
     Box boxes[7];
@@ -774,4 +777,5 @@ void renderSpecialsHUD(Game& game) {
         game.menuText_.drawText(boxes[i].key, x + boxSize * 0.5f - tw * 0.5f,
                             y + boxSize * 0.5f - 0.0483f * scale, scale, Vec3(1.0f, 1.0f, 0.8f));
     }
+    game.hudGroupEnd();
 }

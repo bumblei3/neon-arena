@@ -1661,3 +1661,19 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
     only, and went down to the old value when a savegame was continued.
   - Checked in the game: death, window closed and continued, a new run
     over a savegame, a map run left. Tests: test_run_results.
+- **Color aid and a larger HUD (2026-12-16)**: two new options.
+  - COLOR AID: OFF / RED / GREEN, for a red or green weakness. One last
+    pass over the finished picture (`render/color_aid.h`) turns greens
+    yellow and reds blue, in the world, the HUD and the menus. Distance
+    of EASY and HARD on the map page as seen with a green weakness (CIE
+    Lab): 22 without, 158 with it. No colour gets much darker. A blue
+    weakness keeps the game's pairs apart as they are, so no setting.
+    Based on simulated colour vision, not tried by anyone affected.
+  - HUD SIZE: NORMAL / LARGE grows the corners of the play view by 30 %
+    (`HudZoom`, ui/hud_space.h). Announcements, the tutorial panel and
+    menus keep their size.
+  - Fixed: damage boost and streak were drawn under the minimap; the kill
+    feed and the energy bar of Ghost on top of each other.
+  - Found, still open: damage numbers are drawn at the bot's world
+    position as if it were a screen position, so they show up in odd
+    places or not at all.

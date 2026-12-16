@@ -251,7 +251,8 @@ void renderHUD(Game& game) {
         }
     }
 
-    // Health bar (bottom left)
+    // Health, armor, air (bottom left)
+    game.hudGroup(-0.97f, -0.97f);
     float hbWidth = 0.4f;
     float hbHeight = 0.03f;
     float hbX = -0.8f;
@@ -310,13 +311,16 @@ void renderHUD(Game& game) {
         game.renderer_->drawQuad(q);
         game.menuText_.drawText(game.german ? "LUFT" : "AIR", hbX + hbWidth + 0.02f, ay - 0.005f, 0.6f, c);
     }
+    game.hudGroupEnd();
     // Pickup line (map items), fading out above the crosshair area.
     if (game.pickupMsgTimer > 0.0f && !game.pickupMsg.empty()) {
         const float f = fminf(1.0f, game.pickupMsgTimer / 0.5f);
         game.menuText_.drawTextCentered(game.pickupMsg, -0.45f, 0.75f, Vec3(0.4f, 1.0f, 0.6f) * f);
     }
 
-    // Score, Wave, Kills (using text)
+    // Score, Wave, Kills (using text). Not grown in the tutorial, whose
+    // panel sits next to them.
+    if (!game.tutorialActive) game.hudGroup(-0.97f, 0.97f);
     game.menuText_.drawText("SCORE: " + std::to_string(game.score), -0.95f, 0.9f, 1.0f, Vec3(1.0f, 0.8f, 0.0f));
     if (!game.tutorialActive)  // no waves in the tutorial
         game.menuText_.drawText("WAVE: " + std::to_string(game.wave) +
@@ -329,7 +333,7 @@ void renderHUD(Game& game) {
     if (game.scoreMultiplier > 1) {
         Vec3 multColor(1.0f, 0.5f, 0.0f);
         std::string multStr = "x" + std::to_string(game.scoreMultiplier) + " COMBO!";
-        game.menuText_.drawText(multStr, -0.95f, 0.62f, 1.2f, multColor);
+        game.menuText_.drawText(multStr, -0.95f, 0.605f, 1.1f, multColor);
         
         // Combo timer bar
         float barWidth = 0.2f;
@@ -357,20 +361,26 @@ void renderHUD(Game& game) {
         }
     }
 
-    // Damage boost indicator (right-aligned)
+    game.hudGroupEnd();
+
+    // Damage boost and streak: right-aligned under the minimap (they were
+    // drawn over by it).
+    game.hudGroup(0.97f, 0.97f);
+    const float underMap = 0.97f - 320.0f / (float)game.renderer_->getHeight() - 0.09f;
     if (game.damageBoostTimer > 0.0f) {
         std::string boostStr = "DMG BOOST X1.5: " + std::to_string((int)ceilf(game.damageBoostTimer)) + "S";
-        game.menuText_.drawText(boostStr, 0.97f - game.menuText_.getTextWidth(boostStr, 0.8f), 0.9f, 0.8f, Vec3(1.0f, 0.3f, 0.0f));
+        game.menuText_.drawText(boostStr, 0.97f - game.menuText_.getTextWidth(boostStr, 0.8f), underMap, 0.8f, Vec3(1.0f, 0.3f, 0.0f));
     }
     
     // Kill streak display
     if (game.killStreak >= 3) {
         Vec3 streakColor(1.0f, 0.8f, 0.0f);
         std::string streakStr = std::to_string(game.killStreak) + " STREAK!";
-        game.menuText_.drawText(streakStr, 0.97f - game.menuText_.getTextWidth(streakStr, 0.9f), 0.83f, 0.9f, streakColor);
+        game.menuText_.drawText(streakStr, 0.97f - game.menuText_.getTextWidth(streakStr, 0.9f), underMap - 0.07f, 0.9f, streakColor);
     }
 
     // Weapon indicator
+    game.hudGroup(0.97f, -0.97f);
     Vec3 weaponColor;
     const char* weaponName;
     switch (game.currentWeapon) {
@@ -409,13 +419,17 @@ void renderHUD(Game& game) {
     }
 
     // Minimap (oben rechts)
+    game.hudGroup(0.97f, 0.97f);
     renderMinimap(game);
+    game.hudGroupEnd();
 
     // Specials Cooldown-Anzeige
     renderSpecialsHUD(game);
 
     // Kill Feed
+    if (!game.tutorialActive && game.loadout == Loadout::ARENA) game.hudGroup(-0.97f, 0.97f);
     renderKillFeed(game);
+    game.hudGroupEnd();
 
     // Damage Numbers
     renderDamageNumbers(game);
@@ -429,7 +443,10 @@ void renderHUD(Game& game) {
         }
     }
     if (hasBoss) {
-        game.menuText_.drawTextCentered("!!! BOSS !!!", 0.86f, 1.5f, Vec3(1.0f, 0.2f, 0.0f));
+        // Moved right when the texts on the left reach the middle.
+        const char* boss = "!!! BOSS !!!";
+        const float mid = game.largeHud || game.stakesWave > 0 ? 0.16f : 0.0f;
+        game.menuText_.drawText(boss, mid - 0.5f * game.menuText_.getTextWidth(boss, 1.5f), 0.86f, 1.5f, Vec3(1.0f, 0.2f, 0.0f));
     }
 
     if (game.nukeInboundTimer > 0.0f) {

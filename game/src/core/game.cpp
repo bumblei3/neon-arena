@@ -1,4 +1,5 @@
 // game.cpp - Game logic implementation with wave survival gameplay
+#include "ui/hud_space.h"
 #include "world/map_picks.h"
 #include "core/game.h"
 #include "core/frame_pacing.h"
@@ -214,8 +215,16 @@ void Game::handleMapSelectKey(SDL_Event& event) {
     }
 }
 
+void Game::hudGroup(float x, float y) {
+    if (largeHud) renderer_->setHudZoom(x, y, HUD_LARGE);
+}
+void Game::hudGroupEnd() {
+    if (largeHud) renderer_->setHudZoom(0.0f, 0.0f, 1.0f);
+}
+
 void Game::present() {
     frameCounter++;
+    renderer_->applyColorAid(colorAid);
     if (!screenshotPath.empty() && frameCounter >= screenshotFrame) {
         int w = 0, h = 0;
         SDL_GetWindowSizeInPixels(window_, &w, &h);
@@ -399,6 +408,10 @@ void Game::loadOptions() {
                 fovScale = fmaxf(0.8f, fminf(1.5f, value));
             } else if (strcmp(key, "map_neon") == 0) {
                 mapNeon = value > 0.5f;
+            } else if (strcmp(key, "color_aid") == 0) {
+                colorAid = ColorAid::sanitize((int)value);
+            } else if (strcmp(key, "large_hud") == 0) {
+                largeHud = value > 0.5f;
             } else if (strcmp(key, "reduced_effects") == 0) {
                 reducedEffects = value > 0.5f;
             } else if (strcmp(key, "fullscreen") == 0) {
@@ -452,6 +465,8 @@ void Game::saveOptions() {
     fprintf(f, "fps_cap %d\n", fpsCap);
     fprintf(f, "difficulty %d\n", difficulty);
     fprintf(f, "arena_map %s\n", chosenMap.empty() ? "-" : chosenMap.c_str());
+    fprintf(f, "color_aid %d\n", colorAid);
+    fprintf(f, "large_hud %.0f\n", largeHud ? 1.0f : 0.0f);
     fprintf(f, "reduced_effects %.0f\n", reducedEffects ? 1.0f : 0.0f);
     fprintf(f, "map_neon %.0f\n", mapNeon ? 1.0f : 0.0f);
     fclose(f);
