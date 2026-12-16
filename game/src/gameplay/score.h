@@ -4,6 +4,7 @@
 
 // Score / combo / multiplier
 void updateScore(float dt, Game& game);
+void raiseHighScore(Game& game);
 void addScore(Game& game, int points);
 void saveHighScore(Game& game);
 void loadHighScore(Game& game);

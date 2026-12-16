@@ -13,7 +13,7 @@ Reference for the SDL3 game. Status and open work: [../ROADMAP.md](../ROADMAP.md
 | `render/` | renderer, shaders, text, particles, MD3 models, screenshots, image loading |
 | `world/` | BSP maps, map mode (movers, items, nav graph), recommended maps, sim map, cover, spatial hash, underwater |
 | `ai/` | bot AI and bot spawning, last-bots help |
-| `gameplay/` | weapons, specials, Ghost rules, waves, modifiers, overclocks, weapon paths, stakes, difficulty, daily challenge, echo, score, achievements, unlocks, balancing |
+| `gameplay/` | weapons, specials, Ghost rules, waves, modifiers, overclocks, weapon paths, stakes, difficulty, daily challenge, echo, score, achievements, unlocks, run results, balancing |
 | `ui/` | menus, menu font, HUD, shop rows, tutorial |
 | `audio/` | sound effects, audio polish, generated music |
 | `input/` | keyboard/mouse input, gamepad |

@@ -227,7 +227,7 @@ void fireRailgun(Game& game) {
     game.projectiles.push_back(Projectile(muzzlePos, forward, true, WeaponType::RAILGUN, damage));
     game.projectiles.back().statBin = WaveStats::distBin(game.aimTargetDistance());
     game.projectiles.back().railMissCosts = true;
-    game.waveStats.shot(WaveStats::RAIL, game.projectiles.back().statBin);
+    game.countShot(WaveStats::RAIL, game.projectiles.back().statBin);
     if (g_audio) g_audio->playSFX("rail");
 }
 
@@ -250,7 +250,7 @@ void firePlasma(Game& game) {
     Vec3 muzzlePos = game.player.pos + forward * 0.5f;
     game.projectiles.push_back(Projectile(muzzlePos, forward, true, WeaponType::PLASMA_RIFLE, game.plasmaDamage));
     game.projectiles.back().statBin = WaveStats::distBin(game.aimTargetDistance());
-    game.waveStats.shot(WaveStats::PLASMA, game.projectiles.back().statBin);
+    game.countShot(WaveStats::PLASMA, game.projectiles.back().statBin);
     if (g_audio) g_audio->playSFX("plasma");
 }
 
@@ -262,7 +262,7 @@ void fireGhost(Game& game) {
     // railgunLevel is the sniper level in a Ghost run (shop slot 0)
     float damage = GhostRules::sniperDamage(ambush, game.railgunLevel) * game.railDamageMult;
     const int statBin = WaveStats::distBin(game.aimTargetDistance());
-    game.waveStats.shot(WaveStats::SNIPER, statBin);
+    game.countShot(WaveStats::SNIPER, statBin);
 
     Vec3 forward(
         sinf(game.player.yaw) * cosf(game.player.pitch),
@@ -321,7 +321,7 @@ void fireGhost(Game& game) {
         return;
     }
 
-    game.waveStats.hit(WaveStats::SNIPER, statBin);
+    game.countHit(WaveStats::SNIPER, statBin);
     railHitRefund(game);
     hit->health -= damage * game.comboBonusDamage * game.playerDamageScale() * bossDamageTakenScale(*hit);
     game.hitmarkerTimer = 0.25f;
@@ -372,8 +372,8 @@ void fireLightning(Game& game) {
     // it found a target, binned by that target's distance.
     const int statBin = WaveStats::distBin(targets.empty() ? game.aimTargetDistance()
                                                            : (targets[0]->pos - game.player.pos).length());
-    game.waveStats.shot(WaveStats::LIGHTNING, statBin);
-    if (!targets.empty()) game.waveStats.hit(WaveStats::LIGHTNING, statBin);
+    game.countShot(WaveStats::LIGHTNING, statBin);
+    if (!targets.empty()) game.countHit(WaveStats::LIGHTNING, statBin);
     // Backlash (overclock bug): a beam that found a target may shock you.
     if (!targets.empty() && game.lightningBacklashChance > 0.0f &&
         (rand() % 10000) < (int)(10000.0f * OverclockRules::backlashChancePerBeam(

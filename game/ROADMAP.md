@@ -25,6 +25,8 @@
   modifiers, cover and shop offers for every try, best result and the
   last days kept in `daily.dat` (gameplay/daily.h). One rule plays on
   the map of the day.
+- Results after a run: hits per weapon, worst damage, the last ten runs
+  of the same kind (`runs.dat`, gameplay/run_results.h).
 - Flat neon arena, or any of the 85 OpenArena maps (MAP in the main
   menu, ten recommended ones on top with a level, world/map_picks.h;
   `--arena-map NAME`): BSP rendering with textures, Q3 movement
