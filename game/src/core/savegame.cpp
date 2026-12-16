@@ -10,6 +10,7 @@
 #include "gameplay/balancing.h"
 #include "gameplay/overclock_rules.h"
 #include "gameplay/weapon_spec.h"
+#include "gameplay/modifier.h"
 #include <cstdio>
 #include <cstring>
 
@@ -63,7 +64,28 @@ const std::string& SavegameManager::getLastError() { return lastError_; }
 void SavegameManager::clearError() { lastError_.clear(); }
 
 static const unsigned MISSION_MAGIC = 0x4e4d4931;  // "NMI1"
+static const unsigned REST_MAGIC = 0x4e525331;  // "NRS1"
 static const unsigned RUN_MAGIC = 0x314E5552;  // "RUN1"
+
+// What a continued wave needs besides the older fields (2026-12-16). Without
+// it the copies and tempers of the bots were gone, a mission "unhurt" or
+// "within 10 seconds" and the achievements for unhurt runs started afresh.
+namespace {
+struct RestOfWave {
+    int mimicUpgrade = 0;
+    int offers[2] = {-1, -1};
+    float fusionTime = 0.0f;
+    int shots0 = 0, hits0 = 0;
+    int weaponMask = 0, bossKills = 0;
+    int hurtWave = 0, hurtRun = 0;
+    int bots = 0;  // BotRest each, in the order of the bots
+};
+struct BotRest {
+    float spawnHealth = 0.0f, damageScale = 1.0f, reachScale = 1.0f;
+    int temper = 0;
+};
+bool sane(float v, float lo, float hi) { return v >= lo && v <= hi; }  // false for NaN
+}
 
 bool SavegameManager::save(const Game& game, const std::string& path) {
     if (game.dailyKey) {
@@ -234,6 +256,30 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
     // the run's numbers follow here.
     writeVal(f, MISSION_MAGIC);
     writeVal(f, game.missions);
+    {
+        RestOfWave r;
+        r.mimicUpgrade = game.modifierState.mimicUpgrade;
+        r.offers[0] = game.ocOffers[0];
+        r.offers[1] = game.ocOffers[1];
+        r.fusionTime = game.fusionTime;
+        r.shots0 = game.waveShots0;
+        r.hits0 = game.waveHits0;
+        r.weaponMask = (int)game.runWeaponMask;
+        r.bossKills = game.runBossKills;
+        r.hurtWave = game.tookDamageThisWave;
+        r.hurtRun = game.tookDamageThisRun;
+        r.bots = (int)game.bots.size();
+        writeVal(f, REST_MAGIC);
+        writeVal(f, r);
+        for (const auto& bot : game.bots) {
+            BotRest b;
+            b.spawnHealth = bot.spawnHealth;
+            b.damageScale = bot.damageScale;
+            b.reachScale = bot.reachScale;
+            b.temper = bot.temper;
+            writeVal(f, b);
+        }
+    }
     // The run's numbers, always last: readRun() finds them from the end.
     RunResults::Run run = game.runTotals;
     run.loadout = loadoutIdx;
@@ -297,7 +343,8 @@ bool SavegameManager::load(Game& game, const std::string& path) {
     // Config
     readVal(f, game.playerSpeed);
     readVal(f, game.playerHeight);
-    readVal(f, game.mouseSensitivity);
+    float oldSensitivity = 0.0f;  // an option: the one set now counts, not the one back then
+    readVal(f, oldSensitivity);
     readVal(f, game.maxHealth);
     readVal(f, game.arenaSize);
 
@@ -351,6 +398,7 @@ bool SavegameManager::load(Game& game, const std::string& path) {
             readVal(f, bot.hiveDrone);
             readVal(f, bot.droneLife);
         }
+        bot.isBoss = bot.botType == 4;
         if (bot.botType == 4) bot.bossKind = (int)bossKindForWave(game.wave);  // not saved: follows the wave
         // Not saved: a continued wave starts like a fresh spawn instead
         // of every shooter firing on the first frame.
@@ -396,6 +444,9 @@ bool SavegameManager::load(Game& game, const std::string& path) {
         AchievementSystem::loadProgress(savedCopy, f);
     }
 
+    RestOfWave rest;
+    bool haveRest = false;
+    std::vector<BotRest> botRest;
     // Extended state appended by newer saves (see save()). Read into
     // temps first and apply only if every read succeeded: v1 files
     // end after the achievements above and simply keep defaults.
@@ -493,6 +544,16 @@ bool SavegameManager::load(Game& game, const std::string& path) {
             Missions::State missions;
             game.missions = specRead && readVal(f, missionMark) && missionMark == MISSION_MAGIC && readVal(f, missions) && Missions::valid(missions)
                                 ? missions : Missions::State();
+            unsigned restMark = 0;
+            if (missionMark == MISSION_MAGIC && readVal(f, restMark) && restMark == REST_MAGIC &&
+                readVal(f, rest) && rest.bots == (int)game.bots.size()) {
+                haveRest = true;
+                for (int i = 0; i < rest.bots && haveRest; i++) {
+                    BotRest b;
+                    haveRest = readVal(f, b) && sane(b.spawnHealth, 0.0f, 1e6f) && sane(b.damageScale, 0.0f, 100.0f) && sane(b.reachScale, 0.0f, 100.0f);
+                    botRest.push_back(b);
+                }
+            }
         }
     }
 
@@ -507,6 +568,35 @@ bool SavegameManager::load(Game& game, const std::string& path) {
     // fusion wave was a plain one.
     game.currentFusion = game.wave > 0 ? detectFusion(WaveEditor::configWithOverrides(game.wave).modifiers) : WaveFusion::NONE;
     game.fusionTime = 0.0f;
+    // Neither are the wave's modifiers, they follow from its number too.
+    // They used to be off: no low gravity, no extra points.
+    game.modifierState = ModifierState();
+    if (game.wave > 0) {
+        SelectModifiers(game.modifierState, game.wave, 0, game.modifierForce1, game.modifierForce2, game.mimicLevels().any(), ModifierPlan());  // a daily run is never saved
+        ApplyModifiers(game.modifierState);
+    }
+    game.ocOffersLoaded = haveRest;
+    if (haveRest) {
+        for (int i = 0; i < rest.bots; i++) {
+            Entity& bot = game.bots[(size_t)i];
+            bot.spawnHealth = botRest[(size_t)i].spawnHealth;
+            bot.damageScale = botRest[(size_t)i].damageScale;
+            bot.reachScale = botRest[(size_t)i].reachScale;
+            bot.temper = botRest[(size_t)i].temper;
+        }
+        game.modifierState.mimicUpgrade = rest.mimicUpgrade;
+        for (int k = 0; k < 2; k++)
+            game.ocOffers[k] = rest.offers[k] >= 0 && rest.offers[k] < OverclockRules::COUNT ? rest.offers[k] : -1;
+        game.fusionTime = sane(rest.fusionTime, 0.0f, 1e5f) ? rest.fusionTime : 0.0f;
+        if (rest.shots0 >= 0 && rest.shots0 <= game.waveShots0 && rest.hits0 >= 0 && rest.hits0 <= game.waveHits0) {
+            game.waveShots0 = rest.shots0;
+            game.waveHits0 = rest.hits0;
+        }
+        game.runWeaponMask = (decltype(game.runWeaponMask))rest.weaponMask;
+        game.runBossKills = rest.bossKills;
+        game.tookDamageThisWave = rest.hurtWave != 0;
+        game.tookDamageThisRun = rest.hurtRun != 0;
+    }
 
     return true;
 }

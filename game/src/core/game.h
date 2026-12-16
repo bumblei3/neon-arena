@@ -732,6 +732,8 @@ private:
     float plasmaHeat = 0.0f;
     float scoreLeakCarry = 0.0f;
     int ocOffers[2] = {-1, -1};
+    bool ocOffersLoaded = false;  // from the savegame: not rolled again
+    void continueRun();           // the saved run, on a clean slate
     unsigned ocUnlockedAtRunStart = 0;  // Unlocks::unlockedMask when the run began
     bool inChainBlast = false;  // a burst kill does not burst again
     void rollOverclockOffers();

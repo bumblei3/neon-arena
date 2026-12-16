@@ -243,7 +243,7 @@ private:
     mutable uint32_t gen_ = 0;
 
     static int64_t key(int ix, int iz) {
-        return ((int64_t)ix << 32) ^ (int64_t)(uint32_t)iz;
+        return (int64_t)(((uint64_t)(uint32_t)ix << 32) | (uint32_t)iz);
     }
     int findInCell(int ix, int iz, float y, float tol) const;
 };

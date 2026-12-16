@@ -246,6 +246,7 @@ void Game::run() {
         PerfProfiler::endSection("game");
         const Uint64 tUpdate = SDL_GetTicksNS();
         render();
+        PerfProfiler::endFrame();  // here: the pages leave render() early, and one forgot it
 
         Uint64 frameTime = SDL_GetTicksNS() - now;
         // NEON_SPIKES=1: every frame over 40 ms, split into update and
@@ -306,7 +307,10 @@ void Game::handleMenuInput(SDL_Event& event) {
 }
 
 void Game::update(float dt) {
-    if (state == GameState::MENU || state == GameState::MAP_SELECT) {
+    // Only these three run the game. The other pages used to fall through:
+    // behind the open options a wave started after 3 s, its bots killed the
+    // player, and the game over deleted the savegame.
+    if (state != GameState::PLAYING && state != GameState::PAUSED && state != GameState::GAME_OVER) {
         if (g_music) g_music->playScene(MusicScene::MENU);
         updateMenu(dt);
         return;

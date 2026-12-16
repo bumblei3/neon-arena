@@ -50,14 +50,7 @@ void MenuSystem::handleInput(Game& game, SDL_Event& event) {
         case MA_CONTINUE:
             // Savegames are flat-arena only (map mode does not save).
             game.unloadMap();
-            game.clearDaily();
-            if (SavegameManager::load(game)) {
-                game.loadout = (game.currentWeapon == WeaponType::GHOST_SNIPER)
-                    ? Loadout::GHOST : Loadout::ARENA;
-                game.adsHeld = false;
-                game.state = GameState::PLAYING;
-                SDL_SetWindowRelativeMouseMode(game.window_, true);
-            }
+            game.continueRun();
             break;
         case MA_ARENA:
         case MA_GHOST: {

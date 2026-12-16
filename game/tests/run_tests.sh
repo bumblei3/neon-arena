@@ -71,7 +71,7 @@ spatial_hash    |                                                        |      
 audio           | audio/audio_manager audio/sfx_synth                                    | sdl mixer |
 music           | audio/music_generator audio/audio_polish audio/audio_manager audio/sfx_synth | sdl mixer |
 audio_polish    | audio/audio_polish audio/audio_manager audio/sfx_synth | sdl mixer |
-savegame        | core/savegame gameplay/achievements gameplay/overclock world/cover gameplay/wave_editor | sdl |
+savegame        | core/savegame gameplay/achievements gameplay/overclock world/cover gameplay/wave_editor gameplay/modifier | sdl |
 integration     |                                                        |           |
 particle_ecs    | render/particle_ecs                                    |           |
 overclock       |                                                        |           |
