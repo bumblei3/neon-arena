@@ -25,6 +25,7 @@
 #include "audio/movement_sounds.h"
 #include "gameplay/difficulty.h"
 #include "gameplay/daily.h"
+#include "input/pad_combat.h"
 #include "input/pad_menu.h"
 #include "gameplay/stakes.h"
 #include "render/particle_ecs.h"
@@ -303,6 +304,7 @@ public:
     // Key hints follow the device used last: the pad's line or the keyboard's.
     bool padHints = false;
     PadMenu::Nav padNav;
+    PadCombat::Held padHeld;
     const char* hint(const char* en, const char* de, const char* padEn, const char* padDe) const {
         return padHints ? tr(padEn, padDe) : tr(en, de);
     }

@@ -99,12 +99,13 @@ void PlayerSystem::update(Game& game, float dt) {
     if (game.cloakTimer > 0.0f) speedMult *= game.cloakSpeedBoost;
     if (game.echoSystem && game.echoSystem->isBoostActive())  // touched the echo
         speedMult *= game.echoSystem->getBoostMultiplier();
-    if (game.keys[SDL_SCANCODE_LSHIFT] || game.keys[SDL_SCANCODE_RSHIFT])
+    game.padHeld.stick(GamepadInput::get().leftStickX, GamepadInput::get().leftStickY);
+    if (game.keys[SDL_SCANCODE_LSHIFT] || game.keys[SDL_SCANCODE_RSHIFT] || game.padHeld.sprint)
         speedMult *= SPRINT_MULTIPLIER;
     // Crouch (Ctrl/C hold): lower eye height, half speed. No hitbox
     // benefit yet — bot attacks are distance-based, not height-based.
     bool crouchHeld = game.keys[SDL_SCANCODE_LCTRL] || game.keys[SDL_SCANCODE_RCTRL] ||
-                      game.keys[SDL_SCANCODE_C];
+                      game.keys[SDL_SCANCODE_C] || game.padHeld.crouch;
     if (crouchHeld) speedMult *= CROUCH_SPEED_MULT;
 
     // Low Gravity; a jump pad's flight keeps the gravity it was aimed with.

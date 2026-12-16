@@ -147,15 +147,23 @@ Arena:
 Ghost (StarCraft-style kit):
 - G Scanner, H EMP, N/I Tac Nuke, J Cloak, RMB ADS scope; 1 or 4 sniper
 
-Gamepad: left stick move, right stick aim, A fire, B jump, d-pad
-left/right weapons, START next wave; in the shop d-pad select, A buy,
-START next wave (in a fight: pause), BACK pause. Menus: left stick or
+Gamepad, in a fight:
+- left stick move, pressed: sprint until it is let go; right stick aim,
+  pressed: crouch on/off
+- RT or A fire, B jump, d-pad left/right weapons, START pause (next wave
+  once this one is cleared), BACK pause
+- LT: ADS for Ghost, the beam with Arena's Lightning Gun (as the right
+  mouse button)
+- Arena specials: X Nuclear Blast, Y Time Slow, RB Shield
+- Ghost: X Scanner, Y EMP, RB Tac Nuke, LB Cloak
+
+Shop: d-pad select, A buy, START next wave. Menus: left stick or
 d-pad select, A choose, B back; LB/RB page through maps and
 achievements, X neon look on the map page. Paused: START on, Y main
 menu. Game over: START retry, Y main menu (not A or B, which fire and
 jump). A pad can be plugged in at any time; the hints on screen follow
-the device used last. Still keyboard only: the specials, sprint, crouch,
-ADS and binding keys, so the tutorial cannot be finished on the pad.
+the device used last. The pad's buttons
+cannot be rebound; binding keys needs the keyboard.
 
 Both:
 - ESC pause (saves the run on the flat arena; Continue in the menu),

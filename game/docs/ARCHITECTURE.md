@@ -43,7 +43,8 @@ these folders (bots, weapons, specials, HUD, menus, waves ...).
 - `GamepadInput` owns the one open pad (hot-plug, sticks, rumble);
   `PlayerSystem` reads the sticks in play. In menus `InputSystem` passes a
   button on as the key it stands for on that page (`input/pad_menu.h`), so
-  a page handles keys only. On-screen hints: `Game::hint(en, de, padEn, padDe)`.
+  a page handles keys only. In a fight `input/pad_combat.h` says what a
+  button does per loadout; `Game::padHeld` is what is held. On-screen hints: `Game::hint(en, de, padEn, padDe)`.
 
 ### Daily challenge
 - `gameplay/daily.h`: the day key (YYYYMMDD), the rules, the rotation, the
