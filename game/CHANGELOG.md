@@ -1507,3 +1507,20 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   red and says so at the bottom. A miss costs 5 / 8 / 10 HP at level
   1 / 2 / 3 (was 5 / 10 / 15), for the railgun too; loaded savegames get
   the new values. Tests: test_overclock, test_shop_rows.
+- **Weapon paths (2026-12-16)**: a new shop row offers one of two paths
+  per run, three levels for 2, 4 and 6 points; taking one closes the
+  other (gameplay/weapon_spec.h). Arena, railgun, after wave 9: *Pierce*
+  (the shot also hits 1 / 2 / 4 bots behind the target) or *Arc* (jumps
+  to 1 / 2 / 3 bots within 9 units for half the damage). Ghost, sniper,
+  after wave 3, because Ghost runs are short: *Hunter* (reload 0.60 /
+  0.45 / 0.30 s after a kill instead of 0.80, 1.2 / 1.0 / 0.8 s after
+  another hit instead of 1.5) or *Saboteur* (a kill stuns the drones
+  within 10 units for 1 / 1.5 / 2 s, no bosses). Saved with the run,
+  logged as `spec:NAME` in the ShopStats line. The sim takes
+  `--spec 1|2`; without it its numbers are unchanged. Mean max wave over
+  24 seeds, none / path 1 / path 2: Arena `--realistic` 16.4 / 16.4 /
+  16.9 (the sim rarely holds the railgun up close); Ghost `--realistic`
+  5.4 / 5.2 / 6.1; Ghost at 80 % accuracy, kiting at 3 u/s, 14.5 / 13.8 /
+  17.0 with 1 s reaction, 15.5 / 19.5 / 17.1 with 0.5 s: Hunter pays off
+  for quick aim. Scripted runs: `--spec PATH,LEVEL`, and `--start-wave`
+  now works with `--ghost`. Tests: test_weapon_spec, test_shop_rows.

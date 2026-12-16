@@ -1,4 +1,5 @@
 #include "gameplay/mimic.h"
+#include "gameplay/weapon_spec.h"
 #include "sim/playtest.h"
 #include "world/map_items.h"
 #include "gameplay/arena_weapons.h"
@@ -72,7 +73,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                                                             float reaction,
                                                             float kiteSpeed,
                                                             bool useItems,
-                                                            int mimic) {
+                                                            int mimic, int spec) {
     const bool ghost = (loadout == SimLoadout::Ghost);
     accuracy = std::clamp(accuracy, 0.0f, 1.0f);
     // Fixed seed: --playtest numbers must be reproducible run-to-run so
@@ -152,6 +153,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     };
     int wave = startWave;
     int upgradePoints = 0;
+    const int specPath = spec == 1 || spec == 2 ? spec : 0;
+    int specLevel = 0;
     int kills = 0;
     float totalDamageDealt = 0;
     float totalDamageTaken = 0;
@@ -933,8 +936,14 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                             totalDamageDealt += dmg;
                             result.ghostDamageDealt += dmg;
                             bool killed = target->health <= 0.0f;
-                            player.ghostCooldown = GhostRules::sniperLockout(true, killed);
+                            player.ghostCooldown = WeaponSpec::sniperLockout(true, killed, specPath, specLevel);
                             if (killed) {
+                                const float stun = WeaponSpec::killStun(specPath, specLevel);
+                                for (auto& b : bots) {
+                                    if (stun <= 0.0f || !b.alive || b.type == 4) continue;
+                                    if (std::hypot(b.posX - target->posX, b.posZ - target->posZ) <= WeaponSpec::STUN_RADIUS)
+                                        b.stunTimer = std::max(b.stunTimer, stun);
+                                }
                                 killBot(*target);
                                 ghostKillRewards(*target, true);
                             }
@@ -962,7 +971,31 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                         float dmg = ArenaWeapons::railDamage(result.railgunLevel) * playerDmgScale * bossTakes(*target);
                         target->health -= dmg;
                         totalDamageDealt += dmg;
+                        // Weapon path: the bots behind the target or around it.
+                        std::vector<std::pair<float, SimBot*>> more;
+                        const int pierce = WeaponSpec::pierceBots(specPath, specLevel);
+                        const int arcs = WeaponSpec::arcBots(specPath, specLevel);
+                        const float dirX = (target->posX - player.posX) / std::max(nearestDist, 0.01f);
+                        const float dirZ = (target->posZ - player.posZ) / std::max(nearestDist, 0.01f);
+                        for (auto& b : bots) {
+                            if (pierce + arcs == 0 || !b.alive || &b == target) continue;
+                            const float ox = b.posX - target->posX, oz = b.posZ - target->posZ;
+                            const float along = ox * dirX + oz * dirZ;
+                            const float d = std::sqrt(ox * ox + oz * oz);
+                            if (pierce > 0 ? (along > 0.0f && std::fabs(ox * dirZ - oz * dirX) < 1.5f)
+                                           : d <= WeaponSpec::ARC_RADIUS)
+                                if (canSee(b)) more.push_back({pierce > 0 ? along : d, &b});
+                        }
+                        std::sort(more.begin(), more.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
                         if (target->health <= 0) killBot(*target);
+                        for (int k = 0; k < (int)more.size() && k < pierce + arcs; k++) {
+                            SimBot& b = *more[(size_t)k].second;
+                            const float md = ArenaWeapons::railDamage(result.railgunLevel) * playerDmgScale * bossTakes(b) *
+                                             (arcs > 0 ? WeaponSpec::ARC_DAMAGE : 1.0f);
+                            b.health -= md;
+                            totalDamageDealt += md;
+                            if (b.health <= 0) killBot(b);
+                        }
                     }
                 }
                 
@@ -1103,6 +1136,12 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         // lightning. Move speed is not modelled (the sim's kiting speed
         // is fixed).
         const int maxLvl = ArenaWeapons::UPGRADE_MAX_LEVEL;
+        // --spec: the weapon path first, as soon as it is offered.
+        while (specPath && WeaponSpec::offered(ghost, wave) && WeaponSpec::canBuy(upgradePoints, specLevel)) {
+            upgradePoints -= WeaponSpec::cost(specLevel);
+            result.upgradePointsSpent += WeaponSpec::cost(specLevel);
+            specLevel++;
+        }
         while (upgradePoints >= ArenaWeapons::UPGRADE_COST) {
             bool canHealth = result.healthLevel < maxLvl;
             bool canRail = result.railgunLevel < maxLvl;  // Ghost: sniper

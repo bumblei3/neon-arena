@@ -299,6 +299,7 @@ public:
     void run();
     void startNewRun(Loadout kit);
     void grantUpgrades(int level);  // --upgrade-levels (scripted runs)
+    void grantSpec(int path, int level);  // --spec (scripted runs)
     void jumpToWave(int n) { if (n > 1) { wave = n - 1; nextWave(); } }  // --start-wave (scripted runs)
     void startTutorial();                  // main menu TUTORIAL
     void tutorialSkipTo(int stepNumber);   // 1-based, scene option --tutorial-step
@@ -379,6 +380,7 @@ public:
     friend void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, const char* feedOverride);
     friend void chainBlast(Game& game, Vec3 at);
     friend void railMissFeedback(Game& game);
+    friend void stunAroundKill(Game& game, const Vec3& at);
     
     friend void renderHUD(Game& game);
     friend void renderMinimap(Game& game);
@@ -687,6 +689,16 @@ private:
     float botDamageScale() const {
         return difficultyScale(difficultyFromInt(difficulty)).damage * Stakes::damageScale(stakesWave);
     }
+    // Weapon path (weapon_spec.h): the one taken (0 none) and its level,
+    // and the one the shop row shows while none is taken.
+    int specPath = 0;
+    int specLevel = 0;
+    int specChoice = 1;
+    bool specOffered() const;
+    bool buySpec();          // the shop row: takes the path or its next level
+    // Bots a rail hit on bots[hitIdx] also reaches (pierce or arc).
+    std::vector<int> railSpecTargets(int hitIdx, const Vec3& at, const Vec3& dir, float range);
+    void hitRailSpecTargets(const std::vector<int>& targets, const Vec3& at, float damage);
     void openShopStats();    // starts logging a shop visit (after rollOverclockOffers)
     void finishShopStats();  // closes the shop visit, appends its line
 

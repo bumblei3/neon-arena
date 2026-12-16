@@ -22,6 +22,9 @@ int main() {
     TEST("vanished_offer_restarts_at_top", move(5, 1, true, false, true) == 0);
     TEST("vanished_drop_restarts_at_top", move(DROP, 1, true, true, false) == 0);
 
+    TEST("spec_row_after_speed", move(3, 1, true, true, true, true) == SPEC && move(SPEC, 1, true, true, true, true) == 4);
+    TEST("all_rows_with_spec", visible(true, true, true, rows, true) == MAX_ROWS);
+
     printf("\n[Drop choice]\n");
     const bool some[5] = {false, true, false, true, false};
     const bool none[5] = {};

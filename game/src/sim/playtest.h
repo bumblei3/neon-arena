@@ -131,7 +131,9 @@ public:
                                 float reaction = 0.0f,
                                 float kiteSpeed = 6.0f,
                                 bool items = true,
-                                int mimic = 0);
+                                int mimic = 0,
+                                // spec: the weapon path to buy (weapon_spec.h, 1 or 2; 0 none)
+                                int spec = 0);
 
     static void printReport(const SimulationResult& r);
     

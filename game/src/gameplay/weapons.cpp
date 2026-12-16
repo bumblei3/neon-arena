@@ -1,4 +1,5 @@
 // weapons.cpp - Weapon system implementation
+#include "gameplay/weapon_spec.h"
 #include "gameplay/weapons.h"
 #include "core/game.h"
 #include "gameplay/specials.h"
@@ -99,6 +100,102 @@ void railMissFeedback(Game& game) {
     const float before = game.player.health;
     notifyPlayerHit(game, game.railMissDamage, nullptr, DeathCause::HitCause::Overclock);
     printf("Overclock: Feedback Loop -%.0f HP (health %.0f)\n", before - game.player.health, game.player.health);
+}
+
+bool Game::specOffered() const { return WeaponSpec::offered(loadout == Loadout::GHOST, wave); }
+
+bool Game::buySpec() {
+    if (!specOffered() || !WeaponSpec::canBuy(upgradePoints, specLevel)) return false;
+    upgradePoints -= WeaponSpec::cost(specLevel);
+    if (specPath == WeaponSpec::NONE) specPath = specChoice == 2 ? 2 : 1;
+    specLevel++;
+    const char* name = WeaponSpec::name(loadout == Loadout::GHOST, specPath, false);
+    shopStats.bought(std::string("spec:") + name);
+    printf("Weapon path: %s LV %d\n", name, specLevel);
+    return true;
+}
+
+void Game::grantSpec(int path, int level) {
+    if (!WeaponSpec::validState(path, level)) return;
+    specPath = specChoice = path;
+    specLevel = level;
+    printf("Weapon path: %s LV %d\n", WeaponSpec::name(loadout == Loadout::GHOST, path, false), level);
+}
+
+std::vector<int> Game::railSpecTargets(int hitIdx, const Vec3& at, const Vec3& dir, float range) {
+    const int pierce = WeaponSpec::pierceBots(specPath, specLevel);
+    const int arcs = WeaponSpec::arcBots(specPath, specLevel);
+    std::vector<int> out;
+    if (pierce + arcs == 0 || loadout == Loadout::GHOST) return out;
+    if (pierce > 0) {  // the shot ends at the first wall or cover block
+        const float f = coverEntryT(at, dir * range, 1.0f);
+        if (f >= 0.0f) range *= f;
+    }
+    std::vector<std::pair<float, int>> found;
+    for (int i = 0; i < (int)bots.size(); i++) {
+        const Entity& b = bots[i];
+        if (!b.alive || i == hitIdx) continue;
+        const Vec3 c = botHitCenter(b);
+        if (pierce > 0) {
+            const float hh = botHitHalfHeight(b);
+            float best = range;
+            bool hit = false;
+            for (float off : {-hh, hh}) {
+                float t = 0.0f;
+                if (GhostRules::rayHitsSphere(at.x, at.y, at.z, dir.x, dir.y, dir.z, c.x, c.y + off, c.z,
+                                              1.5f * botHitRadiusFactor(b), range, &t) && t <= best) {
+                    best = t;
+                    hit = true;
+                }
+            }
+            if (hit) found.push_back({best, i});
+        } else {
+            const float d = (c - at).length();
+            if (d <= WeaponSpec::ARC_RADIUS && coverEntryT(at, c - at, 1.0f) < 0.0f) found.push_back({d, i});
+        }
+    }
+    std::sort(found.begin(), found.end());
+    for (int k = 0; k < (int)found.size() && k < pierce + arcs; k++) out.push_back(found[k].second);
+    return out;
+}
+
+// By index, and alive checked each time: a kill can add splitters to
+// bots or set off Chain Reaction.
+void Game::hitRailSpecTargets(const std::vector<int>& targets, const Vec3& at, float damage) {
+    const bool arc = specPath == 2;
+    if (arc) damage *= WeaponSpec::ARC_DAMAGE;
+    int killed = 0;
+    for (int i : targets) {
+        if (i < 0 || i >= (int)bots.size() || !bots[i].alive) continue;
+        const Vec3 c = botHitCenter(bots[i]);
+        lightningArcs.push_back(LightningArc(at, c, arc ? Vec3(0.6f, 0.7f, 1.0f) : Vec3(0.2f, 1.0f, 0.9f), 0.25f, arc ? 8 : 1));
+        bots[i].health -= damage * playerDamageScale() * bossDamageTakenScale(bots[i]);
+        if (bots[i].health <= 0.0f) {
+            killed++;
+            registerBotKill(*this, bots[i], WeaponType::RAILGUN, false, arc ? "ARC KILL" : "PIERCE KILL");
+        }
+    }
+    if (!targets.empty())
+        printf("Weapon path: %s hit %d more, %d killed\n", arc ? "arc" : "pierce", (int)targets.size(), killed);
+}
+
+void stunAroundKill(Game& game, const Vec3& at) {
+    const float secs = WeaponSpec::killStun(game.specPath, game.specLevel);
+    if (secs <= 0.0f) return;
+    int n = 0;
+    for (auto& bot : game.bots) {
+        if (!bot.alive || bot.botType == 4) continue;
+        if ((bot.pos - at).length() > WeaponSpec::STUN_RADIUS) continue;
+        // A longer stun (EMP) that still runs stays.
+        if (bot.aiState.state == BotAI::State::STUNNED &&
+            bot.aiState.stunDuration - bot.aiState.stateTimer > secs) continue;
+        BotAI::setState(bot.aiState, BotAI::State::STUNNED);
+        bot.aiState.stunDuration = secs;
+        bot.aiState.stateTimer = 0.0f;
+        game.lightningArcs.push_back(LightningArc(at + Vec3(0, 1.0f, 0), game.botHitCenter(bot), Vec3(0.7f, 0.4f, 1.0f), 0.3f, 8));
+        n++;
+    }
+    if (n > 0) printf("Weapon path: saboteur stunned %d for %.1fs\n", n, secs);
 }
 
 void fireRailgun(Game& game) {
@@ -215,9 +312,11 @@ void fireGhost(Game& game) {
     hit->health -= damage * game.comboBonusDamage * game.playerDamageScale() * bossDamageTakenScale(*hit);
     game.hitmarkerTimer = 0.25f;
     bool killed = hit->health <= 0.0f;
-    game.ghostCooldown = GhostRules::sniperLockout(true, killed);
+    game.ghostCooldown = WeaponSpec::sniperLockout(true, killed, game.specPath, game.specLevel);
     if (killed) {
+        const Vec3 at = hit->pos;  // the kill can move game.bots
         registerBotKill(game, *hit, WeaponType::GHOST_SNIPER, ambush);
+        stunAroundKill(game, at);
     }
 }
 

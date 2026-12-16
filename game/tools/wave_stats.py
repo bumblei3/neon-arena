@@ -87,10 +87,13 @@ def print_shop(shops):
     offered = sum(1 for r in shops if r["offers"])
     oc = [b[3:] for r in shops for b in r["bought"] if b.startswith("oc:")]
     sinks = [b for r in shops for b in r["bought"] if b in ("heal", "reroll", "stakes") or b.startswith("drop:")]
-    base = [b for r in shops for b in r["bought"] if not b.startswith("oc:") and b not in sinks]
+    paths = [b[5:] for r in shops for b in r["bought"] if b.startswith("spec:")]
+    base = [b for r in shops for b in r["bought"] if not b.startswith(("oc:", "spec:")) and b not in sinks]
     print(f"  overclocks offered in {offered} visits, bought {len(oc)}" + (f": {', '.join(oc)}" if oc else ""))
     counts = {b: base.count(b) for b in sorted(set(base))}
     print("  base upgrades bought: " + (", ".join(f"{k} {v}" for k, v in counts.items()) or "none"))
+    if paths:
+        print("  weapon path levels: " + ", ".join(f"{p} {paths.count(p)}" for p in sorted(set(paths))))
     if sinks:
         print(f"  point sinks: heal {sinks.count('heal')}, new offers {sinks.count('reroll')}, "
               f"stakes {sinks.count('stakes')}")

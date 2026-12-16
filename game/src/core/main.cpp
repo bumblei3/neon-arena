@@ -35,6 +35,7 @@ int main(int argc, char* argv[]) {
     // --playtest [waves] --kite-speed V     u/s the player backs away from close bots (default 6)
     // --playtest [waves] --no-items         map runs ignore the map's pickups (default: use them)
     // --playtest [waves] --mimic damage|range|health|speed  drones copy that upgrade at full level from wave 5 on
+    // --playtest [waves] --spec 1|2         buys that weapon path (weapon_spec.h) as soon as it can
     // --playtest [waves] --realistic        a real player, fitted to the 2026-12-10 wave-stats:
     //                                       --accuracy 60 --reaction 2 --kite-speed 1
     //                                       (flags given as well override it)
@@ -52,6 +53,7 @@ int main(int argc, char* argv[]) {
             float kiteSpeed = 6.0f;
             bool useItems = true;
             int mimic = Mimic::NONE;
+            int spec = 0;
             for (int j = 1; j < argc; j++) {
                 if (strcmp(argv[j], "--no-items") == 0) {
                     useItems = false;
@@ -85,6 +87,8 @@ int main(int argc, char* argv[]) {
                     if (kiteSpeed > 20.0f) kiteSpeed = 20.0f;
                 } else if (strcmp(argv[j], "--arena-map") == 0 && j + 1 < argc) {
                     simMapName = argv[++j];
+                } else if (strcmp(argv[j], "--spec") == 0 && j + 1 < argc) {
+                    spec = atoi(argv[++j]);
                 } else if (strcmp(argv[j], "--mimic") == 0 && j + 1 < argc) {
                     j++;
                     for (int u = Mimic::DAMAGE; u < Mimic::COUNT; u++)
@@ -114,7 +118,7 @@ int main(int argc, char* argv[]) {
                 PlaytestSimulator::run(waves, 1, loadout, maxDeaths, modifiers,
                     haveForcedMods ? static_cast<EnemyModifier>(forcedMods)
                                    : EnemyModifier::NONE,
-                    true, accuracy, simMap.get(), reaction, kiteSpeed, useItems, mimic);
+                    true, accuracy, simMap.get(), reaction, kiteSpeed, useItems, mimic, spec);
             PlaytestSimulator::printReport(result);
             fflush(stdout);
             return 0;
@@ -274,6 +278,7 @@ int main(int argc, char* argv[]) {
     const char* arenaMap = nullptr;
     bool upgradeShop = false;
     const char* overclockList = nullptr;
+    const char* specArg = nullptr;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--ghost") == 0) ghost = true;
         // Scripted scenes (tests/visual_check.sh): --arena starts an
@@ -313,6 +318,8 @@ int main(int argc, char* argv[]) {
         // at level N (1-5; Mimic checks with --start-wave 9).
         else if (strcmp(argv[i], "--upgrade-levels") == 0 && i + 1 < argc) upgradeLevels = atoi(argv[++i]);
         else if (strcmp(argv[i], "--fire") == 0) holdFire = true;
+        // --spec PATH[,LEVEL]: start with that weapon path (weapon_spec.h).
+        else if (strcmp(argv[i], "--spec") == 0 && i + 1 < argc) specArg = argv[++i];
         // --overclock 0,0,5: buy these overclocks at the start, one level
         // per entry (ids: overclock_rules.h; checks and quick tries).
         else if (strcmp(argv[i], "--overclock") == 0 && i + 1 < argc) overclockList = argv[++i];
@@ -360,6 +367,7 @@ int main(int argc, char* argv[]) {
     }
     if (ghost) {
         game.startNewRun(Loadout::GHOST);
+        if (!arenaMap) game.jumpToWave(startWave);
         printf("\n=== NEON ARENA — GHOST PROTOCOL ===\n");
         printf("  WASD move   Mouse look   LMB snipe   RMB ADS\n");
         printf("  G scan   H EMP   N/I nuke   J cloak   TAB next wave   ESC pause\n");
@@ -386,6 +394,11 @@ int main(int argc, char* argv[]) {
         fprintf(stderr, "--view-liquid %d: no such map liquid or no view of it\n", viewLiquid);
     game.applySceneOptions(haveLook, lookDx, lookDy, weaponNum, holdFire);
     if (overclockList) game.buyOverclocks(overclockList);
+    if (specArg) {
+        int path = 0, level = 1;
+        sscanf(specArg, "%d,%d", &path, &level);
+        game.grantSpec(path, level);
+    }
     if (upgradeShop) game.openUpgradeShop();
 
     // Main loop
