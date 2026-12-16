@@ -1,5 +1,8 @@
 #!/bin/bash
 # Test runner for NeonArena (SDL3 game)
+
+# Never on the speakers of whoever runs this.
+export SDL_AUDIO_DRIVER=dummy
 set -e
 
 cd "$(dirname "$0")"
