@@ -905,6 +905,27 @@ bool MapArena::buttonApproach(int b, Vec3& feet) const {
     return true;
 }
 
+bool MapArena::marooned(MapBody& body, const Vec3& goal, float dt) const {
+    if (!body.placed) return false;
+    const float cx = body.feet.x - body.campPos.x, cz = body.feet.z - body.campPos.z;
+    const float gx = goal.x - body.feet.x, gz = goal.z - body.feet.z;
+    const bool there = gx * gx + gz * gz < 2.0f * 2.0f && std::fabs(goal.y - body.feet.y) < 1.5f;
+    if (cx * cx + cz * cz > kMaroonedRadius * kMaroonedRadius || there) {
+        body.campPos = body.feet;
+        body.campT = 0.0f;
+        return false;
+    }
+    body.campT += dt;
+    if (body.campT < kMaroonedTime) return false;
+    // The sight line only once the time is up: it is the costly part.
+    const Vec3 eye(0.0f, 1.2f, 0.0f);
+    if (col_.trace(body.feet + eye, goal + eye) >= 1.0f) {
+        body.campT = 0.0f;
+        return false;
+    }
+    return true;
+}
+
 bool MapArena::botErrand(NavAgent& a, const Vec3& feet, Vec3& goal, float dt) {
     if (buttonDoors_.empty()) return false;
     const auto& ms = movers_.movers();

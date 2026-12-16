@@ -87,6 +87,43 @@ int main() {
     const MapCollision& c = arena.collision();
     T("brush_models_skipped", c.brushCount() == 5);
 
+    printf("\n[Marooned bots]\n");
+    {
+        // Steps the clock for `secs`; `at` places the body each step.
+        auto run = [&](MapBody& b, const Vec3& goal, float secs, auto at) {
+            for (int i = 0; i < (int)(secs * 60.0f); i++) {
+                at(b, (float)i / 60.0f);
+                if (arena.marooned(b, goal, 1.0f / 60.0f)) return true;
+            }
+            return false;
+        };
+        auto still = [](MapBody&, float) {};
+        const Vec3 behindWall(10.0f, 0.0f, 0.0f);  // the wall is at x 6.25..7.25
+        MapBody b;
+        b.placed = true;
+        T("marooned_not_early", !run(b, behindWall, MapArena::kMaroonedTime - 1.0f, still));
+        T("marooned_after_time", run(b, behindWall, 2.0f, still));
+        MapBody sees;
+        sees.placed = true;
+        T("marooned_not_with_goal_in_sight", !run(sees, Vec3(-10.0f, 0.0f, 0.0f), 40.0f, still));
+        MapBody there;
+        there.placed = true;
+        there.feet = Vec3(5.7f, 0.0f, 0.0f);
+        T("marooned_not_at_goal", !run(there, Vec3(7.6f, 0.0f, 0.0f), 40.0f, still));
+        MapBody walks;
+        walks.placed = true;
+        T("marooned_not_while_walking",
+          !run(walks, behindWall, 40.0f, [](MapBody& w, float t) { w.feet.x = -t; }));
+        // Tossed up and down by a pad: height is no progress.
+        MapBody bounce;
+        bounce.placed = true;
+        T("marooned_bouncing", run(bounce, behindWall, 14.0f, [](MapBody& w, float t) {
+              w.feet.y = 3.0f + 3.0f * std::sin(t * 3.0f);
+          }));
+        MapBody fresh;
+        T("marooned_not_before_placed", !run(fresh, behindWall, 40.0f, still));
+    }
+
     printf("\n[Units]\n");
     Vec3 g = mapQToGame(64, 32, 96);
     float q[3];

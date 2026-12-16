@@ -89,6 +89,7 @@ public:
         if (arena_.jumpPad(body, true) || (flying && !body.launched)) nav = NavAgent();
         const bool harmful = body.liquid == MapCollision::kLava || body.liquid == MapCollision::kSlime;
         if (body.feet.y < arena_.killY() || harmful || arena_.inLethalZone(body.feet) ||  // as bots.cpp
+            arena_.marooned(body, goalIn, dt) ||
             arena_.nav().stranded(nav, body.feet, body.grounded || body.waterLevel >= 2, dt)) {
             body = MapBody();
             body.feet = arena_.botSpawn(goalIn, std::rand() % 8) + Vec3(0, 0.5f, 0);

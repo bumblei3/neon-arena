@@ -55,6 +55,10 @@ struct MapBody {
     // the nav graph's walks); only one off the floor swims.
     bool swimUp = true;
     bool floating = false;
+    // Marooned clock (MapArena::marooned). Kept here, not in NavAgent:
+    // every pad flight and landing starts that one afresh.
+    Vec3 campPos{0, 0, 0};
+    float campT = 0.0f;
 };
 
 class MapCollision {
@@ -307,6 +311,14 @@ public:
     // Bot spawn `index` of a wave: cycles through the spawns farthest from
     // the player, fanning out around reused spawns.
     Vec3 botSpawn(const Vec3& playerPos, int index) const;
+    // A bot that has stayed within kMaroonedRadius (x/z) for
+    // kMaroonedTime while its goal is elsewhere and out of sight: wedged
+    // in a nook, tossed up and down by a pad, or on a floor with no way
+    // to the goal. The caller puts it back in at a far spawn, as one that
+    // fell out; the wave could not end otherwise.
+    static constexpr float kMaroonedRadius = 3.0f;
+    static constexpr float kMaroonedTime = 12.0f;
+    bool marooned(MapBody& body, const Vec3& goal, float dt) const;
 
     void draw(const Mat4& proj, const Mat4& view, const Vec3& eye);
     void setLook(float neon, float time) { world_.setLook(neon, time); }

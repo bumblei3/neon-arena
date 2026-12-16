@@ -1547,3 +1547,26 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   cannot be saved: quitting ends the try. Achievements count. Logged as
   `daily=RULE`. Bot aim, first shots and drops stay random. Tests:
   test_daily, test_modifier.
+- **Bots that hang on maps (2026-12-16)**: measured on all 85 OA maps, 15
+  waves `--realistic`, Arena and Ghost, seeds 0-2 (510 runs): 257 wave
+  timeouts on 36 maps. Two causes, fixed and measured one after the other:
+  - The sim's player (sim only): it backed away from the nearest bot
+    within 25 units in x/z even when that bot was a floor above or below
+    and out of sight, and never went looking (delta, oa_dm7, suspended).
+    After 5 s with nobody in sight it now searches. 257 -> 149, 36 -> 21
+    maps. So part of the earlier "stuck bots" were the sim's player; map
+    numbers from before do not compare with new ones.
+  - `MapArena::marooned` (game and sim): a bot that stays within 3 units
+    for 12 s while its goal is elsewhere and out of sight is put back in
+    at a far spawn, like one that fell out: wedged in a nook beside a pad
+    (pul1duel-oa), tossed up and down by a pad under a ledge
+    (czest1tourney; every landing reset the old stuck clock), on a floor
+    with no way to the player. In the game never while the player sees
+    it. 149 -> 24, 13 maps; summed clean waves 5175 -> 5469; oa_dm2 41
+    -> 25 -> 0. The spots themselves are still there, the bots just get
+    out of them.
+  - Left: oa_ctf4ish 4, czest2ctf, ps9ctf and ctf_gate1 3 each, nine
+    maps with 1-2. Flat arena sims unchanged (six runs, same output).
+    Checked in the real game: bots cut off above the player on delta come
+    back in after 12 s; no false alarm on six maps with the player at the
+    spawn. Tests: test_map_arena (marooned_*).

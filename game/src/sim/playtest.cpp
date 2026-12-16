@@ -122,6 +122,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     constexpr size_t kNoAim = static_cast<size_t>(-1);
     size_t aimIdx = kNoAim;
     float aimTimer = 0.0f;
+    float unseenT = 0.0f;  // seconds without a bot in sight
     
     float gameTime = 0;
     float deathTimer = 0.0f; // revive delay accumulator (not static: per-run)
@@ -681,6 +682,11 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                     }
                 }
                 const bool aimed = aimTimer <= 0.0f;
+                // On a map: nobody in sight for a while, go and look. (It
+                // backed away from bots on the floor above or below it,
+                // near in x/z only, until the wave timed out.)
+                unseenT = target ? 0.0f : unseenT + dt;
+                const bool search = map && threat && unseenT > 5.0f;
 
                 // Under half health with a health item up on the map: run
                 // there along the graph (as a real player does), shooting
@@ -699,7 +705,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // Kite: back away from the nearest bot when it gets close
                 // (sim player is stationary otherwise; real players kite).
                 // Ghost nuke paint stands still instead (paint cancels on move).
-                if (kite && threat && threatDist < 25.0f && threatDist > 0.001f &&
+                if (kite && !search && threat && threatDist < 25.0f && threatDist > 0.001f &&
                     !(ghost && player.nukePaintTimer > 0.0f)) {
                     float awayX = (player.posX - threat->posX) / threatDist;
                     float awayZ = (player.posZ - threat->posZ) / threatDist;
