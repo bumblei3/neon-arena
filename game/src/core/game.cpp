@@ -921,6 +921,8 @@ void Game::handleMenuInput(SDL_Event& event) {
 }
 
 void Game::resetGame() {
+    currentFusion = WaveFusion::NONE;  // a run left in a fusion wave kept it
+    fusionTime = 0.0f;
     finishWaveStats("quit");  // a run abandoned mid-wave
     leaveRun();
     runTotals = RunResults::Run();
@@ -1090,6 +1092,7 @@ void Game::updateGameplay(float dt) {
         player.health = fminf(maxHealth, player.health + 3.0f * dt);
     }
     // Fusion arena shrink: walls close in over the wave (floor at 35% size)
+    if (!waveComplete) fusionTime += dt;
     float shrinkRate = FusionArenaShrinkRate(currentFusion);
     if (shrinkRate > 0.0f && !mapArena) {  // a BSP map has no walls to move
         arenaSize = fmaxf(baseArenaSize * 0.35f, arenaSize - shrinkRate * dt);
@@ -1503,7 +1506,7 @@ void Game::checkCollisions() {
                                            EarlyWaveBotDamageScale(wave) *
                                            botDamageScale(), &shotFrom,
                                 DeathCause::causeForBotType(it->sourceType));
-                if (landed) queueMirrorHit(*this, it->sourceBot);
+                if (landed) botHitLanded(*this, it->sourceBot);
                 hit = true;
             }
         }
@@ -1533,6 +1536,7 @@ void Game::nextWave() {
     // Detect wave fusion (same config the spawner used, editor overrides included)
     WaveConfig config = WaveEditor::configWithOverrides(wave);
     currentFusion = detectFusion(config.modifiers);
+    fusionTime = 0.0f;
     const FusionEffect* fusion = getFusionEffect(currentFusion);
     if (currentFusion != WaveFusion::NONE) {
         printf("⚡ FUSION: %s — %s\n", fusion->name, fusion->description);

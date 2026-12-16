@@ -27,7 +27,9 @@ void grantKillCloak(Game& game);
 // shown as a HUD hit-direction arc. nullptr: no direction.
 // cause: what dealt it, named on the game-over panel if it was fatal.
 void chainBlast(Game& game, Vec3 at);  // Chain Reaction overclock
-void queueMirrorHit(Game& game, int botIndex);
+void botHitLanded(Game& game, int botIndex);
+// Health the bot started with, also for split, summoned and loaded ones.
+float botFullHealth(const Game& game, const Entity& bot);
 void applyMirrorHits(Game& game);
 // True when the hit got through (no shield, no phase).
 bool notifyPlayerHit(Game& game, float damage, const Vec3* from = nullptr,

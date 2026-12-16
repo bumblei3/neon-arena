@@ -158,7 +158,22 @@ bool notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::Hit
 // MOD_MIRROR: the bot whose hit got through takes damage too (modifier.h).
 // Only queued here: a kill can add splitters to game.bots, and the callers
 // are still looping over it.
-void queueMirrorHit(Game& game, int botIndex) {
+float botFullHealth(const Game& game, const Entity& bot) {
+    float full = bot.spawnHealth;
+    if (full <= 0.0f) {  // split, summoned or loaded
+        getBotMaxHealth(game.wave, bot.botType, full);
+        full *= game.botHealthScale();
+    }
+    return full;
+}
+
+void botHitLanded(Game& game, int botIndex) {
+    if (game.currentFusion == WaveFusion::LEECH_SWARM && botIndex >= 0 && botIndex < (int)game.bots.size() &&
+        game.bots[botIndex].alive) {
+        Entity& bot = game.bots[botIndex];
+        const float full = botFullHealth(game, bot);
+        if (bot.health < full) bot.health = fminf(full, bot.health + full * LEECH_HEAL);
+    }
     if (IsModifierActive(game.modifierState, MOD_MIRROR)) game.mirrorHits.push_back(botIndex);
 }
 
@@ -168,11 +183,7 @@ void applyMirrorHits(Game& game) {
     for (int i : hits) {
         if (i < 0 || i >= (int)game.bots.size() || !game.bots[i].alive) continue;
         Entity& bot = game.bots[i];
-        float full = bot.spawnHealth;
-        if (full <= 0.0f) {
-            getBotMaxHealth(game.wave, bot.botType, full);
-            full *= game.botHealthScale();
-        }
+        const float full = botFullHealth(game, bot);
         const float dmg = mirrorDamage(game.modifierState, full, bot.botType == 4);
         hurtBot(game, bot, dmg);
         const Vec3 silver(0.8f, 0.95f, 1.0f);
@@ -201,6 +212,7 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
     game.killmarkerTimer = 0.35f;
     // MOD_VAMPIRE (+ BLOOD WELL synergy): lifesteal on kill
     int vamp = game.modifierState.vampiricHeal + game.modifierState.synergyVampiricHeal;
+    if (game.currentFusion == WaveFusion::BLOOD_MOON) vamp += BLOOD_MOON_HEAL;
     if (vamp > 0 && game.player.health < game.maxHealth)
         game.player.health = fminf(game.maxHealth, game.player.health + vamp);
     if (g_audio) g_audio->playKillAt(bot.pos.x, bot.pos.z, game.player.pos.x, game.player.pos.z);
@@ -294,6 +306,7 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
             mini.type = 1;
             mini.botType = 0;
             mini.health = 30.0f + game.wave * 3;
+            mini.spawnHealth = mini.health;
             mini.moveSpeed = deadSpeed * 1.3f;
             mini.splitters = splitters - 1;
             mini.attackCooldown = randomFirstAttackDelay();  // as a spawn
@@ -301,7 +314,7 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
         }
     }
 
-    if (game.chainBlastLevel > 0 && !game.inChainBlast) chainBlast(game, deadPos);
+    if ((game.chainBlastLevel > 0 || game.currentFusion == WaveFusion::GLASS_RAIN) && !game.inChainBlast) chainBlast(game, deadPos);
 }
 
 // Chain Reaction (overclock): the killed bot bursts. Damage pass by
@@ -309,7 +322,7 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
 // kill does not burst again.
 void chainBlast(Game& game, Vec3 at) {
     using namespace OverclockRules;
-    const float dmg = BLAST_DAMAGE * game.chainBlastLevel * game.playerDamageScale();
+    const float dmg = BLAST_DAMAGE * std::max(1, game.chainBlastLevel) * game.playerDamageScale();
     const float r2 = BLAST_RADIUS * BLAST_RADIUS;
     spawnExplosion(game, at, Vec3(1.0f, 0.3f, 0.9f), 24);
     int burstHits = 0;

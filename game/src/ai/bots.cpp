@@ -81,8 +81,11 @@ void updateBots(Game& game, float dt) {
 
         // Regeneration modifier
         if (bot.vy > 0.5f) {
-            bot.health += 1.0f * dt;
+            const float full = botFullHealth(game, bot);
+            if (bot.health < full)
+                bot.health = fminf(full, bot.health + (1.0f + full * FusionBotRegenShare(game.currentFusion)) * dt);
         }
+        if (bot.freezePause > 0.0f) bot.freezePause -= dt;
 
         // Apply fusion effects to bot AI
         BotAI::applyFusion(bot.aiState, game.currentFusion, dt);
@@ -139,7 +142,7 @@ void updateBots(Game& game, float dt) {
                 notifyPlayerHit(game, Juggernaut::kChargeDamage *
                                           game.botDamageScale(),
                                 &bot.pos, DeathCause::causeForBotType(bot.botType)))
-                queueMirrorHit(game, (int)(&bot - game.bots.data()));
+                botHitLanded(game, (int)(&bot - game.bots.data()));
             if (g_audio && jstep.windupStarted)
                 g_audio->playSFXAtWorld("jugg_windup", bot.pos.x, bot.pos.z, game.player.pos.x, game.player.pos.z);
             if (g_audio && jstep.stunStarted)
@@ -251,7 +254,7 @@ void updateBots(Game& game, float dt) {
         float stepX = 0.0f, stepZ = 0.0f;
         if (liftRide && sdist < 0.1f) sdist = 0.0f;  // in the lift's middle: stand
         if ((dist > 0.5f || liftRide || otherFloor) && sdist > 1e-4f) {
-            float speed = bot.moveSpeed;
+            float speed = bot.moveSpeed * FusionTimeSpeedScale(game.currentFusion, game.fusionTime);
             if (bot.aiState.state == BotAI::State::EVADE) speed *= 1.6f;
             else if (dist < 2.0f && !otherFloor) speed *= 0.5f;
             stepX = (sx / sdist) * speed * dt;
@@ -429,7 +432,7 @@ void updateBots(Game& game, float dt) {
                                               bot.damageScale *
                                               (bot.hiveDrone ? Hive::kDroneDamageScale : 1.0f), &bot.pos,
                                     DeathCause::causeForBotType(bot.botType)))
-                        queueMirrorHit(game, (int)(&bot - game.bots.data()));
+                        botHitLanded(game, (int)(&bot - game.bots.data()));
                     bot.attackCooldown = 1.0f * fireRateMult;
                 }
             }

@@ -1,4 +1,5 @@
 #include <type_traits>
+#include "gameplay/wave_editor.h"
 #include "core/savegame.h"
 #include "core/game.h"
 #include "ai/bots.h"
@@ -491,6 +492,11 @@ bool SavegameManager::load(Game& game, const std::string& path) {
     fclose(f);
     game.runTotals = RunResults::Run();
     readRun(game.runTotals, path);
+    // Not in the file: the wave number gives it. Without this a continued
+    // fusion wave was a plain one.
+    game.currentFusion = game.wave > 0 ? detectFusion(WaveEditor::configWithOverrides(game.wave).modifiers) : WaveFusion::NONE;
+    game.fusionTime = 0.0f;
+
     return true;
 }
 

@@ -108,6 +108,7 @@ struct Entity {
     // Mimic (mimic.h): copied damage and reach; not saved, a loaded drone has 1.
     float damageScale = 1.0f;
     float reachScale = 1.0f;
+    float freezePause = 0.0f;    // PERMAFROST: seconds until it can freeze again; not saved
     int damageNumber = 0;        // its latest number (damage_numbers.h); not saved
     int temper = 0;              // Chaos::Temper (chaos.h); not saved, a loaded drone is normal
 
@@ -406,7 +407,8 @@ public:
     friend bool spendGhostEnergy(Game& game, float amount);
     friend void breakCloak(Game& game);
     friend void grantKillCloak(Game& game);
-    friend void queueMirrorHit(Game& game, int botIndex);
+    friend void botHitLanded(Game& game, int botIndex);
+    friend float botFullHealth(const Game& game, const Entity& bot);
     friend void applyMirrorHits(Game& game);
     friend bool notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::HitCause cause);
     friend void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, const char* feedOverride);
@@ -648,6 +650,7 @@ private:
     float arenaSize = 40.0f;
     float baseArenaSize = 40.0f; // reset point for fusion arena shrink
     WaveFusion currentFusion = WaveFusion::NONE;
+    float fusionTime = 0.0f;  // seconds into the wave (TIMESHIFT)
     float fusionDisplayTimer = 0.0f;
 
     // === Scoring ===
