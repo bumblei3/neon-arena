@@ -1499,3 +1499,11 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   the four missing wave modifiers (Low Gravity, Mirror, Chaos, Mimic),
   bot models assembled properly, overclock drawbacks that no longer kill
   and real numbers in the shop (entries above).
+- **Low health warning in the shop, milder Feedback Loop (2026-12-16)**:
+  a real Ghost run (v0.2, 2026-12-12) died 2.2 s into wave 6. It entered
+  with 45 of 90 HP and 3 points unspent; 30 damage from shots and one
+  miss at Feedback Loop level 3 (15 HP) were exactly those 45. At half
+  health or less, with a point to spend, the shop now shows FULL HEAL in
+  red and says so at the bottom. A miss costs 5 / 8 / 10 HP at level
+  1 / 2 / 3 (was 5 / 10 / 15), for the railgun too; loaded savegames get
+  the new values. Tests: test_overclock, test_shop_rows.

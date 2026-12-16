@@ -14,7 +14,7 @@ void OverclockManager::init() {
     upgrades.push_back({
         "Railgun Overclock", "Feedback Loop", 3,
         [](Game& g) { g.railDamageMult *= RAIL_DAMAGE_STEP; },
-        [](Game& g) { g.railMissDamage += RAIL_MISS_DAMAGE; },
+        [](Game& g) { g.railMissDamage = railMissDamageAt(g.overclock ? g.overclock->getLevel(RAIL) : 1); },
         [](Game& g) { g.railDamageMult = 1.0f; g.railMissDamage = 0.0f; }
     });
     upgrades.push_back({

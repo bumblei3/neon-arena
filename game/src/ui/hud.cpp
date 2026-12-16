@@ -743,10 +743,15 @@ void renderUpgradeMenu(Game& game) {
             {ShopRows::STAKES, stakesName, !stakesFull, points(Stakes::cost(game.stakesBought))},
             {ShopRows::DROP, (de ? "WEG: " : "DROP: ") + dropName, haveDrop, points(ShopRows::DROP_COST)},
         };
+        // Hurt and able to pay: FULL HEAL in red and a line at the bottom.
+        const bool warnHealth = ShopRows::healthLow(game.player.health, game.maxHealth) &&
+                                game.upgradePoints >= ShopRows::SINK_COST;
         for (int k = 0; k < 4; k++) {
             if (sinks[k].row == ShopRows::DROP && !haveDrop) continue;
             const bool sel = sinks[k].row == game.upgradeSelection;
             Vec3 c = sel ? Vec3(1.0f, 0.85f, 0.2f) : Vec3(0.6f, 0.55f, 0.35f);
+            if (warnHealth && sinks[k].row == ShopRows::HEAL)
+                c = sel ? Vec3(1.0f, 0.55f, 0.45f) : Vec3(1.0f, 0.3f, 0.25f);
             if (!sinks[k].ok) c = c * 0.4f;
             // Without offers the sinks move up into their place.
             const float yPos = (game.ocOffers[0] >= 0 ? -0.46f : -0.02f) - k * 0.08f;
@@ -783,8 +788,13 @@ void renderUpgradeMenu(Game& game) {
             for (char& c : bug) c = (char)toupper((unsigned char)c);
             hint = (de ? "LINKS/RECHTS: WAHL   OHNE BONUS UND OHNE " : "LEFT/RIGHT: CHOOSE   LOSES THE BUFF AND ") + bug;
         }
+        Vec3 hintColor(1.0f, 0.85f, 0.2f);
+        if (hint.empty() && warnHealth) {
+            hint = de ? "WENIG LEBEN: VOLLE HEILUNG KOSTET 1 PUNKT" : "LOW HEALTH: FULL HEAL COSTS 1 POINT";
+            hintColor = Vec3(1.0f, 0.3f, 0.25f);
+        }
         if (!hint.empty())
-            game.menuText_.drawTextCentered(hint, -0.80f, 0.5f, Vec3(1.0f, 0.85f, 0.2f));
+            game.menuText_.drawTextCentered(hint, -0.80f, 0.5f, hintColor);
     }
 
     // Overclock offers: a buff with a drawback, one point a level.
