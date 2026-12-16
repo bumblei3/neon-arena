@@ -130,6 +130,7 @@ public:
 
 private:
     ParticlePool pool;
+    int renderCount_ = 0;             // live ones in it
     std::vector<float> renderBuffer_; // Pre-allocated render data
 
     // Apply per-type update behavior

@@ -177,7 +177,11 @@ void Game::hitRailSpecTargets(const std::vector<int>& targets, const Vec3& at, f
     for (int i : targets) {
         if (i < 0 || i >= (int)bots.size() || !bots[i].alive) continue;
         const Vec3 c = botHitCenter(bots[i]);
-        lightningArcs.push_back(LightningArc(at, c, arc ? Vec3(0.6f, 0.7f, 1.0f) : Vec3(0.2f, 1.0f, 0.9f), 0.25f, arc ? 8 : 1));
+        LightningArc beam(at, c, arc ? Vec3(0.6f, 0.7f, 1.0f) : Vec3(0.2f, 1.0f, 0.9f), 0.35f, arc ? 8 : 1);
+        beam.strands = arc ? 3 : 4;
+        if (!arc) beam.jitter = 0.0f;  // the same straight shot going on
+        lightningArcs.push_back(beam);
+        spawnExplosion(*this, c, beam.color, 10);
         bots[i].health -= damage * playerDamageScale() * bossDamageTakenScale(bots[i]);
         if (bots[i].health <= 0.0f) {
             killed++;
@@ -322,6 +326,7 @@ void fireGhost(Game& game) {
     hit->health -= damage * game.comboBonusDamage * game.playerDamageScale() * bossDamageTakenScale(*hit);
     game.hitmarkerTimer = 0.25f;
     bool killed = hit->health <= 0.0f;
+    if (!killed) spawnExplosion(game, impact, weaponSparkColor(WeaponType::GHOST_SNIPER), 8);
     game.ghostCooldown = WeaponSpec::sniperLockout(true, killed, game.specPath, game.specLevel);
     if (killed) {
         const Vec3 at = hit->pos;  // the kill can move game.bots
@@ -411,14 +416,6 @@ void updateWeapons(float dt, Game& game) {
     if (game.lightningCooldown > 0.0f) game.lightningCooldown -= dt;
     if (game.plasmaCooldown > 0.0f) game.plasmaCooldown -= dt;
     if (game.ghostCooldown > 0.0f) game.ghostCooldown -= dt;
-
-    for (auto& arc : game.lightningArcs) {
-        arc.life -= dt;
-    }
-    game.lightningArcs.erase(
-        std::remove_if(game.lightningArcs.begin(), game.lightningArcs.end(),
-            [](const LightningArc& a) { return a.life <= 0.0f; }),
-        game.lightningArcs.end());
 }
 
 void renderLightning(Game& game) {
@@ -426,14 +423,18 @@ void renderLightning(Game& game) {
         float alpha = arc.life / arc.maxLife;
         Vec3 color = arc.color * alpha;
 
+        for (int s = 0; s < arc.strands; s++) {
+        // Strands sit round the first one, a hand's width apart.
+        const Vec3 side = s == 0 ? Vec3(0, 0, 0)
+                                 : Vec3(cosf(s * 2.1f), sinf(s * 2.1f), cosf(s * 2.1f + 1.0f)) * 0.035f;
         Vec3 points[12];
-        points[0] = arc.start;
-        points[arc.segments + 1] = arc.end;
+        points[0] = arc.start + side;
+        points[arc.segments + 1] = arc.end + side;
 
         for (int i = 1; i <= arc.segments; i++) {
             float t = (float)i / (arc.segments + 1);
-            Vec3 base = arc.start + (arc.end - arc.start) * t;
-            float offset = 0.3f * (1.0f - t * 0.5f);
+            Vec3 base = arc.start + side + (arc.end - arc.start) * t;
+            float offset = arc.jitter * (1.0f - t * 0.5f);
             points[i] = Vec3(
                 base.x + ((rand() % 100) / 100.0f - 0.5f) * offset,
                 base.y + ((rand() % 100) / 100.0f - 0.5f) * offset,
@@ -447,6 +448,34 @@ void renderLightning(Game& game) {
                 Vertex(points[i + 1], color)
             };
             game.renderer_->drawLineLoop(line, 2, color);
+        }
+        }
+    }
+}
+
+Vec3 weaponSparkColor(WeaponType weapon) {
+    switch (weapon) {
+    case WeaponType::LIGHTNING_GUN: return Vec3(0.5f, 0.6f, 1.0f);
+    case WeaponType::PLASMA_RIFLE: return Vec3(0.8f, 0.4f, 1.0f);
+    case WeaponType::GHOST_SNIPER: return Vec3(0.2f, 0.6f, 1.0f);
+    default: return Vec3(0.0f, 0.8f, 1.0f);
+    }
+}
+
+void renderShockRings(Game& game) {
+    constexpr int N = 40;
+    for (const auto& r : game.shockRings) {
+        const float left = r.life / r.maxLife;
+        const float radius = HitFeel::ringRadius(r.radius, 1.0f - left);
+        for (int k = 0; k < 3; k++) {  // three lines read as one thick one
+            const Vec3 color = r.color * (left * (1.0f - 0.25f * k));
+            const float rr = fmaxf(0.0f, radius - 0.07f * k);
+            std::vector<Vertex> loop;
+            for (int i = 0; i < N; i++) {
+                const float a = 6.2831853f * i / N;
+                loop.push_back(Vertex(r.pos + Vec3(cosf(a) * rr, 0.08f, sinf(a) * rr), color));
+            }
+            game.renderer_->drawLineLoop(loop.data(), N, color);
         }
     }
 }

@@ -399,6 +399,8 @@ void Game::loadOptions() {
                 fovScale = fmaxf(0.8f, fminf(1.5f, value));
             } else if (strcmp(key, "map_neon") == 0) {
                 mapNeon = value > 0.5f;
+            } else if (strcmp(key, "reduced_effects") == 0) {
+                reducedEffects = value > 0.5f;
             } else if (strcmp(key, "fullscreen") == 0) {
                 fullscreen = value > 0.5f;
             } else if (strcmp(key, "fps_cap") == 0) {
@@ -450,6 +452,7 @@ void Game::saveOptions() {
     fprintf(f, "fps_cap %d\n", fpsCap);
     fprintf(f, "difficulty %d\n", difficulty);
     fprintf(f, "arena_map %s\n", chosenMap.empty() ? "-" : chosenMap.c_str());
+    fprintf(f, "reduced_effects %.0f\n", reducedEffects ? 1.0f : 0.0f);
     fprintf(f, "map_neon %.0f\n", mapNeon ? 1.0f : 0.0f);
     fclose(f);
 }
@@ -881,6 +884,9 @@ void Game::resetGame() {
     player.health = DEFAULT_MAX_HEALTH;
     player.alive = true;
     hitDirs.clear();
+    shake.clear();
+    shockRings.clear();
+    killmarkerTimer = 0.0f;
     padHeld.sprint = padHeld.crouch = false;
     lastHit = DeathCause::LastHit();
     tutorialActive = false;
@@ -960,6 +966,11 @@ void Game::update(float dt) {
         return;
     }
     if (state == GameState::PAUSED) return;
+    if (state == GameState::GAME_OVER || (waveComplete && !gameOver)) {
+        if (particleSystem) particleSystem->update(dt);
+        updateEffects(dt);
+        updatePostProcessing(dt);
+    }
     if (state == GameState::GAME_OVER) return;
 
     if (gameOver) {
@@ -1032,6 +1043,7 @@ void Game::updateGameplay(float dt) {
     if (shrinkRate > 0.0f && !mapArena) {  // a BSP map has no walls to move
         arenaSize = fmaxf(baseArenaSize * 0.35f, arenaSize - shrinkRate * dt);
     }
+    updateEffects(dt);
     if (hitmarkerTimer > 0.0f) hitmarkerTimer = fmaxf(0.0f, hitmarkerTimer - dt);
     hitDirs.update(dt);
     {
@@ -1158,6 +1170,43 @@ void Game::updateAchievements() {
     }
 }
 
+// Short-lived looks only. Also runs while the shop or the game over page
+// is up: the last kill's burst used to hang in the air behind them.
+void Game::updateEffects(float dt) {
+    shake.update(dt);
+    for (auto& r : shockRings) r.life -= dt;
+    shockRings.erase(std::remove_if(shockRings.begin(), shockRings.end(),
+                                    [](const ShockRing& r) { return r.life <= 0.0f; }), shockRings.end());
+    if (killmarkerTimer > 0.0f) killmarkerTimer = fmaxf(0.0f, killmarkerTimer - dt);
+    for (auto& arc : lightningArcs) arc.life -= dt;
+    lightningArcs.erase(std::remove_if(lightningArcs.begin(), lightningArcs.end(),
+                                       [](const LightningArc& a) { return a.life <= 0.0f; }), lightningArcs.end());
+}
+
+void Game::addShockRing(const Vec3& at, const Vec3& color, float radius) {
+    if (radius > 0.0f) shockRings.push_back({at, color, radius, 0.55f, 0.55f});
+}
+
+// A stronger flash that still runs is kept; EFFECTS: REDUCED weakens all.
+void Game::flashScreen(float strength, const Vec3& color, float aberration, bool edge) {
+    if (!renderer_) return;
+    strength *= HitFeel::flashScale(reducedEffects);
+    if (strength >= renderer_->hitFlashIntensity) {
+        renderer_->setHitFlashColor(color, edge);
+        renderer_->setHitFlash(strength);
+    }
+    if (!reducedEffects) renderer_->setChromaticAberration(fmaxf(renderer_->chromaticAberrationAmount, aberration));
+}
+
+float Game::bossHealthShare(const Entity& bot) const {
+    float full = bot.spawnHealth;
+    if (full <= 0.0f) {  // loaded from a save
+        getBotMaxHealth(wave, bot.botType, full);
+        full *= botHealthScale();
+    }
+    return bot.health / full;
+}
+
 void Game::updatePostProcessing(float dt) {
     if (!renderer_) return;
     // Eye in a liquid: tint the view (in play or paused over it; a menu
@@ -1186,8 +1235,10 @@ void Game::updatePostProcessing(float dt) {
     if (gameOver) {
         float gov = renderer_->gameOverVignette;
         gov += dt * 0.5f;
-        if (gov > 1.0f) gov = 1.0f;
+        if (gov > 0.5f) gov = 0.5f;  // the arena stays visible
         renderer_->setGameOverVignette(gov);
+    } else {
+        renderer_->setGameOverVignette(0.0f);  // a new run starts bright
     }
 }
 
@@ -1372,6 +1423,8 @@ void Game::checkCollisions() {
                     if (it->statBin >= 0) waveStats.hit(weaponStat(it->weapon), it->statBin);
                     bot.health -= it->damage * playerDamageScale() * bossDamageTakenScale(bot);
                     hitmarkerTimer = 0.25f;
+                    if (bot.health > 0.0f)  // a kill bursts by itself
+                        spawnExplosion(*this, it->pos, weaponSparkColor(it->weapon), 6);
                     if (it->railMissCosts) railHitRefund(*this);
                     // Weapon path (weapon_spec.h): found before the kill,
                     // which can move `bots`, and hit after it.
@@ -1451,11 +1504,15 @@ void Game::nextWave() {
 
 void Game::render() {
     PerfProfiler::beginSection("render");
-    // Menus show no underwater tint (updatePostProcessing runs in play).
+    // Menus show no tint, flash or darkening of the run left behind.
     if (renderer_ && (state == GameState::MENU || state == GameState::OPTIONS || state == GameState::HELP ||
                       state == GameState::MAP_SELECT || state == GameState::ACHIEVEMENTS ||
-                      state == GameState::DAILY))
+                      state == GameState::DAILY)) {
         renderer_->setUnderLiquid(0);
+        renderer_->setGameOverVignette(0.0f);
+        renderer_->setHitFlash(0.0f);
+        renderer_->setChromaticAberration(0.0f);
+    }
     if (state == GameState::MENU) {
         renderMenu();
         PerfProfiler::endFrame();
@@ -1516,6 +1573,7 @@ void Game::render() {
         renderProjectiles();
         renderParticles();
         renderLightning(*this);
+        renderShockRings(*this);
 
         renderer_->endFrame();
         renderer_->beginOverlay();
@@ -1552,7 +1610,10 @@ void Game::render() {
         ? GhostRules::ADS_FOV
         : GhostRules::HIP_FOV) * fovScale;
     
-    Vec3 up(0, 1, 0);
+    // A shake rolls the view only: the crosshair stays on its target.
+    const float roll = shake.roll(reducedEffects);
+    const Vec3 right(cosf(player.yaw), 0, sinf(player.yaw));
+    Vec3 up = Vec3(0, 1, 0) * cosf(roll) + right * sinf(roll);
     Mat4 view = Mat4::lookAt(eye, center, up);
     float aspect = (float)renderer_->getWidth() / renderer_->getHeight();
     Mat4 proj = Mat4::perspective(fov, aspect, 0.1f, 200.0f);
@@ -1571,6 +1632,7 @@ void Game::render() {
     renderProjectiles();
     renderParticles();
     renderLightning(*this);
+    renderShockRings(*this);
     renderPowerUps(*this);
     renderMapItems(*this);
     renderSpecialEffects(*this);

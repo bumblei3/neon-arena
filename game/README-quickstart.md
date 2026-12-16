@@ -143,6 +143,8 @@ Arena:
   bots nearby). Ghost sniper after wave 3: Hunter (reloads faster after
   hits) or Saboteur (a kill stuns the drones around it).
 - Difficulty is in the options: EASY (default), NORMAL, HARD.
+- EFFECTS in the options: REDUCED takes out the view shake and weakens
+  flashes.
 
 Ghost (StarCraft-style kit):
 - G Scanner, H EMP, N/I Tac Nuke, J Cloak, RMB ADS scope; 1 or 4 sniper

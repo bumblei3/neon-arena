@@ -96,9 +96,20 @@ void updateBots(Game& game, float dt) {
         bool hide = cloaked;
         if (bot.botType == 6) hide = false;
         if (bot.botType == 4) {
-            float maxH = 0.0f;
-            getBotMaxHealth(game.wave, 4, maxH);
-            int phase = BotAI::getBossPhase(bot.aiState, bot.health / maxH, bot.bossPhase);
+            int phase = BotAI::getBossPhase(bot.aiState, game.bossHealthShare(bot), bot.bossPhase);
+            // Only the Warden fights differently per phase: say so.
+            if (bot.bossKind == (int)BossKind::WARDEN) {
+                if (HitFeel::phaseEntered((int)bot.bossPhase, phase)) {
+                    const Vec3 hot = phase == 2 ? Vec3(1.0f, 0.8f, 0.2f) : phase == 3 ? Vec3(1.0f, 0.5f, 0.1f) : Vec3(1.0f, 0.2f, 0.15f);
+                    addKillFeed(game, std::string("WARDEN: PHASE ") + std::to_string(phase), hot);
+                    spawnExplosion(game, bot.pos + Vec3(0, 1.5f, 0), hot, 40);
+                    game.addShockRing(Vec3(bot.pos.x, bot.groundY, bot.pos.z), hot, 6.0f);
+                    game.shake.add(0.45f);
+                    if (g_audio) g_audio->playBossWarning();
+                    printf("Warden: phase %d (health %.0f)\n", phase, bot.health);
+                }
+                if (phase > (int)bot.bossPhase) bot.bossPhase = (float)phase;
+            }
             if (phase >= 3) hide = false;
         }
         GhostRules::HuntPos hunt = GhostRules::huntPosition(
@@ -432,12 +443,9 @@ void updateBots(Game& game, float dt) {
             if (bot.botType == 4 && bot.bossKind == (int)BossKind::WARDEN) {
                 // Boss multi-phase behavior (the Warden; the Juggernaut
                 // charges and the Hive summons instead)
-                // The health the boss spawned with (the HP curve and boss
-                // multiplier included; was 750 + 55 * wave, so at wave 5
-                // it stayed in phase 1 until a third of its health was gone).
-                float bossMaxHealth = 0.0f;
-                getBotMaxHealth(game.wave, 4, bossMaxHealth);
-                int phase = BotAI::getBossPhase(bot.aiState, bot.health / bossMaxHealth, bot.bossPhase);
+                // Share of the health it spawned with, difficulty included
+                // (without it NORMAL and HARD changed phase too late).
+                int phase = BotAI::getBossPhase(bot.aiState, game.bossHealthShare(bot), bot.bossPhase);
                 
                 const BossAttack atk = bossAttack(phase);
                 Vec3 muzzlePos = bot.pos + Vec3(0, 2.0f, 0);
