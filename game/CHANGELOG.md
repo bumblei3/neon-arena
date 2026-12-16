@@ -1608,3 +1608,14 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
     held. Not checked: a real pad. Still keyboard only: specials, sprint,
     crouch, ADS, binding keys; the tutorial needs the specials. Tests:
     test_pad_menu.
+- **Gamepad in a fight (2026-12-16)**: the pad had fire, jump and weapons
+  only. New (`input/pad_combat.h`): RT fires (A still does), LT is the
+  right mouse button (ADS for Ghost, the Lightning Gun's beam), X / Y / RB
+  the Arena specials, X / Y / RB / LB Ghost's scanner, EMP, nuke and cloak,
+  left stick pressed sprints until it is let go, right stick pressed
+  toggles crouch. The boxes of the specials, the footer, the help page and
+  the tutorial name the pad's buttons while the pad is in use.
+  - Checked in the game with a virtual controller: every button above in
+    both loadouts, and the tutorial from the first step to the end. Not
+    checked: a real pad. Tests: test_pad_menu (fight), test_tutorial (the
+    pad's texts name no mouse and no keys).

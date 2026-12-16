@@ -27,5 +27,7 @@ private:
     // The button as the key it stands for on this page (pad_menu.h).
     // false: the game is being played and the button is a game action.
     bool padMenuPress(Game& game, int button, bool repeat);
+    void padFight(Game& game, int button);  // a button press while playing
+    void altFire(Game& game, bool down);    // right mouse button, LT
     void handlePadAxis(Game& game, SDL_Event& event);
 };

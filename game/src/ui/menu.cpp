@@ -112,7 +112,7 @@ void Game::renderMenu() {
     const Vec3 ctrlColor(0.55f, 0.6f, 0.72f);
     menuText_.drawTextCentered("ARENA: RAIL / LG / PLASMA", footerY - 0.045f, 0.5f, ctrlColor);
     menuText_.drawTextCentered(tr("GHOST: SNIPER + CLOAK", "GHOST: SNIPER + TARNUNG"), footerY - 0.095f, 0.5f, ctrlColor);
-    menuText_.drawTextCentered(hint("WASD+MOUSE AIM / LMB FIRE", "WASD+MAUS ZIELEN / LMB FEUER", "STICKS MOVE+AIM / A FIRE", "STICKS LAUFEN+ZIELEN / A FEUER"), footerY - 0.145f, 0.5f, ctrlColor);
+    menuText_.drawTextCentered(hint("WASD+MOUSE AIM / LMB FIRE", "WASD+MAUS ZIELEN / LMB FEUER", "STICKS MOVE+AIM / RT FIRE", "STICKS LAUFEN+ZIELEN / RT FEUER"), footerY - 0.145f, 0.5f, ctrlColor);
 
     present();
 }
@@ -534,14 +534,18 @@ void Game::renderHelp() {
     // line measures < 0.88 NDC, the panel's inner width (the old German
     // "LEERTASTE SPRUNG/WEITER" row ran past the frame at 0.97).
     menuText_.drawTextCentered("ARENA", 0.18f, 0.7f, headA);
-    menuText_.drawTextCentered(tr("WASD/ARROWS MOVE - SHIFT SPRINT", "WASD/PFEILE LAUFEN - SHIFT SPRINTEN"), 0.12f, 0.55f, bodyC);
-    menuText_.drawTextCentered(tr("LMB FIRE - 1/2/3/WHEEL WEAPONS", "LMB FEUER - 1/2/3/MAUSRAD WAFFEN"), 0.06f, 0.55f, bodyC);
-    menuText_.drawTextCentered(tr("SPACE JUMP - CTRL CROUCH", "LEERTASTE SPRUNG - STRG DUCKEN"), 0.0f, 0.55f, bodyC);
-    menuText_.drawTextCentered(tr("TAB NEXT WAVE - F11 FULLSCREEN", "TAB NAECHSTE WELLE - F11 VOLLBILD"), -0.06f, 0.55f, bodyC);
+    menuText_.drawTextCentered(hint("WASD/ARROWS MOVE - SHIFT SPRINT", "WASD/PFEILE LAUFEN - SHIFT SPRINTEN",
+                                    "L-STICK MOVE, PRESS: SPRINT", "L-STICK LAUFEN, DRUECKEN: SPRINT"), 0.12f, 0.55f, bodyC);
+    menuText_.drawTextCentered(hint("LMB FIRE - 1/2/3/WHEEL WEAPONS", "LMB FEUER - 1/2/3/MAUSRAD WAFFEN",
+                                    "RT/A FIRE - D-PAD WEAPONS", "RT/A FEUER - STEUERKREUZ WAFFEN"), 0.06f, 0.55f, bodyC);
+    menuText_.drawTextCentered(hint("SPACE JUMP - CTRL CROUCH", "LEERTASTE SPRUNG - STRG DUCKEN",
+                                    "B JUMP - R-STICK CROUCH", "B SPRUNG - R-STICK DUCKEN"), 0.0f, 0.55f, bodyC);
+    menuText_.drawTextCentered(hint("TAB NEXT WAVE - F11 FULLSCREEN", "TAB NAECHSTE WELLE - F11 VOLLBILD",
+                                    "X/Y/RB SPECIALS - START PAUSE", "X/Y/RB SPEZIAL - START PAUSE"), -0.06f, 0.55f, bodyC);
 
     menuText_.drawTextCentered("GHOST", -0.14f, 0.7f, headG);
-    menuText_.drawTextCentered(tr("G SCAN - H EMP - N NUKE", "G SCAN - H EMP - N ATOM"), -0.20f, 0.55f, bodyC);
-    menuText_.drawTextCentered(tr("J CLOAK - RMB ADS SCOPE", "J TARNUNG - RMB ZIELFERNROHR"), -0.26f, 0.55f, bodyC);
+    menuText_.drawTextCentered(hint("G SCAN - H EMP - N NUKE", "G SCAN - H EMP - N ATOM", "X SCAN - Y EMP - RB NUKE", "X SCAN - Y EMP - RB ATOM"), -0.20f, 0.55f, bodyC);
+    menuText_.drawTextCentered(hint("J CLOAK - RMB ADS SCOPE", "J TARNUNG - RMB ZIELFERNROHR", "LB CLOAK - LT ADS SCOPE", "LB TARNUNG - LT ZIELFERNROHR"), -0.26f, 0.55f, bodyC);
 
     menuText_.drawTextCentered("NEONARENA - SDL3/GL3", -0.40f, 0.55f, Vec3(0.45f, 0.5f, 0.6f));
     menuText_.drawTextCentered(hint("ESC: BACK", "ESC: ZURUECK", "B: BACK", "B: ZURUECK"), -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));

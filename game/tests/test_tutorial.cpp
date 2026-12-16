@@ -128,7 +128,7 @@ int main() {
 
     // Texts: both languages, every step, non-empty ASCII upper case, and
     // the key names the player has bound.
-    bool allOk = true;
+    bool allOk = true, padOk = true;
     for (int st = 0; st <= (int)Step::Done; st++) {
         State t;
         t.skipTo((Step)st, Frame());
@@ -136,9 +136,15 @@ int main() {
             for (bool de : {false, true}) {
                 std::string x = text(t, line, de, k);
                 if (x.empty() || !asciiUpper(x)) allOk = false;
+                Keys pad = k;
+                pad.pad = true;
+                x = text(t, line, de, pad);
+                if (x.empty() || !asciiUpper(x) || x.find("MAUS") != std::string::npos || x.find("MOUSE") != std::string::npos ||
+                    x.find("CLICK") != std::string::npos || x.find("ENTER:") != std::string::npos) padOk = false;
             }
     }
     TEST("texts_ascii_upper_both_languages", allOk);
+    TEST("pad_texts_name_no_mouse_or_keys", padOk);
     Keys custom;
     custom.weapon1 = "q";
     custom.move = "up left down right";

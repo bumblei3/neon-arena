@@ -89,11 +89,6 @@ void InputSystem::pollEvents(Game& game) {
                 }
                 continue;  // no shot, jump or weapon change in the shop
             }
-            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH) {
-                game.shootRequested = true;
-                GamepadInput::rumble(0.25f, 80);
-            }
-            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) game.keys[SDL_SCANCODE_SPACE] = true;
             // START = next wave (the pad had no way to skip the break)
             // or, in a fight, pause.
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_START && game.state == GameState::PLAYING) {
@@ -104,18 +99,23 @@ void InputSystem::pollEvents(Game& game) {
                     sendKey(game, SDLK_ESCAPE, false);
                 }
             }
-            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_LEFT) cycleWeapon(game, -1);
-            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) cycleWeapon(game, 1);
+            padFight(game, event.gbutton.button);
         } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
             game.padNav.release(event.gbutton.button);
-            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH) game.shootRequested = false;
+            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH && game.padHeld.fireA) {
+                game.padHeld.fireA = false;
+                game.shootRequested = game.padHeld.fire();
+            }
             if (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) game.keys[SDL_SCANCODE_SPACE] = false;
         } else if (event.type == SDL_EVENT_GAMEPAD_ADDED || event.type == SDL_EVENT_GAMEPAD_REMOVED) {
             GamepadInput::handleDeviceEvent(event);
             if (!GamepadInput::get().connected) {
                 game.padHints = false;
                 game.padNav = PadMenu::Nav();
+                if (game.padHeld.altLT) altFire(game, false);
+                game.padHeld = PadCombat::Held();
                 game.shootRequested = false;
+                game.keys[SDL_SCANCODE_SPACE] = false;
             }
         }
     }
@@ -157,9 +157,50 @@ bool InputSystem::padMenuPress(Game& game, int button, bool repeat) {
     return key != SDLK_UNKNOWN || screen != PadMenu::Screen::PLAYING;
 }
 
+void InputSystem::padFight(Game& game, int button) {
+    using A = PadCombat::Action;
+    if (game.state != GameState::PLAYING) return;
+    switch (PadCombat::actionFor(button, game.loadout == Loadout::GHOST)) {
+    case A::FIRE:
+        game.padHeld.fireA = game.shootRequested = true;
+        GamepadInput::rumble(0.25f, 80);
+        break;
+    case A::JUMP: game.keys[SDL_SCANCODE_SPACE] = true; break;
+    case A::WEAPON_PREV: cycleWeapon(game, -1); break;
+    case A::WEAPON_NEXT: cycleWeapon(game, 1); break;
+    case A::SPRINT: game.padHeld.sprint = true; game.padHeld.crouch = false; break;
+    case A::CROUCH: game.padHeld.crouch = !game.padHeld.crouch; game.padHeld.sprint = false; break;
+    case A::BLAST: activateNuclearBlast(game); break;
+    case A::SLOW: activateTimeSlow(game); break;
+    case A::SHIELD: activateShield(game); break;
+    case A::SCAN: activateScannerSweep(game); break;
+    case A::EMP: activateEMPBlast(game); break;
+    case A::NUKE: activateTacNuke(game); break;
+    case A::CLOAK: activateCloak(game); break;
+    case A::NONE: break;
+    }
+}
+
 void InputSystem::handlePadAxis(Game& game, SDL_Event& event) {
     const float v = event.gaxis.value / 32767.0f;
     if (v > PadMenu::ON || v < -PadMenu::ON) game.padHints = true;
+    // Triggers: pressed only in a fight, let go anywhere.
+    const bool fight = game.state == GameState::PLAYING && !game.showUpgradeMenu;
+    if (event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
+        const bool down = PadCombat::triggerDown(v, game.padHeld.fireRT);
+        if (down == game.padHeld.fireRT || (down && !fight)) return;
+        game.padHeld.fireRT = down;
+        game.shootRequested = game.padHeld.fire();
+        if (down) GamepadInput::rumble(0.25f, 80);
+        return;
+    }
+    if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER) {
+        const bool down = PadCombat::triggerDown(v, game.padHeld.altLT);
+        if (down == game.padHeld.altLT || (down && !fight)) return;
+        game.padHeld.altLT = down;
+        altFire(game, down);
+        return;
+    }
     PadMenu::Nav& nav = game.padNav;
     if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX) nav.x = v;
     else if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) nav.y = v;
@@ -254,16 +295,19 @@ void InputSystem::handleMouseButton(Game& game, SDL_Event& event) {
     if (event.button.button == SDL_BUTTON_LEFT) {
         game.shootRequested = (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
     }
-    if (event.button.button == SDL_BUTTON_RIGHT) {
-        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
-            if (game.loadout == Loadout::GHOST) {
-                if (game.adsToggle) game.adsHeld = !game.adsHeld;
-                else game.adsHeld = true;
-            } else game.shootLightning = true;
-        } else {
-            game.shootLightning = false;
-            if (!game.adsToggle) game.adsHeld = false;
-        }
+    if (event.button.button == SDL_BUTTON_RIGHT)
+        altFire(game, event.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
+}
+
+void InputSystem::altFire(Game& game, bool down) {
+    if (down) {
+        if (game.loadout == Loadout::GHOST) {
+            if (game.adsToggle) game.adsHeld = !game.adsHeld;
+            else game.adsHeld = true;
+        } else game.shootLightning = true;
+    } else {
+        game.shootLightning = false;
+        if (!game.adsToggle) game.adsHeld = false;
     }
 }
 

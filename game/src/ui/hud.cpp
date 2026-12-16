@@ -396,10 +396,12 @@ void renderHUD(Game& game) {
     game.menuText_.drawText(weaponName, 0.97f - game.menuText_.getTextWidth(weaponName, 1.0f), -0.9f, 1.0f, weaponColor);
 
     if (game.loadout == Loadout::GHOST) {
-        const std::string ctrl = "GHOST  G:SCAN  H:EMP  N:NUKE  J:CLOAK  RMB:ADS";
+        const std::string ctrl = game.padHints ? "X:SCAN  Y:EMP  RB:NUKE  LB:CLOAK  LT:ADS"
+                                               : "GHOST  G:SCAN  H:EMP  N:NUKE  J:CLOAK  RMB:ADS";
         game.menuText_.drawText(ctrl, 0.97f - game.menuText_.getTextWidth(ctrl, 0.65f), -0.95f, 0.65f, Vec3(0.35f, 0.55f, 0.7f));
     } else {
-        const std::string ctrl = "1: RAIL  2: LIGHT  3: PLASMA  E/R/F: SPECIALS";
+        const std::string ctrl = game.padHints ? "D-PAD: WEAPON  X/Y/RB: SPECIALS"
+                                               : "1: RAIL  2: LIGHT  3: PLASMA  E/R/F: SPECIALS";
         game.menuText_.drawText(ctrl, 0.97f - game.menuText_.getTextWidth(ctrl, 0.7f), -0.95f, 0.7f, Vec3(0.4f, 0.4f, 0.5f));
     }
 

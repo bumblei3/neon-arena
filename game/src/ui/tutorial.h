@@ -158,6 +158,7 @@ inline std::string text(const State& st, int line, bool de, const Keys& k) {
     const bool l0 = line == 0;
     switch (st.step) {
     case Step::Look:
+        if (l0 && k.pad) return de ? "SCHAU DICH MIT DEM RECHTEN STICK UM" : "LOOK AROUND WITH THE RIGHT STICK";
         return l0 ? (de ? "SCHAU DICH MIT DER MAUS UM" : "LOOK AROUND WITH THE MOUSE")
                   : (de ? "OPTIONEN: EMPFINDLICHKEIT UND INVERTIEREN" : "OPTIONS: SENSITIVITY AND INVERT");
     case Step::Move:
@@ -170,7 +171,8 @@ inline std::string text(const State& st, int line, bool de, const Keys& k) {
         if (!l0 && st.wrongWeapon)
             return (de ? "MIT DER RAILGUN (" : "WITH THE RAILGUN (") + upper(k.weapon1) + ")";
         return l0 ? (de ? "RAILGUN (" : "RAILGUN (") + upper(k.weapon1) +
-                        (de ? "): ZIEL ANVISIEREN, KLICKEN" : "): AIM AT THE TARGET, CLICK")
+                        (k.pad ? (de ? "): ZIELEN, DANN RT" : "): AIM AT THE TARGET, RT")
+                               : (de ? "): ZIEL ANVISIEREN, KLICKEN" : "): AIM AT THE TARGET, CLICK"))
                   : std::string(de ? "PRAEZISE AUF JEDE DISTANZ, KURZE NACHLADEZEIT"
                                    : "ACCURATE AT ANY RANGE, SHORT RELOAD");
     case Step::Lightning:

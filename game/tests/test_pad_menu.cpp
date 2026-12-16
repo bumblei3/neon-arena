@@ -1,6 +1,8 @@
-// Tests for the gamepad in menus (input/pad_menu.h).
+// Tests for the gamepad: menus (input/pad_menu.h) and fights (pad_combat.h).
+#include "input/pad_combat.h"
 #include "input/pad_menu.h"
 #include <cstdio>
+#include <initializer_list>
 
 static int fails = 0, passes = 0;
 #define TEST(name, cond) do { if (cond) { passes++; printf("  [PASS] %s\n", name); } \
@@ -48,6 +50,31 @@ int main() {
     TEST("release_stops", n.due(9000) == -1);
     n.press(A, 0);
     TEST("select_never_repeats", n.due(9000) == -1);
+
+    printf("\n[Fight]\n");
+    using Action = PadCombat::Action;
+    using PadCombat::actionFor;
+    TEST("arena_specials", actionFor(X, false) == Action::BLAST && actionFor(Y, false) == Action::SLOW && actionFor(RB, false) == Action::SHIELD);
+    TEST("ghost_specials", actionFor(X, true) == Action::SCAN && actionFor(Y, true) == Action::EMP &&
+                               actionFor(RB, true) == Action::NUKE && actionFor(LB, true) == Action::CLOAK);
+    TEST("fire_and_jump", actionFor(A, false) == Action::FIRE && actionFor(B, true) == Action::JUMP);
+    bool clash = false;
+    for (bool ghost : {false, true})
+        for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++)
+            for (int c = b + 1; c < SDL_GAMEPAD_BUTTON_COUNT; c++)
+                if (actionFor(b, ghost) != Action::NONE && actionFor(b, ghost) == actionFor(c, ghost)) clash = true;
+    TEST("one_button_per_action", !clash && actionFor(START, false) == Action::NONE && actionFor(BACK, false) == Action::NONE);
+    TEST("trigger_hysteresis", !PadCombat::triggerDown(0.4f, false) && PadCombat::triggerDown(0.6f, false) &&
+                                   PadCombat::triggerDown(0.4f, true) && !PadCombat::triggerDown(0.2f, true));
+    PadCombat::Held h;
+    h.fireA = h.fireRT = true;
+    h.fireA = false;
+    TEST("either_button_fires", h.fire());
+    h.sprint = h.crouch = true;
+    h.stick(0.0f, -0.5f);
+    const bool on = h.sprint;
+    h.stick(0.0f, 0.0f);
+    TEST("sprint_ends_at_rest", on && !h.sprint && h.crouch);
 
     printf("\n%d passed, %d failed\n", passes, fails);
     return fails ? 1 : 0;
