@@ -208,9 +208,14 @@ void renderUpgradeMenu(Game& game) {
                                                  : std::string(game.tr("MISSION FOR +10% SCORE", "AUFTRAG FUER +10% PUNKTE"));
         game.menuText_.drawTextCentered(head, 0.895f, 0.6f, game.missionDoneShown ? Vec3(0.3f, 1.0f, 0.6f) : Vec3(0.6f, 0.65f, 0.75f));
         if (game.missions.kind != Missions::NONE)
-            game.menuText_.drawTextCentered((game.missionDoneShown ? std::string(game.tr("NEXT: ", "NAECHSTER: ")) : std::string()) +
-                                                Missions::text(game.missions.kind, game.loadout == Loadout::GHOST, game.german) + "   " + Missions::progressText(game.missions),
-                                            0.825f, 0.7f, Vec3(1.0f, 0.85f, 0.2f));
+        {
+            const std::string line = (game.missionDoneShown ? std::string(game.tr("NEXT: ", "NAECHSTER: ")) : std::string()) +
+                                     Missions::text(game.missions.kind, game.loadout == Loadout::GHOST, game.german) + "   " +
+                                     Missions::progressText(game.missions);
+            // The longest one is wider than the strip.
+            const float scale = fminf(0.7f, 0.7f * 1.3f / game.menuText_.getTextWidth(line, 0.7f));
+            game.menuText_.drawTextCentered(line, 0.825f, scale, Vec3(1.0f, 0.85f, 0.2f));
+        }
     }
 
     // Title

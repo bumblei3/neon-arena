@@ -20,6 +20,11 @@ Reference for the SDL3 game. Status and open work: [../ROADMAP.md](../ROADMAP.md
 | `sim/` | the headless `--playtest` sim, the wave stats and shop stats log lines |
 | `vendor/` | third-party headers (stb_image) |
 
+`Game` is spread over `core/game*.cpp` by subject: `game.cpp` (start, main
+loop, update, collisions), `game_runs.cpp` (a run from start to result),
+`game_map.cpp`, `game_options.cpp`, `game_tutorial.cpp`, `game_render.cpp`.
+The shop is in `ui/shop.cpp`.
+
 `Game` is one class whose member functions are spread over several of
 these folders (bots, weapons, specials, HUD, menus, waves ...).
 
