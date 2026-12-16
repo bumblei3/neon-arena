@@ -144,6 +144,7 @@ private:
 struct Keys {
     std::string move = "W A S D", jump = "SPACE", weapon1 = "1", weapon2 = "2";
     std::string blast = "E", slow = "R", shield = "F";
+    std::string fire = "RT", leave = "Y";  // pad only
     bool pad = false;  // the pad was used last
 };
 
@@ -171,8 +172,8 @@ inline std::string text(const State& st, int line, bool de, const Keys& k) {
         if (!l0 && st.wrongWeapon)
             return (de ? "MIT DER RAILGUN (" : "WITH THE RAILGUN (") + upper(k.weapon1) + ")";
         return l0 ? (de ? "RAILGUN (" : "RAILGUN (") + upper(k.weapon1) +
-                        (k.pad ? (de ? "): ZIELEN, DANN RT" : "): AIM AT THE TARGET, RT")
-                               : (de ? "): ZIEL ANVISIEREN, KLICKEN" : "): AIM AT THE TARGET, CLICK"))
+                        (k.pad ? (de ? "): ZIELEN, DANN " : "): AIM AT THE TARGET, ") + k.fire
+                               : std::string(de ? "): ZIEL ANVISIEREN, KLICKEN" : "): AIM AT THE TARGET, CLICK"))
                   : std::string(de ? "PRAEZISE AUF JEDE DISTANZ, KURZE NACHLADEZEIT"
                                    : "ACCURATE AT ANY RANGE, SHORT RELOAD");
     case Step::Lightning:
@@ -198,8 +199,8 @@ inline std::string text(const State& st, int line, bool de, const Keys& k) {
                                    : "USE ONE. THEY RECHARGE");
     case Step::Done:
         return l0 ? (de ? "TUTORIAL GESCHAFFT!" : "TUTORIAL COMPLETE!")
-                  : k.pad ? (de ? "START: ARENA STARTEN   Y: MENUE" : "START: START ARENA   Y: MENU")
-                  : (de ? "ENTER: ARENA STARTEN   ESC: MENUE" : "ENTER: START ARENA   ESC: MENU");
+                  : k.pad ? (de ? "START: ARENA STARTEN   " : "START: START ARENA   ") + k.leave + (de ? ": MENUE" : ": MENU")
+                  : std::string(de ? "ENTER: ARENA STARTEN   ESC: MENUE" : "ENTER: START ARENA   ESC: MENU");
     }
     return "";
 }

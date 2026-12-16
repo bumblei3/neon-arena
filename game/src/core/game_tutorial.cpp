@@ -56,11 +56,13 @@ Tutorial::Keys Game::tutorialKeys() const {
     k.shield = name(BIND_SHIELD);
     if (padHints) {
         k.move = tr("THE LEFT STICK", "DEM LINKEN STICK");
-        k.jump = "B";
-        k.weapon1 = k.weapon2 = tr("D-PAD", "STEUERKREUZ");
-        k.blast = PadCombat::specialLabel(0);
-        k.slow = PadCombat::specialLabel(1);
-        k.shield = PadCombat::specialLabel(2);
+        k.jump = padLabel(PadCombat::JUMP);
+        k.fire = padLabel(PadCombat::FIRE);
+        k.leave = PadCombat::leavesWithY(padBinds) ? "Y" : "BACK";
+        k.weapon1 = k.weapon2 = PadCombat::weaponLabel(padBinds, german);
+        k.blast = padLabel(PadCombat::SPECIAL1);
+        k.slow = padLabel(PadCombat::SPECIAL2);
+        k.shield = padLabel(PadCombat::SPECIAL3);
     }
     return k;
 }

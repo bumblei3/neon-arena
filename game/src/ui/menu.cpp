@@ -113,7 +113,8 @@ void Game::renderMenu() {
     const Vec3 ctrlColor(0.55f, 0.6f, 0.72f);
     menuText_.drawTextCentered("ARENA: RAIL / LG / PLASMA", footerY - 0.045f, 0.5f, ctrlColor);
     menuText_.drawTextCentered(tr("GHOST: SNIPER + CLOAK", "GHOST: SNIPER + TARNUNG"), footerY - 0.095f, 0.5f, ctrlColor);
-    menuText_.drawTextCentered(hint("WASD+MOUSE AIM / LMB FIRE", "WASD+MAUS ZIELEN / LMB FEUER", "STICKS MOVE+AIM / RT FIRE", "STICKS LAUFEN+ZIELEN / RT FEUER"), footerY - 0.145f, 0.5f, ctrlColor);
+    menuText_.drawTextCentered(padHints ? std::string(tr("STICKS MOVE+AIM / ", "STICKS LAUFEN+ZIELEN / ")) + padLabel(PadCombat::FIRE) + tr(" FIRE", " FEUER")
+                                        : tr("WASD+MOUSE AIM / LMB FIRE", "WASD+MAUS ZIELEN / LMB FEUER"), footerY - 0.145f, 0.5f, ctrlColor);
 
     present();
 }
@@ -210,8 +211,10 @@ void Game::renderOptions() {
     quad(-0.44f, -0.605f, 0.44f, 0.755f, Vec3(0.01f, 0.02f, 0.06f));
 
     // Title (inside the panel; drop shadow + bright face like the main menu)
-    menuText_.drawTextCentered(bindingPage ? tr("KEY BINDINGS", "TASTENBELEGUNG") : tr("OPTIONS", "OPTIONEN"), 0.635f - 0.008f, 1.35f, Vec3(0.0f, 0.10f, 0.14f));
-    menuText_.drawTextCentered(bindingPage ? tr("KEY BINDINGS", "TASTENBELEGUNG") : tr("OPTIONS", "OPTIONEN"), 0.635f, 1.35f, Vec3(0.25f, 0.95f, 1.0f));
+    const char* title = bindingPage ? tr("KEY BINDINGS", "TASTENBELEGUNG") : tr("OPTIONS", "OPTIONEN");
+    const float titleScale = fminf(1.35f, 1.35f * 0.84f / menuText_.getTextWidth(title, 1.35f));
+    menuText_.drawTextCentered(title, 0.635f - 0.008f, titleScale, Vec3(0.0f, 0.10f, 0.14f));
+    menuText_.drawTextCentered(title, 0.635f, titleScale, Vec3(0.25f, 0.95f, 1.0f));
     Vertex divider[] = {
         Vertex(Vec3(-0.36f, 0.61f, 0), Vec3(0.0f, 0.5f, 0.55f)),
         Vertex(Vec3(0.36f, 0.61f, 0), Vec3(0.0f, 0.5f, 0.55f)),
@@ -232,21 +235,46 @@ void Game::renderOptions() {
             "WAFFE 1", "WAFFE 2", "WAFFE 3",
             "SCAN", "EMP", "ATOMSCHLAG", "TARNUNG", "EXPLOSION", "ZEITLUPE", "SCHILD"
         };
-        const char* const* bindNames = german ? bindNamesDe : bindNamesEn;
-        for (int i = 0; i < BIND_COUNT; i++) {
+        // Order: PadCombat::Slot.
+        static const char* const padNamesEn[PadCombat::SLOT_COUNT] = {
+            "FIRE", "FIRE 2", "ADS / LIGHTNING", "JUMP", "PREV WEAPON", "NEXT WEAPON", "SPRINT", "CROUCH",
+            "BLAST / SCAN", "SLOW / EMP", "SHIELD / NUKE", "CLOAK (GHOST)"
+        };
+        static const char* const padNamesDe[PadCombat::SLOT_COUNT] = {
+            "FEUER", "FEUER 2", "ZOOM / BLITZ", "SPRUNG", "WAFFE ZURUECK", "WAFFE VOR", "SPRINT", "DUCKEN",
+            "EXPLOSION / SCAN", "ZEITLUPE / EMP", "SCHILD / ATOM", "TARNUNG (GHOST)"
+        };
+        // The two lists, the open one lit.
+        const auto tab = [&](const char* name, float x, bool open) {
+            menuText_.drawText(name, x - menuText_.getTextWidth(name, 0.8f) * 0.5f, 0.47f, 0.8f, open ? selC : normC);
+        };
+        tab(tr("KEYBOARD", "TASTATUR"), -0.2f, !bindingPad);
+        tab("GAMEPAD", 0.2f, bindingPad);
+        const char* const* bindNames = bindingPad ? (german ? padNamesDe : padNamesEn)
+                                                  : (german ? bindNamesDe : bindNamesEn);
+        for (int i = 0; i < bindingRows(); i++) {
             float y = 0.30f - i * 0.062f;
             Vec3 c = (i == bindingSelection) ? selC : normC;
             std::string label = std::string(bindNames[i]) + ": ";
             menuText_.drawText(label, -0.42f, y, 0.65f, c);
             std::string val = (bindingCapture == i)
-                                  ? "PRESS..."
-                                  : SDL_GetScancodeName(binds[i]);
+                                  ? std::string(bindingPad ? tr("PRESS A BUTTON", "TASTE DRUECKEN") : tr("PRESS...", "DRUECKEN..."))
+                                  : bindingPad ? PadCombat::longLabel(padBinds.b[i], german)
+                                               : std::string(SDL_GetScancodeName(binds[i]));
             float vx = -0.42f + menuText_.getTextWidth(label, 0.65f) + 0.015f;
-            menuText_.drawText(val, vx, y, 0.65f, c);
+            const float room = 0.425f - vx;  // to the frame
+            menuText_.drawText(val, vx, y, fminf(0.65f, 0.65f * room / menuText_.getTextWidth(val, 0.65f)), c);
         }
-        menuText_.drawTextCentered(hint("ENTER REBIND  0 RESET  ESC BACK", "ENTER BELEGEN  0 RESET  ESC ZURUECK",
-                                        "A: REBIND (KEYBOARD)   B: BACK", "A: BELEGEN (TASTATUR)   B: ZURUECK"), -0.575f, 0.5f,
-                                   Vec3(0.45f, 0.5f, 0.6f));
+        // A keyboard key has to come from the keyboard, a button from the pad.
+        const std::string foot =
+            bindingCapture >= 0
+                ? (bindingPad ? hint("ESC: CANCEL", "ESC: ABBRECHEN", "START: CANCEL", "START: ABBRECHEN")
+                              : hint("ESC: CANCEL", "ESC: ABBRECHEN", "PRESS A KEY   B: CANCEL", "TASTE DRUECKEN   B: ABBRECHEN"))
+                : hint("ENTER REBIND  0 RESET  ESC BACK", "ENTER BELEGEN  0 RESET  ESC ZURUECK",
+                       "A: REBIND   Y: RESET   B: BACK", "A: BELEGEN   Y: RESET   B: ZURUECK");
+        menuText_.drawTextCentered(hint("LEFT/RIGHT: KEYBOARD OR GAMEPAD", "LINKS/RECHTS: TASTATUR ODER GAMEPAD",
+                                        "LEFT/RIGHT: KEYBOARD OR GAMEPAD", "LINKS/RECHTS: TASTATUR ODER GAMEPAD"), 0.40f, 0.45f, Vec3(0.45f, 0.5f, 0.6f));
+        menuText_.drawTextCentered(foot, -0.575f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
         present();
         return;
     }
@@ -559,7 +587,8 @@ void Game::renderGameOver() {
         }
     }
     menuText_.drawTextCentered(hint("SPACE: RETRY   ESC: MENU", "LEERTASTE: NEUSTART  ESC: MENUE",
-                                    "START: RETRY   Y: MENU", "START: NEUSTART   Y: MENUE"), -0.57f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
+                                    PadCombat::leavesWithY(padBinds) ? "START: RETRY   Y: MENU" : "START: RETRY   BACK: MENU",
+                                    PadCombat::leavesWithY(padBinds) ? "START: NEUSTART   Y: MENUE" : "START: NEUSTART   BACK: MENUE"), -0.57f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     present();
 }
@@ -596,7 +625,7 @@ void Game::renderHelp() {
     quad(-0.455f, -0.535f, 0.455f, 0.535f, Vec3(0.0f, 0.45f, 0.5f));
     quad(-0.44f, -0.52f, 0.44f, 0.52f, Vec3(0.01f, 0.02f, 0.06f));
 
-    menuText_.drawTextCentered("HELP", 0.33f, 1.35f, Vec3(0.0f, 0.8f, 1.0f));
+    menuText_.drawTextCentered(tr("HELP", "HILFE"), 0.33f, 1.35f, Vec3(0.0f, 0.8f, 1.0f));
     Vertex divider[] = {
         Vertex(Vec3(-0.36f, 0.26f, 0), Vec3(0.0f, 0.5f, 0.55f)),
         Vertex(Vec3(0.36f, 0.26f, 0), Vec3(0.0f, 0.5f, 0.55f)),
@@ -607,19 +636,29 @@ void Game::renderHelp() {
     // Rows 0.06 apart (was 0.065) to fit the TAB/F11 row; every body
     // line measures < 0.88 NDC, the panel's inner width (the old German
     // "LEERTASTE SPRUNG/WEITER" row ran past the frame at 0.97).
+    // The pad's lines name the buttons as they are bound; long names
+    // shrink to the panel.
+    const auto pad = [&](int slot) { return std::string(padLabel(slot)); };
+    const auto line = [&](const char* en, const char* de, const std::string& padText, float y) {
+        const std::string text = padHints ? padText : std::string(tr(en, de));
+        menuText_.drawTextCentered(text, y, fminf(0.55f, 0.55f * 0.87f / menuText_.getTextWidth(text, 0.55f)), bodyC);
+    };
+    using namespace PadCombat;
     menuText_.drawTextCentered("ARENA", 0.18f, 0.7f, headA);
-    menuText_.drawTextCentered(hint("WASD/ARROWS MOVE - SHIFT SPRINT", "WASD/PFEILE LAUFEN - SHIFT SPRINTEN",
-                                    "L-STICK MOVE, PRESS: SPRINT", "L-STICK LAUFEN, DRUECKEN: SPRINT"), 0.12f, 0.55f, bodyC);
-    menuText_.drawTextCentered(hint("LMB FIRE - 1/2/3/WHEEL WEAPONS", "LMB FEUER - 1/2/3/MAUSRAD WAFFEN",
-                                    "RT/A FIRE - D-PAD WEAPONS", "RT/A FEUER - STEUERKREUZ WAFFEN"), 0.06f, 0.55f, bodyC);
-    menuText_.drawTextCentered(hint("SPACE JUMP - CTRL CROUCH", "LEERTASTE SPRUNG - STRG DUCKEN",
-                                    "B JUMP - R-STICK CROUCH", "B SPRUNG - R-STICK DUCKEN"), 0.0f, 0.55f, bodyC);
-    menuText_.drawTextCentered(hint("TAB NEXT WAVE - F11 FULLSCREEN", "TAB NAECHSTE WELLE - F11 VOLLBILD",
-                                    "X/Y/RB SPECIALS - START PAUSE", "X/Y/RB SPEZIAL - START PAUSE"), -0.06f, 0.55f, bodyC);
+    line("WASD/ARROWS MOVE - SHIFT SPRINT", "WASD/PFEILE LAUFEN - SHIFT SPRINTEN",
+         std::string(tr("L-STICK MOVE - ", "L-STICK LAUFEN - ")) + pad(SPRINT) + " SPRINT", 0.12f);
+    line("LMB FIRE - 1/2/3/WHEEL WEAPONS", "LMB FEUER - 1/2/3/MAUSRAD WAFFEN",
+         pad(FIRE) + "/" + pad(FIRE2) + tr(" FIRE - ", " FEUER - ") + weaponLabel(padBinds, german) + tr(" WEAPONS", " WAFFEN"), 0.06f);
+    line("SPACE JUMP - CTRL CROUCH", "LEERTASTE SPRUNG - STRG DUCKEN",
+         pad(JUMP) + tr(" JUMP - ", " SPRUNG - ") + pad(CROUCH) + tr(" CROUCH", " DUCKEN"), 0.0f);
+    line("TAB NEXT WAVE - F11 FULLSCREEN", "TAB NAECHSTE WELLE - F11 VOLLBILD",
+         pad(SPECIAL1) + "/" + pad(SPECIAL2) + "/" + pad(SPECIAL3) + tr(" SPECIALS", " SPEZIAL") + " - START PAUSE", -0.06f);
 
     menuText_.drawTextCentered("GHOST", -0.14f, 0.7f, headG);
-    menuText_.drawTextCentered(hint("G SCAN - H EMP - N NUKE", "G SCAN - H EMP - N ATOM", "X SCAN - Y EMP - RB NUKE", "X SCAN - Y EMP - RB ATOM"), -0.20f, 0.55f, bodyC);
-    menuText_.drawTextCentered(hint("J CLOAK - RMB ADS SCOPE", "J TARNUNG - RMB ZIELFERNROHR", "LB CLOAK - LT ADS SCOPE", "LB TARNUNG - LT ZIELFERNROHR"), -0.26f, 0.55f, bodyC);
+    line("G SCAN - H EMP - N NUKE", "G SCAN - H EMP - N ATOM",
+         pad(SPECIAL1) + " SCAN - " + pad(SPECIAL2) + " EMP - " + pad(SPECIAL3) + tr(" NUKE", " ATOM"), -0.20f);
+    line("J CLOAK - RMB ADS SCOPE", "J TARNUNG - RMB ZIELFERNROHR",
+         pad(SPECIAL4) + tr(" CLOAK - ", " TARNUNG - ") + pad(ALT) + tr(" ADS SCOPE", " ZIELFERNROHR"), -0.26f);
 
     menuText_.drawTextCentered("NEONARENA - SDL3/GL3", -0.40f, 0.55f, Vec3(0.45f, 0.5f, 0.6f));
     menuText_.drawTextCentered(hint("ESC: BACK", "ESC: ZURUECK", "B: BACK", "B: ZURUECK"), -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));

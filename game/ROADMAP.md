@@ -64,7 +64,7 @@
    wave modifiers are in the pool now): Surge's tougher drones, Frost's frosty drones; the glitch meter.
 6. Weapon paths for lightning and plasma, once real runs show that the
    railgun and sniper ones are fun (`tools/wave_stats.py`, "weapon path
-   levels"). Small: rebinding the pad's buttons.
+   levels").
 7. Phase 2 balance pass and milestones 4-6 below.
 
 **Run and check**
@@ -102,6 +102,7 @@
 - [x] Aim assist for controllers
 - [x] Haptic feedback (rumble on fire)
 - [x] Menus on the pad (input/pad_menu.h, 2026-12-16)
+- [x] Pad buttons can be rebound (input/pad_combat.h, 2026-12-16)
 - [ ] Touch input (future: mobile port consideration)
 
 ### Milestone 5: Content & Progression 📋 PLANNED

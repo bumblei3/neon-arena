@@ -4,7 +4,8 @@
 // for, so there is one set of rules per page. A selects, B goes back, as
 // on every pad. Not on the game-over panel: A fires and B jumps, and
 // whoever dies shooting would start the next run before seeing the score.
-// START and Y there, and Y leaves a paused run too.
+// START and Y there, and Y leaves a paused run too. Where Y was bound to
+// firing or jumping only BACK leaves (`yLeaves`, pad_combat.h).
 #pragma once
 #include <SDL3/SDL.h>
 
@@ -13,6 +14,7 @@ namespace PadMenu {
 enum class Screen {
     MENU,       // main menu, options, help, daily page
     LIST,       // long lists: maps, achievements
+    BINDINGS,   // key bindings: Y resets the page
     CAPTURE,    // waiting for a key to bind: only "cancel" makes sense
     PAUSED,
     GAME_OVER,
@@ -21,7 +23,7 @@ enum class Screen {
 };
 
 // The key for a button on that screen, SDLK_UNKNOWN for none.
-inline SDL_Keycode keyFor(Screen s, int button) {
+inline SDL_Keycode keyFor(Screen s, int button, bool yLeaves = true) {
     if (s == Screen::CAPTURE) return button == SDL_GAMEPAD_BUTTON_EAST ? SDLK_ESCAPE : SDLK_UNKNOWN;
     if (s == Screen::PLAYING) return button == SDL_GAMEPAD_BUTTON_BACK ? SDLK_ESCAPE : SDLK_UNKNOWN;
     if (s == Screen::PAUSED) {
@@ -34,8 +36,10 @@ inline SDL_Keycode keyFor(Screen s, int button) {
     }
     if (s == Screen::GAME_OVER || s == Screen::TUTORIAL_DONE) {
         if (button == SDL_GAMEPAD_BUTTON_START) return s == Screen::GAME_OVER ? SDLK_SPACE : SDLK_RETURN;
-        return button == SDL_GAMEPAD_BUTTON_NORTH ? SDLK_ESCAPE : SDLK_UNKNOWN;
+        if (button == SDL_GAMEPAD_BUTTON_BACK) return SDLK_ESCAPE;
+        return button == SDL_GAMEPAD_BUTTON_NORTH && yLeaves ? SDLK_ESCAPE : SDLK_UNKNOWN;
     }
+    if (s == Screen::BINDINGS && button == SDL_GAMEPAD_BUTTON_NORTH) return SDLK_0;
     switch (button) {
     case SDL_GAMEPAD_BUTTON_DPAD_UP: return SDLK_UP;
     case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return SDLK_DOWN;

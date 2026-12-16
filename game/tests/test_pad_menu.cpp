@@ -28,6 +28,10 @@ int main() {
     TEST("game_over_not_by_fire_or_jump", keyFor(Screen::GAME_OVER, A) == NONE && keyFor(Screen::GAME_OVER, B) == NONE &&
                                               keyFor(Screen::GAME_OVER, START) == SDLK_SPACE && keyFor(Screen::GAME_OVER, Y) == SDLK_ESCAPE);
     TEST("tutorial_end", keyFor(Screen::TUTORIAL_DONE, START) == SDLK_RETURN && keyFor(Screen::TUTORIAL_DONE, A) == NONE);
+    TEST("y_stays_when_it_fires", keyFor(Screen::GAME_OVER, Y, false) == NONE && keyFor(Screen::TUTORIAL_DONE, Y, false) == NONE &&
+                                      keyFor(Screen::GAME_OVER, BACK, false) == SDLK_ESCAPE && keyFor(Screen::PAUSED, Y, false) == SDLK_Q);
+    TEST("bindings_page", keyFor(Screen::BINDINGS, Y) == SDLK_0 && keyFor(Screen::BINDINGS, A) == SDLK_RETURN &&
+                              keyFor(Screen::BINDINGS, LEFT) == SDLK_LEFT && keyFor(Screen::MENU, Y) == NONE);
     TEST("capture_only_cancels", keyFor(Screen::CAPTURE, B) == SDLK_ESCAPE && keyFor(Screen::CAPTURE, A) == NONE && keyFor(Screen::CAPTURE, UP) == NONE);
     bool free = true;
     for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++) if (b != BACK) free = free && keyFor(Screen::PLAYING, b) == NONE;
@@ -53,23 +57,73 @@ int main() {
 
     printf("\n[Fight]\n");
     using Action = PadCombat::Action;
-    using PadCombat::actionFor;
+    const int LT = PadCombat::TRIGGER_L, RT = PadCombat::TRIGGER_R;
+    PadCombat::Binds def;
+    auto actionFor = [&](int b, bool ghost) { return PadCombat::actionFor(def, b, ghost); };
     TEST("arena_specials", actionFor(X, false) == Action::BLAST && actionFor(Y, false) == Action::SLOW && actionFor(RB, false) == Action::SHIELD);
     TEST("ghost_specials", actionFor(X, true) == Action::SCAN && actionFor(Y, true) == Action::EMP &&
                                actionFor(RB, true) == Action::NUKE && actionFor(LB, true) == Action::CLOAK);
-    TEST("fire_and_jump", actionFor(A, false) == Action::FIRE && actionFor(B, true) == Action::JUMP);
-    bool clash = false;
-    for (bool ghost : {false, true})
-        for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; b++)
-            for (int c = b + 1; c < SDL_GAMEPAD_BUTTON_COUNT; c++)
-                if (actionFor(b, ghost) != Action::NONE && actionFor(b, ghost) == actionFor(c, ghost)) clash = true;
-    TEST("one_button_per_action", !clash && actionFor(START, false) == Action::NONE && actionFor(BACK, false) == Action::NONE);
+    TEST("fire_and_jump", actionFor(A, false) == Action::FIRE && actionFor(B, true) == Action::JUMP &&
+                              actionFor(RT, true) == Action::FIRE && actionFor(LT, false) == Action::ALT);
+    TEST("start_and_back_free", actionFor(START, false) == Action::NONE && actionFor(BACK, false) == Action::NONE);
+
+    printf("\n[Bindings]\n");
+    {
+        using namespace PadCombat;
+        auto whole = [](const Binds& x) {  // every action one button of its own
+            for (int i = 0; i < SLOT_COUNT; i++) if (!bindable(x.b[i]) || x.slotOf(x.b[i]) != i) return false;
+            return true;
+        };
+        Binds b;
+        TEST("defaults_whole", whole(b));
+        TEST("swap_on_conflict", b.set(JUMP, A) && b.b[JUMP] == A && b.b[FIRE2] == B && whole(b));
+        TEST("same_again_changes_nothing", b.set(JUMP, A) && b.b[JUMP] == A && whole(b));
+        TEST("free_button", b.set(JUMP, SDL_GAMEPAD_BUTTON_LEFT_PADDLE1) && b.slotOf(A) == -1 && whole(b) &&
+                                PadCombat::actionFor(b, SDL_GAMEPAD_BUTTON_LEFT_PADDLE1, false) == Action::JUMP);
+        TEST("trigger_swaps", b.set(SPECIAL1, RT) && b.b[FIRE] == X && PadCombat::actionFor(b, RT, true) == Action::SCAN && whole(b));
+        TEST("start_back_refused", !b.set(FIRE, START) && !b.set(FIRE, BACK) && !b.set(FIRE, -1) && !b.set(SLOT_COUNT, A) && b.b[FIRE] == X);
+        Binds any;
+        unsigned seed = 7;
+        bool ok = true;
+        for (int i = 0; i < 2000; i++) {
+            seed = seed * 1103515245u + 12345u;
+            const int button = (int)(seed >> 16) % 28;
+            any.set((int)(seed >> 8) % SLOT_COUNT, button >= 26 ? 74 + button : button);
+            ok = ok && whole(any);
+        }
+        TEST("always_whole", ok);
+        Binds file = b;
+        file.sanitize();
+        const bool kept = file.b[SPECIAL1] == RT;
+        file.b[JUMP] = file.b[FIRE];
+        file.sanitize();
+        TEST("double_in_file_is_default", kept && file.b[JUMP] == B && whole(file));
+        file.b[ALT] = 77;
+        file.sanitize();
+        TEST("unknown_in_file_is_default", file.b[ALT] == LT);
+        Binds y;
+        const bool before = leavesWithY(y);
+        y.set(FIRE, Y);
+        TEST("y_leaves_unless_it_fires", before && !leavesWithY(y));
+        TEST("weapon_label", weaponLabel(def, false) == "D-PAD" && weaponLabel(y, true) == "KREUZ" &&
+                                 (y.set(NEXT, RB), weaponLabel(y, false) == "D-L/RB"));
+        bool named = true;
+        for (int i = 0; i <= TRIGGER_R; i++) if (bindable(i)) named = named && label(i)[0] != '?';
+        TEST("every_button_named", named);
+        bool keys = true;
+        for (int i = 0; i < SLOT_COUNT; i++)
+            for (int j = i + 1; j < SLOT_COUNT; j++) keys = keys && std::string(slotKey(i)) != slotKey(j);
+        TEST("file_names_differ", keys);
+    }
     TEST("trigger_hysteresis", !PadCombat::triggerDown(0.4f, false) && PadCombat::triggerDown(0.6f, false) &&
                                    PadCombat::triggerDown(0.4f, true) && !PadCombat::triggerDown(0.2f, true));
     PadCombat::Held h;
-    h.fireA = h.fireRT = true;
-    h.fireA = false;
-    TEST("either_button_fires", h.fire());
+    h.fireButton(PadCombat::FIRE, true);
+    h.fireButton(PadCombat::FIRE2, true);
+    h.fireButton(PadCombat::FIRE2, false);
+    const bool still = h.fire();
+    h.fireButton(PadCombat::FIRE, false);
+    TEST("either_button_fires", still && !h.fire());
     h.sprint = h.crouch = true;
     h.stick(0.0f, -0.5f);
     const bool on = h.sprint;

@@ -71,6 +71,7 @@ void InputSystem::pollEvents(Game& game) {
             handlePadAxis(game, event);  // menus only: PlayerSystem reads the sticks in play
         } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
             game.padHints = true;
+            if (padCapture(game, event.gbutton.button)) continue;
             if (padMenuPress(game, event.gbutton.button, false)) {
                 game.padNav.press(event.gbutton.button, SDL_GetTicks());
                 continue;
@@ -99,23 +100,17 @@ void InputSystem::pollEvents(Game& game) {
                     sendKey(game, SDLK_ESCAPE, false);
                 }
             }
-            padFight(game, event.gbutton.button);
+            padFight(game, event.gbutton.button, true);
         } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
             game.padNav.release(event.gbutton.button);
-            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH && game.padHeld.fireA) {
-                game.padHeld.fireA = false;
-                game.shootRequested = game.padHeld.fire();
-            }
-            if (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST) game.keys[SDL_SCANCODE_SPACE] = false;
+            padFight(game, event.gbutton.button, false);
         } else if (event.type == SDL_EVENT_GAMEPAD_ADDED || event.type == SDL_EVENT_GAMEPAD_REMOVED) {
             GamepadInput::handleDeviceEvent(event);
             if (!GamepadInput::get().connected) {
                 game.padHints = false;
                 game.padNav = PadMenu::Nav();
-                if (game.padHeld.altLT) altFire(game, false);
-                game.padHeld = PadCombat::Held();
+                letGoOfPad(game);
                 game.shootRequested = false;
-                game.keys[SDL_SCANCODE_SPACE] = false;
             }
         }
     }
@@ -132,7 +127,9 @@ PadMenu::Screen InputSystem::padScreen(const Game& game) const {
     case GameState::GAME_OVER: return S::GAME_OVER;
     case GameState::MAP_SELECT:
     case GameState::ACHIEVEMENTS: return S::LIST;
-    case GameState::OPTIONS: return game.bindingPage && game.bindingCapture >= 0 ? S::CAPTURE : S::MENU;
+    case GameState::OPTIONS:
+        if (!game.bindingPage) return S::MENU;
+        return game.bindingCapture >= 0 ? S::CAPTURE : S::BINDINGS;
     default: return S::MENU;
     }
 }
@@ -151,21 +148,58 @@ void InputSystem::sendKey(Game& game, SDL_Keycode key, bool repeat) {
 
 bool InputSystem::padMenuPress(Game& game, int button, bool repeat) {
     const PadMenu::Screen screen = padScreen(game);
-    const SDL_Keycode key = PadMenu::keyFor(screen, button);
+    const SDL_Keycode key = PadMenu::keyFor(screen, button, PadCombat::leavesWithY(game.padBinds));
     if (key != SDLK_UNKNOWN) sendKey(game, key, repeat);
     // In play an unused button goes on to the game actions.
     return key != SDLK_UNKNOWN || screen != PadMenu::Screen::PLAYING;
 }
 
-void InputSystem::padFight(Game& game, int button) {
+// The gamepad's bindings page waits for a button: this one, or START and
+// BACK to leave things as they are. B can be bound, so it does not cancel.
+bool InputSystem::padCapture(Game& game, int button) {
+    if (game.state != GameState::OPTIONS || !game.bindingPage || !game.bindingPad || game.bindingCapture < 0)
+        return false;
+    letGoOfPad(game);
+    if (game.padBinds.set(game.bindingCapture, button)) game.saveOptions();
+    game.bindingCapture = -1;
+    return true;
+}
+
+void InputSystem::letGoOfPad(Game& game) {
+    if (game.padHeld.alt) altFire(game, false);
+    if (game.padHeld.jump) game.keys[SDL_SCANCODE_SPACE] = false;
+    if (game.padHeld.fire()) game.shootRequested = false;
+    const bool l = game.padHeld.trigL, r = game.padHeld.trigR;
+    game.padHeld = PadCombat::Held();
+    if (GamepadInput::get().connected) { game.padHeld.trigL = l; game.padHeld.trigR = r; }
+}
+
+// Pressed only in a fight, let go anywhere.
+void InputSystem::padFight(Game& game, int button, bool down) {
     using A = PadCombat::Action;
-    if (game.state != GameState::PLAYING) return;
-    switch (PadCombat::actionFor(button, game.loadout == Loadout::GHOST)) {
+    const A action = PadCombat::actionFor(game.padBinds, button, game.loadout == Loadout::GHOST);
+    if (!down) {
+        if (action == A::FIRE && game.padHeld.fire()) {
+            game.padHeld.fireButton(game.padBinds.slotOf(button), false);
+            game.shootRequested = game.padHeld.fire();
+        } else if (action == A::ALT && game.padHeld.alt) {
+            game.padHeld.alt = false;
+            altFire(game, false);
+        } else if (action == A::JUMP && game.padHeld.jump) {
+            game.padHeld.jump = false;
+            game.keys[SDL_SCANCODE_SPACE] = false;
+        }
+        return;
+    }
+    if (game.state != GameState::PLAYING || game.showUpgradeMenu) return;
+    switch (action) {
     case A::FIRE:
-        game.padHeld.fireA = game.shootRequested = true;
+        game.padHeld.fireButton(game.padBinds.slotOf(button), true);
+        game.shootRequested = true;
         GamepadInput::rumble(0.25f, 80);
         break;
-    case A::JUMP: game.keys[SDL_SCANCODE_SPACE] = true; break;
+    case A::ALT: game.padHeld.alt = true; altFire(game, true); break;
+    case A::JUMP: game.padHeld.jump = game.keys[SDL_SCANCODE_SPACE] = true; break;
     case A::WEAPON_PREV: cycleWeapon(game, -1); break;
     case A::WEAPON_NEXT: cycleWeapon(game, 1); break;
     case A::SPRINT: game.padHeld.sprint = true; game.padHeld.crouch = false; break;
@@ -184,21 +218,24 @@ void InputSystem::padFight(Game& game, int button) {
 void InputSystem::handlePadAxis(Game& game, SDL_Event& event) {
     const float v = event.gaxis.value / 32767.0f;
     if (v > PadMenu::ON || v < -PadMenu::ON) game.padHints = true;
-    // Triggers: pressed only in a fight, let go anywhere.
-    const bool fight = game.state == GameState::PLAYING && !game.showUpgradeMenu;
-    if (event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
-        const bool down = PadCombat::triggerDown(v, game.padHeld.fireRT);
-        if (down == game.padHeld.fireRT || (down && !fight)) return;
-        game.padHeld.fireRT = down;
-        game.shootRequested = game.padHeld.fire();
-        if (down) GamepadInput::rumble(0.25f, 80);
-        return;
-    }
-    if (event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER) {
-        const bool down = PadCombat::triggerDown(v, game.padHeld.altLT);
-        if (down == game.padHeld.altLT || (down && !fight)) return;
-        game.padHeld.altLT = down;
-        altFire(game, down);
+    // Triggers: buttons for the game. In a menu they stay "up" unless a
+    // binding waits for one, so one held through the shop fires after it.
+    const bool left = event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER;
+    if (left || event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
+        bool& was = left ? game.padHeld.trigL : game.padHeld.trigR;
+        const int button = left ? PadCombat::TRIGGER_L : PadCombat::TRIGGER_R;
+        const bool down = PadCombat::triggerDown(v, was);
+        if (down == was) return;
+        if (!down) {
+            was = false;
+            padFight(game, button, false);
+        } else if (game.state == GameState::PLAYING && !game.showUpgradeMenu) {
+            was = true;
+            padFight(game, button, true);
+        } else if (game.state == GameState::OPTIONS) {
+            was = true;
+            padCapture(game, button);
+        }
         return;
     }
     PadMenu::Nav& nav = game.padNav;
@@ -366,6 +403,10 @@ void InputSystem::handlePlayingKeyDown(Game& game, SDL_Event& event) {
 void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
     // Key-bindings sub-page intercepts all keys while active.
     if (game.bindingPage) {
+        if (game.bindingCapture >= 0 && game.bindingPad) {
+            if (event.key.key == SDLK_ESCAPE) game.bindingCapture = -1;  // it waits for the pad
+            return;
+        }
         if (game.bindingCapture >= 0) {
             if (event.key.key != SDLK_ESCAPE) {
                 SDL_Scancode sc = event.key.scancode;
@@ -389,14 +430,23 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
             return;
         }
         if (event.key.key == SDLK_0) {
-            game.resetBinds();
+            if (game.bindingPad) {
+                letGoOfPad(game);
+                game.padBinds = PadCombat::Binds();
+            } else {
+                game.resetBinds();
+            }
             game.saveOptions();
             return;
         }
         if (event.key.key == SDLK_UP)
-            game.bindingSelection = (game.bindingSelection + Game::BIND_COUNT - 1) % Game::BIND_COUNT;
+            game.bindingSelection = (game.bindingSelection + game.bindingRows() - 1) % game.bindingRows();
         if (event.key.key == SDLK_DOWN)
-            game.bindingSelection = (game.bindingSelection + 1) % Game::BIND_COUNT;
+            game.bindingSelection = (game.bindingSelection + 1) % game.bindingRows();
+        if (event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT) {
+            game.bindingPad = !game.bindingPad;
+            game.bindingSelection = 0;
+        }
         return;
     }
     if (event.key.key == SDLK_ESCAPE) {
@@ -412,6 +462,7 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
     if (game.menuSelection == Game::OPT_BINDINGS &&
         (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE || event.key.key == SDLK_RIGHT)) {
         game.bindingPage = true;
+        game.bindingPad = game.padHints;  // the list of the device in hand first
         game.bindingSelection = 0;
         game.bindingCapture = -1;
         return;
