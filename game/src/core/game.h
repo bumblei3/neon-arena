@@ -31,6 +31,7 @@
 #include "gameplay/difficulty.h"
 #include "gameplay/daily.h"
 #include "input/pad_combat.h"
+#include "sim/auto_player.h"
 #include "input/pad_menu.h"
 #include "gameplay/stakes.h"
 #include "render/particle_ecs.h"
@@ -328,6 +329,8 @@ public:
     }
     void shutdown();
     void run();
+    int runAuto(const AutoPlayer::Config& cfg);  // --autoplay; how many runs got stuck
+    int autoLives = 0;  // deaths the automatic player gets up from
     void startNewRun(Loadout kit);
     void beginRun(Loadout kit);    // after resetGame
     void grantUpgrades(int level);  // --upgrade-levels (scripted runs)
@@ -373,6 +376,7 @@ public:
     friend class InputSystem;
     friend class PlayerSystem;
     friend class MenuSystem;
+    friend class AutoPlayer;
     
     friend void updateScore(float dt, Game& game);
     friend void raiseHighScore(Game& game);

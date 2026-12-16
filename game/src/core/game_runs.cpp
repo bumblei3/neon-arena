@@ -172,6 +172,7 @@ void Game::resetGame() {
     pickupMsgTimer = 0.0f;
     railKillsTotal = lightningKillsTotal = specialsUsed = 0;
     player.pos = Vec3(0, playerHeight, 0);
+    player.yaw = player.pitch = 0.0f;  // the same view every time; a map turns it
     playerVy = 0.0f;
     playerGrounded = true;
     if (mapArena) placePlayerOnMap();
@@ -179,6 +180,7 @@ void Game::resetGame() {
     waveBreak = 0;
     projectiles.clear();
     particles.clear();
+    if (particleSystem) particleSystem->clear();
     resetUpgrades(*this);
     if (overclock) overclock->reset();
     if (echoSystem) echoSystem->reset();
@@ -229,6 +231,22 @@ void Game::resetGame() {
     recentKillTimes.clear();
     railDamageMult = 1.0f;
     plasmaHeat = 0.0f;
+    // A run used to start with what the one before it had left: its combo,
+    // shield, damage boost, pickups on the floor and specials on cooldown.
+    scoreMultiplier = 1;
+    comboCount = 0;
+    multiplierTimer = 0.0f;
+    railgunCooldown = lightningCooldown = plasmaCooldown = 0.0f;
+    nuclearBlastCooldown = timeSlowCooldown = shieldCooldown = 0.0f;
+    timeSlowTimer = shieldTimer = empStunTimer = damageBoostTimer = 0.0f;
+    hasShield = false;
+    shootRequested = shootLightning = false;
+    powerUps.clear();
+    lightningArcs.clear();
+    mirrorHits.clear();
+    killFeed.clear();
+    damageNumbers.clear();
+    hitFeedbackTimer = hitmarkerTimer = lastBotsT = 0.0f;
     scoreLeakCarry = 0.0f;
     ocOffers[0] = ocOffers[1] = -1;
     ocUnlockedAtRunStart = Unlocks::unlockedMask(achievementProgress);
@@ -286,7 +304,7 @@ void Game::checkWaveComplete() {
     {
         AchievementSystem::WaveEvent e;
         e.wave = wave;
-        e.runTimeSec = gameTime;
+        e.runTimeSec = runTotals.time;  // fighting; gameTime also counted menus and the runs before
         e.tookDamageThisWave = tookDamageThisWave;
         e.tookDamageThisRun = tookDamageThisRun;
         e.runBossKills = runBossKills;
@@ -308,6 +326,14 @@ void Game::checkWaveComplete() {
 
 void Game::checkPlayerDeath() {
     if (player.health > 0) return;
+    if (autoLives > 0 && !gameOver) {  // --autoplay --lives: the wave goes on
+        autoLives--;
+        waveStats.down();
+        player.health = maxHealth;
+        shieldTimer = 2.0f;  // not into the same pile again
+        hasShield = true;
+        return;
+    }
     bool wasGameOver = gameOver;
 
     if (!wasGameOver) waveStats.down();

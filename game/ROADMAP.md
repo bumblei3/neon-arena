@@ -51,6 +51,9 @@
    log all predate that fix. `--realistic` refit to the new runs is
    still open (discount waves with `specials=nuke`). Runs from before the
    melee fix (PR #17; lines without `dmg_melee`) are not usable.
+   Next here: waves 21 and 26 stand out (three times the damage of their
+   neighbours) when Swarm doubles the bots to 30 in a shrinking arena;
+   measure changes with `--autoplay`.
 2. Rotating parts (fan maps) still static; bots do not ride trains on
    purpose.
 3. Bots that hang on maps: 24 wave timeouts left in 510 sim runs (was
@@ -72,6 +75,8 @@
 
 **Run and check**
 - Play: `build-sdl3/neon-arena [--arena-map oa_dm7] [--ghost]`.
+- Automatic player: `--autoplay N` plays the real game on the flat arena
+  (README-quickstart.md, "Automatic player"); no maps yet.
 - Sim: `--playtest 15 --realistic --arena-map MAP [--ghost]`, with
   `NEON_SIM_SEED=n` for other seeds and `NEON_SIM_DEBUG=1` for the
   stuck bots of each timed-out wave (`TIMEOUT` lines).

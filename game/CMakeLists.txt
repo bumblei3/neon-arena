@@ -69,6 +69,7 @@ add_executable(neon-arena
     src/input/gamepad.cpp
     src/gameplay/balancing.cpp
     src/sim/playtest.cpp
+    src/sim/auto_player.cpp
     src/audio/audio_polish.cpp
     src/gameplay/wave_editor.cpp
     src/core/perf_profiler.cpp

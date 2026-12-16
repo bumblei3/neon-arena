@@ -191,6 +191,14 @@ jobs:
         cd game
         python3 tests/visual_check.py --out visual-check
 
+    - name: Automatic player (30 waves, both kits)
+      env:
+        __GLX_VENDOR_LIBRARY_NAME: mesa
+        LIBGL_ALWAYS_SOFTWARE: "1"
+      run: |
+        cd game
+        bash tests/autoplay_check.sh
+
     - name: Upload visual check
       if: always()
       uses: actions/upload-artifact@v7

@@ -1752,3 +1752,27 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
 - **Version 0.6 (2026-12-16)**: everything since proto-v0.5: damage
   numbers, German in the game, ten working fusions, missions and the score
   bonus, pad buttons of your choice, and fixes for lost savegames.
+- **Automatic player (2026-12-16)**: `--autoplay N` plays the real game
+  (not the `--playtest` sim) with keys, mouse, shop and specials like a
+  player, hidden and silent, about 500 times as fast as real time;
+  the same seed plays the same run. `--skill 0.2` with lightning is close
+  to the user's real waves (time per wave; damage somewhat lower); for Ghost there
+  are too few real waves to say. CI plays 15 runs of 30 waves
+  (`tests/autoplay_check.sh`). Flat arena only, maps come later.
+  What 420 runs found:
+  - Fixed: bots stuck on cover. The path grid of the flat arena knows no
+    cover blocks, so a bot that met one head-on stood there for good, also
+    as the last of its wave. Bots now walk around blocks
+    (`ai/steer_around.h`). Runs with a wave that did not end: 22 of 420
+    before this and the next fix (and a better search by the automatic
+    player), 2 after, both plasma against regenerating bots.
+  - Fixed: the last bots of a wave come for the player also when they
+    "attack" from out of their reach; careful melee bots stood still.
+  - Fixed: a new run started with what the one before had left: combo
+    multiplier, shield, damage boost, pickups on the floor, special cooldowns.
+  - Fixed: "Speedrunner" (wave 20 in under 5 minutes) counted menus and
+    earlier runs since the game was started; now the time spent fighting.
+  - Measured, not changed: waves 21 and 26 cost three times the damage of
+    their neighbours when Swarm doubles the bots to 30 in a shrinking
+    arena. Two real runs with 30 bots in wave 21 say the same (51 and 75
+    damage).
