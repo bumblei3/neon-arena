@@ -28,13 +28,14 @@ struct Rule {
     float score = 1.0f;
     int startPoints = 0;       // upgrade points, spent in the first shop
     bool railOnly = false;
+    bool onMap = false;        // on one of the recommended maps (map_picks.h)
     bool lowGravity = false;   // in every wave, next to the rotation's modifier
     int modsFrom = 5;          // first wave with a modifier, and with two
     int twoModsFrom = 8;
     Difficulty difficulty = Difficulty::EASY;
 };
 
-constexpr int RULES = 7;
+constexpr int RULES = 8;
 inline const Rule& rule(int i) {
     static const std::vector<Rule> r = [] {
         std::vector<Rule> v(RULES);
@@ -48,13 +49,15 @@ inline const Rule& rule(int i) {
           x.health = 0.5f; x.score = 2.0f; }
         { Rule& x = set(2, "double", "DOUBLE TROUBLE", "DOPPELTER AERGER", "TWO MODIFIERS FROM WAVE 3", "ZWEI MODIFIER AB WELLE 3");
           x.modsFrom = 3; x.twoModsFrom = 3; }
-        { Rule& x = set(3, "rail", "RAIL ONLY", "NUR RAILGUN", "NO LIGHTNING, NO PLASMA", "KEIN LIGHTNING, KEIN PLASMA");
+        { Rule& x = set(3, "map", "MAP OF THE DAY", "KARTE DES TAGES", "ON AN OPENARENA MAP", "AUF EINER OPENARENA-KARTE");
+          x.onMap = true; }
+        { Rule& x = set(4, "rail", "RAIL ONLY", "NUR RAILGUN", "NO LIGHTNING, NO PLASMA", "KEIN LIGHTNING, KEIN PLASMA");
           x.railOnly = true; }
-        { Rule& x = set(4, "moon", "MOON WALK", "MONDSPAZIERGANG", "GHOST KIT, LOW GRAVITY ALWAYS", "GHOST-AUSRUESTUNG, IMMER LOW GRAVITY");
+        { Rule& x = set(5, "moon", "MOON WALK", "MONDSPAZIERGANG", "GHOST KIT, LOW GRAVITY ALWAYS", "GHOST-AUSRUESTUNG, IMMER LOW GRAVITY");
           x.ghost = true; x.lowGravity = true; }
-        { Rule& x = set(5, "hard", "HARD DAY", "HARTER TAG", "HARD DIFFICULTY, SCORE X1.5", "SCHWIERIGKEIT SCHWER, PUNKTE X1.5");
+        { Rule& x = set(6, "hard", "HARD DAY", "HARTER TAG", "HARD DIFFICULTY, SCORE X1.5", "SCHWIERIGKEIT SCHWER, PUNKTE X1.5");
           x.difficulty = Difficulty::HARD; x.score = 1.5f; }
-        { Rule& x = set(6, "rich", "RICH START", "REICHER START", "8 EXTRA POINTS IN THE FIRST SHOP", "8 EXTRA-PUNKTE IM ERSTEN SHOP");
+        { Rule& x = set(7, "rich", "RICH START", "REICHER START", "8 EXTRA POINTS IN THE FIRST SHOP", "8 EXTRA-PUNKTE IM ERSTEN SHOP");
           x.startPoints = 8; }
         return v;
     }();
@@ -89,12 +92,12 @@ inline int today() {
     return l ? (l->tm_year + 1900) * 10000 + (l->tm_mon + 1) * 100 + l->tm_mday : 20200101;
 }
 
-// In turn, one further each week so a rule does not stick to a weekday.
-// At least six days lie between two days with the same rule.
-inline int ruleIndex(int key) {
-    const int n = dayNumber(key);
-    return (n + n / 7) % RULES;
-}
+// In turn. Eight rules against seven weekdays: each comes back after eight
+// days, on the next weekday.
+constexpr int SHIFT = 7;
+inline int ruleIndex(int key) { return (dayNumber(key) + SHIFT) % RULES; }
+// How often the rotation has come round: the map of the day moves on by one.
+inline int ruleRound(int key) { return (dayNumber(key) + SHIFT) / RULES; }
 inline const Rule& ruleOf(int key) { return rule(ruleIndex(key)); }
 
 // Small generator for the day's fixed draws. Seeded per wave and purpose,

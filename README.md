@@ -4,7 +4,9 @@
 
 **Wave-Survival-Shooter im Neon-Look:** Railgun und Lightning Gun gegen
 endlose Bot-Wellen, Bosse, Upgrade-Shop und Overclocks. Gespielt wird in
-einer flachen Neon-Arena oder auf einer der 85 OpenArena-Maps.
+einer flachen Neon-Arena oder auf einer der 85 OpenArena-Maps (zehn davon
+empfohlen, nach Schwierigkeit sortiert). Dazu gibt es jeden Tag eine
+Tages-Challenge mit eigener Regel.
 Eigenständiges Spiel auf SDL3 + OpenGL.
 
 ## Aufbau des Repos
@@ -28,9 +30,10 @@ Fertige Builds liegen bei den
 Optionen für das Linux-Archiv:
 
 ```bash
-./run.sh                          # Menü: Arena / Ghost, Tutorial, Optionen
+./run.sh                          # Menü: Arena / Ghost, Tages-Challenge, Karte, Optionen
 ./run.sh --ghost                  # direkt mit dem Ghost-Loadout
 ./run.sh --arena-map oa_dm1       # Wellen auf einer OpenArena-Map
+./run.sh --daily 0                # direkt in die Tages-Challenge von heute
 ```
 
 Für die OpenArena-Maps braucht man die OpenArena-Daten

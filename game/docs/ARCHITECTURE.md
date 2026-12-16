@@ -11,10 +11,10 @@ Reference for the SDL3 game. Status and open work: [../ROADMAP.md](../ROADMAP.md
 |---|---|
 | `core/` | `main`, the `Game` class, config, math, savegame, user paths, perf profiler |
 | `render/` | renderer, shaders, text, particles, MD3 models, screenshots, image loading |
-| `world/` | BSP maps, map mode (movers, items, nav graph), sim map, cover, spatial hash, underwater |
+| `world/` | BSP maps, map mode (movers, items, nav graph), recommended maps, sim map, cover, spatial hash, underwater |
 | `ai/` | bot AI and bot spawning, last-bots help |
-| `gameplay/` | weapons, specials, Ghost rules, waves, modifiers, overclocks, echo, score, achievements, unlocks, balancing |
-| `ui/` | menus, menu font, HUD, tutorial |
+| `gameplay/` | weapons, specials, Ghost rules, waves, modifiers, overclocks, weapon paths, stakes, difficulty, daily challenge, echo, score, achievements, unlocks, balancing |
+| `ui/` | menus, menu font, HUD, shop rows, tutorial |
 | `audio/` | sound effects, audio polish, generated music |
 | `input/` | keyboard/mouse input, gamepad |
 | `sim/` | the headless `--playtest` sim, the wave stats and shop stats log lines |
@@ -33,6 +33,27 @@ these folders (bots, weapons, specials, HUD, menus, waves ...).
 - **New**: `AchievementSystem::AchievementProgress` stored in `Game`, saved with savegame
 - **New**: `OverclockManager::useCount` tracks Overclock applications for achievements
 - **New**: `EchoSystem::triggerCount` tracks Echo activations for achievements
+
+- Rules that need no game state are pure headers with their own unit test
+  (`gameplay/daily.h`, `weapon_spec.h`, `overclock_rules.h`, `stakes.h`,
+  `world/map_picks.h`, `ui/shop_rows.h` ...); `Game` applies them, and the
+  sim reads the same ones where it models the feature
+
+### Daily challenge
+- `gameplay/daily.h`: the day key (YYYYMMDD), the rules, the rotation, the
+  results file. `Game::dailyKey` is the day being played, 0 in any other run.
+- Fixed draws come from `Game::drawRng(salt)`: seeded by day, wave and
+  purpose, so what the player does in between does not shift the next one.
+  Outside a daily run it falls back to `rand()`.
+- A new rule: raise `Daily::RULES`, add a `set(...)` line, and read its
+  field where it applies. This changes which rule falls on which day,
+  past days on the page included (`SHIFT` moves the rotation).
+
+### Bots on maps
+- `MapNav` holds the walk graph and steers; `MapArena::marooned` is the
+  last resort for a bot that gets nowhere for 12 s and cannot see its
+  goal: back in at a far spawn. Its clock sits in `MapBody`, because
+  `NavAgent` starts afresh after every pad flight.
 
 ## Ghost kit (StarCraft-style)
 
@@ -61,7 +82,7 @@ Arena kit keeps E/R/F (Nuke / Time Slow / Shield) and Rail/LG/Plasma.
 - **Spawn**: Wave 6+, every 5th bot
 - **Behavior**: Fast, erratic movement, semi-invisible (15% opacity without scanner)
 - **Detection**: Scanner mark. Hidden on Ghost minimap until marked.
-- **Health**: 60% of Flanker base, 1.4x speed multiplier
+- **Health**: 60% of Flanker base; about 1.7x its speed (1.4 x 1.2)
 
 ### Detector Bot (Bot Type 6)
 - **Spawn**: Wave 8+, one per wave (plus on boss waves)

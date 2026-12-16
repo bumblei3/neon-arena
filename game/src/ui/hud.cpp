@@ -450,7 +450,7 @@ void renderHUD(Game& game) {
         if (game.dailyKey && game.wave == 1) {
             const Daily::Rule& r = game.dailyRule();
             game.menuText_.drawTextCentered(game.tr(r.name, r.nameDe), 0.30f, 1.3f, Vec3(1.0f, 0.8f, 0.2f) * alpha);
-            game.menuText_.drawTextCentered(game.tr(r.text, r.textDe), 0.22f, 0.7f, Vec3(0.8f, 0.75f, 0.6f) * alpha);
+            game.menuText_.drawTextCentered(game.dailyText(game.dailyKey), 0.22f, 0.7f, Vec3(0.8f, 0.75f, 0.6f) * alpha);
         }
 
         // Show active modifiers
