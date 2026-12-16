@@ -23,12 +23,14 @@ inline float cooldownScale(int t) { return t == WILD ? 0.7f : t == DULL ? 1.6f :
 
 // One temper per drone. From two drones on there is a dull one, and never
 // more wild than dull ones.
-inline std::vector<int> deal(int count) {
+template <class Rnd>
+inline std::vector<int> deal(int count, Rnd&& rnd) {
     static const int order[3] = {DULL, WILD, NORMAL};
     std::vector<int> hand;
     for (int i = 0; i < count; i++) hand.push_back(order[i % 3]);
-    for (int i = count - 1; i > 0; i--) std::swap(hand[i], hand[rand() % (i + 1)]);
+    for (int i = count - 1; i > 0; i--) std::swap(hand[i], hand[rnd() % (i + 1)]);
     return hand;
 }
+inline std::vector<int> deal(int count) { return deal(count, [] { return rand(); }); }
 
 } // namespace Chaos

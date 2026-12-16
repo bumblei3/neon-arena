@@ -90,6 +90,26 @@ void testModifierSelection() {
     MOD_TEST("force_mod1", state.slot1 == MOD_SWARM);
     MOD_TEST("force_mod2", state.slot2 == MOD_VAMPIRE);
     
+    // Daily challenge plans (daily.h)
+    {
+        ModifierState p;
+        ModifierPlan two; two.firstWave = two.twoFrom = 3;
+        SelectModifiers(p, 2, 0, -1, -1, true, two);
+        const bool none = p.slot1 == MOD_NONE;
+        SelectModifiers(p, 3, 0, -1, -1, true, two);
+        MOD_TEST("plan_two_from_wave_3", none && p.slot1 != MOD_NONE && p.slot2 != MOD_NONE && p.slot1 != p.slot2);
+        ModifierPlan moon; moon.always = MOD_LOWGRAV;
+        bool always = true, mixed = true;
+        for (int w = 1; w <= 30; w++) {
+            SelectModifiers(p, w, 7, -1, -1, true, moon);
+            always = always && p.slot1 == MOD_LOWGRAV && p.slot2 != MOD_LOWGRAV;
+            if (w < 5) mixed = mixed && p.slot2 == MOD_NONE;
+            ModifierState q;
+            SelectModifiers(q, w, 7);
+            if (w >= 5 && q.slot1 != MOD_LOWGRAV) mixed = mixed && p.slot2 == q.slot1;
+        }
+        MOD_TEST("plan_always_in_every_wave", always && mixed);
+    }
     // Test daily offset changes selection
     ModifierState state1, state2;
     memset(&state1, 0, sizeof(state1));

@@ -35,6 +35,7 @@ void InputSystem::pollEvents(Game& game) {
         if (event.type == SDL_EVENT_QUIT) {
             if ((game.state == GameState::PLAYING || game.state == GameState::PAUSED) &&
                 !game.tutorialActive) {  // a tutorial must not replace a real run's save
+                game.recordDaily();  // a daily run ends here, it is not saved
                 SavegameManager::save(game);
             }
             game.running = false;
@@ -132,6 +133,7 @@ void InputSystem::handleKeyDown(Game& game, SDL_Event& event) {
             game.state = GameState::PLAYING;
             SDL_SetWindowRelativeMouseMode(game.window_, true);
         } else if (event.key.key == SDLK_Q) {
+            game.recordDaily();
             game.state = GameState::MENU;
             SDL_SetWindowRelativeMouseMode(game.window_, false);
             game.updateMenuItems();
@@ -151,6 +153,13 @@ void InputSystem::handleKeyDown(Game& game, SDL_Event& event) {
             game.state = GameState::MENU;
             game.updateMenuItems();
         }
+    } else if (game.state == GameState::DAILY) {
+        if (event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE) {
+            game.startDaily(game.dailyPageKey);
+        } else if (event.key.key == SDLK_ESCAPE) {
+            game.state = GameState::MENU;
+            game.updateMenuItems();
+        }
     } else if (game.state == GameState::HELP) {
         if (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_RETURN ||
             event.key.key == SDLK_SPACE) {
@@ -159,7 +168,8 @@ void InputSystem::handleKeyDown(Game& game, SDL_Event& event) {
         }
     } else if (game.state == GameState::GAME_OVER) {
         if (event.key.key == SDLK_SPACE) {
-            game.startNewRun(game.loadout);
+            if (game.dailyKey) game.startDaily(game.dailyKey);
+            else game.startNewRun(game.loadout);
         } else if (event.key.key == SDLK_ESCAPE) {
             game.state = GameState::MENU;
             SDL_SetWindowRelativeMouseMode(game.window_, false);

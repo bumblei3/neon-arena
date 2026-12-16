@@ -1533,3 +1533,17 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   point to spend, the first TAB (START on the pad) in the shop moves to
   FULL HEAL and says so; the next one starts the wave. The sim does not
   buy overclocks. Tests: test_overclock, test_shop_rows.
+- **Daily challenge (2026-12-16)**: a main menu page starts a run that is
+  set up the same for every try of a day: rule, wave modifiers, cover
+  layout, the draws of Chaos and Mimic, and the overclock offers (as long
+  as the same ones can be offered). Seven rules take turns, at least six
+  days apart: Sharpshooter (Ghost, 3 points), Made of Glass (half health,
+  double score), Double Trouble (two modifiers from wave 3), Rail Only,
+  Moon Walk (Ghost, Low Gravity in every wave), Hard Day (HARD, score
+  x1.5), Rich Start (8 points). Always the flat arena, at the rule's
+  difficulty, not the option's. The best score, its waves and the number
+  of tries per day go to daily.dat (60 days); the page shows the last
+  six. A daily run leaves the savegame and the high score alone and
+  cannot be saved: quitting ends the try. Achievements count. Logged as
+  `daily=RULE`. Bot aim, first shots and drops stay random. Tests:
+  test_daily, test_modifier.

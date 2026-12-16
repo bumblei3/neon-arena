@@ -28,7 +28,7 @@ void WaveSystem::nextWave(Game& game) {
     game.arenaSize = game.baseArenaSize; // undo last wave's fusion shrink
     // Select and apply wave modifiers (from wave 5+)
     SelectModifiers(game.modifierState, game.wave + 1, game.dailyOffset,
-                    game.modifierForce1, game.modifierForce2, game.mimicLevels().any());
+                    game.modifierForce1, game.modifierForce2, game.mimicLevels().any(), game.modifierPlan());
     ApplyModifiers(game.modifierState);
 
     // MOD_OVERSHIELD: temporary overheal above maxHealth for this wave
@@ -66,18 +66,18 @@ void WaveSystem::spawnWave(Game& game) {
 
     if (config.isBossWave) {
         spawnBossWave(game, game.wave, config.bossCount,
-                      scaledBotCount(config.minionCount, difficultyFromInt(game.difficulty)));
+                      scaledBotCount(config.minionCount, game.runDifficulty()));
     } else {
         // MOD_SWARM: double drone count
         int count = config.baseBotCount * (game.modifierState.swarmActive ? 2 : 1);
-        count = scaledBotCount(count, difficultyFromInt(game.difficulty));  // opt-in difficulty
+        count = scaledBotCount(count, game.runDifficulty());  // opt-in difficulty
         spawnNormalWave(game, game.wave, count);
     }
     // MOD_CHAOS: every non-boss drone gets its own temper (chaos.h)
     if (game.modifierState.chaosActive) {
         int drones = 0, wild = 0, dull = 0;
         for (const auto& bot : game.bots) if (!bot.isBoss) drones++;
-        const std::vector<int> hand = Chaos::deal(drones);
+        const std::vector<int> hand = Chaos::deal(drones, game.drawRng(1));
         int next = 0;
         for (auto& bot : game.bots) {
             if (bot.isBoss) continue;
@@ -92,7 +92,7 @@ void WaveSystem::spawnWave(Game& game) {
     // MOD_MIMIC: the non-boss drones copy one of the player's upgrades (mimic.h)
     if (game.modifierState.mimicActive) {
         const Mimic::Levels levels = game.mimicLevels();
-        const int copied = Mimic::pick(levels, game.modifierState.glassActive, rand());
+        const int copied = Mimic::pick(levels, game.modifierState.glassActive, game.drawRng(2)());
         const float scale = Mimic::scale(copied, levels.of(copied));
         game.modifierState.mimicUpgrade = copied;
         for (auto& bot : game.bots) {

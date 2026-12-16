@@ -9,6 +9,7 @@ void generateCoverBlocks(Game& game) {
     game.coverBlocks.clear();
     if (game.mapArena) return;  // the BSP map brings its own cover
     uint32_t state = (uint32_t)game.wave * 2654435761u + 12345u;
+    if (game.dailyKey) state = Daily::mix(game.dailyKey, game.wave, 0);  // a layout per day
     auto rnd = [&]() {
         state = state * 1664525u + 1013904223u;
         return (float)((state >> 8) & 0xFFFFFF) / 16777216.0f;

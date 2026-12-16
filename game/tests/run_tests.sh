@@ -96,6 +96,7 @@ juggernaut      |                                                        |      
 hive            |                                                        |           |
 shop_rows       |                                                        |           |
 weapon_spec     |                                                        |           |
+daily           |                                                        |           |
 achievements    | gameplay/achievements                                  |           |
 unlocks         | gameplay/achievements                                  |           |
 '
