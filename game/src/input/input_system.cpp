@@ -524,6 +524,16 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         game.reducedEffects = !game.reducedEffects;
         game.saveOptions();
     }
+    const bool change = event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT ||
+                        event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE;
+    if (game.menuSelection == Game::OPT_COLOR_AID && change) {
+        game.colorAid = ColorAid::step(game.colorAid, event.key.key == SDLK_LEFT ? -1 : +1);
+        game.saveOptions();
+    }
+    if (game.menuSelection == Game::OPT_HUD_SIZE && change) {
+        game.largeHud = !game.largeHud;
+        game.saveOptions();
+    }
     // Difficulty row: LEFT/RIGHT step EASY / NORMAL / HARD (next wave on)
     if (game.menuSelection == Game::OPT_DIFFICULTY &&
         (event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT)) {

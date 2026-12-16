@@ -55,6 +55,10 @@ public:
 
     // Post-processing setters
     void setHitFlash(float intensity) { hitFlashIntensity = intensity; }
+    // COLOR AID option (color_aid.h): over the finished picture, before the swap.
+    void applyColorAid(int mode);
+    // Overlay drawn from here on grows about (x, y); 1 is the normal size.
+    void setHudZoom(float x, float y, float scale);
     // edge: the flash sits at the rim and leaves the middle readable
     void setHitFlashColor(const Vec3& c, bool edge) { hitFlashColor = c; hitFlashEdge = edge; }
     void setGameOverVignette(float amount) { gameOverVignette = amount; }
@@ -118,6 +122,9 @@ public:
     Vec3 hitFlashColor = Vec3(1.0f, 1.0f, 1.0f);
     bool hitFlashEdge = false;
     Shader* particleShader = nullptr;
+    Shader* colorAidShader = nullptr;
+    unsigned int colorAidTexture = 0;  // copy of the finished picture
+    int colorAidW = 0, colorAidH = 0;
     float gameOverVignette = 0.0f;
     float chromaticAberrationAmount = 0.0f;
     int underLiquid = 0;

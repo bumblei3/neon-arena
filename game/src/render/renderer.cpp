@@ -1,4 +1,5 @@
 // renderer.cpp - OpenGL 4.3+ Core Profile renderer with bloom
+#include "render/color_aid.h"
 #include "ui/hud_space.h"
 #include "render/renderer.h"
 #include "core/perf_profiler.h"
@@ -178,6 +179,21 @@ static const char* blurFragSrc = R"(
             result += texture(screenTexture, vTexCoord - offset).rgb * weights[i];
         }
         FragColor = vec4(result, 1.0);
+    }
+)";
+
+static const char* colorAidFragSrc = R"(
+    #version 430 core
+    in vec2 vTexCoord;
+    out vec4 FragColor;
+    uniform sampler2D picture;
+    uniform vec3 simR, simG, simB;  // rows of the simulation
+    uniform vec3 backR, backG, backB;  // rows of what the loss gives back
+    void main() {
+        vec3 c = pow(texture(picture, vTexCoord).rgb, vec3(2.2));
+        vec3 lost = c - clamp(vec3(dot(simR, c), dot(simG, c), dot(simB, c)), 0.0, 1.0);
+        c += vec3(dot(backR, lost), dot(backG, lost), dot(backB, lost));
+        FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
     }
 )";
 
@@ -436,6 +452,11 @@ bool Renderer::init(SDL_Window* window, int w, int h) {
         return false;
     }
 
+    colorAidShader = new Shader();
+    if (!colorAidShader->load(postVertSrc, colorAidFragSrc)) {
+        fprintf(stderr, "Failed to load color aid shader\n");
+        return false;
+    }
     compositeShader = new Shader();
     if (!compositeShader->load(postVertSrc, compositeFragSrc)) {
         fprintf(stderr, "Failed to load composite shader\n");
@@ -470,6 +491,8 @@ void Renderer::shutdown() {
     delete brightPassShader;
     delete blurShader;
     delete compositeShader;
+    delete colorAidShader;
+    if (colorAidTexture) glDeleteTextures(1, &colorAidTexture);
     delete groundShader;
     delete skyShader;
 
@@ -654,7 +677,45 @@ void Renderer::beginOverlay() {
     glDisable(GL_DEPTH_TEST);
     glViewport(0, 0, width_, height_);
     view = Mat4(true);
+    setHudZoom(0.0f, 0.0f, 1.0f);
+}
+
+void Renderer::setHudZoom(float x, float y, float scale) {
+    hudZoom() = {x, y, scale};
     projection = hudOrtho();
+}
+
+void Renderer::applyColorAid(int mode) {
+    mode = ColorAid::sanitize(mode);
+    if (mode == ColorAid::OFF || width_ <= 0 || height_ <= 0) return;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glActiveTexture(GL_TEXTURE0);
+    if (!colorAidTexture) glGenTextures(1, &colorAidTexture);
+    glBindTexture(GL_TEXTURE_2D, colorAidTexture);
+    if (colorAidW != width_ || colorAidH != height_) {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width_, height_, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        colorAidW = width_;
+        colorAidH = height_;
+    }
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width_, height_);
+    glViewport(0, 0, width_, height_);
+    glDisable(GL_DEPTH_TEST);
+    const GLboolean blend = glIsEnabled(GL_BLEND);
+    glDisable(GL_BLEND);
+    colorAidShader->use();
+    const float* m = ColorAid::simulation(mode);
+    glUniform1i(glGetUniformLocation(colorAidShader->id, "picture"), 0);
+    glUniform3f(glGetUniformLocation(colorAidShader->id, "simR"), m[0], m[1], m[2]);
+    glUniform3f(glGetUniformLocation(colorAidShader->id, "simG"), m[3], m[4], m[5]);
+    glUniform3f(glGetUniformLocation(colorAidShader->id, "simB"), m[6], m[7], m[8]);
+    const float* a = ColorAid::giveBack(mode);
+    glUniform3f(glGetUniformLocation(colorAidShader->id, "backR"), a[0], a[1], a[2]);
+    glUniform3f(glGetUniformLocation(colorAidShader->id, "backG"), a[3], a[4], a[5]);
+    glUniform3f(glGetUniformLocation(colorAidShader->id, "backB"), a[6], a[7], a[8]);
+    drawFullscreenQuad();
+    if (blend) glEnable(GL_BLEND);
 }
 
 void Renderer::endFrame() {

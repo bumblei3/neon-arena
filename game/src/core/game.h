@@ -13,6 +13,7 @@
 #include "core/savegame.h"
 #include "ui/hit_direction.h"
 #include "gameplay/hit_feel.h"
+#include "render/color_aid.h"
 #include "gameplay/run_results.h"
 #include "gameplay/death_cause.h"
 #include "ui/tutorial.h"
@@ -279,6 +280,10 @@ public:
     // --achievements: open the menu on the achievements page (screenshots).
     void openAchievements() { state = GameState::ACHIEVEMENTS; achSelection = 0; }
     std::string mapStatus;
+    int colorAid = 0;             // COLOR AID option (render/color_aid.h)
+    bool largeHud = false;        // HUD SIZE option
+    void hudGroup(float x, float y);  // what follows grows about this corner with it
+    void hudGroupEnd();
     bool reducedEffects = false;  // EFFECTS option: no shake, weak flashes (hit_feel.h)
     bool mapNeon = true;  // neon look for map textures (N on the MAP page)
     bool applyMapChoice();
@@ -527,7 +532,7 @@ private:
     float padLookScale = 1.0f;   // options menu: gamepad look multiplier
     float fovScale = 1.0f;       // options menu: 0.8..1.5x on HIP/ADS FOV
     // Options page rows after the fixed ones (0..9 sensitivity..language).
-    static constexpr int OPT_FULLSCREEN = 10, OPT_FPS_CAP = 11, OPT_DIFFICULTY = 12, OPT_EFFECTS = 13, OPT_BINDINGS = 14, OPT_BACK = 15, OPT_ROWS = 16;
+    static constexpr int OPT_FULLSCREEN = 10, OPT_FPS_CAP = 11, OPT_DIFFICULTY = 12, OPT_EFFECTS = 13, OPT_COLOR_AID = 14, OPT_HUD_SIZE = 15, OPT_BINDINGS = 16, OPT_BACK = 17, OPT_ROWS = 18;
     bool fullscreen = true;      // default on; F11 / Alt+Enter, persisted as "fullscreen"
     int difficulty = 0;          // options menu: Difficulty (difficulty.h); 0 = EASY, the game as it always played
     int fpsCap = 0;              // options menu: 0 = AUTO (monitor), else 60/120/144/240 (frame_pacing.h)

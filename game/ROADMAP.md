@@ -123,7 +123,7 @@
 ### Milestone 6: Polish & Release 📋 PLANNED
 - [x] Proper menu system: options, help/credits (Phase 3b), map select
   (map mode stage 4), achievements page (Phase 1z13)
-- [ ] Options: accessibility: reduced effects done, colours and HUD size still open; done: audio volumes (Phase 1g),
+- [x] Options: accessibility done: reduced effects, color aid, HUD size; also: audio volumes (Phase 1g),
   bloom (1b), fullscreen, key and pad bindings (1w, 1v)
 - [x] Localization DE/EN for the menus (Phase 1x; HUD labels and logs
   stay English, the fonts have no umlauts)
