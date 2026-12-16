@@ -17,7 +17,7 @@ Reference for the SDL3 game. Status and open work: [../ROADMAP.md](../ROADMAP.md
 | `ui/` | menus, menu font, HUD, shop rows, tutorial |
 | `audio/` | sound effects, audio polish, generated music |
 | `input/` | keyboard/mouse input, gamepad |
-| `sim/` | the headless `--playtest` sim, the wave stats and shop stats log lines |
+| `sim/` | the headless `--playtest` sim, the automatic player (`--autoplay`: drives the real `Game` through keys and mouse in fixed steps), the wave stats and shop stats log lines |
 | `vendor/` | third-party headers (stb_image) |
 
 `Game` is spread over `core/game*.cpp` by subject: `game.cpp` (start, main

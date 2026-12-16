@@ -139,6 +139,35 @@ int main(int argc, char* argv[]) {
         }
     }
 
+    // --autoplay [runs]: the automatic player (sim/auto_player.h) plays the
+    // real game, hidden, silent and as fast as it goes; needs a display
+    // (xvfb-run). One AutoRun line per run, WaveStats per wave as always.
+    //   --ghost --waves N --start-wave N --lives N --seed N
+    //   --style lightning|mixed|plasma --skill F
+    AutoPlayer::Config autoCfg;
+    for (int i = 1; i < argc; i++) {
+        const bool more = i + 1 < argc;
+        if (strcmp(argv[i], "--autoplay") == 0) autoCfg.runs = more && atoi(argv[i + 1]) > 0 ? atoi(argv[++i]) : 10;
+        else if (strcmp(argv[i], "--ghost") == 0) autoCfg.ghost = true;
+        else if (strcmp(argv[i], "--waves") == 0 && more) autoCfg.maxWave = std::max(1, atoi(argv[++i]));
+        else if (strcmp(argv[i], "--start-wave") == 0 && more) autoCfg.startWave = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--lives") == 0 && more) autoCfg.lives = std::max(1, atoi(argv[++i]));
+        else if (strcmp(argv[i], "--seed") == 0 && more) autoCfg.seed = (unsigned)atoi(argv[++i]);
+        else if (strcmp(argv[i], "--skill") == 0 && more) autoCfg.skill = (float)atof(argv[++i]);
+        else if (strcmp(argv[i], "--style") == 0 && more) {
+            const char* s = argv[++i];
+            for (int k = 0; k < AutoPlayer::NUM_STYLES; k++) if (strcmp(s, AutoPlayer::styleName(k)) == 0) autoCfg.style = k;
+        }
+    }
+    if (autoCfg.runs > 0) {
+        const char* dir = getenv("NEON_DATA_DIR");
+        if (!dir || !*dir) {  // its runs are not the player's: high score, list of runs, achievements
+            fprintf(stderr, "--autoplay: set NEON_DATA_DIR to a directory of its own\n");
+            return 1;
+        }
+        SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
+    }
+
     // Initialize SDL
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
         fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
@@ -159,7 +188,7 @@ int main(int argc, char* argv[]) {
         "NEON ARENA - OpenGL 4.3 Core Profile",
         1280,
         720,
-        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
+        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | (autoCfg.runs > 0 ? SDL_WINDOW_HIDDEN : 0)
     );
 
     if (!window) {
@@ -173,7 +202,7 @@ int main(int argc, char* argv[]) {
             "NEON ARENA - OpenGL 4.3 Core Profile",
             1280,
             720,
-            SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
+            SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | (autoCfg.runs > 0 ? SDL_WINDOW_HIDDEN : 0)
         );
     }
 
@@ -260,6 +289,19 @@ int main(int argc, char* argv[]) {
         SDL_DestroyWindow(window);
         SDL_Quit();
         return 1;
+    }
+
+    if (autoCfg.runs > 0) {
+        const int stuck = game.runAuto(autoCfg);
+        fflush(stdout);
+        music.shutdown();
+        AudioPolish::shutdown();
+        game.shutdown();
+        audio.shutdown();
+        SDL_GL_DestroyContext(ctx);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return stuck ? 2 : 0;
     }
 
     bool ghost = false, arenaRun = false, holdFire = false, haveLook = false;

@@ -12,6 +12,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include "ai/last_bots.h"
+#include "ai/steer_around.h"
+
+static constexpr float kBotCoverRadius = 0.8f;  // how close a bot gets to a cover block
 
 // getBalancedBotStats / applyBotModifiers / initBotAI / getBotMaxHealth live
 // in bot_spawn_helpers.h so wave_system.cpp can share them.
@@ -179,9 +182,11 @@ void updateBots(Game& game, float dt) {
             if (hstep.summon > 0) spawnExplosion(game, bot.pos + Vec3(0, 2.0f, 0), Vec3(0.8f, 1.0f, 0.2f), 16);
         }
         // Last bots of a long wave: no more running or hiding, come for
-        // the player (last_bots.h). A nuke still makes them evade.
-        if (LastBots::forceHunt(game.lastBotsT) && bot.aiState.state != BotAI::State::EVADE &&
-            bot.aiState.state != BotAI::State::ATTACK) {
+        // the player (last_bots.h). A nuke still makes them evade. One that
+        // "attacks" from out of its reach (a careful melee bot) comes too.
+        const bool attacking = bot.aiState.state == BotAI::State::ATTACK &&
+                               BotAI::shouldAttack(bot.aiState, std::hypot(hunt.x - bot.pos.x, hunt.z - bot.pos.z), bot.botType);
+        if (LastBots::forceHunt(game.lastBotsT) && bot.aiState.state != BotAI::State::EVADE && !attacking) {
             bot.aiState.state = BotAI::State::HUNT;
             bot.aiState.targetX = hunt.x;
             bot.aiState.targetZ = hunt.z;
@@ -237,10 +242,24 @@ void updateBots(Game& game, float dt) {
             if (wdist < 2.0f && bot.aiState.path.size() > 1) {
                 bot.aiState.path.erase(bot.aiState.path.begin());
             }
+            // A grid point inside a cover block is never reached: on to the next.
+            auto covered = [&](const std::pair<float, float>& q) {
+                for (const CoverBlock& b : game.coverBlocks)
+                    if (SteerAround::inside(b, {q.first, q.second}, kBotCoverRadius)) return true;
+                return false;
+            };
+            while (!bot.aiState.path.empty() && covered(bot.aiState.path[0])) bot.aiState.path.erase(bot.aiState.path.begin());
             targetX = bot.aiState.path.empty() ? targetX : bot.aiState.path[0].first;
             targetZ = bot.aiState.path.empty() ? targetZ : bot.aiState.path[0].second;
             steerX = targetX;
             steerZ = targetZ;
+        }
+        // The grid knows no cover: walk around the blocks (steer_around.h).
+        if (!game.mapArena && !game.coverBlocks.empty()) {
+            const SteerAround::Point p = SteerAround::next(game.coverBlocks, {bot.pos.x, bot.pos.z}, {steerX, steerZ},
+                                                           kBotCoverRadius, game.arenaSize - 2.0f);
+            steerX = p.x;
+            steerZ = p.z;
         }
 
         // Move towards target: speed from the distance to the goal, heading
@@ -392,7 +411,7 @@ void updateBots(Game& game, float dt) {
         if (bot.pos.x > game.arenaSize - 2) bot.pos.x = game.arenaSize - 2;
         if (bot.pos.z < -game.arenaSize + 2) bot.pos.z = -game.arenaSize + 2;
         if (bot.pos.z > game.arenaSize - 2) bot.pos.z = game.arenaSize - 2;
-        game.resolveCover(bot.pos, 0.8f, 0.0f);
+        game.resolveCover(bot.pos, kBotCoverRadius, 0.0f);
 
         // Bot attacks based on AI decision
         // Aimed shot direction. On a map the player can stand on another

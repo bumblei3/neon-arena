@@ -85,6 +85,7 @@ map_nav         | world/map_arena world/map_movers render/md3 world/map_nav worl
 map_movers      | world/map_arena world/map_movers render/md3 world/map_nav world/world_bsp | sdl gl |
 wave_stats      | sim/wave_stats                                         |           |
 last_bots       |                                                        |           |
+steer_around    |                                                        |           |
 underwater      |                                                        |           |
 user_paths      |                                                        | sdl       | env;pref
 wave_editor     | gameplay/wave_editor                                   |           |
