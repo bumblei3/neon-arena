@@ -1677,3 +1677,6 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   - Found, still open: damage numbers are drawn at the bot's world
     position as if it were a screen position, so they show up in odd
     places or not at all.
+- **Version 0.5 (2026-12-16)**: everything since proto-v0.4: hits you can
+  feel, particles in their real colours, results after a run, high score
+  fixes, color aid, HUD size, reduced effects.
