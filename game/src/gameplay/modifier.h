@@ -32,6 +32,7 @@ struct SynergyPair {
     ModifierType b;
     const char* name;
     bool anti; // true = anti-synergy (penalty), false = synergy (bonus)
+    const char* nameDe;
 };
 
 // --- Modifier State (per-wave) ---
@@ -118,10 +119,10 @@ inline float mirrorDamage(const ModifierState& s, float botFullHealth, bool boss
 // --- Functions ---
 
 // Get display name for a modifier
-const char* ModifierName(ModifierType mod);
+const char* ModifierName(ModifierType mod, bool german = false);
 
 // The wave's modifiers as announced: "MIMIC: SPEED + FROST" (empty if none)
-std::string ModifierLine(const ModifierState& state);
+std::string ModifierLine(const ModifierState& state, bool german = false);
 
 // Check if a modifier is active in current state
 bool IsModifierActive(const ModifierState& state, ModifierType mod);
@@ -151,7 +152,7 @@ int ApplyModifiers(ModifierState& state);
 void UpdateModifiers(ModifierState& state, float dt);
 
 // Get synergy display name (empty string if none)
-const char* GetSynergyName(const ModifierState& state);
+const char* GetSynergyName(const ModifierState& state, bool german = false);
 
 // Check if current synergy is anti-synergy
 bool IsAntiSynergy(const ModifierState& state);

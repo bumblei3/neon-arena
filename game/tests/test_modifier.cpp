@@ -40,6 +40,11 @@ void testModifierNames() {
     MOD_TEST("name_chaos", strcmp(ModifierName(MOD_CHAOS), "CHAOS") == 0);
     MOD_TEST("name_mimic", strcmp(ModifierName(MOD_MIMIC), "MIMIC") == 0);
     MOD_TEST("name_shield", strcmp(ModifierName(MOD_SHIELD), "SHIELD") == 0);
+    // "REGEN" is German for rain.
+    MOD_TEST("name_german", strcmp(ModifierName(MOD_REGEN, true), "REGENERATION") == 0 && strcmp(ModifierName(MOD_SHIELD, true), "SCHILD") == 0);
+    bool german = true;
+    for (int m = 1; m <= (int)MOD_SHIELD; m++) german = german && ModifierName((ModifierType)m, true)[0] != 0;
+    MOD_TEST("all_have_a_german_name", german);
 }
 
 void testModifierActivation() {

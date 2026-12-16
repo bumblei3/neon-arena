@@ -49,6 +49,50 @@ const AchievementSystem::Achievement& AchievementSystem::getAchievement(ID id) {
     return achievements[(int)id];
 }
 
+namespace {
+struct GermanText { const char* name; const char* description; };
+GermanText germanText(AchievementSystem::ID id) {
+    using ID = AchievementSystem::ID;
+    switch (id) {
+        case ID::FIRST_BLOOD: return {"Erstes Blut", "Erledige deinen ersten Bot"};
+        case ID::KILL_100: return {"Bot-Jaeger", "Erledige 100 Bots"};
+        case ID::KILL_1000: return {"Bot-Vernichter", "Erledige 1000 Bots"};
+        case ID::RAILGUN_MASTER: return {"Railgun-Meister", "Schaffe 100 Railgun-Kills"};
+        case ID::LIGHTNING_MASTER: return {"Sturmbringer", "Schaffe 100 Blitz-Kills"};
+        case ID::PLASMA_MASTER: return {"Plasma-Spezialist", "Schaffe 100 Plasma-Kills"};
+        case ID::MULTIKILL_3: return {"Dreifach-Kill", "Erledige 3 Bots in 1 Sekunde"};
+        case ID::MULTIKILL_5: return {"Pentakill", "Erledige 5 Bots in 1 Sekunde"};
+        case ID::WAVE_5: return {"Aller Anfang", "Erreiche Welle 5"};
+        case ID::WAVE_10: return {"Veteran", "Erreiche Welle 10"};
+        case ID::WAVE_20: return {"Ueberlebender", "Erreiche Welle 20"};
+        case ID::WAVE_30: return {"Ausdauer", "Erreiche Welle 30"};
+        case ID::WAVE_50: return {"Marathon", "Erreiche Welle 50"};
+        case ID::PERFECT_WAVE: return {"Unantastbar", "Schaffe eine Welle ohne Schaden"};
+        case ID::ALL_UPGRADES_LV5: return {"Voll ausgebaut", "Alle Upgrades auf Maximum"};
+        case ID::ALL_WEAPONS: return {"Waffenkammer", "Kills mit Railgun, Blitz und Plasma in einem Run"};
+        case ID::POINTS_100K: return {"Punktejaeger", "100.000 Punkte in einem Run"};
+        case ID::NO_DAMAGE_W10: return {"Makellos", "Erreiche Welle 10 ohne Schaden"};
+        case ID::SPEEDRUN_5_MIN: return {"Speedrunner", "Erreiche Welle 20 in unter 5 Minuten"};
+        case ID::BOSS_RUSH: return {"Boss-Rausch", "Erledige 5 Bosse in einem Run"};
+        case ID::COMBO_50: return {"Combo-Koenig", "Erreiche eine 50er-Combo"};
+        case ID::HEADSHOT_100: return {"Scharfschuetze", "Schaffe 100 Ghost-Kills aus dem Hinterhalt"};
+        case ID::ECHO_CHAMPIOON: return {"Echo-Meister", "Beruehre dein Echo 10-mal in einem Run"};
+        case ID::OVERCLOCKED: return {"Uebertaktet", "Nutze 10 Overclocks in einem Run"};
+        case ID::FUSION_DISCOVERER: return {"Fusionsforscher", "Schaffe eine Welle mit jeder Fusion"};
+        default: return {nullptr, nullptr};
+    }
+}
+}  // namespace
+
+const char* AchievementSystem::nameOf(ID id, bool german) {
+    const GermanText t = germanText(id);
+    return german && t.name ? t.name : getAchievement(id).name;
+}
+const char* AchievementSystem::descriptionOf(ID id, bool german) {
+    const GermanText t = germanText(id);
+    return german && t.description ? t.description : getAchievement(id).description;
+}
+
 void AchievementSystem::unlock(AchievementProgress& p, ID id) {
     initAchievements();
     if (!p.isUnlocked(id)) {

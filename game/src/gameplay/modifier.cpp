@@ -8,44 +8,44 @@
 
 // --- Synergy Table (6 pairs, matching OA-Mod nwSynergies[]) ---
 static const SynergyPair synergyTable[] = {
-    { MOD_LOWGRAV,   MOD_DOUBLEPTS, "AERIAL ASSAULT", false },
-    { MOD_VAMPIRE,   MOD_REGEN,     "BLOOD WELL",     false },
-    { MOD_FRENZY,    MOD_SURGE,     "OVERDRIVE",      false },
-    { MOD_SWARM,     MOD_MIRROR,    "HIVE MIRROR",    false },
-    { MOD_OVERSHIELD, MOD_VAMPIRE,  "SHIELD BLEED",   true  },
-    { MOD_TIMEWARP,   MOD_LOWGRAV,  "DRIFT LOCK",     true  },
+    { MOD_LOWGRAV,   MOD_DOUBLEPTS, "AERIAL ASSAULT", false, "LUFTANGRIFF" },
+    { MOD_VAMPIRE,   MOD_REGEN,     "BLOOD WELL",     false, "BLUTQUELLE" },
+    { MOD_FRENZY,    MOD_SURGE,     "OVERDRIVE",      false, "HOCHTOUREN" },
+    { MOD_SWARM,     MOD_MIRROR,    "HIVE MIRROR",    false, "SPIEGELSCHWARM" },
+    { MOD_OVERSHIELD, MOD_VAMPIRE,  "SHIELD BLEED",   true,   "SCHILDLECK" },
+    { MOD_TIMEWARP,   MOD_LOWGRAV,  "DRIFT LOCK",     true,   "DRIFTSPERRE" },
 };
 #define SYNERGY_COUNT (int)(sizeof(synergyTable) / sizeof(synergyTable[0]))
 
-const char* ModifierName(ModifierType mod) {
+const char* ModifierName(ModifierType mod, bool german) {
     switch (mod) {
-        case MOD_GLASS:      return "GLASS DRONES";
-        case MOD_SWARM:      return "SWARM";
-        case MOD_LOWGRAV:    return "LOW GRAVITY";
-        case MOD_DOUBLEPTS:  return "DOUBLE POINTS";
-        case MOD_TIMEWARP:   return "TIME WARP";
-        case MOD_VAMPIRE:    return "VAMPIRE";
-        case MOD_FRENZY:     return "FRENZY";
-        case MOD_OVERSHIELD: return "OVERSHIELD";
-        case MOD_MIRROR:     return "MIRROR";
-        case MOD_REGEN:      return "REGEN";
-        case MOD_SURGE:      return "SURGE";
+        case MOD_GLASS:      return german ? "GLASDROHNEN" : "GLASS DRONES";
+        case MOD_SWARM:      return german ? "SCHWARM" : "SWARM";
+        case MOD_LOWGRAV:    return german ? "WENIG SCHWERKRAFT" : "LOW GRAVITY";
+        case MOD_DOUBLEPTS:  return german ? "DOPPELTE PUNKTE" : "DOUBLE POINTS";
+        case MOD_TIMEWARP:   return german ? "ZEITRAFFER" : "TIME WARP";
+        case MOD_VAMPIRE:    return german ? "VAMPIR" : "VAMPIRE";
+        case MOD_FRENZY:     return german ? "RASEREI" : "FRENZY";
+        case MOD_OVERSHIELD: return german ? "UEBERSCHILD" : "OVERSHIELD";
+        case MOD_MIRROR:     return german ? "SPIEGEL" : "MIRROR";
+        case MOD_REGEN:      return german ? "REGENERATION" : "REGEN";
+        case MOD_SURGE:      return german ? "ANSTURM" : "SURGE";
         case MOD_FROST:      return "FROST";
         case MOD_CHAOS:      return "CHAOS";
-        case MOD_MIMIC:      return "MIMIC";
-        case MOD_SHIELD:     return "SHIELD";
+        case MOD_MIMIC:      return german ? "NACHAHMER" : "MIMIC";
+        case MOD_SHIELD:     return german ? "SCHILD" : "SHIELD";
         default:             return "";
     }
 }
 
-std::string ModifierLine(const ModifierState& state) {
+std::string ModifierLine(const ModifierState& state, bool german) {
     std::string line;
     for (ModifierType m : {state.slot1, state.slot2}) {
         if (m == MOD_NONE) continue;
         if (!line.empty()) line += " + ";
-        line += ModifierName(m);
+        line += ModifierName(m, german);
         if (m == MOD_MIMIC && state.mimicUpgrade != Mimic::NONE)
-            line += std::string(": ") + Mimic::name(state.mimicUpgrade);
+            line += std::string(": ") + Mimic::name(state.mimicUpgrade, german);
     }
     return line;
 }
@@ -283,9 +283,9 @@ void UpdateModifiers(ModifierState& state, float dt) {
     }
 }
 
-const char* GetSynergyName(const ModifierState& state) {
+const char* GetSynergyName(const ModifierState& state, bool german) {
     if (state.synergyIndex < 0 || state.synergyIndex >= SYNERGY_COUNT) return "";
-    return synergyTable[state.synergyIndex].name;
+    return german ? synergyTable[state.synergyIndex].nameDe : synergyTable[state.synergyIndex].name;
 }
 
 bool IsAntiSynergy(const ModifierState& state) {

@@ -88,6 +88,7 @@ wave_editor     | gameplay/wave_editor                                   |      
 gamepad         | input/gamepad                                          | sdl       |
 pad_menu        |                                                        | sdl       |
 hit_feel        |                                                        |           |
+damage_numbers  |                                                        |           |
 color_aid       |                                                        |           |
 run_results     |                                                        |           |
 balancing       | gameplay/balancing                                     |           |

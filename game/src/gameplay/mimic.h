@@ -40,7 +40,8 @@ inline float scale(int upgrade, int level) {
     return 1.0f + (upgrade == SPEED ? SPEED_PER_LEVEL : SCALE_PER_LEVEL) * (float)(level > 1 ? level - 1 : 0);
 }
 
-inline const char* name(int u) {
+inline const char* name(int u, bool german = false) {
+    if (german) return u == DAMAGE ? "SCHADEN" : u == RANGE ? "REICHWEITE" : u == HEALTH ? "LEBEN" : u == SPEED ? "TEMPO" : "";
     return u == DAMAGE ? "DAMAGE" : u == RANGE ? "RANGE" : u == HEALTH ? "HEALTH" : u == SPEED ? "SPEED" : "";
 }
 

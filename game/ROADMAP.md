@@ -125,8 +125,11 @@
   (map mode stage 4), achievements page (Phase 1z13)
 - [x] Options: accessibility done: reduced effects, color aid, HUD size; also: audio volumes (Phase 1g),
   bloom (1b), fullscreen, key and pad bindings (1w, 1v)
-- [x] Localization DE/EN for the menus (Phase 1x; HUD labels and logs
+- [x] Localization DE/EN for menus, HUD, shop and announcements (logs
   stay English, the fonts have no umlauts)
+- [ ] Fusion texts promise effects that do not exist: TIMESHIFT and
+  OVERCHARGE change nothing but the wave bonus (wave_config.h, all
+  factors 1.0)
 - [x] Main menu background (animated arena preview)
 - [ ] Splash screen + intro
 - [x] Icon + desktop integration (`neon-arena.desktop`, icons in
