@@ -10,6 +10,8 @@ one frame with --screenshot. Automatic checks:
     (the flat arena floor is brighter than the sky): catches an
     inverted mouse pitch like the one after the lookAt fix
   - turning right moves the view: the frame differs from straight ahead
+  - behind an open menu page no wave starts (one did after 3 s; its bots
+    killed the player and the game over deleted the savegame)
 
 Everything else (weapon placement, menus, map look) is for a human:
 open the contact sheet. The game window always goes to Xvfb
@@ -50,6 +52,9 @@ SCENES = [
     ("map_oa_dm1_classic", ["--arena-map", "oa_dm1"], ["map_neon 0"], True),
 ]
 FRAME = 150
+# Menu pages left open for 6 s: the break before a wave is 3 s.
+IDLE_PAGES = ["--options", "--achievements", "--daily-page", "--map-select"]
+IDLE_FRAME = 360
 
 
 def oa_maps_available():
@@ -71,7 +76,7 @@ def sdl_env():
     return env
 
 
-def run_scene(binary, name, args, cfg, out_dir, env):
+def run_scene(binary, name, args, cfg, out_dir, env, frame=FRAME):
     png = out_dir / f"{name}.png"
     png.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix="neon-vc-") as run_dir:
@@ -81,7 +86,7 @@ def run_scene(binary, name, args, cfg, out_dir, env):
         # player's ~/.local/share/neon-arena/ (src/user_paths.h).
         env = {**env, "NEON_DATA_DIR": run_dir}
         cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", str(binary), *args,
-               "--screenshot", str(png), "--screenshot-frame", str(FRAME)]
+               "--screenshot", str(png), "--screenshot-frame", str(frame)]
         try:
             p = subprocess.run(cmd, cwd=run_dir, env=env, capture_output=True, text=True, timeout=180)
             log = p.stdout + p.stderr
@@ -111,7 +116,7 @@ def main(argv):
     if not shutil.which("xvfb-run"):
         print("visual_check: needs xvfb-run", file=sys.stderr)
         return 2
-    binary = Path(args.binary)
+    binary = Path(args.binary).resolve()  # the scenes run in a temp dir
     if not binary.exists():
         print(f"visual_check: no binary at {binary} (build first)", file=sys.stderr)
         return 2
@@ -157,6 +162,17 @@ def main(argv):
         diff = ImageStat.Stat(ImageChops.difference(shots["ghost"], shots["look_right"]).convert("L")).mean[0]
         if diff < 3.0:
             failures.append(f"look_right: frame barely changed (mean diff {diff:.1f})")
+
+    if not only:
+        for page in IDLE_PAGES:
+            name = "idle" + page.replace("--", "_").replace("-", "_")
+            png = run_scene(binary, name, [page], None, out_dir, env, IDLE_FRAME)
+            log = (out_dir / f"{name}.log").read_text()
+            if not png or "Wave 1:" in log or "WaveStats:" in log:
+                failures.append(f"{name}: " + ("a wave started behind the page" if png else "no screenshot"))
+                print(f"  FAIL  {name}")
+            else:
+                print(f"  ok    {name}")
 
     # Contact sheet: 3 columns, half size, labelled.
     if shots:

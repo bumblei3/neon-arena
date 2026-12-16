@@ -426,10 +426,13 @@ void renderUpgradeMenu(Game& game) {
             game.menuText_.drawText(lvStr, 0.62f - game.menuText_.getTextWidth(lvStr, 0.8f),
                                     yPos - 0.04f, 0.8f, c);
             const float dim = sel ? 1.0f : 0.65f;
-            game.menuText_.drawText(upper(OverclockRules::buffText(id, buy, game.german)), -0.33f, yPos - 0.10f, 0.5f,
-                                    Vec3(0.3f, 1.0f, 0.5f) * dim);
-            game.menuText_.drawText(upper(OverclockRules::bugNameText(id, defs[id].bugName, game.german)) + ": " + upper(OverclockRules::bugText(id, buy, game.german)),
-                                    -0.33f, yPos - 0.145f, 0.5f, Vec3(1.0f, 0.35f, 0.3f) * dim);
+            const auto line = [&](const std::string& t, float y, const Vec3& color) {
+                const float scale = fminf(0.5f, 0.5f * 0.97f / game.menuText_.getTextWidth(t, 0.5f));  // the longest to the frame
+                game.menuText_.drawText(t, -0.33f, y, scale, color * dim);
+            };
+            line(upper(OverclockRules::buffText(id, buy, game.german)), yPos - 0.10f, Vec3(0.3f, 1.0f, 0.5f));
+            line(upper(OverclockRules::bugNameText(id, defs[id].bugName, game.german)) + ": " + upper(OverclockRules::bugText(id, buy, game.german)),
+                 yPos - 0.145f, Vec3(1.0f, 0.35f, 0.3f));
         }
     }
 

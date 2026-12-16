@@ -97,19 +97,16 @@ void Game::render() {
     }
     if (state == GameState::MENU) {
         renderMenu();
-        PerfProfiler::endFrame();
         return;
     }
 
     if (state == GameState::OPTIONS) {
         renderOptions();
-        PerfProfiler::endFrame();
         return;
     }
 
     if (state == GameState::HELP) {
         renderHelp();
-        PerfProfiler::endFrame();
         return;
     }
 
@@ -119,13 +116,11 @@ void Game::render() {
     }
     if (state == GameState::ACHIEVEMENTS) {
         renderAchievements();
-        PerfProfiler::endFrame();
         return;
     }
 
     if (state == GameState::MAP_SELECT) {
         renderMapSelect();
-        PerfProfiler::endFrame();
         return;
     }
 
@@ -161,19 +156,16 @@ void Game::render() {
         renderer_->beginOverlay();
 
         renderUpgradeMenu(*this);
-        PerfProfiler::endFrame();
         return;
     }
 
     if (state == GameState::PAUSED) {
         renderPauseMenu();
-        PerfProfiler::endFrame();
         return;
     }
 
     if (state == GameState::GAME_OVER) {
         renderGameOver();
-        PerfProfiler::endFrame();
         return;
     }
 
@@ -241,7 +233,6 @@ void Game::render() {
     }
 
     PerfProfiler::endSection("render");
-    PerfProfiler::endFrame();
     present();
 }
 

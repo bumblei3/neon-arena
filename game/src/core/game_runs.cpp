@@ -1,6 +1,7 @@
 // game_runs.cpp - a run from start to result: daily, missions, statistics
 #include "world/map_picks.h"
 #include "core/game.h"
+#include "core/savegame.h"
 #include "gameplay/unlocks.h"
 #include <cstring>
 #include <cmath>
@@ -30,6 +31,30 @@ void Game::beginRun(Loadout kit) {
     state = GameState::PLAYING;
     SDL_SetWindowRelativeMouseMode(window_, true);
     nextWave();
+}
+
+void Game::continueRun() {
+    // First everything the session left behind, then the file: a tutorial
+    // left through the pause menu used to stay on in the continued run.
+    resetGame();
+    if (!SavegameManager::load(*this)) {
+        printf("Continue: %s\n", SavegameManager::getLastError().c_str());
+        updateMenuItems();
+        return;
+    }
+    loadout = currentWeapon == WeaponType::GHOST_SNIPER ? Loadout::GHOST : Loadout::ARENA;
+    // Saved between two waves, the shop is open again, with its offers:
+    // rolling new ones costs points.
+    if (waveComplete && wave > 0) {
+        showUpgradeMenu = true;
+        waveBreak = 0;
+        if (ocOffersLoaded) stepDropChoice(0);
+        else rollOverclockOffers();
+        openShopStats();
+    }
+    if (g_music) g_music->playScene(wave % 5 == 0 ? MusicScene::BOSS : MusicScene::GAMEPLAY);
+    state = GameState::PLAYING;
+    SDL_SetWindowRelativeMouseMode(window_, true);
 }
 
 void Game::openDaily() {

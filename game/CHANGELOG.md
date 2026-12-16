@@ -1735,6 +1735,20 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
     to firing or jumping.
   - Fixed: German title of the page ran over its frame; the help page's
     title was English.
+- **Menu pages and continuing a run (2026-12-16)**:
+  - Fixed: behind the open options, achievements, help and daily pages the
+    game ran on. After 3 s wave 1 started unseen, after about 20 s its bots
+    had killed the player, and that game over deleted the savegame. In all
+    releases up to 0.5. `tests/visual_check.py` leaves the pages open now.
+  - CONTINUE starts from a clean slate and brings back the wave's
+    modifiers, the shop with its offers (the break ran out without one),
+    what a mission and the achievements count, and the bots' tempers and
+    copied upgrades. A tutorial left through the pause menu no longer
+    stays on. The mouse sensitivity stays as set now, not as saved.
+    Savegames of 0.5 still load.
+  - Fixed: the daily page never ended its frame for the profiler, which
+    then reported more work per frame than the frame was long.
+  - Fixed: the longest overclock drawback ran over the shop's frame.
 - **Version 0.6 (2026-12-16)**: everything since proto-v0.5: damage
   numbers, German in the game, ten working fusions, missions and the score
-  bonus, pad buttons of your choice.
+  bonus, pad buttons of your choice, and fixes for lost savegames.
