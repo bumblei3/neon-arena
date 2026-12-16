@@ -1619,3 +1619,7 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
     both loadouts, and the tutorial from the first step to the end. Not
     checked: a real pad. Tests: test_pad_menu (fight), test_tutorial (the
     pad's texts name no mouse and no keys).
+- **Version 0.4 (2026-12-16)**: everything since proto-v0.3: weapon paths,
+  daily challenge, recommended maps, gamepad throughout, milder Feedback
+  Loop, bots no longer hanging on maps. The Linux tarball was started
+  with empty user data (menu, both loadouts, a map, map and daily page).
