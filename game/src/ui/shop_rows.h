@@ -17,7 +17,8 @@ constexpr int REROLL = 7;
 constexpr int STAKES = 8;
 constexpr int DROP = 9;
 constexpr int SPEC = 10;  // the weapon path (gameplay/weapon_spec.h), below the base rows
-constexpr int MAX_ROWS = 11;
+constexpr int BONUS = 11;  // 10 % more score for the run (gameplay/missions.h)
+constexpr int MAX_ROWS = 12;
 constexpr int SINK_COST = 1;
 constexpr int DROP_COST = 3;
 
@@ -31,6 +32,7 @@ inline int visible(bool offerA, bool offerB, bool canDrop, int out[MAX_ROWS], bo
     out[n++] = HEAL;
     out[n++] = REROLL;
     out[n++] = STAKES;
+    out[n++] = BONUS;
     if (canDrop) out[n++] = DROP;
     return n;
 }

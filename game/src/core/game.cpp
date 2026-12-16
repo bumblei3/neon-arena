@@ -921,6 +921,9 @@ void Game::handleMenuInput(SDL_Event& event) {
 }
 
 void Game::resetGame() {
+    missions = Missions::State();
+    missionDoneShown = false;
+    waveShots0 = waveHits0 = 0;
     currentFusion = WaveFusion::NONE;  // a run left in a fusion wave kept it
     fusionTime = 0.0f;
     finishWaveStats("quit");  // a run abandoned mid-wave
@@ -1295,6 +1298,22 @@ void Game::updatePostProcessing(float dt) {
     }
 }
 
+void Game::offerMission(int nextWave) {
+    if (!Missions::needsNew(missions, nextWave)) return;
+    Daily::Rng rnd = drawRng(200 + nextWave);
+    Missions::assign(missions, (unsigned)rnd(), nextWave, loadout == Loadout::GHOST, railOnly());
+    printf("Mission: %s\n", Missions::text(missions.kind, loadout == Loadout::GHOST, false).c_str());
+}
+
+// Advancing a mission clears it; what is left is to say so.
+void Game::missionDone() {
+    missionDoneShown = true;
+    pickupMsg = std::string(tr("MISSION DONE: SCORE ", "AUFTRAG GESCHAFFT: PUNKTE ")) + "+" + std::to_string(Missions::percent(missions)) + "%";
+    pickupMsgTimer = 3.0f;
+    if (g_audio) g_audio->playAchievement();
+    printf("Mission done: %d in this run, score +%d%%\n", missions.done, Missions::percent(missions));
+}
+
 void Game::checkWaveComplete() {
     bool anyAlive = false;
     for (auto& bot : bots) {
@@ -1303,13 +1322,24 @@ void Game::checkWaveComplete() {
     if (anyAlive || bots.empty()) return;
 
     waveComplete = true;
+    if (!tutorialActive) {
+        Missions::Wave w;
+        w.hurt = tookDamageThisWave;
+        w.seconds = fusionTime;
+        RunResults::aimed(runTotals, w.shots, w.hits);
+        w.shots -= waveShots0;
+        w.hits -= waveHits0;
+        w.ghost = loadout == Loadout::GHOST;
+        if (Missions::onWaveClear(missions, w)) missionDone();
+        offerMission(wave + 1);  // shown in the shop, to plan for
+    }
     finishWaveStats("cleared");
     // Top health up to half (arena_weapons.h).
     if (player.health > 0) player.health = ArenaWeapons::healthAfterWaveClear(player.health, maxHealth);
     waveBreak = 0;
     killStreak = 0;
     if (echoSystem) echoSystem->stopRecording();
-    score += (int)(wave * 100 * ModifierPointsScale(modifierState) * Stakes::scoreScale(stakesWave) * dailyScoreScale());
+    score += (int)(wave * 100 * ModifierPointsScale(modifierState) * Stakes::scoreScale(stakesWave) * Missions::scoreScale(missions) * dailyScoreScale());
     score += FusionBonusPoints(currentFusion); // fusion clear bonus
     raiseHighScore(*this);  // only kills did: the bonus was missing from HIGH
     upgradePoints += ArenaWeapons::upgradePointsForWave(wave) * ModifierPointsScale(modifierState);
@@ -1537,6 +1567,9 @@ void Game::nextWave() {
     WaveConfig config = WaveEditor::configWithOverrides(wave);
     currentFusion = detectFusion(config.modifiers);
     fusionTime = 0.0f;
+    missionDoneShown = false;
+    RunResults::aimed(runTotals, waveShots0, waveHits0);
+    if (!tutorialActive) offerMission(wave);
     const FusionEffect* fusion = getFusionEffect(currentFusion);
     if (currentFusion != WaveFusion::NONE) {
         printf("⚡ FUSION: %s — %s\n", fusion->name, fusion->description);

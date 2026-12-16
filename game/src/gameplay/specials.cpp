@@ -265,6 +265,13 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
         times.push_back(game.gameTime);
         e.killsInLastSecond = (int)times.size();
         if (bot.botType == 4) game.runBossKills++;
+        Missions::Kill mk;
+        mk.lightning = e.weapon == AW::LIGHTNING;
+        mk.plasma = e.weapon == AW::PLASMA;
+        mk.airborne = !game.playerGrounded && !feedOverride;
+        mk.ambush = e.precision;
+        mk.inLastSecond = e.killsInLastSecond;
+        if (Missions::onKill(game.missions, mk)) game.missionDone();
         AchievementSystem::recordKill(game.achievementProgress, e);
         AchievementSystem::checkSkillAchievements(game.achievementProgress,
             game.echoSystem ? game.echoSystem->getTriggerCount() : 0,

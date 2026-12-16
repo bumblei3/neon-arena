@@ -1709,3 +1709,16 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
     17-24 harder. The sim has no freeze, explosion or speed-up.
   - Fixed: regeneration healed bots past their full health; a continued
     run lost the wave's fusion; a new run could keep the old one's.
+- **Missions and a score bonus (2026-12-16)**: `gameplay/missions.h`.
+  - From wave 2 on a run has one mission: a wave unhurt, a wave within 10
+    seconds (Ghost 20), 10 lightning kills, 5 plasma kills, 5 kills while
+    jumping, 4 kills in a second, 80 % hits, 5 Ghost kills from ambush.
+    Only ones the loadout can do, never the same twice in a row; after
+    five waves another one comes.
+  - Done, it pays 10 % more score for the rest of the run. The shop shows
+    it above the panel, the HUD in one line, the score its "+20%".
+  - Shop row SCORE BONUS +10%: the same for 5, 10, 15, ... points. A real
+    run had 30 to 69 points left from wave 16 on. Nothing here makes the
+    player stronger.
+  - Saved with the run; savegames of 0.5 still load. In a daily run the
+    draw is fixed by day and wave.

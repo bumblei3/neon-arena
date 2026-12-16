@@ -138,6 +138,9 @@ Arena:
   harder next wave for more score, from 2 points, 1 more each time) and
   DROP (remove an overclock, LEFT/RIGHT picks which, 3 points). At half
   health or less TAB stops at FULL HEAL once; press it again to go on.
+- Missions: from wave 2 on the shop and a line at the top name a task for
+  the run. Each one done pays 10 % more score for the rest of the run;
+  SCORE BONUS in the shop sells the same for 5, 10, 15, ... points.
 - Weapon path: one of two per run, three levels for 2, 4 and 6 points.
   Railgun after wave 9: Pierce (hits the bots behind) or Arc (jumps to
   bots nearby). Ghost sniper after wave 3: Hunter (reloads faster after

@@ -37,6 +37,16 @@ inline int accuracy(const Run& r, int w) {
     return (int)std::lround(100.0 * std::min(r.hits[w], r.shots[w]) / r.shots[w]);
 }
 
+// Shots and hits without the lightning gun (weapon 1), which aims by itself.
+inline void aimed(const Run& r, int& shots, int& hits) {
+    shots = hits = 0;
+    for (int w = 0; w < WEAPONS; w++) {
+        if (w == 1) continue;
+        shots += r.shots[w];
+        hits += r.hits[w];
+    }
+}
+
 // The cause that took the most health, its share in percent; -1 if unhurt.
 inline int worstCause(const Run& r, int* percent) {
     int best = -1;

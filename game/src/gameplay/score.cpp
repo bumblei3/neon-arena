@@ -33,7 +33,8 @@ void addScore(Game& game, int points) {
     }
     // scoreMultiplierFloat: Risky Multiplier overclock (1.0 without it)
     game.score += (int)(points * ModifierPointsScale(game.modifierState) * game.scoreMultiplier *
-                        game.scoreMultiplierFloat * Stakes::scoreScale(game.stakesWave) * game.dailyScoreScale());
+                        game.scoreMultiplierFloat * Stakes::scoreScale(game.stakesWave) * Missions::scoreScale(game.missions) *
+                        game.dailyScoreScale());
     raiseHighScore(game);
 }
 
