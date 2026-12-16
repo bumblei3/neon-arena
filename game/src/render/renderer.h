@@ -55,6 +55,8 @@ public:
 
     // Post-processing setters
     void setHitFlash(float intensity) { hitFlashIntensity = intensity; }
+    // edge: the flash sits at the rim and leaves the middle readable
+    void setHitFlashColor(const Vec3& c, bool edge) { hitFlashColor = c; hitFlashEdge = edge; }
     void setGameOverVignette(float amount) { gameOverVignette = amount; }
     void setChromaticAberration(float amount) { chromaticAberrationAmount = amount; }
     void setBloomIntensity(float i) { bloomIntensity = i; }
@@ -113,6 +115,9 @@ private:
 public:
     // Post-processing parameters (public for game logic access)
     float hitFlashIntensity = 0.0f;
+    Vec3 hitFlashColor = Vec3(1.0f, 1.0f, 1.0f);
+    bool hitFlashEdge = false;
+    Shader* particleShader = nullptr;
     float gameOverVignette = 0.0f;
     float chromaticAberrationAmount = 0.0f;
     int underLiquid = 0;

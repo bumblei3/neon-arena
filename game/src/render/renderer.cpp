@@ -30,6 +30,37 @@ static const char* lineFragSrc = R"(
     }
 )";
 
+// Particles: a soft round dot, its size in world units. (They went through
+// the line shader, whose colour slot got the size: every burst was a
+// dark red 8 px square, whatever its colour.)
+static const char* particleVertSrc = R"(
+    #version 430 core
+    layout(location = 0) in vec3 aPos;
+    layout(location = 1) in vec4 aColor;
+    layout(location = 2) in float aSize;
+    uniform mat4 proj;
+    uniform mat4 view;
+    uniform float halfHeight;  // of the view, px
+    out vec4 vColor;
+    void main() {
+        gl_Position = proj * view * vec4(aPos, 1.0);
+        gl_PointSize = clamp(aSize * proj[1][1] * halfHeight / max(gl_Position.w, 0.1), 2.0, 48.0);
+        vColor = aColor;
+    }
+)";
+
+static const char* particleFragSrc = R"(
+    #version 430 core
+    in vec4 vColor;
+    out vec4 FragColor;
+    void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        if (d > 1.0) discard;
+        float core = 1.0 - d;
+        FragColor = vec4(vColor.rgb * (0.6 + 1.2 * core * core), vColor.a * core);
+    }
+)";
+
 static const char* triangleVertSrc = R"(
     #version 430 core
     layout(location = 0) in vec3 aPos;
@@ -273,7 +304,9 @@ static const char* compositeFragSrc = R"(
     uniform float bloomIntensity;
     uniform float time;
     uniform vec2 resolution;
-    uniform float hitFlash;          // White flash on damage [0..1]
+    uniform float hitFlash;          // Screen flash [0..1]
+    uniform vec3 hitFlashColor;
+    uniform int hitFlashEdge;        // 1: at the rim, the middle stays clear
     uniform float gameOverVignette;  // Extra darkening at game over [0..1]
     uniform float caAmount;          // Chromatic aberration intensity multiplier
     uniform int underLiquid;         // eye in a liquid: 0 no, 1 water, 2 slime, 3 lava
@@ -313,9 +346,10 @@ static const char* compositeFragSrc = R"(
         vec3 bloom = texture(bloomTexture, uv).rgb;
         color += bloom * bloomIntensity * 1.5;
 
-        // Hit flash (white screen flash)
+        // Hit flash (red when hurt, white for a nuke)
         if (hitFlash > 0.001) {
-            color = mix(color, vec3(1.0), hitFlash * 0.5);
+            float amount = hitFlashEdge == 1 ? 0.06 + 0.8 * smoothstep(0.2, 0.75, dist) : 0.5;
+            color = mix(color, hitFlashColor, hitFlash * amount);
         }
 
         // Under a liquid surface: its colour, murkier toward the edges
@@ -367,6 +401,11 @@ bool Renderer::init(SDL_Window* window, int w, int h) {
     glHint(GL_LINE_SMOOTH_HINT, GL_NICEST);
 
     // Create shaders
+    particleShader = new Shader();
+    if (!particleShader->load(particleVertSrc, particleFragSrc)) {
+        fprintf(stderr, "Failed to load particle shader\n");
+        return false;
+    }
     lineShader = new Shader();
     if (!lineShader->load(lineVertSrc, lineFragSrc)) {
         fprintf(stderr, "Failed to load line shader\n");
@@ -425,6 +464,7 @@ bool Renderer::init(SDL_Window* window, int w, int h) {
 
 void Renderer::shutdown() {
     delete lineShader;
+    delete particleShader;
     delete triangleShader;
     delete hudShader;
     delete brightPassShader;
@@ -677,6 +717,8 @@ void Renderer::endFrame() {
     glUniform1f(glGetUniformLocation(compositeShader->id, "time"), time);
     glUniform2f(glGetUniformLocation(compositeShader->id, "resolution"), (float)width_, (float)height_);
     glUniform1f(glGetUniformLocation(compositeShader->id, "hitFlash"), hitFlashIntensity);
+    glUniform3f(glGetUniformLocation(compositeShader->id, "hitFlashColor"), hitFlashColor.x, hitFlashColor.y, hitFlashColor.z);
+    glUniform1i(glGetUniformLocation(compositeShader->id, "hitFlashEdge"), hitFlashEdge ? 1 : 0);
     glUniform1f(glGetUniformLocation(compositeShader->id, "gameOverVignette"), gameOverVignette);
     glUniform1f(glGetUniformLocation(compositeShader->id, "caAmount"), chromaticAberrationAmount);
     glUniform1i(glGetUniformLocation(compositeShader->id, "underLiquid"), underLiquid);
@@ -830,14 +872,24 @@ void Renderer::drawParticlesECS(const float* data, int count) {
     glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, sizeof(float) * 8, (void*)(sizeof(float) * 7));
     glVertexAttribDivisor(2, 1);
 
-    lineShader->use();
-    Mat4 model(true);
-    lineShader->setMat4("proj", projection.ptr());
-    lineShader->setMat4("view", view.ptr());
-    lineShader->setMat4("model", model.ptr());
+    particleShader->use();
+    particleShader->setMat4("proj", projection.ptr());
+    particleShader->setMat4("view", view.ptr());
+    glUniform1f(glGetUniformLocation(particleShader->id, "halfHeight"), height_ * 0.5f);
 
+    // Light adds up; nothing hides behind a spark.
+    const GLboolean blend = glIsEnabled(GL_BLEND);
+    GLint src = GL_SRC_ALPHA, dst = GL_ONE_MINUS_SRC_ALPHA;
+    glGetIntegerv(GL_BLEND_SRC_RGB, &src);
+    glGetIntegerv(GL_BLEND_DST_RGB, &dst);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glDepthMask(GL_FALSE);
     glEnable(GL_PROGRAM_POINT_SIZE);
     glDrawArraysInstanced(GL_POINTS, 0, 1, count);
+    glDepthMask(GL_TRUE);
+    glBlendFunc(src, dst);
+    if (!blend) glDisable(GL_BLEND);
     PerfProfiler::addDrawCalls(1, 0);
 
     glBindVertexArray(0);

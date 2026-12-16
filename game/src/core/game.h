@@ -12,6 +12,7 @@
 #include "world/spatial_hash.h"
 #include "core/savegame.h"
 #include "ui/hit_direction.h"
+#include "gameplay/hit_feel.h"
 #include "gameplay/death_cause.h"
 #include "ui/tutorial.h"
 #include "world/map_items.h"
@@ -82,7 +83,7 @@ struct Entity {
     float attackCooldown = 0;
     float moveSpeed = 3.0f;
     bool isBoss = false;
-    float bossPhase = 0;
+    float bossPhase = 0;  // last phase seen (bots.cpp announces a new one)
     float vx, vy, vz;
     int splitters = 0;
     float flashTimer = 0.0f; // >0: muzzle flash visible (MD3 bots)
@@ -164,9 +165,20 @@ struct LightningArc {
     float life;
     float maxLife;
     int segments;
+    int strands = 1;       // lines side by side: how thick it reads
+    float jitter = 0.3f;   // how far the points stray, 0: a straight beam
 
     LightningArc(Vec3 s, Vec3 e, Vec3 c, float l = 0.15f, int seg = 8)
         : start(s), end(e), color(c), life(l), maxLife(l), segments(seg) {}
+};
+
+// Ring on the floor (kills, boss phases): HitFeel::ringRadius.
+struct ShockRing {
+    Vec3 pos;
+    Vec3 color;
+    float radius;
+    float life;
+    float maxLife;
 };
 
 enum class PowerUpType {
@@ -266,6 +278,7 @@ public:
     // --achievements: open the menu on the achievements page (screenshots).
     void openAchievements() { state = GameState::ACHIEVEMENTS; achSelection = 0; }
     std::string mapStatus;
+    bool reducedEffects = false;  // EFFECTS option: no shake, weak flashes (hit_feel.h)
     bool mapNeon = true;  // neon look for map textures (N on the MAP page)
     bool applyMapChoice();
     bool useMap(const std::string& name);  // load it ("" = flat arena) unless it is the one in use
@@ -343,6 +356,7 @@ public:
     friend void fireGhost(Game& game);
     friend void updateWeapons(float dt, Game& game);
     friend void renderLightning(Game& game);
+    friend void renderShockRings(Game& game);
     friend void findLightningTargets(Vec3 pos, Game& game, std::vector<Entity*>& targets);
     
     friend void updateBots(Game& game, float dt);
@@ -511,7 +525,7 @@ private:
     float padLookScale = 1.0f;   // options menu: gamepad look multiplier
     float fovScale = 1.0f;       // options menu: 0.8..1.5x on HIP/ADS FOV
     // Options page rows after the fixed ones (0..9 sensitivity..language).
-    static constexpr int OPT_FULLSCREEN = 10, OPT_FPS_CAP = 11, OPT_DIFFICULTY = 12, OPT_BINDINGS = 13, OPT_BACK = 14, OPT_ROWS = 15;
+    static constexpr int OPT_FULLSCREEN = 10, OPT_FPS_CAP = 11, OPT_DIFFICULTY = 12, OPT_EFFECTS = 13, OPT_BINDINGS = 14, OPT_BACK = 15, OPT_ROWS = 16;
     bool fullscreen = true;      // default on; F11 / Alt+Enter, persisted as "fullscreen"
     int difficulty = 0;          // options menu: Difficulty (difficulty.h); 0 = EASY, the game as it always played
     int fpsCap = 0;              // options menu: 0 = AUTO (monitor), else 60/120/144/240 (frame_pacing.h)
@@ -555,6 +569,12 @@ private:
     float plasmaFireRate = ArenaWeapons::PLASMA_COOLDOWN;  // overclock shortens it
     const float plasmaDamage = ArenaWeapons::PLASMA_DAMAGE;
     std::vector<LightningArc> lightningArcs;
+    std::vector<ShockRing> shockRings;
+    HitFeel::Shake shake;
+    void addShockRing(const Vec3& at, const Vec3& color, float radius);
+    void flashScreen(float strength, const Vec3& color, float aberration, bool edge = false);
+    void updateEffects(float dt);
+    float bossHealthShare(const Entity& bot) const;  // of what it spawned with
     int railgunLevel = 1;   // Ghost runs: the sniper damage level (same shop slot)
     int lightningLevel = 1;
 
@@ -637,6 +657,7 @@ private:
     int speedLevel = 1;
     bool showUpgradeMenu = false;
     bool showPerfOverlay = false; // F1 toggle (perf_profiler HUD)
+    float killmarkerTimer = 0.0f; // the same for a kill: red and wider
     float hitmarkerTimer = 0.0f;  // crosshair hit feedback (hud.cpp)
     HitDirection::Set hitDirs;    // where damage came from (hud.cpp arcs)
     float lastBotsT = 0.0f;       // seconds with at most LastBots::kMaxLeft bots left (last_bots.h)

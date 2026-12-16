@@ -101,7 +101,7 @@ void ParticleSystem::spawnBurst(const ParticleBurst& burst) {
         // Random spread
         float rx = (rand() % 100 / 100.0f - 0.5f) * burst.spread;
         float ry = (rand() % 100 / 100.0f - 0.5f) * burst.spread;
-        float rz = (rand() % 100 / 100.0f - 0.5f) * burst.speed;
+        float rz = (rand() % 100 / 100.0f - 0.5f) * burst.spread;
 
         float vx = (burst.dirX + rx) * burst.speed;
         float vy = (burst.dirY + ry) * burst.speed;
@@ -126,7 +126,7 @@ const float* ParticleSystem::getRenderBuffer(int& outCount) {
         buildRenderBuffer();
         renderDirty = false;
     }
-    outCount = pool.count;
+    outCount = renderCount_;
     return renderBuffer_.data();
 }
 
@@ -150,5 +150,7 @@ void ParticleSystem::buildRenderBuffer() {
 
         writeIdx++;
     }
-    pool.count = writeIdx;
+    // Not pool.count: that is the end of the slots in use, and cutting it
+    // made live particles behind a gap vanish in mid-air.
+    renderCount_ = writeIdx;
 }

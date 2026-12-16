@@ -1623,3 +1623,26 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   daily challenge, recommended maps, gamepad throughout, milder Feedback
   Loop, bots no longer hanging on maps. The Linux tarball was started
   with empty user data (menu, both loadouts, a map, map and daily page).
+- **Hits you can feel (2026-12-16)**: every hurt flashed the same, every
+  kill looked the same and a boss changed phase unseen. New
+  (`gameplay/hit_feel.h`):
+  - A hurt flashes red at the rim by its damage; from 12 damage on the
+    view also rolls for a moment. It rolls about the line of sight only,
+    so the crosshair stays on its target. The pad rumbles too.
+  - Kills burst in the weapon's colour with a ring on the floor and a red
+    hit marker, bigger for tanks and bosses. Hits that do not kill spark.
+    Pierce and Arc draw thick beams. Nuclear Blast has a flash and a ring
+    (it had no effect on screen).
+  - The Warden announces phases 2 to 4 (feed, ring, sound).
+  - EFFECTS option: FULL / REDUCED (no shake, flashes at a third, no
+    colour fringes).
+  - Fixed on the way: **particles were all dark red 8 px squares** (the
+    line shader read their size as colour), now soft dots with colour,
+    size and fade; live particles behind a gap in the pool vanished;
+    bursts flew 8 times as far along z; flash and sparks froze behind the
+    shop and the game over page, whose darkening never faded in; the
+    Warden's phases ignored difficulty and modifiers in its health, so
+    with more health it changed phase too late (easy is unchanged).
+  - Checked on screenshots of each effect, full and reduced. Not judged:
+    how strong it should be in real play. Tests: test_hit_feel,
+    test_particle_ecs (gap, round burst).

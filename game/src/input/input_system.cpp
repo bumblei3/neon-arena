@@ -517,6 +517,13 @@ void InputSystem::handleOptionsKeyDown(Game& game, SDL_Event& event) {
         game.fpsCap = stepFpsCap(game.fpsCap, event.key.key == SDLK_RIGHT ? +1 : -1);
         game.saveOptions();
     }
+    // Effects row: LEFT/RIGHT/ENTER toggle
+    if (game.menuSelection == Game::OPT_EFFECTS &&
+        (event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT ||
+         event.key.key == SDLK_RETURN || event.key.key == SDLK_SPACE)) {
+        game.reducedEffects = !game.reducedEffects;
+        game.saveOptions();
+    }
     // Difficulty row: LEFT/RIGHT step EASY / NORMAL / HARD (next wave on)
     if (game.menuSelection == Game::OPT_DIFFICULTY &&
         (event.key.key == SDLK_LEFT || event.key.key == SDLK_RIGHT)) {

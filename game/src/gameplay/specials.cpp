@@ -6,6 +6,8 @@
 #include "gameplay/score.h"
 #include "ai/bots.h"
 #include "gameplay/powerups.h"
+#include "gameplay/weapons.h"
+#include "input/gamepad.h"
 #include "gameplay/ghost_rules.h"
 #include "gameplay/overclock_rules.h"
 #include <algorithm>
@@ -42,6 +44,9 @@ void activateNuclearBlast(Game& game) {
         }
     }
     game.nuclearBlastCooldown = game.nuclearBlastMaxCooldown;
+    game.flashScreen(0.8f, Vec3(1.0f, 0.75f, 0.45f), 2.0f);
+    game.shake.add(0.8f);
+    game.addShockRing(game.player.pos - Vec3(0, game.playerHeight, 0), Vec3(1.0f, 0.5f, 0.15f), 24.0f);
 }
 
 void activateTimeSlow(Game& game) {
@@ -144,10 +149,9 @@ bool notifyPlayerHit(Game& game, float damage, const Vec3* from, DeathCause::Hit
     game.tookDamageThisRun = true;
     if (game.nukePaintTimer > 0.0f) cancelNukePaint(game);
     if (game.cloakTimer > 0.0f) breakCloak(game);
-    if (game.renderer_) {
-        game.renderer_->setHitFlash(0.6f);
-        game.renderer_->setChromaticAberration(2.0f);
-    }
+    game.flashScreen(HitFeel::hurtFlash(damage), Vec3(1.0f, 0.22f, 0.12f), fminf(2.0f, damage * 0.1f), true);
+    game.shake.add(HitFeel::hurtShake(damage));
+    if (game.padHints) GamepadInput::rumble(fminf(1.0f, 0.3f + damage * 0.02f), 140);
     return true;
 }
 
@@ -195,7 +199,7 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
     game.waveStats.kill(feedOverride != nullptr);  // nuke, tac-nuke, chain reaction
     game.killStreak++;
     addScore(game, 10);
-    game.hitmarkerTimer = 0.35f; // kill: slightly longer hitmarker
+    game.killmarkerTimer = 0.35f;
     // MOD_VAMPIRE (+ BLOOD WELL synergy): lifesteal on kill
     int vamp = game.modifierState.vampiricHeal + game.modifierState.synergyVampiricHeal;
     if (vamp > 0 && game.player.health < game.maxHealth)
@@ -215,7 +219,13 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
     }
 
     addDamageNumber(game, bot.pos, 50);
-    spawnExplosion(game, bot.pos, Vec3(0.0f, 0.8f, 1.0f), 20);
+    {
+        const HitFeel::KillLook look = HitFeel::killLook(bot.botType, bot.isBoss);
+        const Vec3 color = bot.botType == 4 ? Vec3(1.0f, 0.75f, 0.2f) : weaponSparkColor(weapon);
+        spawnExplosion(game, bot.pos, color, look.sparks);
+        game.addShockRing(Vec3(bot.pos.x, bot.groundY, bot.pos.z), color, look.ring);
+        game.shake.add(look.shake);
+    }
 
     int dropChance = rand() % 100;
     if (dropChance < 30) {
@@ -416,10 +426,9 @@ void detonateTacNuke(Game& game) {
     Vec3 epicenter(game.nukeX, 0.5f, game.nukeZ);
     spawnExplosion(game, epicenter, Vec3(1.0f, 0.25f, 0.05f), 80);
     game.nukeFlashTimer = 0.6f;
-    if (game.renderer_) {
-        game.renderer_->setHitFlash(1.0f);
-        game.renderer_->setChromaticAberration(4.0f);
-    }
+    game.flashScreen(1.0f, Vec3(1.0f, 1.0f, 1.0f), 4.0f);
+    game.shake.add(1.0f);
+    game.addShockRing(Vec3(game.nukeX, 0.0f, game.nukeZ), Vec3(1.0f, 0.35f, 0.1f), 14.0f);
     if (g_audio) g_audio->playExplosionAt(game.nukeX, game.nukeZ, game.player.pos.x, game.player.pos.z);
 
     if (GhostRules::inNukeRadius(game.player.pos.x, game.player.pos.z, game.nukeX, game.nukeZ)) {

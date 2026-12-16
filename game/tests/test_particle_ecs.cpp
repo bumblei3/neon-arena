@@ -107,6 +107,33 @@ void testParticleECS() {
         PART_TEST("render_buffer_color_g", std::abs(buf[4] - 0.5f) < 0.001f);
     }
 
+    // A gap in the pool: the live ones behind it stay (they vanished when
+    // the buffer's count was written back to the pool).
+    {
+        ParticleSystem ps;
+        ps.init();
+        for (int i = 0; i < 10; i++) ps.spawnParticle(0, 0, 0, 0, 0, 0, 0.1f, 0.1f, 0.1f, 1, 1, 1, 1, ParticleType::GLOW);
+        for (int i = 0; i < 5; i++) ps.spawnParticle(7, 0, 0, 0, 0, 0, 5.0f, 0.1f, 0.1f, 1, 1, 1, 1, ParticleType::GLOW);
+        int first = 0, again = 0;
+        ps.update(0.2f);
+        ps.getRenderBuffer(first);
+        ps.update(0.1f);
+        const float* buf = ps.getRenderBuffer(again);
+        PART_TEST("live_behind_a_gap_stay", first == 5 && again == 5 && std::abs(buf[0] - 7.0f) < 0.001f);
+    }
+
+    // A burst spreads the same in x and z (z used to fly 8 times as far).
+    {
+        ParticleSystem ps;
+        ps.init();
+        ParticleBurst b{};
+        b.dirY = 1.0f; b.speed = 8.0f; b.spread = 1.0f; b.life = 5.0f; b.size = 0.1f; b.count = 400; b.type = ParticleType::GLOW;
+        ps.spawnBurst(b);
+        float x = 0.0f, z = 0.0f;
+        for (int i = 0; i < 400; i++) { x += std::abs(ps.getPool().velX[i]); z += std::abs(ps.getPool().velZ[i]); }
+        PART_TEST("burst_is_round", z < x * 1.3f && x < z * 1.3f);
+    }
+
     // Particle types
     {
         ParticleSystem ps;

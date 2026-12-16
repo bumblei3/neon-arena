@@ -59,8 +59,7 @@
    `tools/wave_stats.py` ("point sinks") that they get used. For the
    refit, leave out waves with `stakes=`.
 5. Left from the feature audit (CHANGELOG.md, "Feature audit"; all 15
-   wave modifiers are in the pool now): Surge's tougher drones, Frost's frosty drones; the glitch meter; the
-   Tac-Nuke flash.
+   wave modifiers are in the pool now): Surge's tougher drones, Frost's frosty drones; the glitch meter.
 6. Weapon paths for lightning and plasma, once real runs show that the
    railgun and sniper ones are fun (`tools/wave_stats.py`, "weapon path
    levels"). Small: rebinding the pad's buttons.
@@ -122,7 +121,7 @@
 ### Milestone 6: Polish & Release 📋 PLANNED
 - [x] Proper menu system: options, help/credits (Phase 3b), map select
   (map mode stage 4), achievements page (Phase 1z13)
-- [ ] Options: accessibility still open; done: audio volumes (Phase 1g),
+- [ ] Options: accessibility: reduced effects done, colours and HUD size still open; done: audio volumes (Phase 1g),
   bloom (1b), fullscreen, key and pad bindings (1w, 1v)
 - [x] Localization DE/EN for the menus (Phase 1x; HUD labels and logs
   stay English, the fonts have no umlauts)

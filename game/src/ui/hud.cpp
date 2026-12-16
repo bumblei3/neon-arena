@@ -141,10 +141,13 @@ void renderHUD(Game& game) {
     game.renderer_->drawLineLoop(chV, 2, chColor);
 
     // Hitmarker: brief diagonal ticks at the crosshair on a damaging hit
-    if (game.hitmarkerTimer > 0.0f) {
-        float hmSize = 0.045f;
-        float hmGap = 0.018f;
-        Vec3 hmColor = Vec3(1.0f, 0.85f, 0.3f) * fminf(1.0f, game.hitmarkerTimer / 0.15f);
+    // (red and wider for a kill)
+    const bool killMark = game.killmarkerTimer > 0.0f;
+    if (killMark || game.hitmarkerTimer > 0.0f) {
+        float hmSize = killMark ? 0.06f : 0.045f;
+        float hmGap = killMark ? 0.018f + 0.02f * (1.0f - game.killmarkerTimer / 0.35f) : 0.018f;
+        Vec3 hmColor = (killMark ? Vec3(1.0f, 0.2f, 0.12f) : Vec3(1.0f, 0.85f, 0.3f)) *
+                       fminf(1.0f, (killMark ? game.killmarkerTimer : game.hitmarkerTimer) / 0.15f);
         Vertex diag[4][2] = {
             { Vertex(Vec3(cx - hmGap - hmSize, cy + hmGap + hmSize, 0), hmColor),
               Vertex(Vec3(cx - hmGap, cy + hmGap, 0), hmColor) },
