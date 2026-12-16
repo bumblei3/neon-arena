@@ -86,6 +86,7 @@ underwater      |                                                        |      
 user_paths      |                                                        | sdl       | env;pref
 wave_editor     | gameplay/wave_editor                                   |           |
 gamepad         | input/gamepad                                          | sdl       |
+pad_menu        |                                                        | sdl       |
 balancing       | gameplay/balancing                                     |           |
 playtest        | sim/playtest gameplay/balancing                        |           |
 perf_profiler   | core/perf_profiler                                     |           |

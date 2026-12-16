@@ -51,9 +51,17 @@ void GamepadInput::handleDeviceEvent(const SDL_Event& event) {
         if (controller && SDL_GetJoystickID(SDL_GetGamepadJoystick(controller)) == event.gdevice.which) {
             SDL_CloseGamepad(controller);
             controller = nullptr;
-            state.connected = false;
+            const int deadzone = state.deadzone;
+            state = State();  // sticks at rest: a held one ran on
+            state.deadzone = deadzone;
         }
     }
+}
+
+void GamepadInput::rumble(float strength, int ms) {
+    if (!controller) return;
+    const Uint16 v = (Uint16)(strength * 65535.0f);
+    SDL_RumbleGamepad(controller, v, v, (Uint32)ms);
 }
 
 void GamepadInput::update() {

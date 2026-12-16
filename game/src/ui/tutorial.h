@@ -144,6 +144,7 @@ private:
 struct Keys {
     std::string move = "W A S D", jump = "SPACE", weapon1 = "1", weapon2 = "2";
     std::string blast = "E", slow = "R", shield = "F";
+    bool pad = false;  // the pad was used last
 };
 
 inline std::string upper(std::string s) {
@@ -195,6 +196,7 @@ inline std::string text(const State& st, int line, bool de, const Keys& k) {
                                    : "USE ONE. THEY RECHARGE");
     case Step::Done:
         return l0 ? (de ? "TUTORIAL GESCHAFFT!" : "TUTORIAL COMPLETE!")
+                  : k.pad ? (de ? "START: ARENA STARTEN   Y: MENUE" : "START: START ARENA   Y: MENU")
                   : (de ? "ENTER: ARENA STARTEN   ESC: MENUE" : "ENTER: START ARENA   ESC: MENU");
     }
     return "";

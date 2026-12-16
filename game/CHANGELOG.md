@@ -1589,3 +1589,22 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   - Docs: quickstart (daily challenge, shop, weapon paths, difficulty,
     new options), architecture notes and README brought up to date; the
     stealth bot's speed there was wrong (about 1.7x a flanker, not 1.4x).
+- **Gamepad in the menus (2026-12-16)**: every page works on the pad: main
+  menu, options, maps, achievements, help, daily challenge, pause and game
+  over. A button is passed on as the key it stands for on that page
+  (`input/pad_menu.h`); the left stick works as a d-pad, a held direction
+  repeats in the map list. Game over takes START and Y, not A and B: those
+  fire and jump, and would start the next run before the score is seen.
+  START in a fight pauses (there was no way to), BACK pauses anywhere.
+  Hints on screen follow the device used last.
+  - Fixed: the game looked for a pad before SDL's gamepad part was running
+    and never found one, so there was no rumble, the shop always showed
+    the keyboard's hints, and stick events cut the event loop short. Now
+    `GamepadInput` alone owns the pad. Its sticks go to rest when it is
+    unplugged: a held one ran on.
+  - Checked in the game with a virtual controller plugged in after the
+    start (SDL virtual joystick): all of the pages above except help and
+    achievements, walking, firing with rumble, unplugging with the stick
+    held. Not checked: a real pad. Still keyboard only: specials, sprint,
+    crouch, ADS, binding keys; the tutorial needs the specials. Tests:
+    test_pad_menu.

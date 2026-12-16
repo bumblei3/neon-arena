@@ -464,18 +464,6 @@ bool Game::init(SDL_Window* window) {
     loadOptions();
     dailyResults = Daily::load(UserPaths::file("daily.dat"));
 
-    // Gamepad detection (Milestone 4)
-    int numGamepads = 0;
-    SDL_JoystickID* gamepads = SDL_GetGamepads(&numGamepads);
-    if (gamepads && numGamepads > 0) {
-        gamepad_ = SDL_OpenGamepad(gamepads[0]);
-        if (gamepad_) {
-            printf("Gamepad connected: %s\n", SDL_GetGamepadName(gamepad_));
-        }
-    }
-    SDL_free(gamepads);
-    if (!gamepad_) printf("No gamepad detected.\n");
-
     renderer_ = new Renderer();
     if (!renderer_->init(window, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)) {
         fprintf(stderr, "Failed to initialize renderer\n");
@@ -584,7 +572,6 @@ void Game::shutdown() {
         echoSystem = nullptr;
     }
     
-    if (gamepad_) { SDL_CloseGamepad(gamepad_); gamepad_ = nullptr; }
     if (renderer_) {
         renderer_->shutdown();
         delete renderer_;
@@ -804,6 +791,7 @@ Tutorial::Keys Game::tutorialKeys() const {
         return std::string(n && *n ? n : "?");
     };
     Tutorial::Keys k;
+    k.pad = padHints;
     k.move = name(BIND_MOVE_FWD) + " " + name(BIND_MOVE_LEFT) + " " + name(BIND_MOVE_BACK) + " " +
              name(BIND_MOVE_RIGHT);
     k.weapon1 = name(BIND_WEAPON_1);
