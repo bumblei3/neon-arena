@@ -45,9 +45,9 @@
    melee fix (PR #17; lines without `dmg_melee`) are not usable.
 2. Rotating parts (fan maps) still static; bots do not ride trains on
    purpose.
-3. Stuck spots left in the sim: a nook beside pul1duel-oa's pad; the sim
-   player wedged on ps9ctf and oa_dm2; bots on oa_dm2's lift *27;
-   am_spacecont's button door.
+3. Bots that hang on maps: 24 wave timeouts left in 510 sim runs (was
+   257): oa_ctf4ish 4, czest2ctf, ps9ctf and ctf_gate1 3 each. A bot cut
+   off for 12 s comes back in at another spawn (`MapArena::marooned`).
 4. Upgrade points: a real run (2026-12-12, wave 32) had everything bought
    by wave 9 and ended with 278 points left; FULL HEAL and NEW OFFERS
    were not enough. Since then the shop also has RAISE THE STAKES (a

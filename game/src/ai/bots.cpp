@@ -180,6 +180,7 @@ void updateBots(Game& game, float dt) {
         bool liftRide = false;
         bool otherFloor = false;  // map mode: the goal is right above or below
         NavLeap leap;  // map mode: a leap the path asks for (MapNav::steer)
+        Vec3 mapGoal;  // map mode: where it wants to be
 
         if (game.mapArena) {
             // The flat-arena path grid knows no walls: route on the map.
@@ -189,6 +190,7 @@ void updateBots(Game& game, float dt) {
             float goalY = atPlayer ? game.playerBody.feet.y
                                    : (bot.body.placed ? bot.body.feet.y : bot.pos.y);
             const Vec3 feet = bot.body.placed ? bot.body.feet : bot.pos;
+            mapGoal = Vec3(targetX, goalY, targetZ);
             // A button door shut in the way: go and press its button.
             Vec3 errand(targetX, goalY, targetZ);
             if (bot.body.placed && game.mapArena->botErrand(bot.nav, feet, errand, dt)) {
@@ -285,6 +287,10 @@ void updateBots(Game& game, float dt) {
             const bool harmful = bot.body.liquid == MapCollision::kLava || bot.body.liquid == MapCollision::kSlime;
             if (bot.body.feet.y < game.mapArena->killY() || harmful ||
                 game.mapArena->inLethalZone(bot.body.feet) ||  // a pit's death floor
+                // Wedged or cut off for long; never while the player sees it.
+                (game.mapArena->marooned(bot.body, mapGoal, dt) &&
+                 game.mapArena->collision().trace(game.playerBody.feet + Vec3(0, 1.5f, 0),
+                                                  bot.body.feet + Vec3(0, 1.0f, 0)) < 1.0f) ||
                 game.mapArena->nav().stranded(bot.nav, bot.body.feet,
                                               bot.body.grounded || bot.body.waterLevel >= 2, dt)) {
                 bot.nav = NavAgent();
