@@ -81,10 +81,13 @@ void Game::loadOptions() {
                         break;
                     }
                 }
+                for (int i = 0; i < PadCombat::SLOT_COUNT; i++)
+                    if (strcmp(key, PadCombat::slotKey(i)) == 0) padBinds.b[i] = (int)value;
             }
         }
         fclose(f);
     }
+    padBinds.sanitize();
     GamepadInput::get().deadzone = padDeadzone;
     applyAudioOptions();
     if (fullscreen && window_) SDL_SetWindowFullscreen(window_, true);
@@ -113,6 +116,8 @@ void Game::saveOptions() {
     fprintf(f, "pad_look %.2f\n", padLookScale);
     for (int i = 0; i < BIND_COUNT; i++)
         fprintf(f, "%s %.0f\n", BIND_KEYS[i], (float)binds[i]);
+    for (int i = 0; i < PadCombat::SLOT_COUNT; i++)
+        fprintf(f, "%s %d\n", PadCombat::slotKey(i), padBinds.b[i]);
     fprintf(f, "fov_scale %.2f\n", fovScale);
     fprintf(f, "fullscreen %.0f\n", fullscreen ? 1.0f : 0.0f);
     fprintf(f, "fps_cap %d\n", fpsCap);

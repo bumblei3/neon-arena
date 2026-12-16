@@ -1726,3 +1726,12 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   files `core/game*.cpp`, the shop left `hud.cpp` for `ui/shop.cpp`.
   Functions moved unchanged. Fixed: the longest mission ran over its
   strip in the shop.
+- **Pad buttons can be rebound (2026-12-16)**: options, KEY BINDINGS has a
+  second list GAMEPAD with 12 actions, the triggers and paddles count as
+  buttons. A taken button trades places, so no action is ever without one.
+  Saved as `pad_*` in the options file; HUD, help and tutorial name the
+  buttons as bound. Rules and tests: `input/pad_combat.h`, test_pad_menu.
+  - BACK leaves the game-over panel too; Y no longer does once it is bound
+    to firing or jumping.
+  - Fixed: German title of the page ran over its frame; the help page's
+    title was English.

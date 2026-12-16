@@ -757,7 +757,7 @@ void renderSpecialsHUD(Game& game) {
     }
 
     if (game.padHints)
-        for (int i = 0; i < numBoxes; i++) boxes[i].key = PadCombat::specialLabel(i);
+        for (int i = 0; i < numBoxes; i++) boxes[i].key = game.padLabel(PadCombat::SPECIAL1 + i);
 
     // NDC layout along the bottom edge, clear of the health bar (left,
     // x -0.8..-0.4 at y -0.85) and the right-aligned weapon text.
@@ -785,7 +785,8 @@ void renderSpecialsHUD(Game& game) {
             quad(x, y, x + boxSize, y + boxSize * ratio, Vec3(0.25f, 0.27f, 0.34f));
         }
 
-        const float scale = boxes[i].key[1] ? 0.7f : 0.9f;  // "RB" has to fit too
+        // "RB" and "D-L" have to fit too.
+        const float scale = !boxes[i].key[1] ? 0.9f : !boxes[i].key[2] ? 0.7f : 0.5f;
         float tw = game.menuText_.getTextWidth(boxes[i].key, scale);
         // Orbitron at scale 0.9: caps run from 0.022 to 0.065 above y,
         // so y = box middle - 0.0435 centres the letter in the box.

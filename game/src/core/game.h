@@ -321,6 +321,8 @@ public:
     bool padHints = false;
     PadMenu::Nav padNav;
     PadCombat::Held padHeld;
+    PadCombat::Binds padBinds;
+    const char* padLabel(int slot) const { return PadCombat::label(padBinds.b[slot]); }
     const char* hint(const char* en, const char* de, const char* padEn, const char* padDe) const {
         return padHints ? tr(padEn, padDe) : tr(en, de);
     }
@@ -524,7 +526,9 @@ private:
         SDL_SCANCODE_E, SDL_SCANCODE_R, SDL_SCANCODE_F
     };
     bool bindingPage = false;    // options sub-page: key bindings list
-    int bindingSelection = 0;    // highlighted binding row (0..BIND_COUNT-1)
+    bool bindingPad = false;     // ... of the gamepad (rows: PadCombat::Slot)
+    int bindingRows() const { return bindingPad ? (int)PadCombat::SLOT_COUNT : (int)BIND_COUNT; }
+    int bindingSelection = 0;    // highlighted binding row (0..bindingRows()-1)
     int bindingCapture = -1;     // armed binding index, -1 = not capturing
     int padDeadzone = 8000;      // options menu: gamepad stick deadzone (raw units)
     float padLookScale = 1.0f;   // options menu: gamepad look multiplier

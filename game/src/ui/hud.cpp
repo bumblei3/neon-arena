@@ -411,12 +411,17 @@ void renderHUD(Game& game) {
     // Right-aligned: these strings are long and used to run off-screen.
     game.menuText_.drawText(weaponName, 0.97f - game.menuText_.getTextWidth(weaponName, 1.0f), -0.9f, 1.0f, weaponColor);
 
+    const auto pad = [&](int slot) { return std::string(game.padLabel(slot)); };
     if (game.loadout == Loadout::GHOST) {
-        const std::string ctrl = game.padHints ? game.tr("X:SCAN  Y:EMP  RB:NUKE  LB:CLOAK  LT:ADS", "X:SCAN  Y:EMP  RB:NUKE  LB:TARNUNG  LT:ZOOM")
+        const std::string ctrl = game.padHints ? pad(PadCombat::SPECIAL1) + ":SCAN  " + pad(PadCombat::SPECIAL2) + ":EMP  " +
+                                                     pad(PadCombat::SPECIAL3) + ":NUKE  " + pad(PadCombat::SPECIAL4) + game.tr(":CLOAK  ", ":TARNUNG  ") +
+                                                     pad(PadCombat::ALT) + game.tr(":ADS", ":ZOOM")
                                                : game.tr("GHOST  G:SCAN  H:EMP  N:NUKE  J:CLOAK  RMB:ADS", "G:SCAN  H:EMP  N:NUKE  J:TARNUNG  RMT:ZOOM");
         game.menuText_.drawText(ctrl, 0.97f - game.menuText_.getTextWidth(ctrl, 0.65f), -0.95f, 0.65f, Vec3(0.35f, 0.55f, 0.7f));
     } else {
-        const std::string ctrl = game.padHints ? game.tr("D-PAD: WEAPON  X/Y/RB: SPECIALS", "KREUZ: WAFFE  X/Y/RB: SPEZIAL")
+        const std::string ctrl = game.padHints ? PadCombat::weaponLabel(game.padBinds, game.german) + game.tr(": WEAPON  ", ": WAFFE  ") +
+                                                     pad(PadCombat::SPECIAL1) + "/" + pad(PadCombat::SPECIAL2) + "/" + pad(PadCombat::SPECIAL3) +
+                                                     game.tr(": SPECIALS", ": SPEZIAL")
                                                : game.tr("1: RAIL  2: LIGHT  3: PLASMA  E/R/F: SPECIALS", "1: RAIL  2: BLITZ  3: PLASMA  E/R/F: SPEZIAL");
         game.menuText_.drawText(ctrl, 0.97f - game.menuText_.getTextWidth(ctrl, 0.7f), -0.95f, 0.7f, Vec3(0.4f, 0.4f, 0.5f));
     }

@@ -155,7 +155,7 @@ Arena:
 Ghost (StarCraft-style kit):
 - G Scanner, H EMP, N/I Tac Nuke, J Cloak, RMB ADS scope; 1 or 4 sniper
 
-Gamepad, in a fight:
+Gamepad, in a fight (defaults):
 - left stick move, pressed: sprint until it is let go; right stick aim,
   pressed: crouch on/off
 - RT or A fire, B jump, d-pad left/right weapons, START pause (next wave
@@ -168,10 +168,16 @@ Gamepad, in a fight:
 Shop: d-pad select, A buy, START next wave. Menus: left stick or
 d-pad select, A choose, B back; LB/RB page through maps and
 achievements, X neon look on the map page. Paused: START on, Y main
-menu. Game over: START retry, Y main menu (not A or B, which fire and
-jump). A pad can be plugged in at any time; the hints on screen follow
-the device used last. The pad's buttons
-cannot be rebound; binding keys needs the keyboard.
+menu. Game over: START retry, Y or BACK main menu (not A or B, which
+fire and jump). A pad can be plugged in at any time; the hints on screen follow
+the device used last.
+
+Options, KEY BINDINGS has two lists, left/right switches: KEYBOARD and
+GAMEPAD. On the second, A and then the new button binds it, LT, RT and
+paddles too; a button already taken trades places. START or BACK cancels,
+Y resets the list. START and BACK themselves, the sticks and the menu
+buttons are fixed. If Y fires or jumps, only BACK leaves the game-over
+panel.
 
 Both:
 - ESC pause (saves the run on the flat arena; Continue in the menu),
