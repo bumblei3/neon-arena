@@ -61,6 +61,7 @@ modifier        | gameplay/modifier                                      |      
 game            |                                                        |           |
 hud_space       |                                                        |           |
 glyph_text      |                                                        |           |
+splash          |                                                        |           |
 hit_direction   |                                                        |           |
 death_cause     |                                                        |           |
 tutorial        |                                                        |           |

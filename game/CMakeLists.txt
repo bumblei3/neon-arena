@@ -92,6 +92,10 @@ add_executable(neon-arena
 )
 
 target_include_directories(neon-arena PRIVATE src)
+# The version from VERSION (title card, ui/splash.h); re-read when it changes.
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" NEON_VERSION LIMIT_COUNT 1)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+target_compile_definitions(neon-arena PRIVATE NEON_VERSION="${NEON_VERSION}")
 if(MSVC)
     target_compile_definitions(neon-arena PRIVATE _USE_MATH_DEFINES)
 else()

@@ -54,6 +54,13 @@ void InputSystem::pollEvents(Game& game) {
             // Fullscreen toggle in every state; Alt+Enter must not also
             // reach the menus (Enter selects / buys).
             game.setFullscreen(!game.fullscreen);
+        } else if (game.splashT > 0.0f && game.state == GameState::MENU &&
+                   ((event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) ||
+                    event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)) {
+            // The title card (ui/splash.h): any key, click or pad button
+            // skips it, and only that: Enter must not also pick an item.
+            game.splashT = 0.0f;
+            game.padHints = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
         } else if (event.type == SDL_EVENT_KEY_DOWN) {
             game.padHints = false;
             handleKeyDown(game, event);

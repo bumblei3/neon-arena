@@ -1857,3 +1857,13 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   Runs are chaotic, so some maps lost theirs and others got one; every
   one left is Ghost, Arena has none. The `--realistic` fit (2026-12-10)
   predates the aim memory; the player gets a little stronger on maps.
+- **Title card at start (2026-12-17)**: a plain start (no arguments, as
+  the desktop entry and the AppImage launch it) opens on a 2.8 s title
+  card before the menu: a dark band with neon edges opens over the menu's
+  orbiting arena, NEON ARENA fades in, a line sweeps out under it, then
+  WAVE SURVIVAL and the version (from `VERSION`, now compiled in as
+  NEON_VERSION). The band folds shut into a line onto the menu (overlay
+  quads have no alpha, so it opens and shuts instead of fading). Any key,
+  click or pad button skips it and does nothing else (Enter does not also
+  pick a menu item). Scripted runs never show it; `--splash` forces it.
+  Timing in `ui/splash.h` (test_splash); visual check scene `splash`.

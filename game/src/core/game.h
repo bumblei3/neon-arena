@@ -35,6 +35,7 @@
 #include "input/pad_menu.h"
 #include "gameplay/stakes.h"
 #include "gameplay/weapon_spec.h"
+#include "ui/splash.h"
 #include "render/particle_ecs.h"
 #include "gameplay/wave_config.h"
 #include "gameplay/overclock.h"
@@ -342,6 +343,7 @@ public:
     void openDaily();              // menu page; looks up today
     void startDaily(int key);      // a run of that day (YYYYMMDD)
     void grantSpec(int path, int level);  // --spec (scripted runs)
+    void startSplash() { if (state == GameState::MENU) splashT = Splash::SECONDS; }  // ui/splash.h
     void jumpToWave(int n) { if (n > 1) { wave = n - 1; nextWave(); runTotals.skip = 1; } }  // --start-wave (scripted runs)
     void startTutorial();                  // main menu TUTORIAL
     void tutorialSkipTo(int stepNumber);   // 1-based, scene option --tutorial-step
@@ -459,6 +461,7 @@ private:
 
     void updateMenu(float dt);
     void renderMenu();
+    void renderSplash();  // ui/splash.h, while splashT > 0
     void renderViewModel();
     void renderViewModel3D();
     void renderEchoGhost();  // last wave's run, replayed (echo.h)
@@ -861,6 +864,7 @@ private:
     SDL_Window* window_ = nullptr;
     TextRenderer text_;
     MenuTextRenderer menuText_;
+    float splashT = 0.0f;  // title card left (s); main.cpp starts it, any key skips it
     SpatialHash* spatialHash = nullptr;
     ParticleSystem* particleSystem = nullptr;
     OverclockManager* overclock = nullptr;

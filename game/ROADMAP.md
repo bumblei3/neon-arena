@@ -147,7 +147,8 @@
 - [x] Fusions: every one has its effect, all ten take turns (wave_config.h)
 - [x] Missions per run and a score bonus to buy (missions.h)
 - [x] Main menu background (animated arena preview)
-- [ ] Splash screen + intro
+- [x] Splash screen: a title card at start (2026-12-17, ui/splash.h), any
+  key skips it; the intro to the game is the tutorial
 - [x] Icon + desktop integration (`neon-arena.desktop`, icons in
   `assets/`, used by the AppImage and the Windows installer)
 - [x] Packaging: AppImage, Windows installer (Setup.exe)

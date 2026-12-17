@@ -29,6 +29,7 @@ int main(int argc, char* argv[]) {
     // --playtest [waves] --modifiers        model all implemented wave mods
     // --playtest [waves] --force-mod 0xNN  force a modifier mask (e.g. 0x40 VAMPIRE)
     // --playtest [waves] --accuracy A       aim accuracy 0..1 or percent (default 1 = perfect)
+    // --splash                             show the title card at start (it only comes on a start without arguments)
     // --arena-map <name> [--ghost]         play the waves on an OpenArena map (e.g. oa_dm1)
     // --playtest [waves] --arena-map <name>  run the sim on that map (walls, sight lines, bot paths)
     // --playtest [waves] --reaction S       seconds to line up each new target (default 0 = instant)
@@ -451,6 +452,11 @@ int main(int argc, char* argv[]) {
         game.grantSpec(path, level);
     }
     if (upgradeShop) game.openUpgradeShop();
+    // The title card (ui/splash.h): on a plain start only, never in a
+    // scripted run (--screenshot, scenes, tests); --splash forces it.
+    bool splash = argc == 1;
+    for (int i = 1; i < argc; i++) if (strcmp(argv[i], "--splash") == 0) splash = true;
+    if (splash) game.startSplash();
 
     // Main loop
     game.run();
