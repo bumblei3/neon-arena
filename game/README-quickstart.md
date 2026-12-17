@@ -161,6 +161,8 @@ Arena:
 - Weapon path: one per run, three levels for 2, 4 and 6 points.
   Lightning after wave 9: LG Fork (jumps on to 1-3 more bots, half
   damage) or LG Focus (stays on one bot, up to double damage).
+  Plasma after wave 9: PL Seeker (bolts steer towards bots ahead) or
+  PL Blast (each impact also hits bots within 4 units, 30-60 % damage).
   Railgun after wave 9: Pierce (hits the bots behind) or Arc (jumps to
   bots nearby). Ghost sniper after wave 3: Hunter (reloads faster after
   hits) or Saboteur (a kill stuns the drones around it).

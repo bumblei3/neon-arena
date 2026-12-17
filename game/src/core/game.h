@@ -779,6 +779,10 @@ private:
     // Bots a rail hit on bots[hitIdx] also reaches (pierce or arc).
     std::vector<int> railSpecTargets(int hitIdx, const Vec3& at, const Vec3& dir, float range);
     void hitRailSpecTargets(const std::vector<int>& targets, const Vec3& at, float damage);
+    // Plasma paths (weapon_spec.h): Seeker steers a bolt, Blast bursts it.
+    void steerPlasma(Projectile& bolt, float dt);
+    std::vector<int> plasmaBlastTargets(int hitIdx, const Vec3& at);
+    void hitPlasmaBlast(const std::vector<int>& targets, const Vec3& at, float damage);
     // TAB / START in the shop. Badly hurt with a point to spend, the first
     // press only moves the selection to FULL HEAL.
     void leaveShop();

@@ -447,7 +447,11 @@ void renderUpgradeMenu(Game& game) {
 void Game::openShopStats() {
     healReminded = false;
     // The choice starts at a path for the weapon in hand.
-    if (specPath == WeaponSpec::NONE) specChoice = specCount() > 2 && currentWeapon == WeaponType::LIGHTNING_GUN ? 3 : 1;
+    if (specPath == WeaponSpec::NONE)
+        specChoice = specCount() <= 2                                  ? 1
+                     : currentWeapon == WeaponType::LIGHTNING_GUN ? 3
+                     : currentWeapon == WeaponType::PLASMA_RIFLE  ? 5
+                                                                  : 1;
     if (!overclock) return;
     const auto& defs = overclock->getUpgrades();
     shopStats.open(wave, loadout == Loadout::GHOST ? "ghost" : "arena", upgradePoints,
