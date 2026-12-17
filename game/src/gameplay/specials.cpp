@@ -1,4 +1,5 @@
 // specials.cpp - Arena specials + Ghost energy/abilities
+#include "../ui/blitz_egg.h"
 #include "../ai/bot_spawn_helpers.h"
 #include "gameplay/specials.h"
 #include "gameplay/balancing.h"
@@ -225,6 +226,8 @@ void registerBotKill(Game& game, Entity& bot, WeaponType weapon, bool ambush, co
         addKillFeed(game, game.tr("GHOST ASSASSINATE", "GHOST-ATTENTAT"), Vec3(0.3f, 0.9f, 1.0f));
     } else if (weapon == WeaponType::GHOST_SNIPER) {
         addKillFeed(game, game.tr("GHOST KILL", "GHOST-KILL"), Vec3(0.2f, 0.6f, 1.0f));
+    } else if (BlitzEgg::fires(game.german, weapon == WeaponType::LIGHTNING_GUN, rand())) {
+        addKillFeed(game, BlitzEgg::LINE, Vec3(0.55f, 0.75f, 1.0f));
     } else {
         addKillFeed(game, "KILL", Vec3(0.0f, 1.0f, 0.5f));
     }

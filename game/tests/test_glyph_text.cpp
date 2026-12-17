@@ -1,5 +1,6 @@
 // Tests for ui/glyph_text.h: UTF-8 text to the glyph codes both fonts
 // draw (caps, Ä Ö Ü, ß as SS, anything else one space).
+#include "../src/ui/blitz_egg.h"
 #include "ui/glyph_text.h"
 #include <cstdio>
 #include <vector>
@@ -15,6 +16,15 @@ static std::vector<int> codes(const std::string& s) {
 }
 
 int main() {
+    {
+        // The kill-feed easter egg: German lightning kills only, 1 in 50,
+        // and drawable in both fonts.
+        TEST("blitz_egg_fires_on_roll", BlitzEgg::fires(true, true, 0));
+        TEST("blitz_egg_rare", !BlitzEgg::fires(true, true, 1));
+        TEST("blitz_egg_german_only", !BlitzEgg::fires(false, true, 0));
+        TEST("blitz_egg_lightning_only", !BlitzEgg::fires(true, false, 0));
+        TEST("blitz_egg_drawable", isDrawableUpper(BlitzEgg::LINE));
+    }
     TEST("ascii_upper", codes("Ab z!") == (std::vector<int>{'A', 'B', ' ', 'Z', '!'}));
     TEST("umlauts_upper", codes("ZURÜCK") == (std::vector<int>{'Z', 'U', 'R', GLYPH_UE, 'C', 'K'}));
     TEST("umlauts_lower_to_upper", codes("äöü") == (std::vector<int>{GLYPH_AE, GLYPH_OE, GLYPH_UE}));
