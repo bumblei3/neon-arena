@@ -120,6 +120,31 @@ void Game::placePlayerOnMap() {
     playerGrounded = true;
 }
 
+// A continued run. Doors and lifts are at rest again, so a place can be in
+// a wall now: a spawn point instead. Everybody settles onto the floor.
+void Game::placeSavedBodies() {
+    const MapCollision& col = mapArena->collision();
+    if (!savedGround || col.bodyBlocked(playerBody.feet + Vec3(0, 0.05f, 0))) {
+        const float yaw = player.yaw, pitch = player.pitch;
+        placePlayerOnMap();
+        if (savedGround) { player.yaw = yaw; player.pitch = pitch; }
+    }
+    player.pos = playerBody.feet + Vec3(0, playerHeight, 0);
+    int moved = 0;
+    for (size_t i = 0; i < bots.size(); i++) {
+        Entity& b = bots[i];
+        b.body = MapBody();
+        b.nav = NavAgent();
+        if (!b.alive) continue;
+        b.pos.y = b.groundY;
+        if (!savedGround || col.bodyBlocked(b.pos + Vec3(0, 0.05f, 0))) {
+            b.pos = mapArena->botSpawn(player.pos, (int)i);
+            moved++;
+        }
+    }
+    printf("Continue: on %s, %d bots at a spawn point\n", mapArena->name().c_str(), moved);
+}
+
 bool Game::viewMapItem(int n, bool onIt) {
     if (!mapArena || n < 0 || n >= (int)mapItems.size()) return false;
     const Vec3 at = mapItems[(size_t)n].pos;

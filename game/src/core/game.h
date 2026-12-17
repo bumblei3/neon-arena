@@ -738,6 +738,8 @@ private:
     int ocOffers[2] = {-1, -1};
     bool ocOffersLoaded = false;  // from the savegame: not rolled again
     void continueRun();           // the saved run, on a clean slate
+    void placeSavedBodies();      // on a map: player and bots back where they stood
+    bool savedGround = false;     // the save had those places
     unsigned ocUnlockedAtRunStart = 0;  // Unlocks::unlockedMask when the run began
     bool inChainBlast = false;  // a burst kill does not burst again
     void rollOverclockOffers();

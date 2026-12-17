@@ -20,7 +20,11 @@ void MenuSystem::updateItems(Game& game) {
         game.menuItems.push_back(label);
     };
     const bool hasSave = SavegameManager::exists();
-    if (hasSave) add(MA_CONTINUE, game.tr("Continue", "Weiterspielen"));
+    if (hasSave) {
+        std::string label = game.tr("Continue", "Weiterspielen"), map;
+        if (SavegameManager::readMap(map) && !map.empty()) label = std::string(game.tr("Continue: ", "Weiter: ")) + mapChoiceLabel(map, game.german).substr(0, 10);
+        add(MA_CONTINUE, label);
+    }
     add(MA_ARENA, hasSave ? game.tr("New Arena", "Neue Arena") : game.tr("Start Arena", "Arena starten"));
     add(MA_GHOST, hasSave ? game.tr("New Ghost", "Neuer Ghost") : game.tr("Start Ghost", "Ghost starten"));
     add(MA_DAILY, game.tr("Daily Challenge", "Tages-Challenge"));
@@ -48,8 +52,6 @@ void MenuSystem::handleInput(Game& game, SDL_Event& event) {
         const bool hasSave = SavegameManager::exists();
         switch (game.menuActions[(size_t)game.menuSelection]) {
         case MA_CONTINUE:
-            // Savegames are flat-arena only (map mode does not save).
-            game.unloadMap();
             game.continueRun();
             break;
         case MA_ARENA:

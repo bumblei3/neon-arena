@@ -277,6 +277,31 @@ void testSavegame() {
         SG_TEST("file_removed", !SavegameManager::exists(testFile));
     }
 
+    // The map in the head of the file: version 3 has a name, older none
+    {
+        auto head = [&](int version, const char* name) {
+            FILE* f = fopen(testFile.c_str(), "wb");
+            fwrite(SAVEGAME_MAGIC, strlen(SAVEGAME_MAGIC), 1, f);
+            fwrite(&version, sizeof(version), 1, f);
+            char buf[64] = {0};
+            strncpy(buf, name, 63);
+            fwrite(buf, sizeof(buf), 1, f);
+            fclose(f);
+        };
+        std::string map = "x";
+        head(SAVEGAME_VERSION_MAP, "oa_dm7");
+        SG_TEST("map_name_read", SavegameManager::readMap(map, testFile) && map == "oa_dm7");
+        head(SAVEGAME_VERSION, "oa_dm7");
+        SG_TEST("flat_save_has_no_map", SavegameManager::readMap(map, testFile) && map.empty());
+        head(SAVEGAME_VERSION_MAP, "");
+        SG_TEST("map_save_without_name_refused", !SavegameManager::readMap(map, testFile));
+        head(SAVEGAME_VERSION_MAP, "../../etc/x");
+        SG_TEST("path_as_name_refused", !SavegameManager::readMap(map, testFile));
+        head(SAVEGAME_VERSION_MAP + 1, "oa_dm7");
+        SG_TEST("newer_version_refused", !SavegameManager::readMap(map, testFile));
+        SavegameManager::remove(testFile);
+    }
+
     // Test: load from non-existent file sets error
     {
         SavegameManager::clearError();
