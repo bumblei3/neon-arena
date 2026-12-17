@@ -160,7 +160,7 @@ void moveUpgradeSelection(Game& game, int dir) {
 // the weapon path while none is taken.
 void stepUpgradeChoice(Game& game, int dir) {
     if (game.upgradeSelection == ShopRows::DROP) game.stepDropChoice(dir);
-    if (game.upgradeSelection == ShopRows::SPEC && game.specPath == 0) game.specChoice = 3 - game.specChoice;
+    if (game.upgradeSelection == ShopRows::SPEC && game.specPath == 0) game.specChoice = WeaponSpec::step(game.specCount(), game.specChoice, dir);
 }
 
 void Game::leaveShop() {
@@ -446,6 +446,8 @@ void renderUpgradeMenu(Game& game) {
 
 void Game::openShopStats() {
     healReminded = false;
+    // The choice starts at a path for the weapon in hand.
+    if (specPath == WeaponSpec::NONE) specChoice = specCount() > 2 && currentWeapon == WeaponType::LIGHTNING_GUN ? 3 : 1;
     if (!overclock) return;
     const auto& defs = overclock->getUpgrades();
     shopStats.open(wave, loadout == Loadout::GHOST ? "ghost" : "arena", upgradePoints,

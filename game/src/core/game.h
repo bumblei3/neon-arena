@@ -34,6 +34,7 @@
 #include "sim/auto_player.h"
 #include "input/pad_menu.h"
 #include "gameplay/stakes.h"
+#include "gameplay/weapon_spec.h"
 #include "render/particle_ecs.h"
 #include "gameplay/wave_config.h"
 #include "gameplay/overclock.h"
@@ -769,7 +770,11 @@ private:
     int specPath = 0;
     int specLevel = 0;
     int specChoice = 1;
+    int focusBot = -1;       // Focus (weapon_spec.h): the bot the lightning is on
+    float focusTime = 0.0f;  // for how long
+    float focusLast = 0.0f;  // gameTime of the last beam on it
     bool specOffered() const;
+    int specCount() const { return hasLightning() ? WeaponSpec::count(loadout == Loadout::GHOST) : 2; }
     bool buySpec();          // the shop row: takes the path or its next level
     // Bots a rail hit on bots[hitIdx] also reaches (pierce or arc).
     std::vector<int> railSpecTargets(int hitIdx, const Vec3& at, const Vec3& dir, float range);

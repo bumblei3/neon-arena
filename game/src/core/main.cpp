@@ -143,7 +143,7 @@ int main(int argc, char* argv[]) {
     // real game, hidden, silent and as fast as it goes; needs a display
     // (xvfb-run). One AutoRun line per run, WaveStats per wave as always.
     //   --ghost --waves N --start-wave N --lives N --seed N
-    //   --style lightning|mixed|plasma --skill F
+    //   --style lightning|mixed|plasma --skill F --spec N (weapon path, -1: none)
     AutoPlayer::Config autoCfg;
     for (int i = 1; i < argc; i++) {
         const bool more = i + 1 < argc;
@@ -153,6 +153,7 @@ int main(int argc, char* argv[]) {
         else if (strcmp(argv[i], "--start-wave") == 0 && more) autoCfg.startWave = atoi(argv[++i]);
         else if (strcmp(argv[i], "--lives") == 0 && more) autoCfg.lives = std::max(1, atoi(argv[++i]));
         else if (strcmp(argv[i], "--seed") == 0 && more) autoCfg.seed = (unsigned)atoi(argv[++i]);
+        else if (strcmp(argv[i], "--spec") == 0 && more) autoCfg.spec = atoi(argv[++i]);
         else if (strcmp(argv[i], "--skill") == 0 && more) autoCfg.skill = (float)atof(argv[++i]);
         else if (strcmp(argv[i], "--style") == 0 && more) {
             const char* s = argv[++i];

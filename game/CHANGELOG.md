@@ -1792,3 +1792,12 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   savegame stays and the menu says so. Doors, lifts and trains start at
   rest; who would stand in one comes in at a spawn point. Flat-arena saves
   keep their format (2), map saves are version 3, which 0.6 refuses.
+- **Weapon paths for lightning (2026-12-16)**: the shop's path row offers
+  four paths in Arena, still one per run: railgun Pierce and Arc, and new
+  LG FORK (the beam jumps on from the first bot to 1 / 2 / 3 more within 9
+  units, half damage) and LG FOCUS (the beam stays on its bot and grows
+  within a second to +40 / +70 / +100 % damage, whiter and thicker as it
+  does). With the lightning gun in hand the row starts at its paths.
+  Automatic player, 100 runs each to wave 30: balance as before (deaths
+  none 1, Pierce 2, Fork 1, Focus 0; time 28080 / 28363 / 27619 / 27372 s).
+  `--autoplay --spec N` buys a path, -1 none.

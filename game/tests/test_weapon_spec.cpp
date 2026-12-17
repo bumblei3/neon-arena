@@ -25,8 +25,14 @@ int main() {
     TEST("hunter_hit_faster_miss_not", sniperLockout(true, false, 1, 1) < GhostRules::SNIPER_HIT_LOCKOUT &&
          sniperLockout(true, false, 1, 3) < sniperLockout(true, false, 1, 1) &&
          sniperLockout(false, false, 1, 3) == GhostRules::SNIPER_MISS_LOCKOUT);
-    TEST("save_state", validState(1, 1) && validState(2, 3) && !validState(0, 0) && !validState(3, 1) &&
-         !validState(1, 0) && !validState(1, 4));
+    TEST("save_state", validState(true, 1, 1) && validState(true, 2, 3) && !validState(true, 0, 0) && !validState(true, 3, 1) &&
+         !validState(true, 1, 0) && !validState(true, 1, 4) && validState(false, 4, 3) && !validState(false, 5, 1));
+    TEST("arena_steps_through_four", step(count(false), 1, 1) == 2 && step(count(false), 4, 1) == 1 && step(count(false), 1, -1) == 4);
+    TEST("ghost_steps_through_two", step(count(true), 2, 1) == 1 && step(count(true), 1, -1) == 2);
+    TEST("fork_grows", forkBots(3, 1) == 1 && forkBots(3, 3) == 3 && forkBots(4, 3) == 0 && forkBots(0, 0) == 0);
+    TEST("focus_grows_with_time", focusScale(4, 3, 0.0f) == 1.0f && focusScale(4, 3, FOCUS_SECONDS) == 2.0f &&
+         focusScale(4, 3, 99.0f) == 2.0f && focusScale(4, 1, 99.0f) < focusScale(4, 2, 99.0f));
+    TEST("focus_only_on_its_path", focusScale(3, 3, 9.0f) == 1.0f && focusScale(0, 0, 9.0f) == 1.0f && pierceBots(4, 3) == 0 && arcBots(3, 3) == 0);
     TEST("text_names_the_level", text(false, 1, 1, false) == "ALSO HITS 1 BOT BEHIND" &&
          text(false, 2, 3, false) == "JUMPS TO 3 BOTS NEARBY, 50% DAMAGE" &&
          text(true, 2, 2, false) == "A KILL STUNS NEARBY BOTS 1.5S");

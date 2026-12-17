@@ -2,7 +2,7 @@
 //
 // Offered as a row of the wave-clear shop. Taking a path closes the other
 // one for the run; it has LEVELS levels, each dearer than the last.
-// Arena changes the railgun, Ghost the sniper. Nothing carries over to
+// Arena: the railgun (1, 2) or the lightning gun (3, 4); Ghost: the sniper. Nothing carries over to
 // the next run. Arena gets the choice after wave 9, when the shop runs
 // out of other things to decide; Ghost after wave 3, because Ghost runs
 // are short. Effects: weapons.cpp; the sim takes --spec 1|2.
@@ -27,8 +27,13 @@ inline int cost(int level) { return 2 * (level + 1); }
 inline bool canBuy(int points, int level) { return level < LEVELS && points >= cost(level); }
 
 // Path and level read from a savegame: both valid or none.
-inline bool validState(int path, int level) {
-    return (path == 1 || path == 2) && level >= 1 && level <= LEVELS;
+inline int count(bool ghost) { return ghost ? 2 : 4; }
+// The path `dir` steps on from `path` of n, wrapping.
+inline int step(int n, int path, int dir) {
+    return ((path - 1 + dir) % n + n) % n + 1;
+}
+inline bool validState(bool ghost, int path, int level) {
+    return path >= 1 && path <= count(ghost) && level >= 1 && level <= LEVELS;
 }
 
 // --- Railgun, path 1: Pierce. Bots behind the one hit take full damage.
@@ -40,6 +45,23 @@ inline int pierceBots(int path, int level) {
 constexpr float ARC_RADIUS = 9.0f;
 constexpr float ARC_DAMAGE = 0.5f;  // share of the shot's damage
 inline int arcBots(int path, int level) { return path == 2 && level > 0 ? level : 0; }
+
+// --- Lightning, path 3: Fork. From the bot hit the beam jumps on to the
+// nearest ones around it.
+constexpr float FORK_RADIUS = 9.0f;
+constexpr float FORK_DAMAGE = 0.5f;  // share of the beam's damage
+inline int forkBots(int path, int level) { return path == 3 && level > 0 ? level : 0; }
+// --- Lightning, path 4: Focus. The beam stays on its bot, also when
+// another comes closer, and grows stronger for FOCUS_SECONDS.
+constexpr float FOCUS_SECONDS = 1.0f;
+constexpr float FOCUS_GAP = 0.4f;  // this long without a hit: starts again
+inline float focusMax(int path, int level) {
+    return path == 4 && level > 0 ? (level == 1 ? 0.4f : level == 2 ? 0.7f : 1.0f) : 0.0f;
+}
+inline float focusScale(int path, int level, float seconds) {
+    const float t = seconds < 0.0f ? 0.0f : seconds > FOCUS_SECONDS ? 1.0f : seconds / FOCUS_SECONDS;
+    return 1.0f + focusMax(path, level) * t;
+}
 
 // --- Sniper, path 1: Hunter. Shorter lockout after a kill, and after a
 // hit that does not kill (bosses). A miss costs the full lockout.
@@ -56,6 +78,8 @@ inline float killStun(int path, int level) {
 
 inline const char* name(bool ghost, int path, bool german) {
     if (ghost) return path == 1 ? (german ? "JAEGER" : "HUNTER") : "SABOTEUR";
+    if (path == 3) return german ? "LG GABEL" : "LG FORK";
+    if (path == 4) return german ? "LG FOKUS" : "LG FOCUS";
     return path == 1 ? (german ? "DURCHSCHLAG" : "PIERCE") : (german ? "KETTENBLITZ" : "ARC");
 }
 
@@ -65,6 +89,13 @@ inline std::string text(bool ghost, int path, int level, bool german) {
     if (!ghost && path == 1) {
         const int n = pierceBots(1, level);
         snprintf(b, sizeof b, german ? "TRIFFT AUCH %d BOT%s DAHINTER" : "ALSO HITS %d BOT%s BEHIND", n, n == 1 ? "" : "S");
+    } else if (!ghost && path == 3) {
+        const int n = forkBots(3, level);
+        snprintf(b, sizeof b, german ? "BLITZ SPRINGT AUF %d BOT%s, %d%% SCHADEN" : "LIGHTNING JUMPS TO %d BOT%s, %d%% DAMAGE", n,
+                 n == 1 ? "" : "S", (int)(FORK_DAMAGE * 100.0f + 0.5f));
+    } else if (!ghost && path == 4) {
+        snprintf(b, sizeof b, german ? "BLITZ AUF EINEM BOT: BIS +%d%% SCHADEN" : "LIGHTNING ON ONE BOT: UP TO +%d%% DAMAGE",
+                 (int)(focusMax(4, level) * 100.0f + 0.5f));
     } else if (!ghost) {
         const int n = arcBots(2, level);
         snprintf(b, sizeof b, german ? "SPRINGT AUF %d BOT%s, %d%% SCHADEN" : "JUMPS TO %d BOT%s NEARBY, %d%% DAMAGE", n,

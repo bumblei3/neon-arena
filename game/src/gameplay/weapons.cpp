@@ -116,7 +116,7 @@ bool Game::specOffered() const { return WeaponSpec::offered(loadout == Loadout::
 bool Game::buySpec() {
     if (!specOffered() || !WeaponSpec::canBuy(upgradePoints, specLevel)) return false;
     upgradePoints -= WeaponSpec::cost(specLevel);
-    if (specPath == WeaponSpec::NONE) specPath = specChoice == 2 ? 2 : 1;
+    if (specPath == WeaponSpec::NONE) specPath = WeaponSpec::validState(loadout == Loadout::GHOST, specChoice, 1) ? specChoice : 1;
     specLevel++;
     const char* name = WeaponSpec::name(loadout == Loadout::GHOST, specPath, false);
     shopStats.bought(std::string("spec:") + name);
@@ -125,7 +125,7 @@ bool Game::buySpec() {
 }
 
 void Game::grantSpec(int path, int level) {
-    if (!WeaponSpec::validState(path, level)) return;
+    if (!WeaponSpec::validState(loadout == Loadout::GHOST, path, level)) return;
     specPath = specChoice = path;
     specLevel = level;
     printf("Weapon path: %s LV %d\n", WeaponSpec::name(loadout == Loadout::GHOST, path, false), level);
@@ -368,6 +368,22 @@ void fireLightning(Game& game) {
 
     std::vector<Entity*> targets;
     findLightningTargets(game.player.pos, game, targets);
+    // Focus: the beam stays on the bot it was on while that one is in reach.
+    float focus = 1.0f;
+    if (WeaponSpec::focusMax(game.specPath, game.specLevel) > 0.0f && !targets.empty()) {
+        const bool on = game.focusBot >= 0 && game.gameTime >= game.focusLast && game.gameTime - game.focusLast < WeaponSpec::FOCUS_GAP;
+        auto it = targets.begin();
+        while (on && it != targets.end() && *it - &game.bots[0] != game.focusBot) ++it;
+        if (on && it != targets.end()) {
+            std::rotate(targets.begin(), it, it + 1);
+            game.focusTime += game.gameTime - game.focusLast;
+        } else {
+            game.focusBot = (int)(targets[0] - &game.bots[0]);
+            game.focusTime = 0.0f;
+        }
+        game.focusLast = game.gameTime;
+        focus = WeaponSpec::focusScale(game.specPath, game.specLevel, game.focusTime);
+    }
     // The beam locks onto the nearest bot in range: a shot "hits" when
     // it found a target, binned by that target's distance.
     const int statBin = WaveStats::distBin(targets.empty() ? game.aimTargetDistance()
@@ -393,12 +409,38 @@ void fireLightning(Game& game) {
         for (int i = 0; i < (int)targets.size() && i < game.lightningChainCount; i++) {
             Vec3 start = game.player.pos + forward * 0.5f;
             Vec3 end = game.botHitCenter(*targets[i]);  // arc to the body
-            game.lightningArcs.push_back(LightningArc(start, end, lightningColor, 0.15f, 10));
-            hurtBot(game, *targets[i], ArenaWeapons::lightningDamage(game.lightningLevel) * game.playerDamageScale() *
+            const float grown = i == 0 ? focus : 1.0f;
+            // Focus shows: whiter and thicker the longer it holds.
+            LightningArc beam(start, end, lightningColor + Vec3(0.5f, 0.3f, 0.0f) * (grown - 1.0f), 0.15f, 10);
+            beam.strands = 1 + (int)((grown - 1.0f) * 4.0f);
+            game.lightningArcs.push_back(beam);
+            hurtBot(game, *targets[i], ArenaWeapons::lightningDamage(game.lightningLevel) * grown * game.playerDamageScale() *
                                            bossDamageTakenScale(*targets[i]));
             game.hitmarkerTimer = 0.25f;
             if (targets[i]->health <= 0 && targets[i]->alive) {
                 killIdx.push_back((int)(targets[i] - &game.bots[0]));
+            }
+        }
+        // Fork: on from the first bot to the nearest ones not hit yet.
+        if (const int forks = WeaponSpec::forkBots(game.specPath, game.specLevel)) {
+            const Vec3 at = game.botHitCenter(*targets[0]);
+            std::vector<std::pair<float, int>> near;
+            for (int i = 0; i < (int)game.bots.size(); i++) {
+                const Entity& b = game.bots[(size_t)i];
+                bool done = !b.alive;
+                for (int k = 0; k < (int)targets.size() && k < game.lightningChainCount; k++) done = done || targets[(size_t)k] == &b;
+                if (done) continue;
+                const Vec3 c = game.botHitCenter(b);
+                const float d = (c - at).length();
+                if (d <= WeaponSpec::FORK_RADIUS && game.coverEntryT(at, c - at, 1.0f) < 0.0f) near.push_back({d, i});
+            }
+            std::sort(near.begin(), near.end());
+            for (int k = 0; k < forks && k < (int)near.size(); k++) {
+                Entity& b = game.bots[(size_t)near[(size_t)k].second];
+                game.lightningArcs.push_back(LightningArc(at, game.botHitCenter(b), Vec3(0.7f, 0.5f, 1.0f), 0.15f, 8));
+                hurtBot(game, b, ArenaWeapons::lightningDamage(game.lightningLevel) * WeaponSpec::FORK_DAMAGE * game.playerDamageScale() *
+                                     bossDamageTakenScale(b));
+                if (b.health <= 0.0f) killIdx.push_back(near[(size_t)k].second);
             }
         }
         for (int idx : killIdx) {
