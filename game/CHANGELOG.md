@@ -1804,3 +1804,4 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
 - **Version 0.7 (2026-12-17)**: everything since proto-v0.6.1: runs on
   OpenArena maps are saved and continued, and the lightning gun has two
   weapon paths, LG Fork and LG Focus.
+- **Pause menu visible in the shop (2026-12-17)**: ESC in the wave-clear shop paused the game, but the shop was drawn before the pause check, so the pause menu (Q = main menu) never showed and a second ESC silently unpaused. The only way out of the game from the shop was Alt+F4. `game_render.cpp` now draws the pause menu first; ESC from the pause returns to the unchanged shop.
