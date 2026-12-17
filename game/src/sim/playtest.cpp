@@ -1153,7 +1153,8 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
         result.maxWaveReached = wave;
         recordWave(false);
         // Health floor on wave clear, as in the game (arena_weapons.h).
-        if (player.alive) player.health = ArenaWeapons::healthAfterWaveClear(player.health, player.maxHealth);
+        if (player.alive)
+            player.health = ArenaWeapons::healthAfterWaveClear(player.health, player.maxHealth, isBossWaveNumber(wave + 1));
 
         // Upgrade points and shop as in the game (arena_weapons.h): the
         // modifiers' points scale is not modelled.

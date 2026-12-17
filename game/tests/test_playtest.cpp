@@ -499,6 +499,8 @@ void testArenaWeapons() {
     TEST("wave_clear_heals_to_half", ArenaWeapons::healthAfterWaveClear(10.0f, 100.0f) == 50.0f);
     TEST("wave_clear_keeps_higher_health", ArenaWeapons::healthAfterWaveClear(80.0f, 100.0f) == 80.0f);
     TEST("wave_clear_scales_with_max", ArenaWeapons::healthAfterWaveClear(30.0f, 150.0f) == 75.0f);
+    TEST("wave_clear_full_before_boss", ArenaWeapons::healthAfterWaveClear(30.0f, 150.0f, true) == 150.0f);
+    TEST("boss_waves_every_fifth", isBossWaveNumber(5) && isBossWaveNumber(10) && !isBossWaveNumber(4) && !isBossWaveNumber(6));
 
     auto r = PlaytestSimulator::run(50, 1, SimLoadout::Arena, 3, true);
     TEST("sim_levels_capped", r.railgunLevel <= ArenaWeapons::UPGRADE_MAX_LEVEL &&

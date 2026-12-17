@@ -65,7 +65,10 @@ inline int upgradePointsForWave(int wave) {
 // OA maps died in wave 2 (60 damage in wave 1, the last 40 in wave 2).
 constexpr float WAVE_CLEAR_HEALTH_FLOOR = 0.5f;
 
-inline float healthAfterWaveClear(float health, float maxHealth) {
+// Before a boss wave health refills to full: a player went into the wave-5
+// boss at about half health twice in a row and died to it (2026-12-17/18).
+inline float healthAfterWaveClear(float health, float maxHealth, bool bossNext = false) {
+    if (bossNext) return maxHealth;
     const float floor = maxHealth * WAVE_CLEAR_HEALTH_FLOOR;
     return health < floor ? floor : health;
 }
