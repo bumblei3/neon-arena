@@ -1816,3 +1816,7 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   `glyph_text`; the "ASCII upper" checks in death_cause, tutorial and
   map_items now ask `isDrawableUpper`. Visual check has three German
   scenes (menu_de, options_de, upgrades_de).
+- **"Upgrades", not "shop" (2026-12-17)**: the one player-facing "shop"
+  (daily rule RICH START) now reads "8 EXTRA POINTS FOR THE FIRST
+  UPGRADES" / "8 EXTRA-PUNKTE FÜR DIE ERSTEN UPGRADES", like the screen's
+  title UPGRADES. Code and logs keep the name shop.

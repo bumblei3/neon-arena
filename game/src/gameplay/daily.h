@@ -57,7 +57,7 @@ inline const Rule& rule(int i) {
           x.ghost = true; x.lowGravity = true; }
         { Rule& x = set(6, "hard", "HARD DAY", "HARTER TAG", "HARD DIFFICULTY, SCORE X1.5", "SCHWIERIGKEIT SCHWER, PUNKTE X1.5");
           x.difficulty = Difficulty::HARD; x.score = 1.5f; }
-        { Rule& x = set(7, "rich", "RICH START", "REICHER START", "8 EXTRA POINTS IN THE FIRST SHOP", "8 EXTRA-PUNKTE IM ERSTEN SHOP");
+        { Rule& x = set(7, "rich", "RICH START", "REICHER START", "8 EXTRA POINTS FOR THE FIRST UPGRADES", "8 EXTRA-PUNKTE FÜR DIE ERSTEN UPGRADES");
           x.startPoints = 8; }
         return v;
     }();
