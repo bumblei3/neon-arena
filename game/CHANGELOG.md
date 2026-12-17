@@ -1887,3 +1887,7 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   TOO FAR FOR THE LIGHTNING / ZU WEIT FÜR DEN BLITZ under the crosshair
   for 1.2 s. Boss and weapons unchanged. Tests: test_playtest
   (lightningTooFar); visual check scene `lightning_too_far`.
+- **Easter egg (2026-12-17)**: in German, 1 in 50 lightning kills says
+  SOLL DICH DER BLITZ BEIM SCHEISSEN TREFFEN in the kill feed instead of
+  KILL (a quote from the player). `ui/blitz_egg.h`; tests in
+  test_glyph_text.
