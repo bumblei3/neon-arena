@@ -124,6 +124,13 @@ void Game::render() {
         return;
     }
 
+    // Pause before the shop: ESC in the shop pauses, and with the shop
+    // drawn first the pause menu (Q = main menu) stayed invisible.
+    if (state == GameState::PAUSED) {
+        renderPauseMenu();
+        return;
+    }
+
     if (showUpgradeMenu && waveComplete) {
         renderer_->beginFrame();
         renderer_->clear(0.02f, 0.02f, 0.05f, 1.0f);
@@ -156,11 +163,6 @@ void Game::render() {
         renderer_->beginOverlay();
 
         renderUpgradeMenu(*this);
-        return;
-    }
-
-    if (state == GameState::PAUSED) {
-        renderPauseMenu();
         return;
     }
 
