@@ -231,11 +231,13 @@ inline int swarmBotCount(int count, bool arenaShrinks) {
     return arenaShrinks ? count + count / 2 : count * 2;
 }
 
+inline bool isBossWaveNumber(int wave) { return wave % 5 == 0; }
+
 // Generate wave config for a given wave number
 inline WaveConfig generateWaveConfig(int wave) {
     WaveConfig config;
     
-    if (wave % 5 == 0) {
+    if (isBossWaveNumber(wave)) {
         config.isBossWave = true;
         config.bossCount = 1;
         config.minionCount = 1 + wave / 5;

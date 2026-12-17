@@ -305,8 +305,9 @@ void Game::checkWaveComplete() {
         offerMission(wave + 1);  // shown in the shop, to plan for
     }
     finishWaveStats("cleared");
-    // Top health up to half (arena_weapons.h).
-    if (player.health > 0) player.health = ArenaWeapons::healthAfterWaveClear(player.health, maxHealth);
+    // Top health up to half, to full before a boss wave (arena_weapons.h).
+    if (player.health > 0)
+        player.health = ArenaWeapons::healthAfterWaveClear(player.health, maxHealth, isBossWaveNumber(wave + 1));
     waveBreak = 0;
     killStreak = 0;
     if (echoSystem) echoSystem->stopRecording();

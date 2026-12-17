@@ -1891,3 +1891,11 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   SOLL DICH DER BLITZ BEIM SCHEISSEN TREFFEN in the kill feed instead of
   KILL (a quote from the player). `ui/blitz_egg.h`; tests in
   test_glyph_text.
+- **Full health before boss waves (2026-12-18)**: a player died to the
+  wave-5 boss twice in a row (oa_reptctf11, then the flat arena on the
+  "rail only" daily: 12 of 14 rail shots hit, the Warden in phase 2 after
+  9 s, 63 damage taken), both times going in at about half health: wave
+  clears only top health up to 50 %. Now the clear before a boss wave
+  (every 5th) refills health to full, in the game and in the sim
+  (`ArenaWeapons::healthAfterWaveClear(..., bossNext)`,
+  `isBossWaveNumber`). Bosses unchanged. Tests in test_playtest.
