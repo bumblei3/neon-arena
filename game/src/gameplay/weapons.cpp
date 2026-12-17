@@ -192,6 +192,67 @@ void Game::hitRailSpecTargets(const std::vector<int>& targets, const Vec3& at, f
         printf("Weapon path: %s hit %d more, %d killed\n", arc ? "arc" : "pierce", (int)targets.size(), killed);
 }
 
+// Seeker: turn the bolt towards the nearest bot ahead of it, by at most
+// seekTurn * dt radians.
+void Game::steerPlasma(Projectile& bolt, float dt) {
+    const float turn = WeaponSpec::seekTurn(specPath, specLevel) * dt;
+    if (turn <= 0.0f || loadout == Loadout::GHOST) return;
+    const Entity* best = nullptr;
+    float bestD = WeaponSpec::SEEK_RANGE;
+    for (const Entity& b : bots) {
+        if (!b.alive) continue;
+        const Vec3 to = botHitCenter(b) - bolt.pos;
+        const float d = to.length();
+        if (d < 1e-3f || d >= bestD || to.dot(bolt.dir) < WeaponSpec::SEEK_CONE_COS * d) continue;
+        best = &b;
+        bestD = d;
+    }
+    if (!best) return;
+    const Vec3 want = (botHitCenter(*best) - bolt.pos).normalized();
+    const float c = fmaxf(-1.0f, fminf(1.0f, bolt.dir.dot(want)));
+    const float angle = acosf(c);
+    if (angle <= turn) {
+        bolt.dir = want;
+        return;
+    }
+    const Vec3 side = (want - bolt.dir * c).normalized();
+    bolt.dir = (bolt.dir * cosf(turn) + side * sinf(turn)).normalized();
+}
+
+// Blast: the bots around an impact, nearest first, not through cover.
+std::vector<int> Game::plasmaBlastTargets(int hitIdx, const Vec3& at) {
+    std::vector<int> out;
+    if (WeaponSpec::blastShare(specPath, specLevel) <= 0.0f || loadout == Loadout::GHOST) return out;
+    for (int i = 0; i < (int)bots.size(); i++) {
+        const Entity& b = bots[(size_t)i];
+        if (!b.alive || i == hitIdx) continue;
+        Vec3 c = botHitCenter(b);
+        const float hh = botHitHalfHeight(b);
+        c.y = fmaxf(c.y - hh, fminf(c.y + hh, at.y));  // nearest point of its capsule
+        if ((c - at).length() <= WeaponSpec::BLAST_RADIUS && coverEntryT(at, c - at, 1.0f) < 0.0f) out.push_back(i);
+    }
+    return out;
+}
+
+// By index, and alive checked each time, as in hitRailSpecTargets.
+void Game::hitPlasmaBlast(const std::vector<int>& targets, const Vec3& at, float damage) {
+    const float share = WeaponSpec::blastShare(specPath, specLevel);
+    if (share <= 0.0f) return;
+    spawnExplosion(*this, at, Vec3(0.8f, 0.4f, 1.0f), 18);
+    int hits = 0, killed = 0;
+    for (int i : targets) {
+        if (i < 0 || i >= (int)bots.size() || !bots[(size_t)i].alive) continue;
+        Entity& b = bots[(size_t)i];
+        hits++;
+        hurtBot(*this, b, damage * share * playerDamageScale() * bossDamageTakenScale(b));
+        if (b.health <= 0.0f) {
+            killed++;
+            registerBotKill(*this, b, WeaponType::PLASMA_RIFLE, false, tr("BLAST KILL", "WUCHT-KILL"));
+        }
+    }
+    if (hits) printf("Weapon path: blast hit %d, %d killed\n", hits, killed);
+}
+
 void stunAroundKill(Game& game, const Vec3& at) {
     const float secs = WeaponSpec::killStun(game.specPath, game.specLevel);
     if (secs <= 0.0f) return;

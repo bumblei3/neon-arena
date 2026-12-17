@@ -35,7 +35,7 @@ int main(int argc, char* argv[]) {
     // --playtest [waves] --kite-speed V     u/s the player backs away from close bots (default 6)
     // --playtest [waves] --no-items         map runs ignore the map's pickups (default: use them)
     // --playtest [waves] --mimic damage|range|health|speed  drones copy that upgrade at full level from wave 5 on
-    // --playtest [waves] --spec 1|2         buys that weapon path (weapon_spec.h) as soon as it can
+    // --playtest [waves] --spec 1|2         buys that weapon path (weapon_spec.h) as soon as it can (rail paths only; --autoplay --spec N for all)
     // --playtest [waves] --realistic        a real player, fitted to the 2026-12-10 wave-stats:
     //                                       --accuracy 60 --reaction 2 --kite-speed 1
     //                                       (flags given as well override it)

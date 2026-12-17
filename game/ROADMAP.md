@@ -16,7 +16,8 @@
   bosses (four phases), upgrade shop with two overclock offers (a buff
   with a drawback) per wave, overclocks unlocked by achievements across
   runs (achievements page in the menu), weapon paths (one per
-  run: railgun Pierce / Arc or lightning Fork / Focus after wave 9,
+  run: railgun Pierce / Arc, lightning Fork / Focus or plasma Seeker /
+  Blast after wave 9,
   sniper Hunter / Saboteur after wave 3), echo, savegame (also on
   maps), achievements,
   tutorial. Arena specials E/R/F (Nuclear Blast: drones die, a boss
@@ -68,10 +69,12 @@
    refit, leave out waves with `stakes=`.
 5. Left from the feature audit (CHANGELOG.md, "Feature audit"; all 15
    wave modifiers are in the pool now): Surge's tougher drones, Frost's frosty drones; the glitch meter.
-6. A weapon path for plasma, the weakest Arena weapon with the automatic
-   player (34 deaths in 60 runs, mixed weapons 1). Lightning has two since
-   2026-12-16; real runs show which are used (`tools/wave_stats.py`,
-   "weapon path levels").
+6. Weapon paths in real runs: plasma has two since 2026-12-17 (PL Seeker,
+   PL Blast), lightning since 2026-12-16. With the automatic player Blast
+   cuts plasma deaths from 24 to 6 in 100 runs; Seeker barely moves them
+   (20), because that player already hits 92 % of its bolts. Real runs
+   decide whether Seeker needs more (`tools/wave_stats.py`, "weapon path
+   levels").
 7. Phase 2 balance pass and milestones 4-6 below.
 
 **Run and check**

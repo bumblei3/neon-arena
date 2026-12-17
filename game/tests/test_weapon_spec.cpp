@@ -26,13 +26,22 @@ int main() {
          sniperLockout(true, false, 1, 3) < sniperLockout(true, false, 1, 1) &&
          sniperLockout(false, false, 1, 3) == GhostRules::SNIPER_MISS_LOCKOUT);
     TEST("save_state", validState(true, 1, 1) && validState(true, 2, 3) && !validState(true, 0, 0) && !validState(true, 3, 1) &&
-         !validState(true, 1, 0) && !validState(true, 1, 4) && validState(false, 4, 3) && !validState(false, 5, 1));
-    TEST("arena_steps_through_four", step(count(false), 1, 1) == 2 && step(count(false), 4, 1) == 1 && step(count(false), 1, -1) == 4);
+         !validState(true, 1, 0) && !validState(true, 1, 4) && validState(false, 4, 3) && validState(false, 6, 3) && !validState(false, 7, 1));
+    TEST("arena_steps_through_six", step(count(false), 1, 1) == 2 && step(count(false), 6, 1) == 1 && step(count(false), 1, -1) == 6);
     TEST("ghost_steps_through_two", step(count(true), 2, 1) == 1 && step(count(true), 1, -1) == 2);
     TEST("fork_grows", forkBots(3, 1) == 1 && forkBots(3, 3) == 3 && forkBots(4, 3) == 0 && forkBots(0, 0) == 0);
     TEST("focus_grows_with_time", focusScale(4, 3, 0.0f) == 1.0f && focusScale(4, 3, FOCUS_SECONDS) == 2.0f &&
          focusScale(4, 3, 99.0f) == 2.0f && focusScale(4, 1, 99.0f) < focusScale(4, 2, 99.0f));
     TEST("focus_only_on_its_path", focusScale(3, 3, 9.0f) == 1.0f && focusScale(0, 0, 9.0f) == 1.0f && pierceBots(4, 3) == 0 && arcBots(3, 3) == 0);
+    TEST("seeker_turns_harder", seekTurn(5, 1) > 0.0f && seekTurn(5, 2) > seekTurn(5, 1) && seekTurn(5, 3) > seekTurn(5, 2) &&
+         seekTurn(6, 3) == 0.0f && seekTurn(0, 0) == 0.0f);
+    TEST("blast_grows", blastShare(6, 1) == 0.30f && blastShare(6, 3) == 0.60f && blastShare(6, 2) > blastShare(6, 1) &&
+         blastShare(5, 3) == 0.0f && blastShare(0, 0) == 0.0f);
+    TEST("plasma_paths_change_nothing_else", pierceBots(5, 3) == 0 && arcBots(6, 3) == 0 && forkBots(5, 3) == 0 &&
+         focusScale(6, 3, 9.0f) == 1.0f);
+    TEST("plasma_texts", text(false, 5, 1, false) == "PLASMA STEERS TO BOTS, 86 DEG/S" &&
+         text(false, 6, 3, true) == "EINSCHLAG TRIFFT DEN UMKREIS, 60% SCHADEN" &&
+         std::string(name(false, 5, true)) == "PL SUCHER" && std::string(name(false, 6, false)) == "PL BLAST");
     TEST("text_names_the_level", text(false, 1, 1, false) == "ALSO HITS 1 BOT BEHIND" &&
          text(false, 2, 3, false) == "JUMPS TO 3 BOTS NEARBY, 50% DAMAGE" &&
          text(true, 2, 2, false) == "A KILL STUNS NEARBY BOTS 1.5S");

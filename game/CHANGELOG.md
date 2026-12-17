@@ -1820,3 +1820,15 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   (daily rule RICH START) now reads "8 EXTRA POINTS FOR THE FIRST
   UPGRADES" / "8 EXTRA-PUNKTE FÜR DIE ERSTEN UPGRADES", like the screen's
   title UPGRADES. Code and logs keep the name shop.
+- **Weapon paths for plasma (2026-12-17)**: the shop's path row offers six
+  paths in Arena now (still one per run); with the plasma rifle in hand it
+  starts at its two. PL SEEKER: a bolt turns towards the nearest bot ahead
+  of it (within 25 units, about 45 degrees off course) by 86 / 143 / 200
+  degrees a second. PL BLAST: where a bolt lands (bot, wall or cover) bots
+  within 4 units take 30 / 45 / 60 % of its damage, not through cover. Both
+  work on the bolt as it is, so savegames keep their layout.
+  Automatic player, plasma style, 100 runs each to wave 30 (deaths;
+  skill 0.35 in brackets): none 24 (35), Seeker 20 (36), Blast 6 (15).
+  Seeker lifts that player's hit rate from 92 to 96 % (far: 79 to 93 %),
+  but it already aims almost perfectly; real runs show what it does for a
+  person. `--playtest` still models the rail paths only.

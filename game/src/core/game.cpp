@@ -549,6 +549,7 @@ void Game::updatePlayer(float dt) {
 
 void Game::updateProjectiles(float dt) {
     for (auto& proj : projectiles) {
+        if (proj.fromPlayer && proj.weapon == WeaponType::PLASMA_RIFLE) steerPlasma(proj, dt);
         proj.prevPos = proj.pos;
         proj.pos = proj.pos + proj.dir * proj.speed * dt;
         proj.life -= dt;
@@ -575,6 +576,7 @@ void Game::checkCollisions() {
     for (auto it = projectiles.begin(); it != projectiles.end(); ) {
         bool hit = false;
         bool hitBot = false;
+        Vec3 impact = it->pos;  // where a wall or cover stopped it (Blast)
 
         // Map walls stop projectiles (player and bot shots alike).
         if (mapArena) {
@@ -584,6 +586,7 @@ void Game::checkCollisions() {
             if (f < 1.0f) {
                 Vec3 entry = it->prevPos + (it->pos - it->prevPos) * f;
                 spawnExplosion(*this, entry, Vec3(1.0f, 0.5f, 0.2f), 12);
+                impact = entry;
                 hit = true;
             }
         }
@@ -628,6 +631,7 @@ void Game::checkCollisions() {
                     else entry.z = b.cz + b.hz;
                 }
                 spawnExplosion(*this, entry, Vec3(1.0f, 0.5f, 0.2f), 12);
+                if (!hit) impact = entry;  // a wall before it came first
                 hit = true;
                 break;
             }
@@ -652,6 +656,8 @@ void Game::checkCollisions() {
                     std::vector<int> more;
                     if (it->weapon == WeaponType::RAILGUN)
                         more = railSpecTargets((int)(&bot - bots.data()), it->pos, it->dir, it->life * it->speed);
+                    std::vector<int> blast;
+                    if (it->weapon == WeaponType::PLASMA_RIFLE) blast = plasmaBlastTargets((int)(&bot - bots.data()), it->pos);
                     if (bot.health <= 0) {
                         bool ambush = cloakTimer > 0.0f || ghostAmbushActive;
                         registerBotKill(*this, bot, it->weapon, ambush);
@@ -659,6 +665,7 @@ void Game::checkCollisions() {
                         g_audio->playHitAt(bot.pos.x, bot.pos.z, player.pos.x, player.pos.z);
                     }
                     hitRailSpecTargets(more, it->pos, it->damage);
+                    hitPlasmaBlast(blast, it->pos, it->damage);
                     hit = true;
                     hitBot = true;
                     break;
@@ -680,6 +687,9 @@ void Game::checkCollisions() {
         // A player rail shot stopped by a wall or cover hit no bot.
         if (hit && it->railMissCosts && !hitBot)
             railMissFeedback(*this);
+        // Blast also bursts where a wall or cover stopped the bolt.
+        if (hit && !hitBot && it->fromPlayer && it->weapon == WeaponType::PLASMA_RIFLE)
+            hitPlasmaBlast(plasmaBlastTargets(-1, impact), impact, it->damage);
         if (hit) {
             it = projectiles.erase(it);
         } else {
