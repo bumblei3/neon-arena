@@ -23,6 +23,7 @@ public:
         bool ghost = false;
         int style = -1;         // -1: LIGHTNING, the way the real runs are played
         float skill = 1.0f;     // scales turning speed, aim error and reaction time
+        int spec = 0;           // weapon path to buy (weapon_spec.h); 0: as the shop offers it, -1: none
         float dt = 1.0f / 60.0f;
         float stuckAfter = 180.0f;  // seconds in one wave
     };

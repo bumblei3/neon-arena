@@ -568,7 +568,7 @@ bool SavegameManager::load(Game& game, const std::string& path) {
             game.stakesBought = haveStakes && bought > 0 ? bought : 0;
             int path = 0, specLevel = 0;
             const bool specRead = readVal(f, path) && readVal(f, specLevel);
-            const bool haveSpec = specRead && WeaponSpec::validState(path, specLevel);
+            const bool haveSpec = specRead && WeaponSpec::validState(game.loadout == Loadout::GHOST, path, specLevel);
             game.specPath = haveSpec ? path : 0;
             game.specLevel = haveSpec ? specLevel : 0;
             game.specChoice = haveSpec ? path : 1;

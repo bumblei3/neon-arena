@@ -75,7 +75,7 @@ Plays the real game on the flat arena, without sound or a visible window,
 30 waves in about half a second to two seconds. Options: `--ghost`, `--waves N`, `--start-wave N`,
 `--lives N` (gets up again, so that late waves are measured too),
 `--seed N` (the same seed plays the same run), `--style
-lightning|mixed|plasma`, `--skill F` (1 is very good; 0.2 is close to a
+lightning|mixed|plasma`, `--spec N` (weapon path to buy, -1 none), `--skill F` (1 is very good; 0.2 is close to a
 real player with lightning). It wants a `NEON_DATA_DIR` of its own and
 refuses to start without one. One `AutoRun:` line per run; the waves are
 in `neon-wave-stats.log` there, for `tools/wave_stats.py`. `AutoStuck:`
@@ -158,7 +158,9 @@ Arena:
 - Missions: from wave 2 on the shop and a line at the top name a task for
   the run. Each one done pays 10 % more score for the rest of the run;
   SCORE BONUS in the shop sells the same for 5, 10, 15, ... points.
-- Weapon path: one of two per run, three levels for 2, 4 and 6 points.
+- Weapon path: one per run, three levels for 2, 4 and 6 points.
+  Lightning after wave 9: LG Fork (jumps on to 1-3 more bots, half
+  damage) or LG Focus (stays on one bot, up to double damage).
   Railgun after wave 9: Pierce (hits the bots behind) or Arc (jumps to
   bots nearby). Ghost sniper after wave 3: Hunter (reloads faster after
   hits) or Saboteur (a kill stuns the drones around it).

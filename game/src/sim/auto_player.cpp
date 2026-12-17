@@ -223,7 +223,8 @@ void AutoPlayer::shop(Game& game) {
     // One look at each overclock offer; half of them are taken.
     for (int row : {4, 5}) if (rnd(0, 1) < 0.5f) buy(row);
     for (int guard = 0; guard < 200 && game.upgradePoints > 0; guard++) {
-        if (game.specOffered() && buy(ShopRows::SPEC)) continue;
+        if (c_.spec > 0 && game.specPath == 0) game.specChoice = c_.spec;
+        if (c_.spec >= 0 && game.specOffered() && buy(ShopRows::SPEC)) continue;
         struct Row { int row, level; };
         const bool lg = game.hasLightning() && c_.style != PLASMA;
         const Row rows[] = {{2, game.healthLevel}, {lg ? 1 : 0, lg ? game.lightningLevel : game.railgunLevel}, {0, game.railgunLevel}, {3, game.speedLevel}};
