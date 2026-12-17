@@ -57,9 +57,13 @@
    since 2026-12-16; measure further changes with `--autoplay`.
 2. Rotating parts (fan maps) still static; bots do not ride trains on
    purpose.
-3. Bots that hang on maps: 24 wave timeouts left in 510 sim runs (was
-   257): oa_ctf4ish 4, czest2ctf, ps9ctf and ctf_gate1 3 each. A bot cut
-   off for 12 s comes back in at another spawn (`MapArena::marooned`).
+3. Bots that hang on maps: most of what was left were the sim's player,
+   not the bots (fixed 2026-12-17: shot range, health items off the graph,
+   aim memory). On the four worst maps 13 -> 7 timeouts; over 144 runs on
+   49 maps 10 -> 7, all of them Ghost (am_lavactfxl, islandctf, oa_bases5,
+   oa_dm3, czest2ctf, ps9ctf; Arena none). Next: why the Ghost player
+   does not finish them. A bot cut off for 12 s comes back in at another
+   spawn (`MapArena::marooned`).
 4. Upgrade points: a real run (2026-12-12, wave 32) had everything bought
    by wave 9 and ended with 278 points left; FULL HEAL and NEW OFFERS
    were not enough. Since then the shop also has RAISE THE STAKES (a

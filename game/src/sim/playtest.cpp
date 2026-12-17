@@ -122,6 +122,13 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     constexpr size_t kNoAim = static_cast<size_t>(-1);
     size_t aimIdx = kNoAim;
     float aimTimer = 0.0f;
+    // A bot out of sight for a moment (behind a door frame, a pillar, the
+    // edge of a stair) is still the one being aimed at: back in sight
+    // within kAimMemory it costs no new reaction time. Without this a bot
+    // flickering in and out of sight cost the full reaction each time: on
+    // ps9ctf 67 new aims in one wave, 2.6 s of 47 s aimed, timeout.
+    constexpr float kAimMemory = 1.0f;
+    float aimLostT = 0.0f;
     float unseenT = 0.0f;  // seconds without a bot in sight
     
     float gameTime = 0;
@@ -145,6 +152,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
     // Map pickups: this run's copy with respawn clocks, and armor.
     std::vector<MapItems::Item> items;
     if (map && useItems) items = map->items();
+    std::vector<char> itemOutOfReach(items.size(), 0);  // the graph does not get there
     result.itemCount = (int)items.size();
     float armor = 0.0f;
     auto canSee = [&](const SimBot& b) {
@@ -682,12 +690,17 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                             (player.posZ - target->posZ) * (player.posZ - target->posZ));
                     }
                     const size_t tIdx = target ? static_cast<size_t>(target - &bots[0]) : kNoAim;
-                    if (tIdx != aimIdx) {
+                    const bool aimAlive = aimIdx != kNoAim && aimIdx < bots.size() && bots[aimIdx].alive;
+                    if (tIdx == kNoAim && aimAlive && aimLostT < kAimMemory) {
+                        aimLostT += dt;  // nobody in sight: still on the last one for a moment
+                    } else if (tIdx != aimIdx) {
+                        aimLostT = 0.0f;
                         aimIdx = tIdx;
                         aimTimer = target ? reaction : 0.0f;
                         if (target) result.targetAcquisitions++;
-                    } else if (aimTimer > 0.0f) {
-                        aimTimer -= dt;
+                    } else {
+                        aimLostT = 0.0f;
+                        if (aimTimer > 0.0f) aimTimer -= dt;
                     }
                 }
                 const bool aimed = aimTimer <= 0.0f;
@@ -701,13 +714,19 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // there along the graph (as a real player does), shooting
                 // on the way. Ghost nuke paint stands still instead.
                 bool playerMoved = true;  // false: no walk below moved the player
+                // An item the graph does not lead to (ctf_gate1: one beside
+                // a ledge) is left for the rest of the run; going for it
+                // kept the player standing there until the wave timed out.
                 int healthItem = -1;
                 if (!items.empty() && player.health < player.maxHealth * 0.5f &&
                     !(ghost && player.nukePaintTimer > 0.0f))
-                    healthItem = MapItems::nearest(items, playerBody.feet, MapItems::isHealth);
+                    healthItem = MapItems::nearestIf(items, playerBody.feet, [&](size_t i) {
+                        return MapItems::isHealth(items[i].kind) && !itemOutOfReach[i];
+                    });
                 if (healthItem >= 0) {
                     map->walkBot(playerBody, playerNav, items[(size_t)healthItem].pos,
                                  6.0f * playerSpeedScale, dt);
+                    if (playerNav.partial) itemOutOfReach[(size_t)healthItem] = 1;
                     player.posX = playerBody.feet.x;
                     player.posZ = playerBody.feet.z;
                 } else
@@ -980,7 +999,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // Fire railgun
                 player.railgunCooldown -= dt;
                 if (held == ArenaWeapons::Weapon::Railgun &&
-                    aimed && player.railgunCooldown <= 0.0f && target && nearestDist < 50.0f) {
+                    aimed && player.railgunCooldown <= 0.0f && target && nearestDist < ArenaWeapons::SHOT_RANGE) {
                     player.railgunCooldown = ArenaWeapons::RAIL_COOLDOWN;
                     if (shotHits(nearestDist)) {
                         float dmg = ArenaWeapons::railDamage(result.railgunLevel) * playerDmgScale * bossTakes(*target);
@@ -1053,7 +1072,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // upgrade in the real game)
                 player.plasmaCooldown -= dt;
                 if (held == ArenaWeapons::Weapon::Plasma &&
-                    aimed && player.plasmaCooldown <= 0.0f && target && target->alive && nearestDist < 50.0f) {
+                    aimed && player.plasmaCooldown <= 0.0f && target && target->alive && nearestDist < ArenaWeapons::SHOT_RANGE) {
                     player.plasmaCooldown = ArenaWeapons::PLASMA_COOLDOWN;
                     if (shotHits(nearestDist)) {
                         float dmg = ArenaWeapons::PLASMA_DAMAGE * playerDmgScale * bossTakes(*target);

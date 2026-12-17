@@ -161,10 +161,14 @@ struct Projectile {
     // fits the padding and saves (raw Projectile bytes) keep their layout.
     int16_t sourceBot = -1;
 
-    Projectile() : pos(0,0,0), prevPos(0,0,0), dir(0,0,0), speed(50.0f), life(2.0f), fromPlayer(false), weapon(WeaponType::RAILGUN), damage(50.0f) {}
+    static constexpr float SPEED = 50.0f, LIFE = 2.0f;  // units/s, s
+
+    Projectile() : pos(0,0,0), prevPos(0,0,0), dir(0,0,0), speed(SPEED), life(LIFE), fromPlayer(false), weapon(WeaponType::RAILGUN), damage(50.0f) {}
     Projectile(Vec3 p, Vec3 d, bool player, WeaponType w = WeaponType::RAILGUN, float dmg = 50.0f)
-        : pos(p), prevPos(p), dir(d.normalized()), speed(50.0f), life(2.0f), fromPlayer(player), weapon(w), damage(dmg) {}
+        : pos(p), prevPos(p), dir(d.normalized()), speed(SPEED), life(LIFE), fromPlayer(player), weapon(w), damage(dmg) {}
 };
+// The sim's player fires as far as a shot flies here.
+static_assert(Projectile::SPEED * Projectile::LIFE == ArenaWeapons::SHOT_RANGE, "sim shot range = projectile range");
 
 struct LightningArc {
     Vec3 start;

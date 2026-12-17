@@ -145,20 +145,27 @@ inline int pickUp(std::vector<Item>& items, const Vec3& feet, Player& p) {
     return i;
 }
 
-// Nearest available item matching `want` (by straight distance; the sim
-// walks there along the nav graph), or -1.
+// Nearest available item i with want(i), by straight distance (the sim
+// walks there along the nav graph), or -1. By index, for callers that
+// keep their own state per item.
 template <class Pred>
-inline int nearest(const std::vector<Item>& items, const Vec3& from, Pred want) {
+inline int nearestIf(const std::vector<Item>& items, const Vec3& from, Pred want) {
     int best = -1;
     float bestD = 1e30f;
     for (size_t i = 0; i < items.size(); i++) {
-        if (!items[i].available() || !want(items[i].kind)) continue;
+        if (!items[i].available() || !want(i)) continue;
         const float dx = items[i].pos.x - from.x, dy = items[i].pos.y - from.y,
                     dz = items[i].pos.z - from.z;
         const float d = dx * dx + dy * dy * 4.0f + dz * dz;  // other floors count more
         if (d < bestD) { bestD = d; best = (int)i; }
     }
     return best;
+}
+
+// The same with want(kind).
+template <class Pred>
+inline int nearest(const std::vector<Item>& items, const Vec3& from, Pred want) {
+    return nearestIf(items, from, [&](size_t i) { return want(items[i].kind); });
 }
 
 }  // namespace MapItems
