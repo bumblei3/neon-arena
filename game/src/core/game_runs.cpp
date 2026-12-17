@@ -34,14 +34,31 @@ void Game::beginRun(Loadout kit) {
 }
 
 void Game::continueRun() {
+    // The save's own map, not the one chosen in the menu.
+    std::string map;
+    mapStatus.clear();
+    auto unreadable = [&] {
+        printf("Continue: %s\n", SavegameManager::getLastError().c_str());
+        mapStatus = tr("SAVEGAME CANNOT BE READ", "SPIELSTAND NICHT LESBAR");
+        updateMenuItems();
+    };
+    if (!SavegameManager::readMap(map)) {
+        unreadable();
+        return;
+    }
+    if (!useMap(map)) {  // not installed any more: the save stays
+        mapStatus = std::string(tr("MAP FAILED: ", "KARTE FEHLGESCHLAGEN: ")) + mapChoiceLabel(map, german);
+        updateMenuItems();
+        return;
+    }
     // First everything the session left behind, then the file: a tutorial
     // left through the pause menu used to stay on in the continued run.
     resetGame();
     if (!SavegameManager::load(*this)) {
-        printf("Continue: %s\n", SavegameManager::getLastError().c_str());
-        updateMenuItems();
+        unreadable();
         return;
     }
+    if (mapArena) placeSavedBodies();
     loadout = currentWeapon == WeaponType::GHOST_SNIPER ? Loadout::GHOST : Loadout::ARENA;
     // Saved between two waves, the shop is open again, with its offers:
     // rolling new ones costs points.
@@ -110,11 +127,10 @@ void Game::stampRun(RunResults::Run& r) const {
     r.kills = kills;
 }
 
-// The run is dropped for another one or the program ends. One in the flat
-// arena with a savegame can still go on (the menu removes the save before
-// a new run); a map run cannot.
+// The run is dropped for another one or the program ends. One with a
+// savegame can still go on (the menu removes the save before a new run).
 void Game::leaveRun() {
-    if (runTotals.onMap || !SavegameManager::exists()) endRun(false);
+    if (dailyKey || !SavegameManager::exists()) endRun(false);
 }
 
 void Game::endRun(bool died) {

@@ -17,7 +17,8 @@
   with a drawback) per wave, overclocks unlocked by achievements across
   runs (achievements page in the menu), weapon paths (one of two per
   run: railgun Pierce / Arc after wave 9, sniper Hunter / Saboteur
-  after wave 3), echo, savegame, achievements,
+  after wave 3), echo, savegame (also on
+  maps), achievements,
   tutorial. Arena specials E/R/F (Nuclear Blast: drones die, a boss
   takes 400), Ghost specials G/H/N/J. All of it
   plays on a gamepad too.

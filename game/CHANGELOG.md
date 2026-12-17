@@ -1785,3 +1785,10 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
 - **Version 0.6.1 (2026-12-16)**: the fixes since proto-v0.6: bots no
   longer stuck on cover, the last bots come, a new run starts clean,
   Speedrunner counts fighting time, waves 21 and 26 softened.
+- **Saving on maps (2026-12-16)**: a run on an OpenArena map is saved and
+  continued like one in the flat arena: position, bots with their floor,
+  armor, pickups and when they come back. Continue names the map and loads
+  it, whatever map is chosen in the menu; when the map is missing the
+  savegame stays and the menu says so. Doors, lifts and trains start at
+  rest; who would stand in one comes in at a spawn point. Flat-arena saves
+  keep their format (2), map saves are version 3, which 0.6 refuses.

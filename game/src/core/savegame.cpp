@@ -64,6 +64,7 @@ const std::string& SavegameManager::getLastError() { return lastError_; }
 void SavegameManager::clearError() { lastError_.clear(); }
 
 static const unsigned MISSION_MAGIC = 0x4e4d4931;  // "NMI1"
+static const unsigned MAP_MAGIC = 0x4e4d5031;  // "NMP1"
 static const unsigned REST_MAGIC = 0x4e525331;  // "NRS1"
 static const unsigned RUN_MAGIC = 0x314E5552;  // "RUN1"
 
@@ -85,6 +86,32 @@ struct BotRest {
     int temper = 0;
 };
 bool sane(float v, float lo, float hi) { return v >= lo && v <= hi; }  // false for NaN
+constexpr size_t MAP_NAME = 64;
+// Magic, version and (version 3) the map; false with a reason in `error`.
+bool readHead(FILE* f, int& version, std::string& map, std::string& error) {
+    char magic[16] = {0};
+    if (fread(magic, strlen(SAVEGAME_MAGIC), 1, f) != 1 || memcmp(magic, SAVEGAME_MAGIC, strlen(SAVEGAME_MAGIC)) != 0) {
+        error = "Invalid savegame file (bad magic)";
+        return false;
+    }
+    if (!readVal(f, version) || version < 1 || version > SAVEGAME_VERSION_MAP) {
+        error = "Incompatible savegame version";
+        return false;
+    }
+    map.clear();
+    if (version < SAVEGAME_VERSION_MAP) return true;
+    char name[MAP_NAME] = {0};
+    bool ok = fread(name, sizeof(name), 1, f) == 1 && name[0] && !name[MAP_NAME - 1];
+    // The name is looked up as a file: nothing that leads out of maps/.
+    for (const char* c = name; ok && *c; c++) ok = (unsigned char)*c > ' ' && *c != '/' && *c != '\\';
+    if (!ok) {
+        error = "Bad map name in the savegame";
+        return false;
+    }
+    map = name;
+    return true;
+}
+bool sanePos(const Vec3& p) { return sane(p.x, -1e5f, 1e5f) && sane(p.y, -1e5f, 1e5f) && sane(p.z, -1e5f, 1e5f); }
 }
 
 bool SavegameManager::save(const Game& game, const std::string& path) {
@@ -92,10 +119,14 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
         lastError_ = "A daily challenge is not saved";
         return false;
     }
+    char mapName[MAP_NAME] = {0};
     if (game.mapArena) {
-        // The format has no map name or map bodies yet: no saves on maps.
-        lastError_ = "Savegames are not supported in map mode";
-        return false;
+        const std::string& name = game.mapArena->name();
+        if (name.empty() || name.size() >= MAP_NAME) {
+            lastError_ = "Map name too long for a savegame: " + name;
+            return false;
+        }
+        memcpy(mapName, name.data(), name.size());
     }
     FILE* f = fopen(path.c_str(), "wb");
     if (!f) {
@@ -105,7 +136,8 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
 
     // Magic number + version
     fwrite(SAVEGAME_MAGIC, strlen(SAVEGAME_MAGIC), 1, f);
-    writeVal(f, SAVEGAME_VERSION);
+    writeVal(f, game.mapArena ? SAVEGAME_VERSION_MAP : SAVEGAME_VERSION);
+    if (game.mapArena) writeVal(f, mapName);
 
     // Game state
     writeVal(f, game.wave);
@@ -280,10 +312,18 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
             writeVal(f, b);
         }
     }
+    if (game.mapArena) {  // doors, lifts and trains start at rest again
+        writeVal(f, MAP_MAGIC);
+        writeVal(f, game.playerBody.feet);
+        writeVal(f, game.armor);
+        writeVal(f, (int)game.mapItems.size());
+        for (const auto& it : game.mapItems) writeVal(f, it.respawn);
+        for (const auto& bot : game.bots) writeVal(f, bot.groundY);
+    }
     // The run's numbers, always last: readRun() finds them from the end.
     RunResults::Run run = game.runTotals;
     run.loadout = loadoutIdx;
-    run.onMap = 0;
+    run.onMap = game.mapArena ? 1 : 0;
     run.difficulty = game.difficulty;
     run.waves = game.waveComplete ? game.wave : (game.wave > 0 ? game.wave - 1 : 0);
     run.score = game.score;
@@ -296,28 +336,20 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
 }
 
 bool SavegameManager::load(Game& game, const std::string& path) {
-    if (game.mapArena) {
-        lastError_ = "Savegames are not supported in map mode";
-        return false;
-    }
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) {
         lastError_ = "Cannot open file for reading: " + path;
         return false;
     }
 
-    // Check magic
-    char magic[10] = {0};
-    if (fread(magic, strlen(SAVEGAME_MAGIC), 1, f) != 1 ||
-        memcmp(magic, SAVEGAME_MAGIC, strlen(SAVEGAME_MAGIC)) != 0) {
-        lastError_ = "Invalid savegame file (bad magic)";
+    int version = 0;
+    std::string map;
+    if (!readHead(f, version, map, lastError_)) {
         fclose(f);
         return false;
     }
-
-    int version = 0;
-    if (!readVal(f, version) || version < 1 || version > SAVEGAME_VERSION) {
-        lastError_ = "Incompatible savegame version";
+    if (map != (game.mapArena ? game.mapArena->name() : std::string())) {
+        lastError_ = "The savegame is from another map: " + (map.empty() ? std::string("flat arena") : map);
         fclose(f);
         return false;
     }
@@ -557,6 +589,31 @@ bool SavegameManager::load(Game& game, const std::string& path) {
         }
     }
 
+    game.savedGround = false;
+    if (haveRest && game.mapArena) {
+        unsigned mark = 0;
+        Vec3 feet;
+        float armor = 0.0f;
+        int items = 0;
+        if (readVal(f, mark) && mark == MAP_MAGIC && readVal(f, feet) && sanePos(feet) && readVal(f, armor) &&
+            readVal(f, items) && items >= 0 && items <= 4096) {
+            std::vector<float> wait((size_t)items), ground(game.bots.size());
+            bool ok = true;
+            for (float& w : wait) ok = ok && readVal(f, w) && sane(w, 0.0f, 1e4f);
+            for (float& g : ground) ok = ok && readVal(f, g) && sane(g, -1e5f, 1e5f);
+            if (ok) {
+                game.playerBody = MapBody();
+                game.playerBody.feet = feet;
+                game.armor = sane(armor, 0.0f, MapItems::ARMOR_MAX) ? armor : 0.0f;
+                // Another number of pickups: the map was changed, all are back.
+                if (wait.size() == game.mapItems.size())
+                    for (size_t i = 0; i < wait.size(); i++) game.mapItems[i].respawn = wait[i];
+                for (size_t i = 0; i < ground.size(); i++) game.bots[i].groundY = ground[i];
+                game.savedGround = true;
+            }
+        }
+    }
+
     // Cover layout is deterministic per wave; regenerate on load.
     if (game.wave > 0) generateCoverBlocks(game);
 
@@ -610,6 +667,15 @@ bool SavegameManager::readRun(RunResults::Run& run, const std::string& path) {
                     magic == RUN_MAGIC && readVal(f, r) && r.waves >= 0 && r.time >= 0.0f;
     fclose(f);
     if (ok) run = r;
+    return ok;
+}
+
+bool SavegameManager::readMap(std::string& map, const std::string& path) {
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) return false;
+    int version = 0;
+    const bool ok = readHead(f, version, map, lastError_);
+    fclose(f);
     return ok;
 }
 

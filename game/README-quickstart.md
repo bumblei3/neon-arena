@@ -24,7 +24,8 @@ lifts and walk through doors that open by themselves. Pits and traps
 (the map's trigger_hurt) work: falling onto a pit's death floor puts
 you back at a spawn for 25 HP instead of leaving you stuck, and bots
 keep off them. A bot that is cut off from you for 12 s and out of sight
-comes back in at another spawn. Map mode has no savegames yet.
+comes back in at another spawn. A run on a map is saved
+like one in the flat arena; Continue names the map and loads it.
 
 The main menu also has Tutorial, Options (incl. key bindings) and
 Achievements: all 25 with progress, and which overclock each one
@@ -196,7 +197,7 @@ buttons are fixed. If Y fires or jumps, only BACK leaves the game-over
 panel.
 
 Both:
-- ESC pause (saves the run on the flat arena; Continue in the menu),
+- ESC pause (saves the run; Continue in the menu),
   Q in the pause menu back to the main menu,
   F11 / Alt+Enter fullscreen
 - F1 performance overlay: FPS actually shown and the work time per
@@ -281,7 +282,7 @@ compare sums over a few seeds). The sim does not know the daily rules.
 
 ## Known limits
 
-- Map mode has no savegames (Continue works on the flat arena only).
+- A continued map run starts with doors, lifts and trains at rest.
 - Rotating map parts (fan maps) stay still; bots do not ride trains.
 - Bots use the OpenArena MD3 models when the OA data is installed,
   primitive shapes otherwise. Menus use a baked Orbitron Bold atlas
