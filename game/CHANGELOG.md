@@ -1867,3 +1867,11 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   click or pad button skips it and does nothing else (Enter does not also
   pick a menu item). Scripted runs never show it; `--splash` forces it.
   Timing in `ui/splash.h` (test_splash); visual check scene `splash`.
+- **Ghost timeouts on maps traced (2026-12-17)**: the six Ghost wave
+  timeouts left after the sim's player fixes (am_lavactfxl x2, islandctf
+  x3, oa_bases5, oa_dm3) are no stuck bots: every bot had a path
+  (`partial=0`). In each the player spent 40-74 of the 120 s walking to
+  health items (under half health) and the last bot was mostly a tank
+  that the sniper (11-43 shots a wave, about half hits) wears down slowly.
+  ROADMAP item 3 now asks whether Ghost against tanks on maps is too long
+  for a person, from real runs, not from the sim's health policy.
