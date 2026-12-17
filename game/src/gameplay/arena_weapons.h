@@ -26,6 +26,9 @@ inline float lightningRange(int level) {
 constexpr float RAIL_DAMAGE = 50.0f;
 constexpr float RAIL_DAMAGE_PER_LEVEL = 15.0f;
 constexpr float RAIL_COOLDOWN = 0.3f;
+// How far a rail or plasma shot flies: a Projectile moves 50 units a
+// second for 2 s (core/game.h). The sim's player fires up to here.
+constexpr float SHOT_RANGE = 100.0f;
 // Plasma rifle: no upgrade in the game's shop (overclock can shorten
 // the cooldown); 0.5 s cooldown.
 constexpr float PLASMA_DAMAGE = 80.0f;

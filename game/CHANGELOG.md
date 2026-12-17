@@ -1832,3 +1832,28 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   Seeker lifts that player's hit rate from 92 to 96 % (far: 79 to 93 %),
   but it already aims almost perfectly; real runs show what it does for a
   person. `--playtest` still models the rail paths only.
+- **"Hanging bots" were mostly the sim's player (2026-12-17)**: the 13
+  wave timeouts on the four worst maps (15 waves `--realistic`, Arena and
+  Ghost, seeds 0-2), traced one by one. Three causes, all in the sim's
+  player, none in the bots:
+  - Shot range: it fired the railgun and plasma only within 50 units, a
+    shot in the game flies 100 (`Projectile::SPEED * LIFE`, now
+    `ArenaWeapons::SHOT_RANGE`, tied by a static_assert). On oa_ctf4ish
+    the last bots stood in plain sight 50-65 units off, on a ledge they
+    cannot leave; the player neither shot nor went looking (it only
+    searches with nobody in sight). 4 -> 0.
+  - Health items off the graph: under half health it walked to the
+    nearest health item even when the graph leads nowhere near it
+    (ctf_gate1: one beside a one-way ledge), and stood there until the
+    wave timed out while the bots below kept being put back by
+    `marooned`. An item it cannot reach is now left for the run
+    (`MapItems::nearestIf`). 3 -> 0.
+  - Aim memory: with `--reaction 2` every moment a bot dropped out of
+    sight (door frame, stair edge) cost the full reaction again; on
+    ps9ctf 67 new aims in one wave, 2.6 s of 47 s aimed. The last target
+    stays aimed at for 1 s out of sight.
+  Four worst maps: 13 -> 7. Same setup on all maps, stopped after 144
+  runs on 49 maps (both builds): 10 -> 7, runs with a timeout 7 -> 5.
+  Runs are chaotic, so some maps lost theirs and others got one; every
+  one left is Ghost, Arena has none. The `--realistic` fit (2026-12-10)
+  predates the aim memory; the player gets a little stronger on maps.
