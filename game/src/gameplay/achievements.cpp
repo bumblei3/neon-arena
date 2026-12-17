@@ -70,13 +70,13 @@ GermanText germanText(AchievementSystem::ID id) {
         case ID::PERFECT_WAVE: return {"Unantastbar", "Schaffe eine Welle ohne Schaden"};
         case ID::ALL_UPGRADES_LV5: return {"Voll ausgebaut", "Alle Upgrades auf Maximum"};
         case ID::ALL_WEAPONS: return {"Waffenkammer", "Kills mit Railgun, Blitz und Plasma in einem Run"};
-        case ID::POINTS_100K: return {"Punktejaeger", "100.000 Punkte in einem Run"};
+        case ID::POINTS_100K: return {"Punktejäger", "100.000 Punkte in einem Run"};
         case ID::NO_DAMAGE_W10: return {"Makellos", "Erreiche Welle 10 ohne Schaden"};
         case ID::SPEEDRUN_5_MIN: return {"Speedrunner", "Erreiche Welle 20 in unter 5 Minuten"};
         case ID::BOSS_RUSH: return {"Boss-Rausch", "Erledige 5 Bosse in einem Run"};
         case ID::COMBO_50: return {"Combo-Koenig", "Erreiche eine 50er-Combo"};
-        case ID::HEADSHOT_100: return {"Scharfschuetze", "Schaffe 100 Ghost-Kills aus dem Hinterhalt"};
-        case ID::ECHO_CHAMPIOON: return {"Echo-Meister", "Beruehre dein Echo 10-mal in einem Run"};
+        case ID::HEADSHOT_100: return {"Scharfschütze", "Schaffe 100 Ghost-Kills aus dem Hinterhalt"};
+        case ID::ECHO_CHAMPIOON: return {"Echo-Meister", "Berühre dein Echo 10-mal in einem Run"};
         case ID::OVERCLOCKED: return {"Uebertaktet", "Nutze 10 Overclocks in einem Run"};
         case ID::FUSION_DISCOVERER: return {"Fusionsforscher", "Schaffe eine Welle mit jeder Fusion"};
         default: return {nullptr, nullptr};

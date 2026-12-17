@@ -514,7 +514,7 @@ void renderHUD(Game& game) {
     if (game.waveComplete && !game.gameOver) {
         Vec3 msgColor(0.0f, 1.0f, 0.5f);
         game.menuText_.drawTextCentered(game.tr("WAVE CLEARED!", "WELLE GESCHAFFT!"), 0.05f, 1.5f, msgColor);
-        game.menuText_.drawTextCentered(game.hint("TAB: NEXT WAVE", "TAB: NAECHSTE WELLE", "START: NEXT WAVE", "START: NAECHSTE WELLE"), -0.05f, 0.8f, Vec3(0.5f, 0.5f, 0.5f));
+        game.menuText_.drawTextCentered(game.hint("TAB: NEXT WAVE", "TAB: NÄCHSTE WELLE", "START: NEXT WAVE", "START: NÄCHSTE WELLE"), -0.05f, 0.8f, Vec3(0.5f, 0.5f, 0.5f));
     }
 
     // Game over message area

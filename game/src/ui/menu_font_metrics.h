@@ -14,7 +14,9 @@ static constexpr int MENU_FONT_COLS = 10;
 static constexpr int MENU_FONT_CELL_W = 69;
 static constexpr int MENU_FONT_CELL_H = 73;
 
-static const MenuGlyphMetrics MENU_FONT_GLYPHS[95] = {
+static constexpr int MENU_FONT_GLYPH_COUNT = 98;  // ASCII 32-126, then ÄÖÜ
+
+static const MenuGlyphMetrics MENU_FONT_GLYPHS[MENU_FONT_GLYPH_COUNT] = {
     {0.000000f, 0.000000f, 0.000000f, 0.000000f, 14.688f, 0.000f, 0.000f, 0.000f, 0.000f},
     {0.108696f, 0.027397f, 0.124638f, 0.075342f, 10.562f, 0.000f, 20.000f, 11.000f, 35.000f},
     {0.208696f, 0.027397f, 0.236232f, 0.075342f, 18.672f, 0.000f, 20.000f, 19.000f, 35.000f},
@@ -110,4 +112,7 @@ static const MenuGlyphMetrics MENU_FONT_GLYPHS[95] = {
     {0.208696f, 0.921918f, 0.223188f, 0.982192f, 10.266f, 0.000f, 16.000f, 10.000f, 44.000f},
     {0.308696f, 0.927397f, 0.328986f, 0.975342f, 13.875f, 0.000f, 20.000f, 14.000f, 35.000f},
     {0.408696f, 0.950685f, 0.436232f, 0.975342f, 19.391f, 0.000f, 37.000f, 19.000f, 18.000f},
+    {0.508696f, 0.915068f, 0.566667f, 0.975342f, 40.125f, 0.000f, 11.000f, 40.000f, 44.000f},
+    {0.608696f, 0.915068f, 0.666667f, 0.975342f, 39.750f, 0.000f, 11.000f, 40.000f, 44.000f},
+    {0.708696f, 0.915068f, 0.766667f, 0.975342f, 39.750f, 0.000f, 11.000f, 40.000f, 44.000f},
 };

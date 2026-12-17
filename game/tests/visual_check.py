@@ -50,6 +50,10 @@ SCENES = [
     ("look_right", ["--ghost", "--look", "400", "0"], None, False),
     ("map_oa_dm1", ["--arena-map", "oa_dm1"], None, True),
     ("map_oa_dm1_classic", ["--arena-map", "oa_dm1"], ["map_neon 0"], True),
+    # German: umlauts in both fonts (ZURÜCK, MENÜ, ERHÖHEN, ...).
+    ("menu_de", [], ["lang_de 1"], False),
+    ("options_de", ["--options"], ["lang_de 1"], False),
+    ("upgrades_de", ["--arena", "--upgrades"], ["lang_de 1"], False),
 ]
 FRAME = 150
 # Menu pages left open for 6 s: the break before a wave is 3 s.

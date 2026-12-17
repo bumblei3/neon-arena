@@ -77,7 +77,7 @@ inline float killStun(int path, int level) {
 }
 
 inline const char* name(bool ghost, int path, bool german) {
-    if (ghost) return path == 1 ? (german ? "JAEGER" : "HUNTER") : "SABOTEUR";
+    if (ghost) return path == 1 ? (german ? "JÄGER" : "HUNTER") : "SABOTEUR";
     if (path == 3) return german ? "LG GABEL" : "LG FORK";
     if (path == 4) return german ? "LG FOKUS" : "LG FOCUS";
     return path == 1 ? (german ? "DURCHSCHLAG" : "PIERCE") : (german ? "KETTENBLITZ" : "ARC");
@@ -104,7 +104,7 @@ inline std::string text(bool ghost, int path, int level, bool german) {
         snprintf(b, sizeof b, german ? "NACHLADEN: KILL %.2fS, TREFFER %.1fS" : "RELOAD: KILL %.2fS, HIT %.1fS",
                  (double)sniperLockout(true, true, 1, level), (double)sniperLockout(true, false, 1, level));
     } else {
-        snprintf(b, sizeof b, german ? "KILL BETAEUBT BOTS IM UMKREIS %.1fS" : "A KILL STUNS NEARBY BOTS %.1fS",
+        snprintf(b, sizeof b, german ? "KILL BETÄUBT BOTS IM UMKREIS %.1fS" : "A KILL STUNS NEARBY BOTS %.1fS",
                  (double)killStun(2, level));
     }
     return b;

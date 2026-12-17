@@ -68,7 +68,7 @@ void activateShield(Game& game) {
     // System Crash (overclock bug): the shield may fail; cooldown spent.
     if (game.shieldCrashChance > 0.0f &&
         (rand() % 1000) < (int)(game.shieldCrashChance * 1000.0f)) {
-        addKillFeed(game, game.tr("SHIELD CRASHED", "SCHILD ABGESTUERZT"), Vec3(1.0f, 0.3f, 0.3f));
+        addKillFeed(game, game.tr("SHIELD CRASHED", "SCHILD ABGESTÜRZT"), Vec3(1.0f, 0.3f, 0.3f));
         printf("Overclock: System Crash, shield failed\n");
         return;
     }

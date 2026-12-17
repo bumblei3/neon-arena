@@ -60,9 +60,9 @@ inline std::string pickupText(Kind k, bool de) {
     case Kind::Health: return de ? "+25 GESUNDHEIT" : "+25 HEALTH";
     case Kind::HealthLarge: return de ? "+50 GESUNDHEIT" : "+50 HEALTH";
     case Kind::HealthMega: return de ? "MEGA-GESUNDHEIT" : "MEGA HEALTH";
-    case Kind::ArmorShard: return de ? "+5 RUESTUNG" : "+5 ARMOR";
-    case Kind::ArmorCombat: return de ? "+50 RUESTUNG" : "+50 ARMOR";
-    case Kind::ArmorBody: return de ? "+100 RUESTUNG" : "+100 ARMOR";
+    case Kind::ArmorShard: return de ? "+5 RÜSTUNG" : "+5 ARMOR";
+    case Kind::ArmorCombat: return de ? "+50 RÜSTUNG" : "+50 ARMOR";
+    case Kind::ArmorBody: return de ? "+100 RÜSTUNG" : "+100 ARMOR";
     case Kind::Weapon: return de ? "SPEZIAL SCHNELLER BEREIT" : "SPECIALS RECHARGED 5S";
     case Kind::Quad: return de ? "SPEZIAL VOLL GELADEN" : "SPECIALS FULLY CHARGED";
     }

@@ -443,7 +443,7 @@ void Game::updateEchoSystem(float dt) {
             BotAI::setState(bots[i].aiState, BotAI::State::STUNNED);
             bots[i].aiState.stunDuration = EchoSystem::BOT_STUN_DURATION;
             bots[i].aiState.stateTimer = 0.0f;
-            addKillFeed(*this, tr("ECHO STUN", "ECHO BETAEUBT"), Vec3(0.4f, 0.9f, 1.0f));
+            addKillFeed(*this, tr("ECHO STUN", "ECHO BETÄUBT"), Vec3(0.4f, 0.9f, 1.0f));
             printf("Echo: bot stunned (wave %d)\n", wave);
         }
     }

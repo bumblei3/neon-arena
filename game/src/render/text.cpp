@@ -2,11 +2,12 @@
 #include "render/text.h"
 #include "ui/hud_space.h"
 #include "core/perf_profiler.h"
+#include "ui/glyph_text.h"
 #include <cmath>
 #include <cstring>
 
-// 5x7 bitmap font (ASCII 32-90: Space to Z)
-const unsigned char TextRenderer::font[59][7] = {
+// 5x7 bitmap font (ASCII 32-90: Space to Z, then Ä Ö Ü)
+const unsigned char TextRenderer::font[TextRenderer::GLYPHS][7] = {
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}, // Space
     {0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04}, // !
     {0x0A, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00}, // "
@@ -66,7 +67,21 @@ const unsigned char TextRenderer::font[59][7] = {
     {0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11}, // X
     {0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04}, // Y
     {0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F}, // Z
+    // Umlauts: the dots take the top row, the letter the six below.
+    {0x0A, 0x00, 0x0E, 0x11, 0x1F, 0x11, 0x11}, // Ä
+    {0x0A, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E}, // Ö
+    {0x0A, 0x00, 0x11, 0x11, 0x11, 0x11, 0x0E}, // Ü
 };
+
+namespace {
+// Atlas slot of a forEachGlyph code, or -1 for a code the font lacks
+// (it still takes its cell, as before).
+int bitmapSlot(int code) {
+    if (code >= 32 && code <= 90) return code - 32;
+    if (code >= GLYPH_AE && code <= GLYPH_UE) return 59 + (code - GLYPH_AE);
+    return -1;
+}
+}  // namespace
 
 // Embedded text shader
 static const char* textVertSrc = R"(
@@ -151,19 +166,19 @@ bool TextRenderer::init() {
 }
 
 void TextRenderer::buildAtlas() {
-    // Pack all 59 glyphs into a single texture
+    // Pack all glyphs into a single texture
     int cols = 8;
     int glyphW = 6;  // 5 + 1 padding
     int glyphH = 8;  // 7 + 1 padding
     atlasWidth_ = cols * glyphW;
-    int rows = (59 + cols - 1) / cols;
+    int rows = (GLYPHS + cols - 1) / cols;
     atlasHeight_ = rows * glyphH;
 
     // Create pixel data (R8 format - single channel)
     unsigned char* data = new unsigned char[atlasWidth_ * atlasHeight_];
     memset(data, 0, atlasWidth_ * atlasHeight_);
 
-    for (int c = 0; c < 59; c++) {
+    for (int c = 0; c < GLYPHS; c++) {
         int col = c % cols;
         int row = c / cols;
         int baseX = col * glyphW;
@@ -183,10 +198,10 @@ void TextRenderer::buildAtlas() {
         float v0 = (float)baseY / atlasHeight_;
         float u1 = (float)(baseX + 5) / atlasWidth_;
         float v1 = (float)(baseY + 7) / atlasHeight_;
-        glyphU_[c + 32] = u0;
-        glyphV_[c + 32] = v0;
-        glyphW_[c + 32] = u1 - u0;
-        glyphH_[c + 32] = v1 - v0;
+        glyphU_[c] = u0;
+        glyphV_[c] = v0;
+        glyphW_[c] = u1 - u0;
+        glyphH_[c] = v1 - v0;
     }
 
     // Upload to GPU
@@ -208,23 +223,21 @@ void TextRenderer::drawText(const std::string& text, float x, float y, float sca
     float charH = scale * 0.06f;
     float spacing = charW * 1.3f;
 
-    int len = (int)text.size();
-    if (len > 256) len = 256;
-
-    // Build vertex data: 4 verts per char, 8 floats per vert
-    float verts[256 * 6 * 8];
+    // Build vertex data: 6 verts per char, 8 floats per vert
+    constexpr int MAX_GLYPHS = 256;
+    float verts[MAX_GLYPHS * 6 * 8];
     int vertCount = 0;
+    int i = 0;
 
-    for (int i = 0; i < len; i++) {
-        char c = text[i];
-        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
-        if (c < 32 || c > 90) continue;
-
-        float cx = x + i * spacing;
-        float u = glyphU_[(int)c];
-        float v = glyphV_[(int)c];
-        float uw = glyphW_[(int)c];
-        float vh = glyphH_[(int)c];
+    forEachGlyph(text, [&](int code) {
+        if (i >= MAX_GLYPHS) return;
+        const int slot = bitmapSlot(code);
+        float cx = x + (i++) * spacing;
+        if (slot < 0) return;
+        float u = glyphU_[slot];
+        float v = glyphV_[slot];
+        float uw = glyphW_[slot];
+        float vh = glyphH_[slot];
 
         // Two triangles (core profile has no GL_QUADS): TL, TR, BR / TL, BR, BL
         float vx[6] = {cx, cx + charW, cx + charW, cx, cx + charW, cx};
@@ -244,7 +257,7 @@ void TextRenderer::drawText(const std::string& text, float x, float y, float sca
             vptr[7] = 1.0f;
             vertCount++;
         }
-    }
+    });
 
     if (vertCount == 0) return;
 
@@ -279,5 +292,5 @@ void TextRenderer::drawTextCentered(const std::string& text, float y, float scal
 }
 
 float TextRenderer::getTextWidth(const std::string& text, float scale) {
-    return text.size() * scale * 0.04f * 1.3f;
+    return glyphCount(text) * scale * 0.04f * 1.3f;
 }

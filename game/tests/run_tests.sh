@@ -60,6 +60,7 @@ wave_config     |                                                        |      
 modifier        | gameplay/modifier                                      |           |
 game            |                                                        |           |
 hud_space       |                                                        |           |
+glyph_text      |                                                        |           |
 hit_direction   |                                                        |           |
 death_cause     |                                                        |           |
 tutorial        |                                                        |           |

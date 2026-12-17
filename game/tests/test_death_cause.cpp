@@ -3,6 +3,8 @@
 #include <cstring>
 #include <initializer_list>
 #include "../src/gameplay/death_cause.h"
+#include "../src/ui/glyph_text.h"
+#include <string>
 
 static int testsPassed = 0, testsFailed = 0;
 
@@ -38,15 +40,15 @@ int main() {
     TEST("name_drown", eq(causeName(HitCause::Drown, false), "DROWNED") &&
                        eq(causeName(HitCause::Drown, true), "ERTRUNKEN"));
     TEST("name_overclock", eq(causeName(HitCause::Overclock, false), "YOUR OWN OVERCLOCK"));
-    TEST("name_fall", eq(causeName(HitCause::Fall, false), "FELL") && eq(causeName(HitCause::Fall, true), "ABGESTUERZT"));
+    TEST("name_fall", eq(causeName(HitCause::Fall, false), "FELL") && eq(causeName(HitCause::Fall, true), "ABGESTÜRZT"));
     TEST("name_trap", eq(causeName(HitCause::Hazard, false), "TRAP") && eq(causeName(HitCause::Hazard, true), "FALLE"));
-    // Menu font is ASCII upper case: no umlauts, no lower case.
-    bool ascii = true;
+    // Menu font is upper case: no lower case, and every character one
+    // both fonts draw (ASCII or Ä Ö Ü, ui/glyph_text.h).
+    bool drawable = true;
     for (int c = 0; c <= (int)HitCause::Hazard; c++)
         for (bool de : {false, true})
-            for (const char* p = causeName((HitCause)c, de); *p; p++)
-                if ((unsigned char)*p > 127 || (*p >= 'a' && *p <= 'z')) ascii = false;
-    TEST("names_ascii_upper", ascii);
+            if (!isDrawableUpper(causeName((HitCause)c, de))) drawable = false;
+    TEST("names_upper_drawable", drawable);
 
     // Eight 45-degree sectors round the view (hit_direction.h angles).
     TEST("dir_ahead", eq(directionName(0.0f, false), "AHEAD"));

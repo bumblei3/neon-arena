@@ -43,17 +43,17 @@ inline const Rule& rule(int i) {
             v[n].key = key; v[n].name = en; v[n].nameDe = de; v[n].text = t; v[n].textDe = td;
             return v[n];
         };
-        { Rule& x = set(0, "sharpshooter", "SHARPSHOOTER", "SCHARFSCHUETZE", "GHOST KIT, 3 EXTRA POINTS", "GHOST-AUSRUESTUNG, 3 EXTRA-PUNKTE");
+        { Rule& x = set(0, "sharpshooter", "SHARPSHOOTER", "SCHARFSCHÜTZE", "GHOST KIT, 3 EXTRA POINTS", "GHOST-AUSRÜSTUNG, 3 EXTRA-PUNKTE");
           x.ghost = true; x.startPoints = 3; }
         { Rule& x = set(1, "glass", "MADE OF GLASS", "AUS GLAS", "HALF HEALTH, DOUBLE SCORE", "HALBES LEBEN, DOPPELTE PUNKTE");
           x.health = 0.5f; x.score = 2.0f; }
-        { Rule& x = set(2, "double", "DOUBLE TROUBLE", "DOPPELTER AERGER", "TWO MODIFIERS FROM WAVE 3", "ZWEI MODIFIER AB WELLE 3");
+        { Rule& x = set(2, "double", "DOUBLE TROUBLE", "DOPPELTER ÄRGER", "TWO MODIFIERS FROM WAVE 3", "ZWEI MODIFIER AB WELLE 3");
           x.modsFrom = 3; x.twoModsFrom = 3; }
         { Rule& x = set(3, "map", "MAP OF THE DAY", "KARTE DES TAGES", "ON AN OPENARENA MAP", "AUF EINER OPENARENA-KARTE");
           x.onMap = true; }
         { Rule& x = set(4, "rail", "RAIL ONLY", "NUR RAILGUN", "NO LIGHTNING, NO PLASMA", "KEIN LIGHTNING, KEIN PLASMA");
           x.railOnly = true; }
-        { Rule& x = set(5, "moon", "MOON WALK", "MONDSPAZIERGANG", "GHOST KIT, LOW GRAVITY ALWAYS", "GHOST-AUSRUESTUNG, IMMER LOW GRAVITY");
+        { Rule& x = set(5, "moon", "MOON WALK", "MONDSPAZIERGANG", "GHOST KIT, LOW GRAVITY ALWAYS", "GHOST-AUSRÜSTUNG, IMMER LOW GRAVITY");
           x.ghost = true; x.lowGravity = true; }
         { Rule& x = set(6, "hard", "HARD DAY", "HARTER TAG", "HARD DIFFICULTY, SCORE X1.5", "SCHWIERIGKEIT SCHWER, PUNKTE X1.5");
           x.difficulty = Difficulty::HARD; x.score = 1.5f; }

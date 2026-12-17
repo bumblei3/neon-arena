@@ -22,19 +22,20 @@ public:
     float getTextWidth(const std::string& text, float scale);
 
 private:
-    // 5x7 bitmap font (ASCII 32-90)
-    static const unsigned char font[59][7];
+    // 5x7 bitmap font: ASCII 32-90 (slots 0-58), then Ä Ö Ü (59-61)
+    static constexpr int GLYPHS = 62;
+    static const unsigned char font[GLYPHS][7];
 
     // Texture atlas
     unsigned int atlasTexture_ = 0;
     int atlasWidth_ = 0;
     int atlasHeight_ = 0;
 
-    // Per-glyph UV coords
-    float glyphU_[91];
-    float glyphV_[91];
-    float glyphW_[91];
-    float glyphH_[91];
+    // Per-glyph UV coords, by atlas slot
+    float glyphU_[GLYPHS];
+    float glyphV_[GLYPHS];
+    float glyphW_[GLYPHS];
+    float glyphH_[GLYPHS];
 
     // Persistent VAO/VBO for text quads
     unsigned int textVAO_ = 0;

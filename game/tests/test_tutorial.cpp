@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <string>
 #include "../src/ui/tutorial.h"
+#include "../src/ui/glyph_text.h"
 
 static int testsPassed = 0, testsFailed = 0;
 
@@ -20,11 +21,6 @@ static Action finishPause(State& s, const Frame& f) {
     Action a = Action::None;
     for (int i = 0; i < 200 && s.cleared > 0.0f; i++) a = s.update(f, DT);
     return a;
-}
-
-static bool asciiUpper(const std::string& t) {
-    for (char c : t) if ((unsigned char)c > 127 || (c >= 'a' && c <= 'z')) return false;
-    return true;
 }
 
 int main() {
@@ -135,15 +131,15 @@ int main() {
         for (int line = 0; line < 2; line++)
             for (bool de : {false, true}) {
                 std::string x = text(t, line, de, k);
-                if (x.empty() || !asciiUpper(x)) allOk = false;
+                if (x.empty() || !isDrawableUpper(x)) allOk = false;
                 Keys pad = k;
                 pad.pad = true;
                 x = text(t, line, de, pad);
-                if (x.empty() || !asciiUpper(x) || x.find("MAUS") != std::string::npos || x.find("MOUSE") != std::string::npos ||
+                if (x.empty() || !isDrawableUpper(x) || x.find("MAUS") != std::string::npos || x.find("MOUSE") != std::string::npos ||
                     x.find("CLICK") != std::string::npos || x.find("ENTER:") != std::string::npos) padOk = false;
             }
     }
-    TEST("texts_ascii_upper_both_languages", allOk);
+    TEST("texts_upper_drawable_both_languages", allOk);
     TEST("pad_texts_name_no_mouse_or_keys", padOk);
     Keys custom;
     custom.weapon1 = "q";

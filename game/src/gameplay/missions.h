@@ -103,7 +103,7 @@ inline std::string text(int kind, bool ghost, bool de) {
         case PLASMA: return n + (de ? " KILLS MIT PLASMA" : " PLASMA KILLS");
         case AIR: return n + (de ? " KILLS IM SPRUNG" : " KILLS WHILE JUMPING");
         case MULTI: return std::to_string(MULTI_KILLS) + (de ? " KILLS IN EINER SEKUNDE" : " KILLS IN ONE SECOND");
-        case SHARP: return de ? "EINE WELLE MIT 80% TREFFERN, AB 5 SCHUESSEN" : "A WAVE WITH 80% HITS, 5 SHOTS OR MORE";
+        case SHARP: return de ? "EINE WELLE MIT 80% TREFFERN, AB 5 SCHÜSSEN" : "A WAVE WITH 80% HITS, 5 SHOTS OR MORE";
         case AMBUSH: return n + (de ? " KILLS AUS DEM HINTERHALT" : " KILLS FROM AMBUSH");
         default: return "";
     }
