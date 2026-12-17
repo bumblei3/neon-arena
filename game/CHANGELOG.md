@@ -1801,3 +1801,6 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   Automatic player, 100 runs each to wave 30: balance as before (deaths
   none 1, Pierce 2, Fork 1, Focus 0; time 28080 / 28363 / 27619 / 27372 s).
   `--autoplay --spec N` buys a path, -1 none.
+- **Version 0.7 (2026-12-17)**: everything since proto-v0.6.1: runs on
+  OpenArena maps are saved and continued, and the lightning gun has two
+  weapon paths, LG Fork and LG Focus.
