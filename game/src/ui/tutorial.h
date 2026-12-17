@@ -167,14 +167,14 @@ inline std::string text(const State& st, int line, bool de, const Keys& k) {
                   : std::string(de ? "LAUFEN RICHTET SICH NACH DEM BLICK" : "MOVEMENT FOLLOWS WHERE YOU LOOK");
     case Step::Jump:
         return l0 ? (de ? "SPRING MIT " : "JUMP WITH ") + upper(k.jump)
-                  : std::string(de ? "SPRUENGE BRINGEN DICH UEBER KANTEN" : "JUMPS GET YOU OVER LEDGES");
+                  : std::string(de ? "SPRÜNGE BRINGEN DICH ÜBER KANTEN" : "JUMPS GET YOU OVER LEDGES");
     case Step::Railgun:
         if (!l0 && st.wrongWeapon)
             return (de ? "MIT DER RAILGUN (" : "WITH THE RAILGUN (") + upper(k.weapon1) + ")";
         return l0 ? (de ? "RAILGUN (" : "RAILGUN (") + upper(k.weapon1) +
                         (k.pad ? (de ? "): ZIELEN, DANN " : "): AIM AT THE TARGET, ") + k.fire
                                : std::string(de ? "): ZIEL ANVISIEREN, KLICKEN" : "): AIM AT THE TARGET, CLICK"))
-                  : std::string(de ? "PRAEZISE AUF JEDE DISTANZ, KURZE NACHLADEZEIT"
+                  : std::string(de ? "PRÄZISE AUF JEDE DISTANZ, KURZE NACHLADEZEIT"
                                    : "ACCURATE AT ANY RANGE, SHORT RELOAD");
     case Step::Lightning:
         if (!l0 && st.wrongWeapon)
@@ -182,7 +182,7 @@ inline std::string text(const State& st, int line, bool de, const Keys& k) {
                    (de ? " ZUR LIGHTNING GUN" : " TO THE LIGHTNING GUN");
         return l0 ? (de ? "LIGHTNING GUN (" : "LIGHTNING GUN (") + upper(k.weapon2) +
                         (de ? "): FEUER HALTEN" : "): HOLD FIRE")
-                  : std::string(de ? "NUR AUF KURZE DISTANZ, TRIFFT DAFUER IMMER"
+                  : std::string(de ? "NUR AUF KURZE DISTANZ, TRIFFT DAFÜR IMMER"
                                    : "SHORT RANGE ONLY, BUT IT NEVER MISSES");
     case Step::Behind:
         if (!st.hitSeen)
@@ -199,8 +199,8 @@ inline std::string text(const State& st, int line, bool de, const Keys& k) {
                                    : "USE ONE. THEY RECHARGE");
     case Step::Done:
         return l0 ? (de ? "TUTORIAL GESCHAFFT!" : "TUTORIAL COMPLETE!")
-                  : k.pad ? (de ? "START: ARENA STARTEN   " : "START: START ARENA   ") + k.leave + (de ? ": MENUE" : ": MENU")
-                  : std::string(de ? "ENTER: ARENA STARTEN   ESC: MENUE" : "ENTER: START ARENA   ESC: MENU");
+                  : k.pad ? (de ? "START: ARENA STARTEN   " : "START: START ARENA   ") + k.leave + (de ? ": MENÜ" : ": MENU")
+                  : std::string(de ? "ENTER: ARENA STARTEN   ESC: MENÜ" : "ENTER: START ARENA   ESC: MENU");
     }
     return "";
 }

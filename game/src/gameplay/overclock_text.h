@@ -53,11 +53,11 @@ inline std::string bugText(int id, int lv, bool german = false) {
     const float n = (float)lv;
     char b[80] = "";
     switch (id) {
-        case RAIL:       snprintf(b, sizeof b, german ? "daneben -%d HP, naechster Treffer +%d" : "miss -%d HP, next hit +%d", (int)railMissDamageAt(lv), (int)railMissDamageAt(lv)); break;
+        case RAIL:       snprintf(b, sizeof b, german ? "daneben -%d HP, nächster Treffer +%d" : "miss -%d HP, next hit +%d", (int)railMissDamageAt(lv), (int)railMissDamageAt(lv)); break;
         case PLASMA:     snprintf(b, sizeof b, german ? "%.0fs Dauerfeuer sperrt es %.0fs" : "%.0fs of fire locks it for %.0fs", (double)plasmaOverheatAfter(lv), (double)(PLASMA_OVERHEAT_LOCK * n)); break;
         case CHAIN:      snprintf(b, sizeof b, german ? "%d HP alle %.2gs am Ziel" : "%d HP every %.2gs on target", (int)BACKLASH_DAMAGE, (double)(1.0f / (BACKLASH_RATE * n))); break;
         case ADRENALINE: snprintf(b, sizeof b, german ? "%d%% weniger max. HP" : "%d%% less max HP", pct(1.0f - powf(FRAGILE_HP_STEP, n))); break;
-        case SHIELD:     snprintf(b, sizeof b, german ? "%d%% Chance: Schild faellt aus" : "%d%% chance the shield fails", pct(SHIELD_CRASH_CHANCE * n)); break;
+        case SHIELD:     snprintf(b, sizeof b, german ? "%d%% Chance: Schild fällt aus" : "%d%% chance the shield fails", pct(SHIELD_CRASH_CHANCE * n)); break;
         case BLAST:      snprintf(b, sizeof b, german ? "nahe Explosionen kosten %d HP" : "near bursts cost you %d HP", (int)BLAST_SELF_DAMAGE); break;
         case RISKY:      snprintf(b, sizeof b, german ? "%d Punkte weniger pro Sekunde" : "lose %d score per second", (int)(SCORE_LEAK * n)); break;
         case PHASE:      snprintf(b, sizeof b, german ? "kein Schiessen in der Phase" : "no shooting while phased"); break;

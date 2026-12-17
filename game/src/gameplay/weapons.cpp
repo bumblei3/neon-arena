@@ -237,7 +237,7 @@ void firePlasma(Game& game) {
     // Overheat (overclock bug): a quick burst locks the rifle.
     if (game.plasmaOverheatPenalty > 0.0f && OverclockRules::plasmaShotOverheats(game.plasmaHeat)) {
         game.plasmaCooldown = game.plasmaOverheatPenalty;
-        addKillFeed(game, game.tr("PLASMA OVERHEAT", "PLASMA UEBERHITZT"), Vec3(1.0f, 0.4f, 0.1f));
+        addKillFeed(game, game.tr("PLASMA OVERHEAT", "PLASMA ÜBERHITZT"), Vec3(1.0f, 0.4f, 0.1f));
         printf("Overclock: Overheat, plasma locked %.1fs\n", game.plasmaOverheatPenalty);
     }
     game.viewmodelKick = 1.0f;
@@ -395,7 +395,7 @@ void fireLightning(Game& game) {
         (rand() % 10000) < (int)(10000.0f * OverclockRules::backlashChancePerBeam(
                                      game.lightningBacklashChance, game.lightningFireRate))) {
         notifyPlayerHit(game, OverclockRules::BACKLASH_DAMAGE, nullptr, DeathCause::HitCause::Overclock);
-        addKillFeed(game, game.tr("BACKLASH", "RUECKSCHLAG"), Vec3(0.5f, 0.7f, 1.0f));
+        addKillFeed(game, game.tr("BACKLASH", "RÜCKSCHLAG"), Vec3(0.5f, 0.7f, 1.0f));
         printf("Overclock: Backlash (health %.0f)\n", game.player.health);
     }
 

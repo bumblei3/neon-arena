@@ -3,6 +3,7 @@
 #include <cmath>
 #include <vector>
 #include "../src/world/map_items.h"
+#include "../src/ui/glyph_text.h"
 
 static int testsPassed = 0, testsFailed = 0;
 #define TEST(name, expr) do { \
@@ -84,13 +85,12 @@ int main() {
     TEST("nearest_skips_taken", nearest(items, Vec3(0, 0, 0), isHealth) < 0 &&
                                 nearest(items, Vec3(0, 0, 0), isArmor) == 1);
 
-    // HUD texts: ASCII upper case, both languages.
+    // HUD texts: upper case, only glyphs both fonts draw, both languages.
     bool ascii = true;
     for (int i = 0; i <= (int)Kind::Quad; i++)
         for (bool de : {false, true})
-            for (char c : pickupText((Kind)i, de))
-                if ((unsigned char)c > 127 || (c >= 'a' && c <= 'z')) ascii = false;
-    TEST("texts_ascii_upper", ascii);
+            if (!isDrawableUpper(pickupText((Kind)i, de))) ascii = false;
+    TEST("texts_upper_drawable", ascii);
 
     printf("\n=== Results: %d passed, %d failed ===\n", testsPassed, testsFailed);
     return testsFailed > 0 ? 1 : 0;

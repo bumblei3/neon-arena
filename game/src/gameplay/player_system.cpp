@@ -144,7 +144,7 @@ void PlayerSystem::update(Game& game, float dt) {
         if (hz >= 0 && game.mapArena->hurtZones()[(size_t)hz].lethal()) {
             game.placePlayerOnMap();
             game.hurtZoneT = 0.0f;
-            addKillFeed(game, game.tr("FELL", "ABGESTUERZT"), Vec3(1.0f, 0.4f, 0.2f));
+            addKillFeed(game, game.tr("FELL", "ABGESTÜRZT"), Vec3(1.0f, 0.4f, 0.2f));
             printf("Map: fell into a pit, back at a spawn (-%.0f HP)\n", MapArena::kFallPenalty);
             notifyPlayerHit(game, MapArena::kFallPenalty, nullptr, DeathCause::HitCause::Fall);
         } else if (hz >= 0) {

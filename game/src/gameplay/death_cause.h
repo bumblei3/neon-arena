@@ -30,11 +30,11 @@ inline HitCause causeForBotType(int botType) {
     }
 }
 
-// Menu text is ASCII upper case (Orbitron atlas), as elsewhere ("MENUE").
+// Menu text is upper case; German strings use Ä Ö Ü (ui/glyph_text.h).
 inline const char* causeName(HitCause c, bool german) {
     switch (c) {
         case HitCause::Melee:    return german ? "NAHKAMPF-BOT" : "MELEE BOT";
-        case HitCause::Shooter:  return german ? "SCHUETZEN-BOT" : "SHOOTER BOT";
+        case HitCause::Shooter:  return german ? "SCHÜTZEN-BOT" : "SHOOTER BOT";
         case HitCause::Tank:     return german ? "TANK-BOT" : "TANK BOT";
         case HitCause::Flanker:  return german ? "FLANKER-BOT" : "FLANKER BOT";
         case HitCause::Boss:     return "BOSS";
@@ -45,7 +45,7 @@ inline const char* causeName(HitCause c, bool german) {
         case HitCause::Slime:    return german ? "SCHLEIM" : "SLIME";
         case HitCause::Drown:    return german ? "ERTRUNKEN" : "DROWNED";
         case HitCause::Overclock: return german ? "EIGENER OVERCLOCK" : "YOUR OWN OVERCLOCK";
-        case HitCause::Fall:     return german ? "ABGESTUERZT" : "FELL";
+        case HitCause::Fall:     return german ? "ABGESTÜRZT" : "FELL";
         case HitCause::Hazard:   return german ? "FALLE" : "TRAP";
         default:                 return german ? "UNBEKANNT" : "UNKNOWN";
     }

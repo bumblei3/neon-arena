@@ -20,7 +20,7 @@ inline int step(int m, int dir) { return (sanitize(m) + dir + MODES) % MODES; }
 inline const char* name(int m, bool german) {
     switch (sanitize(m)) {
     case RED: return german ? "ROT" : "RED";
-    case GREEN: return german ? "GRUEN" : "GREEN";
+    case GREEN: return german ? "GRÜN" : "GREEN";
     default: return german ? "AUS" : "OFF";
     }
 }

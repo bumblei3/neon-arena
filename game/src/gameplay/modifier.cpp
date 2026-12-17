@@ -26,7 +26,7 @@ const char* ModifierName(ModifierType mod, bool german) {
         case MOD_TIMEWARP:   return german ? "ZEITRAFFER" : "TIME WARP";
         case MOD_VAMPIRE:    return german ? "VAMPIR" : "VAMPIRE";
         case MOD_FRENZY:     return german ? "RASEREI" : "FRENZY";
-        case MOD_OVERSHIELD: return german ? "UEBERSCHILD" : "OVERSHIELD";
+        case MOD_OVERSHIELD: return german ? "ÜBERSCHILD" : "OVERSHIELD";
         case MOD_MIRROR:     return german ? "SPIEGEL" : "MIRROR";
         case MOD_REGEN:      return german ? "REGENERATION" : "REGEN";
         case MOD_SURGE:      return german ? "ANSTURM" : "SURGE";

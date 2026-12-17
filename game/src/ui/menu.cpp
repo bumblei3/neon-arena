@@ -63,7 +63,7 @@ void Game::renderMenu() {
     // Drop shadow first, then the bright face.
     menuText_.drawTextCentered("NEON ARENA", 0.33f - 0.008f, 1.35f, Vec3(0.0f, 0.10f, 0.14f));
     menuText_.drawTextCentered("NEON ARENA", 0.33f, 1.35f, Vec3(0.25f, 0.95f, 1.0f));
-    menuText_.drawTextCentered(tr("WAVE SURVIVAL", "WELLENUEBERLEBEN"), 0.245f, 0.8f, Vec3(0.55f, 0.62f, 0.75f));
+    menuText_.drawTextCentered(tr("WAVE SURVIVAL", "WELLENÜBERLEBEN"), 0.245f, 0.8f, Vec3(0.55f, 0.62f, 0.75f));
 
     // Accent ticks flanking the subtitle
     Vec3 accentColor(0.0f, 0.5f, 0.55f);
@@ -168,7 +168,7 @@ void Game::renderPauseMenu() {
     };
     renderer_->drawLineLoop(divider, 2, Vec3(0.0f, 0.5f, 0.55f));
     menuText_.drawTextCentered(hint("ESC: RESUME", "ESC: WEITER", "START: RESUME", "START: WEITER"), -0.02f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
-    menuText_.drawTextCentered(hint("Q: QUIT TO MENU", "Q: ZUM MENUE", "Y: QUIT TO MENU", "Y: ZUM MENUE"), -0.11f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
+    menuText_.drawTextCentered(hint("Q: QUIT TO MENU", "Q: ZUM MENÜ", "Y: QUIT TO MENU", "Y: ZUM MENÜ"), -0.11f, 0.75f, Vec3(0.55f, 0.6f, 0.72f));
 
     present();
 }
@@ -231,7 +231,7 @@ void Game::renderOptions() {
             "SCAN", "EMP", "NUKE", "CLOAK", "BLAST", "SLOW", "SHIELD"
         };
         static const char* const bindNamesDe[BIND_COUNT] = {
-            "VORWAERTS", "RUECKWAERTS", "LINKS", "RECHTS",
+            "VORWÄRTS", "RÜCKWÄRTS", "LINKS", "RECHTS",
             "WAFFE 1", "WAFFE 2", "WAFFE 3",
             "SCAN", "EMP", "ATOMSCHLAG", "TARNUNG", "EXPLOSION", "ZEITLUPE", "SCHILD"
         };
@@ -241,7 +241,7 @@ void Game::renderOptions() {
             "BLAST / SCAN", "SLOW / EMP", "SHIELD / NUKE", "CLOAK (GHOST)"
         };
         static const char* const padNamesDe[PadCombat::SLOT_COUNT] = {
-            "FEUER", "FEUER 2", "ZOOM / BLITZ", "SPRUNG", "WAFFE ZURUECK", "WAFFE VOR", "SPRINT", "DUCKEN",
+            "FEUER", "FEUER 2", "ZOOM / BLITZ", "SPRUNG", "WAFFE ZURÜCK", "WAFFE VOR", "SPRINT", "DUCKEN",
             "EXPLOSION / SCAN", "ZEITLUPE / EMP", "SCHILD / ATOM", "TARNUNG (GHOST)"
         };
         // The two lists, the open one lit.
@@ -258,7 +258,7 @@ void Game::renderOptions() {
             std::string label = std::string(bindNames[i]) + ": ";
             menuText_.drawText(label, -0.42f, y, 0.65f, c);
             std::string val = (bindingCapture == i)
-                                  ? std::string(bindingPad ? tr("PRESS A BUTTON", "TASTE DRUECKEN") : tr("PRESS...", "DRUECKEN..."))
+                                  ? std::string(bindingPad ? tr("PRESS A BUTTON", "TASTE DRÜCKEN") : tr("PRESS...", "DRÜCKEN..."))
                                   : bindingPad ? PadCombat::longLabel(padBinds.b[i], german)
                                                : std::string(SDL_GetScancodeName(binds[i]));
             float vx = -0.42f + menuText_.getTextWidth(label, 0.65f) + 0.015f;
@@ -269,9 +269,9 @@ void Game::renderOptions() {
         const std::string foot =
             bindingCapture >= 0
                 ? (bindingPad ? hint("ESC: CANCEL", "ESC: ABBRECHEN", "START: CANCEL", "START: ABBRECHEN")
-                              : hint("ESC: CANCEL", "ESC: ABBRECHEN", "PRESS A KEY   B: CANCEL", "TASTE DRUECKEN   B: ABBRECHEN"))
-                : hint("ENTER REBIND  0 RESET  ESC BACK", "ENTER BELEGEN  0 RESET  ESC ZURUECK",
-                       "A: REBIND   Y: RESET   B: BACK", "A: BELEGEN   Y: RESET   B: ZURUECK");
+                              : hint("ESC: CANCEL", "ESC: ABBRECHEN", "PRESS A KEY   B: CANCEL", "TASTE DRÜCKEN   B: ABBRECHEN"))
+                : hint("ENTER REBIND  0 RESET  ESC BACK", "ENTER BELEGEN  0 RESET  ESC ZURÜCK",
+                       "A: REBIND   Y: RESET   B: BACK", "A: BELEGEN   Y: RESET   B: ZURÜCK");
         menuText_.drawTextCentered(hint("LEFT/RIGHT: KEYBOARD OR GAMEPAD", "LINKS/RECHTS: TASTATUR ODER GAMEPAD",
                                         "LEFT/RIGHT: KEYBOARD OR GAMEPAD", "LINKS/RECHTS: TASTATUR ODER GAMEPAD"), 0.40f, 0.45f, Vec3(0.45f, 0.5f, 0.6f));
         menuText_.drawTextCentered(foot, -0.575f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
@@ -384,8 +384,8 @@ void Game::renderOptions() {
     };
     renderer_->drawLineLoop(padLookBar, 2, padLookColor);
 
-    // Menu language (DE strings are ASCII-only: the baked atlas and
-    // the bitmap HUD font have no umlaut glyphs, hence AE/OE/UE)
+    // Menu language (DE strings may use Ä Ö Ü: both fonts have them,
+    // ui/glyph_text.h)
     Vec3 langColor = (menuSelection == 9) ? selColor : normColor;
     menuText_.drawText(tr("LANGUAGE: ", "SPRACHE: "), -0.40f, -0.03f, 1.0f, langColor);
     menuText_.drawText(german ? "DE" : "EN", valX(tr("LANGUAGE: ", "SPRACHE: ")), -0.03f, 1.0f, langColor);
@@ -432,11 +432,11 @@ void Game::renderOptions() {
 
     // Back
     Vec3 backColor = (menuSelection == OPT_BACK) ? selColor : normColor;
-    menuText_.drawTextCentered(tr("BACK", "ZURUECK"), -0.535f, 1.0f, backColor);
+    menuText_.drawTextCentered(tr("BACK", "ZURÜCK"), -0.535f, 1.0f, backColor);
 
     // Controls (short enough to fit the panel)
-    menuText_.drawTextCentered(hint("LEFT/RIGHT: CHANGE    ESC: BACK", "LINKS/RECHTS: AENDERN  ESC: ZURUECK",
-                                    "LEFT/RIGHT: CHANGE    B: BACK", "LINKS/RECHTS: AENDERN  B: ZURUECK"), -0.58f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
+    menuText_.drawTextCentered(hint("LEFT/RIGHT: CHANGE    ESC: BACK", "LINKS/RECHTS: ÄNDERN  ESC: ZURÜCK",
+                                    "LEFT/RIGHT: CHANGE    B: BACK", "LINKS/RECHTS: ÄNDERN  B: ZURÜCK"), -0.58f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
 
     present();
 }
@@ -496,7 +496,7 @@ void Game::renderGameOver() {
     const Vec3 dim(0.55f, 0.55f, 0.55f), warm(0.75f, 0.6f, 0.55f);
     // What killed the player, then the health they entered that wave with.
     if (lastHit.valid) {
-        std::string cause = tr("KILLED BY ", "GETOETET VON ");
+        std::string cause = tr("KILLED BY ", "GETÖTET VON ");
         cause += DeathCause::causeName(lastHit.cause, german);
         if (lastHit.hasDirection && lastHit.cause != DeathCause::HitCause::Nuke) {
             cause += tr(" FROM ", " VON ");
@@ -586,9 +586,9 @@ void Game::renderGameOver() {
             menuText_.drawTextCentered(text, -0.485f, wide > 1.14f ? 0.5f * 1.14f / wide : 0.5f, Vec3(1.0f, 0.35f, 0.9f));
         }
     }
-    menuText_.drawTextCentered(hint("SPACE: RETRY   ESC: MENU", "LEERTASTE: NEUSTART  ESC: MENUE",
+    menuText_.drawTextCentered(hint("SPACE: RETRY   ESC: MENU", "LEERTASTE: NEUSTART  ESC: MENÜ",
                                     PadCombat::leavesWithY(padBinds) ? "START: RETRY   Y: MENU" : "START: RETRY   BACK: MENU",
-                                    PadCombat::leavesWithY(padBinds) ? "START: NEUSTART   Y: MENUE" : "START: NEUSTART   BACK: MENUE"), -0.57f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
+                                    PadCombat::leavesWithY(padBinds) ? "START: NEUSTART   Y: MENÜ" : "START: NEUSTART   BACK: MENÜ"), -0.57f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     present();
 }
@@ -651,7 +651,7 @@ void Game::renderHelp() {
          pad(FIRE) + "/" + pad(FIRE2) + tr(" FIRE - ", " FEUER - ") + weaponLabel(padBinds, german) + tr(" WEAPONS", " WAFFEN"), 0.06f);
     line("SPACE JUMP - CTRL CROUCH", "LEERTASTE SPRUNG - STRG DUCKEN",
          pad(JUMP) + tr(" JUMP - ", " SPRUNG - ") + pad(CROUCH) + tr(" CROUCH", " DUCKEN"), 0.0f);
-    line("TAB NEXT WAVE - F11 FULLSCREEN", "TAB NAECHSTE WELLE - F11 VOLLBILD",
+    line("TAB NEXT WAVE - F11 FULLSCREEN", "TAB NÄCHSTE WELLE - F11 VOLLBILD",
          pad(SPECIAL1) + "/" + pad(SPECIAL2) + "/" + pad(SPECIAL3) + tr(" SPECIALS", " SPEZIAL") + " - START PAUSE", -0.06f);
 
     menuText_.drawTextCentered("GHOST", -0.14f, 0.7f, headG);
@@ -661,7 +661,7 @@ void Game::renderHelp() {
          pad(SPECIAL4) + tr(" CLOAK - ", " TARNUNG - ") + pad(ALT) + tr(" ADS SCOPE", " ZIELFERNROHR"), -0.26f);
 
     menuText_.drawTextCentered("NEONARENA - SDL3/GL3", -0.40f, 0.55f, Vec3(0.45f, 0.5f, 0.6f));
-    menuText_.drawTextCentered(hint("ESC: BACK", "ESC: ZURUECK", "B: BACK", "B: ZURUECK"), -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
+    menuText_.drawTextCentered(hint("ESC: BACK", "ESC: ZURÜCK", "B: BACK", "B: ZURÜCK"), -0.465f, 0.6f, Vec3(0.55f, 0.58f, 0.65f));
 
     present();
 }
@@ -733,7 +733,7 @@ void Game::renderMapSelect() {
                                -0.46f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
     menuText_.drawTextCentered(hint("UP/DOWN  PGUP/PGDN", "HOCH/RUNTER  BILD AUF/AB", "UP/DOWN   LB/RB: PAGE", "HOCH/RUNTER   LB/RB: SEITE"), -0.51f, 0.5f,
                                Vec3(0.45f, 0.5f, 0.6f));
-    menuText_.drawTextCentered(hint("ENTER: SELECT  ESC: BACK", "ENTER: WAEHLEN  ESC: ZURUECK", "A: SELECT  B: BACK", "A: WAEHLEN  B: ZURUECK"), -0.56f, 0.5f,
+    menuText_.drawTextCentered(hint("ENTER: SELECT  ESC: BACK", "ENTER: WÄHLEN  ESC: ZURÜCK", "A: SELECT  B: BACK", "A: WÄHLEN  B: ZURÜCK"), -0.56f, 0.5f,
                                Vec3(0.45f, 0.5f, 0.6f));
     present();
 }
@@ -816,7 +816,7 @@ void Game::renderDaily() {
         const std::string s = d ? std::to_string(d->score) + tr("  WAVES ", "  WELLEN ") + std::to_string(d->waves) : std::string("-");
         menuText_.drawText(s, 0.57f - menuText_.getTextWidth(s, 0.55f), y, 0.55f, c);
     }
-    menuText_.drawTextCentered(hint("ENTER: START   ESC: BACK", "ENTER: STARTEN   ESC: ZURUECK", "A: START   B: BACK", "A: STARTEN   B: ZURUECK"), -0.59f, 0.65f,
+    menuText_.drawTextCentered(hint("ENTER: START   ESC: BACK", "ENTER: STARTEN   ESC: ZURÜCK", "A: START   B: BACK", "A: STARTEN   B: ZURÜCK"), -0.59f, 0.65f,
                                Vec3(0.25f, 1.0f, 0.85f));
     present();
 }
@@ -896,8 +896,8 @@ void Game::renderAchievements() {
     }
     menuText_.drawTextCentered(std::to_string(achSelection + 1) + " / " + std::to_string(total), -0.55f, 0.5f,
                                Vec3(0.45f, 0.5f, 0.6f));
-    menuText_.drawTextCentered(hint("UP/DOWN  PGUP/PGDN   ESC: BACK", "HOCH/RUNTER  BILD AUF/AB   ESC: ZURUECK",
-                                    "UP/DOWN   LB/RB: PAGE   B: BACK", "HOCH/RUNTER   LB/RB: SEITE   B: ZURUECK"),
+    menuText_.drawTextCentered(hint("UP/DOWN  PGUP/PGDN   ESC: BACK", "HOCH/RUNTER  BILD AUF/AB   ESC: ZURÜCK",
+                                    "UP/DOWN   LB/RB: PAGE   B: BACK", "HOCH/RUNTER   LB/RB: SEITE   B: ZURÜCK"),
                                -0.61f, 0.5f, Vec3(0.45f, 0.5f, 0.6f));
     present();
 }

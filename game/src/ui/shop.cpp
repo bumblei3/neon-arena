@@ -205,11 +205,11 @@ void renderUpgradeMenu(Game& game) {
         Vertex strip[] = {Vertex(Vec3(-0.7f, 0.80f, 0), c), Vertex(Vec3(0.7f, 0.80f, 0), c), Vertex(Vec3(0.7f, 0.97f, 0), c), Vertex(Vec3(-0.7f, 0.97f, 0), c)};
         game.renderer_->drawQuad(strip);
         std::string head = game.missionDoneShown ? game.tr("MISSION DONE!   SCORE +", "AUFTRAG GESCHAFFT!   PUNKTE +") + std::to_string(Missions::percent(game.missions)) + "%"
-                                                 : std::string(game.tr("MISSION FOR +10% SCORE", "AUFTRAG FUER +10% PUNKTE"));
+                                                 : std::string(game.tr("MISSION FOR +10% SCORE", "AUFTRAG FÜR +10% PUNKTE"));
         game.menuText_.drawTextCentered(head, 0.895f, 0.6f, game.missionDoneShown ? Vec3(0.3f, 1.0f, 0.6f) : Vec3(0.6f, 0.65f, 0.75f));
         if (game.missions.kind != Missions::NONE)
         {
-            const std::string line = (game.missionDoneShown ? std::string(game.tr("NEXT: ", "NAECHSTER: ")) : std::string()) +
+            const std::string line = (game.missionDoneShown ? std::string(game.tr("NEXT: ", "NÄCHSTER: ")) : std::string()) +
                                      Missions::text(game.missions.kind, game.loadout == Loadout::GHOST, game.german) + "   " +
                                      Missions::progressText(game.missions);
             // The longest one is wider than the strip.
@@ -300,7 +300,7 @@ void renderUpgradeMenu(Game& game) {
             for (char& c : dropName) c = (char)toupper((unsigned char)c);
         }
         const bool stakesFull = game.stakesNext >= Stakes::MAX_PER_WAVE;
-        std::string stakesName = de ? "EINSATZ ERHOEHEN" : "RAISE THE STAKES";
+        std::string stakesName = de ? "EINSATZ ERHÖHEN" : "RAISE THE STAKES";
         if (game.stakesNext > 0)
             stakesName += " " + std::to_string(game.stakesNext) + "/" + std::to_string(Stakes::MAX_PER_WAVE);
         const struct { int row; std::string name; bool ok; std::string cost; } sinks[5] = {
@@ -354,7 +354,7 @@ void renderUpgradeMenu(Game& game) {
                      (int)lroundf((Stakes::damageScale(lv) - 1.0f) * 100.0f), Stakes::scoreScale(lv));
             hint = buf;
         } else if (game.upgradeSelection == ShopRows::BONUS) {
-            hint = de ? "GILT FUER DEN REST DES RUNS, JETZT +" : "FOR THE REST OF THE RUN, NOW +";
+            hint = de ? "GILT FÜR DEN REST DES RUNS, JETZT +" : "FOR THE REST OF THE RUN, NOW +";
             hint += std::to_string(Missions::percent(game.missions)) + "%";
         } else if (game.upgradeSelection == ShopRows::DROP && haveDrop) {
             std::string bug = OverclockRules::bugNameText(game.dropChoice, game.overclock->getUpgrades()[game.dropChoice].bugName, de);
@@ -379,7 +379,7 @@ void renderUpgradeMenu(Game& game) {
             hintColor = Vec3(1.0f, 0.3f, 0.25f);
         }
         if (hint.empty() && spec && game.specPath == 0 && WeaponSpec::canBuy(game.upgradePoints, 0)) {
-            hint = de ? "NEU: WAFFEN-PFAD WAEHLEN, NUR EINER PRO RUN" : "NEW: TAKE A WEAPON PATH, ONLY ONE PER RUN";
+            hint = de ? "NEU: WAFFEN-PFAD WÄHLEN, NUR EINER PRO RUN" : "NEW: TAKE A WEAPON PATH, ONLY ONE PER RUN";
             hintColor = Vec3(0.4f, 0.8f, 1.0f);
         }
         if (!hint.empty())

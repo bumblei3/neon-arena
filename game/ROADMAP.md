@@ -135,8 +135,8 @@
   (map mode stage 4), achievements page (Phase 1z13)
 - [x] Options: accessibility done: reduced effects, color aid, HUD size; also: audio volumes (Phase 1g),
   bloom (1b), fullscreen, key and pad bindings (1w, 1v)
-- [x] Localization DE/EN for menus, HUD, shop and announcements (logs
-  stay English, the fonts have no umlauts)
+- [x] Localization DE/EN for menus, HUD, shop and announcements, with
+  umlauts since 2026-12-17 (logs stay English)
 - [x] Fusions: every one has its effect, all ten take turns (wave_config.h)
 - [x] Missions per run and a score bonus to buy (missions.h)
 - [x] Main menu background (animated arena preview)

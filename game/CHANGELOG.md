@@ -1805,3 +1805,18 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   OpenArena maps are saved and continued, and the lightning gun has two
   weapon paths, LG Fork and LG Focus.
 - **Pause menu visible in the shop (2026-12-17)**: ESC in the wave-clear shop paused the game, but the shop was drawn before the pause check, so the pause menu (Q = main menu) never showed and a second ESC silently unpaused. The only way out of the game from the shop was Alt+F4. `game_render.cpp` now draws the pause menu first; ESC from the pause returns to the unchanged shop.
+- **Umlauts in both fonts (2026-12-17)**: German texts now show Ä Ö Ü
+  instead of AE/OE/UE (ZURÜCK, MENÜ, EINSATZ ERHÖHEN, ...; 70 strings).
+  `ui/glyph_text.h` turns UTF-8 into glyph codes for the Orbitron menu
+  atlas (three glyphs appended, ASCII cells unchanged) and the 5x7 HUD
+  font (three new glyphs); ß becomes SS, any other non-ASCII character one
+  space. The HUD font now steps by glyph, not byte, so a two-byte umlaut
+  takes one cell. `tools/generate_menu_font.py` writes the metrics to
+  `src/ui/` again (it had pointed at a stale `src/` path). Tests: new
+  `glyph_text`; the "ASCII upper" checks in death_cause, tutorial and
+  map_items now ask `isDrawableUpper`. Visual check has three German
+  scenes (menu_de, options_de, upgrades_de).
+- **"Upgrades", not "shop" (2026-12-17)**: the one player-facing "shop"
+  (daily rule RICH START) now reads "8 EXTRA POINTS FOR THE FIRST
+  UPGRADES" / "8 EXTRA-PUNKTE FÜR DIE ERSTEN UPGRADES", like the screen's
+  title UPGRADES. Code and logs keep the name shop.

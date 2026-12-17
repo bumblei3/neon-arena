@@ -123,8 +123,8 @@ inline const char* label(int button) {
 // Written out where there is room.
 inline std::string longLabel(int button, bool de) {
     switch (button) {
-    case SDL_GAMEPAD_BUTTON_LEFT_STICK: return de ? "L-STICK DRUECKEN" : "L-STICK PRESSED";
-    case SDL_GAMEPAD_BUTTON_RIGHT_STICK: return de ? "R-STICK DRUECKEN" : "R-STICK PRESSED";
+    case SDL_GAMEPAD_BUTTON_LEFT_STICK: return de ? "L-STICK DRÜCKEN" : "L-STICK PRESSED";
+    case SDL_GAMEPAD_BUTTON_RIGHT_STICK: return de ? "R-STICK DRÜCKEN" : "R-STICK PRESSED";
     case SDL_GAMEPAD_BUTTON_DPAD_UP: return de ? "KREUZ HOCH" : "D-PAD UP";
     case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return de ? "KREUZ RUNTER" : "D-PAD DOWN";
     case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return de ? "KREUZ LINKS" : "D-PAD LEFT";
