@@ -6,10 +6,64 @@
 #include <cmath>
 #include "core/game.h"
 #include "ui/menu_system.h"
+#include "ui/splash.h"
 #include <algorithm>
 
 void Game::updateMenu(float dt) {
     stateTimer += dt;
+    if (splashT > 0.0f) splashT = std::max(0.0f, splashT - dt);
+}
+
+#ifndef NEON_VERSION
+#define NEON_VERSION "dev"  // set from VERSION by CMakeLists.txt
+#endif
+
+// The title card at start-up (ui/splash.h): a dark band over the menu's
+// orbiting arena with the title, a line and the subtitle in it.
+void Game::renderSplash() {
+    const float t = Splash::SECONDS - splashT;
+    renderer_->beginFrame();
+    renderer_->clear(0.02f, 0.02f, 0.05f, 1.0f);
+    // The menu's backdrop, same orbit, so the band shuts onto the menu.
+    float ang = gameTime * 0.16f;
+    Vec3 eye(cosf(ang) * 20.0f, 5.0f + sinf(gameTime * 0.35f) * 1.2f, sinf(ang) * 20.0f);
+    Mat4 view = Mat4::lookAt(eye, Vec3(0, 1.0f, 0), Vec3(0, 1, 0));
+    float aspect = (float)renderer_->getWidth() / renderer_->getHeight();
+    renderer_->setView(view);
+    renderer_->setProjection(Mat4::perspective(1.1f, aspect, 0.1f, 200.0f));
+    renderer_->setViewPos(eye);
+    renderArena();
+    renderer_->endFrame();
+    renderer_->beginOverlay();
+
+    auto quad = [&](float x0, float y0, float x1, float y1, Vec3 c) {
+        Vertex box[] = {
+            Vertex(Vec3(x0, y0, 0), c), Vertex(Vec3(x1, y0, 0), c),
+            Vertex(Vec3(x1, y1, 0), c), Vertex(Vec3(x0, y1, 0), c),
+        };
+        renderer_->drawQuad(box);
+    };
+    const Vec3 band(0.01f, 0.02f, 0.06f);
+    auto fade = [&](Vec3 c, float a) { return band + (c - band) * a; };  // no alpha: towards the band
+    const float h = Splash::bandHalf(t);
+    if (h > 0.001f) {
+        const float W = 4.0f;  // past both screen edges at any aspect
+        quad(-W, -h - 0.012f, W, h + 0.012f, Vec3(0.0f, 0.55f, 0.62f));
+        quad(-W, -h, W, h, band);
+    }
+    const float a = Splash::titleAlpha(t);
+    if (a > 0.0f) {
+        menuText_.drawTextCentered("NEON ARENA", -0.01f - 0.010f, 2.1f, fade(Vec3(0.0f, 0.10f, 0.14f), a));
+        menuText_.drawTextCentered("NEON ARENA", -0.01f, 2.1f, fade(Vec3(0.25f, 0.95f, 1.0f), a));
+    }
+    const float w = 0.62f * Splash::lineWidth(t);
+    if (w > 0.0f) quad(-w, -0.045f, w, -0.037f, fade(Vec3(0.0f, 0.75f, 0.85f), Splash::lineWidth(t)));
+    const float sa = Splash::subtitleAlpha(t);
+    if (sa > 0.0f) {
+        menuText_.drawTextCentered(tr("WAVE SURVIVAL", "WELLENÜBERLEBEN"), -0.135f, 0.8f, fade(Vec3(0.55f, 0.62f, 0.75f), sa));
+        menuText_.drawTextCentered("V" NEON_VERSION, -0.2f, 0.5f, fade(Vec3(0.35f, 0.4f, 0.5f), sa));
+    }
+    present();
 }
 
 void Game::renderMenu() {

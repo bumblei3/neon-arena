@@ -96,7 +96,8 @@ void Game::render() {
         renderer_->setChromaticAberration(0.0f);
     }
     if (state == GameState::MENU) {
-        renderMenu();
+        if (splashT > 0.0f) renderSplash();
+        else renderMenu();
         return;
     }
 

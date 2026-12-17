@@ -54,8 +54,12 @@ SCENES = [
     ("menu_de", [], ["lang_de 1"], False),
     ("options_de", ["--options"], ["lang_de 1"], False),
     ("upgrades_de", ["--arena", "--upgrades"], ["lang_de 1"], False),
+    # Title card (ui/splash.h), about halfway: band open, title and subtitle.
+    ("splash", ["--splash"], None, False),
 ]
 FRAME = 150
+# Scenes saved at another frame: the title card is shut by frame 150.
+SCENE_FRAME = {"splash": 90}
 # Menu pages left open for 6 s: the break before a wave is 3 s.
 IDLE_PAGES = ["--options", "--achievements", "--daily-page", "--map-select"]
 IDLE_FRAME = 360
@@ -137,7 +141,7 @@ def main(argv):
         if needs_maps and not have_maps:
             print(f"  skip  {name} (no OpenArena pk3s)")
             continue
-        png = run_scene(binary, name, gargs, cfg, out_dir, env)
+        png = run_scene(binary, name, gargs, cfg, out_dir, env, SCENE_FRAME.get(name, FRAME))
         if not png:
             failures.append(f"{name}: no screenshot (see {out_dir / (name + '.log')})")
             print(f"  FAIL  {name}: no screenshot")
