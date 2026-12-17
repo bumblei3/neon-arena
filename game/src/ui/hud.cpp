@@ -136,6 +136,11 @@ void renderHUD(Game& game) {
     };
     game.renderer_->drawLineLoop(chV, 2, chColor);
 
+    // The lightning fired at a bot out of its reach (fireLightning).
+    if (game.lgTooFarT > 0.0f && game.currentWeapon == WeaponType::LIGHTNING_GUN)
+        game.menuText_.drawTextCentered(game.tr("TOO FAR FOR THE LIGHTNING", "ZU WEIT FÜR DEN BLITZ"), -0.17f, 0.45f,
+                                        Vec3(1.0f, 0.65f, 0.2f));
+
     // Hitmarker: brief diagonal ticks at the crosshair on a damaging hit
     // (red and wider for a kill)
     const bool killMark = game.killmarkerTimer > 0.0f;

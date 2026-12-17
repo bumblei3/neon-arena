@@ -1875,3 +1875,15 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   that the sniper (11-43 shots a wave, about half hits) wears down slowly.
   ROADMAP item 3 now asks whether Ghost against tanks on maps is too long
   for a person, from real runs, not from the sim's health policy.
+- **"Too far for the lightning" (2026-12-17)**: a real run on oa_reptctf11
+  died in the wave-5 boss wave after 21.6 s: 67 of 70 damage from shots,
+  57 lightning beams at mid range and none in reach (`lg_shots=7,57,0
+  lg_hits=5,0,0`), 5 rail shots that all hit. The sim's player takes the
+  railgun at range and loses 3 HP there on average (12 seeds, 0 deaths),
+  so the boss is not the problem; nothing told the player the beam did
+  not reach. Now a beam with no bot in reach while one is in the
+  crosshair (within ~16 degrees, in sight, `Game::aimedBotDistance`)
+  fizzles grey into sparks (at most every 0.25 s), and the HUD shows
+  TOO FAR FOR THE LIGHTNING / ZU WEIT FÜR DEN BLITZ under the crosshair
+  for 1.2 s. Boss and weapons unchanged. Tests: test_playtest
+  (lightningTooFar); visual check scene `lightning_too_far`.

@@ -573,6 +573,10 @@ private:
     // Distance from the player to the bot nearest the view direction
     // (smallest angle); -1 with no bot alive. Bins a shot for waveStats.
     float aimTargetDistance() const;
+    // Distance to the bot nearest the crosshair within acos(minCos) of it
+    // and not behind a wall or cover, or -1.
+    float aimedBotDistance(float minCos) const;
+    float lgTooFarT = 0.0f;  // HUD: "too far for the lightning" left (s), fireLightning
     // Where shots hit a bot: the middle of the drawn MD3 body (scaled per
     // bot type), or pos for the primitive fallback bots, which are drawn
     // around pos. botHitScale scales hit radii the same way.

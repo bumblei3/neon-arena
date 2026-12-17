@@ -510,7 +510,18 @@ void fireLightning(Game& game) {
         }
     } else {
         Vec3 end = game.player.pos + forward * game.lightningRange;
-        game.lightningArcs.push_back(LightningArc(game.player.pos + forward * 0.5f, end, Vec3(0.3f, 0.5f, 1.0f), 0.1f, 6));
+        // A bot in the crosshair but out of reach: the beam fizzles grey
+        // into sparks and the HUD says so (a player on oa_reptctf11 fired
+        // 57 beams at the wave-5 boss out of reach and died to it).
+        const float aimed = game.aimedBotDistance(ArenaWeapons::LIGHTNING_AIM_COS);
+        if (ArenaWeapons::lightningTooFar(aimed, game.lightningRange)) {
+            game.lightningArcs.push_back(LightningArc(game.player.pos + forward * 0.5f, end, Vec3(0.45f, 0.45f, 0.5f), 0.08f, 10));
+            // Sparks at most every 0.25 s: the beam fires ~20 times a second.
+            if (game.lgTooFarT < 1.2f - 0.25f) spawnExplosion(game, end, Vec3(0.55f, 0.55f, 0.65f), 3);
+            game.lgTooFarT = 1.2f;
+        } else {
+            game.lightningArcs.push_back(LightningArc(game.player.pos + forward * 0.5f, end, Vec3(0.3f, 0.5f, 1.0f), 0.1f, 6));
+        }
     }
 }
 
@@ -519,6 +530,7 @@ void updateWeapons(float dt, Game& game) {
     if (game.lightningCooldown > 0.0f) game.lightningCooldown -= dt;
     if (game.plasmaCooldown > 0.0f) game.plasmaCooldown -= dt;
     if (game.ghostCooldown > 0.0f) game.ghostCooldown -= dt;
+    if (game.lgTooFarT > 0.0f) game.lgTooFarT -= dt;
 }
 
 void renderLightning(Game& game) {

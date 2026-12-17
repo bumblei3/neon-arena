@@ -44,6 +44,8 @@ SCENES = [
     ("arena_railgun", ["--arena", "--weapon", "1"], None, False),
     ("arena_lightning_fire", ["--arena", "--weapon", "2", "--fire"], None, False),
     ("arena_plasma_fire", ["--arena", "--weapon", "3", "--fire"], None, False),
+    # The lightning at a bot out of its reach: grey fizzle, HUD hint.
+    ("lightning_too_far", ["--arena", "--weapon", "2", "--fire", "--look", "-330", "0"], None, False),
     ("ghost", ["--ghost"], None, False),
     ("look_down", ["--ghost", "--look", "0", "300"], None, False),
     ("look_up", ["--ghost", "--look", "0", "-300"], None, False),
