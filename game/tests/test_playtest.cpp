@@ -15,6 +15,14 @@ static int testsPassed = 0, testsFailed = 0;
     else { printf("FAILED\n"); testsFailed++; } \
 } while(0)
 
+void testLightningTooFar() {
+    printf("\n=== Lightning out of reach (HUD hint) ===\n");
+    const float r = ArenaWeapons::lightningRange(1);
+    TEST("too_far_beyond_reach", ArenaWeapons::lightningTooFar(r + 0.5f, r));
+    TEST("not_too_far_within_reach", !ArenaWeapons::lightningTooFar(r - 0.5f, r));
+    TEST("no_bot_in_crosshair_no_hint", !ArenaWeapons::lightningTooFar(-1.0f, r));
+}
+
 void testBalancingDB() {
     printf("\n=== Balancing Database ===\n");
     
@@ -502,6 +510,7 @@ void testArenaWeapons() {
 }
 
 int main() {
+    testLightningTooFar();
     testArenaWeapons();
     testBalancingDB();
     testPlaytestSimulation();

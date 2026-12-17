@@ -21,6 +21,10 @@ inline float lightningDamage(int level) {
 inline float lightningRange(int level) {
     return LIGHTNING_RANGE + (level - 1) * LIGHTNING_RANGE_PER_LEVEL;
 }
+// "Too far for the lightning": a beam with no bot in reach while one is
+// in the crosshair (within ~16 degrees, in sight) further off than reach.
+constexpr float LIGHTNING_AIM_COS = 0.96f;
+inline bool lightningTooFar(float aimedDist, float range) { return aimedDist > range; }
 
 // Railgun: +15 damage per "railgun damage" upgrade level, 0.3 s cooldown.
 constexpr float RAIL_DAMAGE = 50.0f;

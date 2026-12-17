@@ -722,6 +722,23 @@ float Game::aimTargetDistance() const {
     return bestDist;
 }
 
+float Game::aimedBotDistance(float minCos) const {
+    Vec3 fwd(sinf(player.yaw) * cosf(player.pitch), -sinf(player.pitch),
+             -cosf(player.yaw) * cosf(player.pitch));
+    float bestCos = minCos, bestDist = -1.0f;
+    for (const auto& bot : bots) {
+        if (!bot.alive) continue;
+        const Vec3 to = botHitCenter(bot) - player.pos;
+        const float d = to.length();
+        if (d < 1e-4f) continue;
+        const float c = to.dot(fwd) / d;
+        if (c <= bestCos || coverEntryT(player.pos, to, 1.0f) >= 0.0f) continue;
+        bestCos = c;
+        bestDist = d;
+    }
+    return bestDist;
+}
+
 void Game::applySceneOptions(bool look, float dx, float dy, int weaponNum, bool fire) {
     if (state != GameState::PLAYING) return;
     if (look) applyLook(player.yaw, player.pitch, dx, dy, mouseSensitivity, invertY);
