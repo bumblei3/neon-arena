@@ -62,6 +62,7 @@ game            |                                                        |      
 hud_space       |                                                        |           |
 glyph_text      |                                                        |           |
 splash          |                                                        |           |
+spawn_arc       |                                                        |           |
 hit_direction   |                                                        |           |
 death_cause     |                                                        |           |
 tutorial        |                                                        |           |

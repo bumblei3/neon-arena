@@ -1925,3 +1925,23 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   lightning gun; the three knobs cannot model that. Seen along the way:
   four of the five real flat Arena deaths came 0.5-2.3 s into a wave
   (45-60 shot damage at the 50 % health floor).
+- **Waves no longer spawn against a near wall (2026-12-18)**: on the
+  flat arena a wave appears on a 70-degree arc in front of the player at
+  0.7 of the arena size (0.6 in boss waves), and points past the wall
+  were clamped onto it. A player facing a near wall got the wave a few
+  units in front. With a random place and view, 39 % of wave starts put
+  about six of ten bots inside the shooters' 20 u, 15 % one closer than
+  10 u (boss waves up to 42 %). In the real log, four of five flat Arena
+  deaths came 0.5-2.3 s into a wave with 45-60 shot damage; the two
+  under 1 s predate the first-attack delay (2026-12-11), the others
+  (waves 8 and 38) fit this. Now the arc turns, the least it has to
+  (10-degree steps, both sides), until every bot fits at full radius;
+  where nothing does (a corner) it takes the turn with the farthest
+  nearest bot (gameplay/spawn_arc.h, both spawn functions in
+  wave_system.cpp). The arc stays in front whenever it fits, so most
+  waves still appear in view. Maps keep their spawn points. Random starts
+  with a bot inside 20 u: 7902 -> 0 of 20000; boss waves the same, the
+  nearest bot always at 24 u. Automatic player, 40 runs of 30 waves each
+  (skill 0.2), old -> new: damage taken 10.5 -> 9.5 a wave, shot damage
+  5.0 -> 3.9, deaths 0 -> 1 (it seldom starts a wave facing a wall). Test:
+  test_spawn_arc.

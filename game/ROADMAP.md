@@ -54,8 +54,9 @@
    1.25, kite speed 0; CHANGELOG.md). What it still misses: the real
    player clears waves 1-10 in 7.5 s (sim 10) and takes 20 a wave there
    (sim about 0): they close in with the lightning gun. Four of five
-   flat Arena deaths came 0.5-2.3 s into a wave, 45-60 shot damage from
-   the 50 % health floor; worth a look. Runs from before the melee fix
+   flat Arena deaths came 0.5-2.3 s into a wave: two before the bots'
+   first-attack delay, the rest from waves spawning against a near wall
+   (fixed 2026-12-18, gameplay/spawn_arc.h). Runs from before the melee fix
    (PR #17; lines without `dmg_melee`) are not usable.
    Waves 21 and 26 (Swarm in a shrinking arena) have 22 bots instead of 30
    since 2026-12-16; measure further changes with `--autoplay`.
