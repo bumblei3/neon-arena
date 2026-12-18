@@ -52,6 +52,15 @@ int main() {
     TEST("beaten", b.kind == Gap::BEATEN && b.wave == 2 && ahead(b) && line(r, b, true) == "RIVALE GESCHLAGEN  +2 WELLEN");
     TEST("beaten_one", line(r, gap(r, far, 13), false) == "RIVAL BEATEN  +1 WAVE");
 
+    printf("\n[Game over]\n");
+    TEST("outcome_first", outcome(nullptr, 3, 100).kind == Outcome::FIRST &&
+                              outcomeText(outcome(nullptr, 3, 100), false) == "YOUR FIRST RIVAL OF THIS KIND");
+    TEST("outcome_none_without_a_wave", outcome(r, 0, 0).kind == Outcome::NONE && outcomeText(outcome(r, 0, 0), true).empty());
+    TEST("outcome_beaten", outcomeText(outcome(r, 15, 0), true) == "RIVALE GESCHLAGEN: +3 WELLEN");
+    TEST("outcome_beaten_on_points", outcome(r, 12, 5000).kind == Outcome::BEATEN && outcome(r, 12, 5000).waves == 0);
+    TEST("outcome_short", outcomeText(outcome(r, 11, 99999), false) == "1 WAVE SHORT OF YOUR RIVAL");
+    TEST("outcome_same_waves_fewer_points", outcome(r, 12, 100).kind == Outcome::SHORT && outcome(r, 12, 100).waves == 0);
+
     printf("\n[File]\n");
     const std::string path = "test_rival.tmp";
     TEST("save", save(all, path));

@@ -66,7 +66,11 @@ void MenuSystem::handleInput(Game& game, SDL_Event& event) {
                 // The saved run ends here, unfinished; it may be from an
                 // earlier session, so its numbers come from the file.
                 RunResults::Run left;
-                if (SavegameManager::readRun(left)) game.keepRun(left, false);
+                std::string leftMap;
+                if (SavegameManager::readRun(left)) {
+                    if (SavegameManager::readMap(leftMap)) game.recordRival(left, leftMap);
+                    game.keepRun(left, false);
+                }
                 game.runTotals.skip = 1;
                 SavegameManager::remove();
             }

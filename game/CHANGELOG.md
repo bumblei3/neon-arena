@@ -2029,3 +2029,23 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   that one run neither shows nor sets a rival). Checked in the game: three
   automatic runs of 6, 8 and 10 waves; each beat and replaced the one
   before. Test: test_rival.
+- **Rival on the game over page (2026-12-18)**: under the run comparison a
+  line tells how the run did against its pace rival:
+  `YOUR FIRST RIVAL OF THIS KIND`, `RIVAL BEATEN: +4 WAVES` (green;
+  `SAME WAVES, MORE POINTS` on a tie won by score) or
+  `2 WAVES SHORT OF YOUR RIVAL` (red), in German too. It is worked out
+  when the run ends, before the run replaces the rival
+  (Rival::outcome). The bars of the last runs are a little lower (0.17 ->
+  0.14) so the tallest bar's number keeps clear of the new line. Checked
+  on screenshots, 8 and 14 waves against a 10-wave rival. Test:
+  test_rival.
+- **Fix: a run left from the menu sets its rival too (2026-12-18)**: the
+  pace rival (PR #105) was recorded in `Game::endRun`, but a run quit to
+  the menu keeps a savegame, and starting a new run from the menu ends
+  that saved run through its own path (menu_system.cpp: `keepRun` with
+  the run numbers read from the file), past endRun. That is how most runs
+  end, and the player's first real session set no rival (an Arena run of
+  6 waves, quit in wave 7). Both paths now call `Game::recordRival`; the
+  menu takes the map from the savegame's head. Checked on a copy of the
+  player's own savegame (a Ghost run of 2 waves): read with its pace, set
+  as the rival.
