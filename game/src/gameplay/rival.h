@@ -131,6 +131,42 @@ inline std::string line(const Entry* rival, const Gap& g, bool german) {
 // Ahead: faster at the same wave (time decides; score shown as well).
 inline bool ahead(const Gap& g) { return g.kind == Gap::BEATEN || (g.kind == Gap::AT_WAVE && g.seconds <= 0.0f); }
 
+// The game over page: the run against the rival it had (`before`, null
+// if it had none). Empty for a run that does not count.
+struct Outcome {
+    enum Kind { NONE, FIRST, BEATEN, SHORT } kind = NONE;
+    int waves = 0;  // BEATEN: waves past it; SHORT: waves behind it
+};
+inline Outcome outcome(const Entry* before, int cleared, int score) {
+    Outcome o;
+    if (cleared <= 0) return o;
+    if (!before) { o.kind = Outcome::FIRST; return o; }
+    if (cleared > before->waves() || (cleared == before->waves() && score > before->finalScore())) {
+        o.kind = Outcome::BEATEN;
+        o.waves = cleared - before->waves();
+        return o;
+    }
+    o.kind = Outcome::SHORT;
+    o.waves = before->waves() - cleared;
+    return o;
+}
+inline std::string outcomeText(const Outcome& o, bool german) {
+    switch (o.kind) {
+    case Outcome::FIRST:
+        return german ? "DEIN ERSTER RIVALE DIESER ART" : "YOUR FIRST RIVAL OF THIS KIND";
+    case Outcome::BEATEN:
+        if (o.waves == 0) return german ? "RIVALE GESCHLAGEN: GLEICHE WELLEN, MEHR PUNKTE" : "RIVAL BEATEN: SAME WAVES, MORE POINTS";
+        return (german ? "RIVALE GESCHLAGEN: +" : "RIVAL BEATEN: +") + std::to_string(o.waves) +
+               (german ? (o.waves == 1 ? " WELLE" : " WELLEN") : (o.waves == 1 ? " WAVE" : " WAVES"));
+    case Outcome::SHORT:
+        if (o.waves == 0) return german ? "RIVALE: GLEICHE WELLEN, WENIGER PUNKTE" : "RIVAL: SAME WAVES, FEWER POINTS";
+        return std::to_string(o.waves) + (german ? (o.waves == 1 ? " WELLE HINTER DEINEM RIVALEN" : " WELLEN HINTER DEINEM RIVALEN")
+                                                 : (o.waves == 1 ? " WAVE SHORT OF YOUR RIVAL" : " WAVES SHORT OF YOUR RIVAL"));
+    default:
+        return "";
+    }
+}
+
 // --- rival.dat: "loadout difficulty map n t1 s1 t2 s2 ..." per line.
 inline bool save(const std::vector<Entry>& all, const std::string& path) {
     const std::string tmp = path + ".tmp";

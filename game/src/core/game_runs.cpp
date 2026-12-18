@@ -139,6 +139,7 @@ void Game::endRun(bool died) {
     if (runTotals.waves > 0) saveHighScore(*this);  // was written on death only
     if (dailyKey || tutorialActive) runTotals.skip = 1;
     runWavesBefore = RunResults::wavesBefore(pastRuns, runTotals);
+    rivalOutcome = runTotals.skip ? Rival::Outcome() : Rival::outcome(rival(), runTotals.waves, runTotals.score);
     if (!runTotals.skip &&
         Rival::record(rivals, runTotals.loadout, runTotals.difficulty, runMap, runTotals.pace, runTotals.waves)) {
         if (!Rival::save(rivals, UserPaths::file("rival.dat"))) printf("Rival: could not write rival.dat\n");

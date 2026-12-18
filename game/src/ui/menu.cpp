@@ -602,10 +602,16 @@ void Game::renderGameOver() {
         else
             snprintf(text, sizeof text, tr("YOUR AVERAGE: %.1f WAVES   BEST: %d", "DEIN SCHNITT: %.1f WELLEN   BESTER: %d"), cmp.average, cmp.bestBefore);
         menuText_.drawTextCentered(text, -0.075f, 0.55f, cmp.best ? Vec3(0.3f, 1.0f, 0.6f) : dim);
+        // Against the pace rival (rival.h).
+        const std::string rl = Rival::outcomeText(rivalOutcome, german);
+        if (!rl.empty())
+            menuText_.drawTextCentered(rl, -0.135f, 0.5f,
+                                       rivalOutcome.kind == Rival::Outcome::BEATEN ? Vec3(0.3f, 1.0f, 0.45f)
+                                       : rivalOutcome.kind == Rival::Outcome::SHORT ? Vec3(1.0f, 0.4f, 0.35f) : dim);
         std::vector<int> bars(runWavesBefore.end() - std::min<size_t>(runWavesBefore.size(), 9), runWavesBefore.end());
         bars.push_back(runTotals.waves);
         const int top = std::max(1, *std::max_element(bars.begin(), bars.end()));
-        const float step = 0.09f, wide = 0.055f, base = -0.36f, high = 0.17f;
+        const float step = 0.09f, wide = 0.055f, base = -0.36f, high = 0.14f;  // room for the rival line above
         const float left = -0.5f * (step * bars.size() - (step - wide));
         for (size_t i = 0; i < bars.size(); i++) {
             const bool now = i + 1 == bars.size();
