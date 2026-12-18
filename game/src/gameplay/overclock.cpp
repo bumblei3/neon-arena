@@ -97,9 +97,6 @@ void OverclockManager::applyUpgrade(Game& game, int upgradeIndex) {
 
     game.upgradePoints--;
     useCount++;
-
-    // Add glitch for taking the upgrade
-    addGlitch(5.0f * activeUpgrades[findActive(upgradeIndex)].level);
 }
 
 bool OverclockManager::removeUpgrade(Game& game, int upgradeIndex) {
@@ -118,10 +115,9 @@ int OverclockManager::getLevel(int upgradeIndex) const {
 
 void OverclockManager::reset() {
     activeUpgrades.clear();
-    glitchMeter = 0.0f;
 }
 
-void OverclockManager::restoreState(const std::vector<ActiveUpgrade>& active, int useCount_, float glitch) {
+void OverclockManager::restoreState(const std::vector<ActiveUpgrade>& active, int useCount_) {
     activeUpgrades.clear();
     for (const auto& a : active) {
         if (a.defIndex < 0 || a.defIndex >= (int)upgrades.size()) continue;
@@ -137,20 +133,6 @@ void OverclockManager::restoreState(const std::vector<ActiveUpgrade>& active, in
         }
     }
     useCount = useCount_ < 0 ? 0 : useCount_;
-    glitchMeter = glitch < 0.0f ? 0.0f : (glitch > 100.0f ? 100.0f : glitch);
-}
-
-void OverclockManager::addGlitch(float amount) {
-    glitchMeter += amount;
-    if (glitchMeter > 100.0f) glitchMeter = 100.0f;
-}
-
-bool OverclockManager::spendGlitch(float amount) {
-    if (glitchMeter >= amount) {
-        glitchMeter -= amount;
-        return true;
-    }
-    return false;
 }
 
 int OverclockManager::findActive(int defIndex) const {

@@ -50,15 +50,11 @@ public:
     void reset();
 
     // Restore manager bookkeeping from a savegame (active upgrades,
-    // use count, glitch meter) WITHOUT reapplying buff/bug effects:
+    // use count) WITHOUT reapplying buff/bug effects:
     // those already mutated Game fields at buy time and are persisted
     // separately by SavegameManager.
-    void restoreState(const std::vector<ActiveUpgrade>& active, int useCount_, float glitch);
+    void restoreState(const std::vector<ActiveUpgrade>& active, int useCount_);
 
-    // Glitch meter (fills with bugs collected)
-    float getGlitchMeter() const { return glitchMeter; }
-    void addGlitch(float amount);
-    bool spendGlitch(float amount); // Returns true if spent
 
     // Get active upgrades
     const std::vector<ActiveUpgrade>& getActiveUpgrades() const { return activeUpgrades; }
@@ -73,8 +69,6 @@ private:
     std::vector<UpgradeDef> upgrades;
     std::vector<ActiveUpgrade> activeUpgrades;
     int useCount = 0;        // Overclock-Anwendungen (für Achievements)
-    float glitchMeter = 0.0f;
-    float glitchDecay = 0.1f; // Glitch meter decays over time
 
     // Find active upgrade index, -1 if not found
     int findActive(int defIndex) const;

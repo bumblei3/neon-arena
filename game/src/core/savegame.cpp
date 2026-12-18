@@ -263,9 +263,11 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
     writeVal(f, game.lightningBacklashChance);
     writeVal(f, game.shieldCrashChance);
     int ocUses = game.overclock ? game.overclock->getUseCount() : 0;
-    float ocGlitch = game.overclock ? game.overclock->getGlitchMeter() : 0.0f;
+    // Was the overclock glitch meter (filled, never read; removed
+    // 2026-12-18). The slot stays so the format does not change.
+    const float unusedGlitch = 0.0f;
     writeVal(f, ocUses);
-    writeVal(f, ocGlitch);
+    writeVal(f, unusedGlitch);
     size_t ocCount = game.overclock ? game.overclock->getActiveUpgrades().size() : 0;
     writeVal(f, ocCount);
     if (game.overclock) {
@@ -500,7 +502,7 @@ bool SavegameManager::load(Game& game, const std::string& path) {
         float plasmaOverheatPenalty = 0, lightningBacklashChance = 0;
         float shieldCrashChance = 0;
         int ocUses = 0;
-        float ocGlitch = 0;
+        float ocGlitch = 0;  // the removed glitch meter: read and dropped
         size_t ocCount = 0;
         rd(loadoutIdx);
         rd(ghostEnergy); rd(ghostCooldown); rd(ghostAmbushTimer); rd(ghostAmbushActive);
@@ -553,7 +555,7 @@ bool SavegameManager::load(Game& game, const std::string& path) {
             game.lightningBacklashChance = lightningBacklashChance;
             game.shieldCrashChance = shieldCrashChance;
             if (game.overclock) {
-                game.overclock->restoreState(ocActive, ocUses, ocGlitch);
+                game.overclock->restoreState(ocActive, ocUses);
                 // From the level, not the file: older saves hold 5 HP a level.
                 game.railMissDamage = OverclockRules::railMissDamageAt(
                     game.overclock->getLevel(OverclockRules::RAIL));
