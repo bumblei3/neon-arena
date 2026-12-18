@@ -118,6 +118,13 @@ void renderHUD(Game& game) {
     if (game.loadout == Loadout::GHOST) {
         chColor = Vec3(0.3f, 0.75f, 1.0f);
     }
+    // Lightning held on a bot out of its reach: the crosshair goes grey
+    // before the first beam (a real run fired 24-48 beams a wave at bots
+    // out of reach in waves 2-4; the hint came only while firing).
+    const bool lgOutOfReach = game.currentWeapon == WeaponType::LIGHTNING_GUN && !game.tutorialActive &&
+                              ArenaWeapons::lightningTooFar(game.aimedBotDistance(ArenaWeapons::LIGHTNING_AIM_COS),
+                                                            game.lightningRange);
+    if (lgOutOfReach) chColor = Vec3(0.55f, 0.55f, 0.6f);
     if (game.hitFeedbackTimer > 0.0f) {
         chColor = Vec3(1.0f, 0.3f, 0.0f);  // Flash red on hit
     }
@@ -138,8 +145,8 @@ void renderHUD(Game& game) {
 
     // The lightning fired at a bot out of its reach (fireLightning).
     if (game.lgTooFarT > 0.0f && game.currentWeapon == WeaponType::LIGHTNING_GUN)
-        game.menuText_.drawTextCentered(game.tr("TOO FAR FOR THE LIGHTNING", "ZU WEIT FÜR DEN BLITZ"), -0.17f, 0.45f,
-                                        Vec3(1.0f, 0.65f, 0.2f));
+        game.menuText_.drawTextCentered(game.tr("TOO FAR FOR THE LIGHTNING - 1: RAILGUN", "ZU WEIT FÜR DEN BLITZ - 1: RAILGUN"),
+                                        -0.17f, 0.45f, Vec3(1.0f, 0.65f, 0.2f));
 
     // Hitmarker: brief diagonal ticks at the crosshair on a damaging hit
     // (red and wider for a kill)

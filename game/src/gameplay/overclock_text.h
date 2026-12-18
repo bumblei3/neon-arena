@@ -30,6 +30,26 @@ inline std::string bugNameText(int id, const std::string& english, bool german) 
     return german && id >= 0 && id < COUNT ? de[id] : english;
 }
 
+// The weapon an overclock makes stronger, as a WaveStats::Weapon index
+// (rail 0, lightning 1, plasma 2, sniper 3); -1 when it is not a weapon's.
+inline int weaponOf(int id, bool ghost) {
+    if (id == RAIL) return ghost ? 3 : 0;
+    if (id == PLASMA) return 2;
+    if (id == CHAIN) return 1;
+    return -1;
+}
+// A shop line for an offer whose weapon has not fired this run, "" when
+// it has (a real run bought Plasma Overdrive three times and fired no
+// plasma). shots: the run's shots by weapon index.
+inline std::string unusedWeaponText(int id, bool ghost, const int shots[4], bool german) {
+    const int w = weaponOf(id, ghost);
+    if (w < 0 || shots[w] > 0) return std::string();
+    static const char* const en[4] = {"RAILGUN", "LIGHTNING GUN", "PLASMA RIFLE", "SNIPER"};
+    static const char* const de[4] = {"DIE RAILGUN", "DEN BLITZ", "DAS PLASMA", "DAS SNIPER"};
+    return german ? std::string("NUR FÜR ") + de[w] + ", IN DIESEM RUN NOCH NICHT BENUTZT"
+                  : std::string("ONLY FOR THE ") + en[w] + ", NOT FIRED THIS RUN";
+}
+
 inline std::string buffText(int id, int lv, bool german = false) {
     auto pct = [](float f) { return (int)lroundf(f * 100.0f); };
     const float n = (float)lv;

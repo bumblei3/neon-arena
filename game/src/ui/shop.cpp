@@ -378,6 +378,11 @@ void renderUpgradeMenu(Game& game) {
             hint = de ? "WENIG LEBEN: VOLLE HEILUNG KOSTET 1 PUNKT" : "LOW HEALTH: FULL HEAL COSTS 1 POINT";
             hintColor = Vec3(1.0f, 0.3f, 0.25f);
         }
+        if (hint.empty() && (game.upgradeSelection == 4 || game.upgradeSelection == 5)) {
+            const int id = game.ocOffers[game.upgradeSelection - 4];
+            hint = OverclockRules::unusedWeaponText(id, ghost, game.runTotals.shots, de);
+            hintColor = Vec3(1.0f, 0.65f, 0.2f);
+        }
         if (hint.empty() && spec && game.specPath == 0 && WeaponSpec::canBuy(game.upgradePoints, 0)) {
             hint = de ? "NEU: WAFFEN-PFAD WÄHLEN, NUR EINER PRO RUN" : "NEW: TAKE A WEAPON PATH, ONLY ONE PER RUN";
             hintColor = Vec3(0.4f, 0.8f, 1.0f);
