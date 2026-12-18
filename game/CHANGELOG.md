@@ -1899,3 +1899,29 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   (every 5th) refills health to full, in the game and in the sim
   (`ArenaWeapons::healthAfterWaveClear(..., bossNext)`,
   `isBossWaveNumber`). Bosses unchanged. Tests in test_playtest.
+- **`--realistic` refit (2026-12-18)**: the preset (accuracy 60,
+  reaction 2, kite speed 1) was fitted on 2026-12-10 to real runs from
+  before the melee fix. Refit to the 135 waves logged since then
+  (`dmg_melee` present), leaving out waves with a nuke or `stakes=` and
+  daily runs. Aim measured with tools/wave_stats.py: near-band hit rate
+  rail 72 % (46 shots), sniper 83 % (120), pooled 80 %. Reaction and kite
+  speed from a grid (accuracy 60-95, reaction 0.5-3, kite 0-6; 8 seeds
+  flat, 4 on maps; about 1700 sim runs) scored on mean wave time and
+  damage per wave band (1-10, 11-20, 21+) and the death wave, against
+  four real sets: flat Arena (5 runs, deaths in waves 6, 8, 13, 32, 38),
+  flat Ghost (deaths 5, 6, 8), Ghost on oa_reptctf11 (waves 2-16, no
+  death), Arena on am_thornish (waves 4-22, no death). New preset:
+  **accuracy 80, reaction 1.25, kite speed 0**; summed error 14.5 ->
+  7.0. Old -> new, sim mean wave time in waves 1-10 against real: flat
+  Arena 13.8 -> 10.4 s (real 7.5), am_thornish 16.1 -> 7.4 s (10.5),
+  oa_reptctf11 Ghost 32.3 -> 21.1 s (25.2). Median death wave, flat Arena
+  15 -> 21 (real 13; two of the five runs got to 32 and 38); Ghost on
+  oa_reptctf11 died in wave 11 and now
+  dies in 11-12, while the real runs got to 16 (the long tank fights,
+  ROADMAP item 3). No single setting fits every set: flat Arena wants no
+  backing away, Ghost on the flat arena a slower reaction (3 s). Left
+  over: the real player clears early waves faster and takes about 20
+  damage a wave there where the sim takes about 0. They close in with the
+  lightning gun; the three knobs cannot model that. Seen along the way:
+  four of the five real flat Arena deaths came 0.5-2.3 s into a wave
+  (45-60 shot damage at the 50 % health floor).

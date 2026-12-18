@@ -37,8 +37,8 @@ int main(int argc, char* argv[]) {
     // --playtest [waves] --no-items         map runs ignore the map's pickups (default: use them)
     // --playtest [waves] --mimic damage|range|health|speed  drones copy that upgrade at full level from wave 5 on
     // --playtest [waves] --spec 1|2         buys that weapon path (weapon_spec.h) as soon as it can (rail paths only; --autoplay --spec N for all)
-    // --playtest [waves] --realistic        a real player, fitted to the 2026-12-10 wave-stats:
-    //                                       --accuracy 60 --reaction 2 --kite-speed 1
+    // --playtest [waves] --realistic        a real player, refit 2026-12-18 to the wave-stats since the melee fix:
+    //                                       --accuracy 80 --reaction 1.25 --kite-speed 0
     //                                       (flags given as well override it)
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--playtest") == 0 || strcmp(argv[i], "--playtest-ghost") == 0) {
@@ -59,9 +59,9 @@ int main(int argc, char* argv[]) {
                 if (strcmp(argv[j], "--no-items") == 0) {
                     useItems = false;
                 } else if (strcmp(argv[j], "--realistic") == 0) {
-                    accuracy = 0.6f;
-                    reaction = 2.0f;
-                    kiteSpeed = 1.0f;
+                    accuracy = 0.8f;
+                    reaction = 1.25f;
+                    kiteSpeed = 0.0f;
                 }
             }
             for (int j = 1; j < argc; j++) {

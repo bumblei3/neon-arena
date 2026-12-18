@@ -271,7 +271,8 @@ copy of that upgrade in every wave from 5 on (an upper bound; the game
 has Mimic in single waves).
 `--arena-map <name>` runs the sim on an OpenArena map (walls, sight
 lines, bot paths; `--realistic` for the human-like aim and reaction
-preset: `--accuracy 60 --reaction 2 --kite-speed 1`, any of them given
+preset: `--accuracy 80 --reaction 1.25 --kite-speed 0`, refit
+2026-12-18 to real runs (CHANGELOG.md), any of them given
 as well overrides it; `--reaction S` is the time to line up each new
 target, `--kite-speed V` how fast the player backs away from close bots,
 `--spec 1|2` buys that weapon path as soon as it can,
