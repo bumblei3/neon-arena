@@ -28,6 +28,8 @@ struct BspData {
     std::vector<float> verts;      // 10 floats/vert, GL-converted
     std::vector<uint32_t> indices; // expanded (patches tessellated)
     std::vector<std::array<float, 3>> spawnPointsQ;
+    // CTF team spawns (team_CTF_red/blue spawn/player): bots only.
+    std::vector<std::array<float, 3>> teamSpawnPointsQ;
     float spawnOrgQ[3] = {0, 0, 0}; // chosen spawn (feet), Q3 coords
     float spawnYawDeg = 0.0f;       // chosen spawn "angle" key
     bool hasSpawn = false;

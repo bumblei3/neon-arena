@@ -419,6 +419,7 @@ void Game::beginWaveStats(bool resumed) {
                     mapArena ? mapArena->name() : std::string(), resumed);
     waveStats.setDifficulty(difficultyKey(runDifficulty()));
     waveStats.setStakes(stakesWave);
+    waveStats.setStartHealth(player.health, maxHealth);
     runTotals.onMap = mapArena ? 1 : 0;  // here: the map is gone when the run is left
     if (dailyKey) waveStats.setDaily(dailyRule().key);
 }

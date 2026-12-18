@@ -39,6 +39,10 @@ std::string WaveStats::end(const char* result) {
     if (difficulty_ != "easy") line += " difficulty=" + difficulty_;
     if (!daily_.empty()) line += " daily=" + daily_;
     if (stakes_ > 0) line += " stakes=" + std::to_string(stakes_);
+    if (startHp_ >= 0.0f) {
+        snprintf(buf, sizeof(buf), " hp_start=%.0f hp_max=%.0f", startHp_, startMaxHp_);
+        line += buf;
+    }
     if (noShotKills_ > 0) line += " kills_noshot=" + std::to_string(noShotKills_);
     static const char* specialNames[NUM_SPECIALS] = {"nuke", "timeslow", "shield", "scanner", "emp", "tacnuke", "cloak"};
     std::string sp;

@@ -373,6 +373,9 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
             if (!orgStr.empty()) sscanf(orgStr.c_str(), "%f %f %f", &org[0], &org[1], &org[2]);
             if (cn.rfind("info_player", 0) == 0)
                 tmp.spawnPointsQ.push_back({org[0], org[1], org[2]});
+            if (cn == "team_CTF_redspawn" || cn == "team_CTF_bluespawn" ||
+                cn == "team_CTF_redplayer" || cn == "team_CTF_blueplayer")
+                tmp.teamSpawnPointsQ.push_back({org[0], org[1], org[2]});
             if ((cn.rfind("item_", 0) == 0 || cn.rfind("weapon_", 0) == 0) &&
                 entValue(block, "notfree") != "1") {
                 BspData::ItemSpawn is;
