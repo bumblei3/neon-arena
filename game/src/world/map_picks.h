@@ -5,7 +5,9 @@
 // --realistic, 15 waves, Arena and Ghost, 15 seeds each): no wave that ran
 // into the time limit, few long searches for the last bot, and looks that
 // differ. The level is how far the sim gets there, Arena and Ghost waves
-// added: 23 and more easy, under 19 hard. Easiest first.
+// added (each capped at 15). Re-measured 2026-12-18 after the refit
+// --realistic (a stronger player: every map moved up) and the map spawn
+// fix: 27 and more easy, under 25 hard. Easiest first.
 #pragma once
 #include <algorithm>
 #include <string>
@@ -17,16 +19,16 @@ enum class Level { EASY, MEDIUM, HARD };
 struct Pick { const char* name; Level level; };
 
 constexpr Pick PICKS[] = {
-    {"ps37ctf", Level::EASY},       // 14.7 + 10.6
-    {"wrackdm17", Level::EASY},     // 14.6 + 9.2, floating platforms
-    {"am_thornish", Level::EASY},   // 14.0 + 9.3
-    {"hydronex", Level::EASY},      // 13.7 + 9.5, wide halls
-    {"oa_reptctf11", Level::MEDIUM},// 13.1 + 9.3
-    {"oa_dm7", Level::MEDIUM},      // 12.5 + 8.2
-    {"oacmpdm2", Level::MEDIUM},    // 12.7 + 7.8, open sky
-    {"am_lavactf", Level::HARD},    // 10.8 + 7.3, short waves
-    {"oa_dm1", Level::HARD},        // 10.7 + 5.4
-    {"oa_dm5", Level::HARD},        // 9.2 + 4.4, tight
+    {"ps37ctf", Level::EASY},       // 15.0 + 13.7
+    {"am_thornish", Level::EASY},   // 14.7 + 13.2
+    {"hydronex", Level::EASY},      // 15.0 + 12.6, wide halls
+    {"wrackdm17", Level::EASY},     // 14.9 + 12.1, floating platforms
+    {"oa_reptctf11", Level::MEDIUM},// 14.7 + 11.7
+    {"oacmpdm2", Level::MEDIUM},    // 14.5 + 11.8, open sky
+    {"oa_dm1", Level::HARD},        // 14.6 + 9.5
+    {"oa_dm5", Level::HARD},        // 14.6 + 9.0, tight
+    {"oa_dm7", Level::HARD},        // 14.3 + 9.1
+    {"am_lavactf", Level::HARD},    // 13.7 + 7.9
 };
 constexpr int COUNT = (int)(sizeof(PICKS) / sizeof(PICKS[0]));
 
