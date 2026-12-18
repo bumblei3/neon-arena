@@ -21,7 +21,7 @@ int main() {
 
     const std::vector<std::string> maps = {"aggressor", "oa_dm1", "oa_dm7", "zzz"};
     TEST("picks_on_top_rest_in_order",
-         sorted(maps) == (std::vector<std::string>{"oa_dm7", "oa_dm1", "aggressor", "zzz"}));
+         sorted(maps) == (std::vector<std::string>{"oa_dm1", "oa_dm7", "aggressor", "zzz"}));
     TEST("installed_count", installed(maps) == 2 && installed({}) == 0);
     TEST("nothing_installed", sorted({}).empty() && turn(3, {}).empty() && turn(3, {"zzz"}).empty());
 

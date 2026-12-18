@@ -1998,3 +1998,17 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   for it. Decided with the player: removed rather than given a new
   rule. The savegame keeps its slot (written as 0, read and dropped), so
   saves from before still load. Test: test_savegame (restore without it).
+- **Recommended maps re-rated (2026-12-18)**: the levels on the MAP page
+  came from sims with the old `--realistic` preset and the old map spawns.
+  Same measurement again (15 waves, Arena and Ghost, 15 seeds each, mean
+  waves reached capped at 15, added): every map moved up by 2-8 (the
+  refit player is stronger), so the bounds moved with them, to the gaps
+  in the new numbers: 27 and more easy, under 25 hard. EASY ps37ctf 28.7,
+  am_thornish 27.9, hydronex 27.6, wrackdm17 27.0; MEDIUM oa_reptctf11
+  26.4, oacmpdm2 26.3; HARD oa_dm1 24.1, oa_dm5 23.6, oa_dm7 23.4,
+  am_lavactf 21.6. Changes: oa_dm7 MEDIUM -> HARD, the order inside the
+  levels (easiest first), and am_lavactf loses its "short waves" note
+  (its waves are no longer short since the spawn fix). Arena reaches
+  13.7-15 everywhere, so Ghost decides the level. oa_dm5 had 3 wave
+  timeouts in its 30 runs (none in the first pick). The map of the day
+  follows the new order. Test: test_map_picks.
