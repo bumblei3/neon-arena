@@ -76,7 +76,10 @@ Plays the real game on the flat arena, without sound or a visible window,
 `--lives N` (gets up again, so that late waves are measured too),
 `--seed N` (the same seed plays the same run), `--style
 lightning|mixed|plasma`, `--spec N` (weapon path to buy, -1 none), `--skill F` (1 is very good; 0.2 is close to a
-real player with lightning). It wants a `NEON_DATA_DIR` of its own and
+real player with lightning), `--arena-map NAME` (plays on an OpenArena
+map and walks its nav graph, as the bots do, to bots out of sight and to
+health under half; `NEON_AUTO_DEBUG=1` prints its path once a second).
+It wants a `NEON_DATA_DIR` of its own and
 refuses to start without one. One `AutoRun:` line per run; the waves are
 in `neon-wave-stats.log` there, for `tools/wave_stats.py`. `AutoStuck:`
 lists the bots left when a wave did not end in three minutes (exit

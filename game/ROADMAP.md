@@ -92,7 +92,9 @@
 **Run and check**
 - Play: `build-sdl3/neon-arena [--arena-map oa_dm7] [--ghost]`.
 - Automatic player: `--autoplay N` plays the real game on the flat arena
-  (README-quickstart.md, "Automatic player"); no maps yet.
+  (README-quickstart.md, "Automatic player"); on maps with `--arena-map
+  NAME` since 2026-12-18 (on oa_dm7 it still stops in some runs below
+  tanks on the highest ledges).
 - Sim: `--playtest 15 --realistic --arena-map MAP [--ghost]`, with
   `NEON_SIM_SEED=n` for other seeds and `NEON_SIM_DEBUG=1` for the
   stuck bots of each timed-out wave (`TIMEOUT` lines).

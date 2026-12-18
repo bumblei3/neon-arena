@@ -2064,3 +2064,29 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
     `unusedWeaponText`, test_overclock.
   Checked on screenshots: the crosshair with a bot at 45 and 12 units, the
   shop in English and German.
+- **Automatic player on maps (2026-12-18)**: `--autoplay N --arena-map
+  NAME` plays the real game on an OpenArena map. Out of sight, on another
+  floor, or under half health on the way to a health item, it walks the
+  map's nav graph as the bots do (`MapNav::steer`). It flies the graph's
+  leaps the way bots do, and goes on when it stalls a hair off a waypoint
+  (keys move it 0.17 a frame; the graph waits for 0.08). It swims up
+  unless the way goes down. `AutoRun:` lines carry `map=`;
+  `NEON_AUTO_DEBUG=1` prints its path once a second.
+  On ps37ctf, oa_reptctf11 and am_thornish, 30 of 30 runs (10 waves, 5
+  lives) got through without a stop. On oa_dm7 the average wave went from
+  1.9 to 8.6 over the work, but about half the runs still stop below tanks
+  on the highest ledges.
+- **Fix: leaps down across a gap (2026-12-18)**: the nav graph took a
+  leap across a gap only when it landed less than 0.6 lower. On oa_dm7
+  the water channel's only way out is such a leap: from the ledge its
+  jump pad lifts to, 1.5 down across the channel onto the main floor. On
+  the graph, 1304 of its 2297 nodes (the channel and all around it) led
+  nowhere else; a bot down there waited to be put back at a spawn, and
+  the automatic player stayed until the wave stopped. Leaps now land up
+  to `kLeapMaxDrop` (3) lower when walking does not get there. From the
+  channel the graph now reaches all 2249 nodes of the main part. The sim
+  over all 85 maps (2 seeds, Arena and Ghost) is unchanged within its
+  noise: timeouts 18 -> 19 (Arena), 14 -> 11 (Ghost), wave times 23.8 ->
+  23.7 s and 26.3 -> 26.4 s. pul1duel-oa moves about between seeds either
+  way (old 6-10 a run, new 1-13). Test: test_map_nav,
+  `[Leap down across a gap]`.

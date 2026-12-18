@@ -145,6 +145,7 @@ int main(int argc, char* argv[]) {
     // (xvfb-run). One AutoRun line per run, WaveStats per wave as always.
     //   --ghost --waves N --start-wave N --lives N --seed N
     //   --style lightning|mixed|plasma --skill F --spec N (weapon path, -1: none)
+    //   --arena-map NAME (plays there; walks the map's nav graph)
     AutoPlayer::Config autoCfg;
     for (int i = 1; i < argc; i++) {
         const bool more = i + 1 < argc;
@@ -155,6 +156,7 @@ int main(int argc, char* argv[]) {
         else if (strcmp(argv[i], "--lives") == 0 && more) autoCfg.lives = std::max(1, atoi(argv[++i]));
         else if (strcmp(argv[i], "--seed") == 0 && more) autoCfg.seed = (unsigned)atoi(argv[++i]);
         else if (strcmp(argv[i], "--spec") == 0 && more) autoCfg.spec = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--arena-map") == 0 && more) autoCfg.map = argv[++i];
         else if (strcmp(argv[i], "--skill") == 0 && more) autoCfg.skill = (float)atof(argv[++i]);
         else if (strcmp(argv[i], "--style") == 0 && more) {
             const char* s = argv[++i];
@@ -294,7 +296,14 @@ int main(int argc, char* argv[]) {
     }
 
     if (autoCfg.runs > 0) {
-        const int stuck = game.runAuto(autoCfg);
+        if (!autoCfg.map.empty()) {
+            game.chosenMap = autoCfg.map;
+            if (!game.loadMap(autoCfg.map)) {
+                fprintf(stderr, "--autoplay: map '%s' could not be loaded\n", autoCfg.map.c_str());
+                autoCfg.runs = 0;
+            }
+        }
+        const int stuck = autoCfg.runs > 0 ? game.runAuto(autoCfg) : 1;
         fflush(stdout);
         music.shutdown();
         AudioPolish::shutdown();

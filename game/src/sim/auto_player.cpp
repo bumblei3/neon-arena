@@ -6,6 +6,8 @@
 #include "gameplay/unlocks.h"
 #include "ui/hud.h"
 #include "ui/shop_rows.h"
+#include "world/map_arena.h"
+#include "world/map_items.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -87,6 +89,64 @@ void AutoPlayer::move(Game& game, float wx, float wz, bool sprint) {
     game.keys[SDL_SCANCODE_LSHIFT] = sprint;
 }
 
+bool AutoPlayer::walkMap(Game& game, const Vec3& goal, float dt) {
+    if (!game.mapArena) return false;
+    // A new goal far from the last one: plan afresh (bots keep moving, the
+    // agent re-plans by itself when its goal drifts).
+    if ((goal - navGoal_).length() > 8.0f) nav_.repath = 0.0f;
+    navGoal_ = goal;
+    const Vec3 feet = game.playerBody.feet;
+    NavLeap leap;
+    const Vec3 s = game.mapArena->nav().steer(game.mapArena->collision(), nav_, feet, goal, true, dt, &leap);
+    // The graph waits for a body right on a waypoint (0.08) or a leap's
+    // start (0.15), as a bot stops there; keys move the player 0.17 a
+    // frame, so it rocked about the point for good. Close by for 0.7 s:
+    // on as a person would, with a jump when the leg is a leap.
+    const float near = fabsf(s.x - feet.x) + fabsf(s.z - feet.z);
+    if (nav_.idx == stallIdx_ && !nav_.path.empty() && !nav_.partial && near < 0.6f) stallT_ += dt;
+    else stallT_ = 0.0f;
+    stallIdx_ = nav_.idx;
+    if (stallT_ > 0.7f && nav_.idx < nav_.path.size()) {
+        const Vec3& w = nav_.path[nav_.idx];
+        if (nav_.idx < nav_.leap.size() && nav_.leap[nav_.idx] > 0.0f) {
+            if (game.playerBody.grounded)
+                MapNav::startLeap(game.playerBody, NavLeap{true, (w.x - feet.x) / nav_.leap[nav_.idx], (w.z - feet.z) / nav_.leap[nav_.idx]});
+        } else if (nav_.idx + 1 < nav_.path.size()) {
+            nav_.idx++;
+            const Vec3& n = nav_.path[nav_.idx];
+            move(game, n.x - feet.x, n.z - feet.z, true);
+        }
+        if (stallT_ > 1.5f) stallT_ = 0.0f;
+        return true;
+    }
+    static const bool debug = getenv("NEON_AUTO_DEBUG") != nullptr;
+    static float debugT = 0.0f;
+    if (debug && (debugT += dt) > 1.0f) {
+        debugT = 0.0f;
+        printf("AutoNav: feet=%.1f,%.1f,%.1f goal=%.1f,%.1f,%.1f path=%zu idx=%zu partial=%d steer=%.2f,%.2f leap=%d water=%d\n", feet.x, feet.y,
+               feet.z, goal.x, goal.y, goal.z, nav_.path.size(), nav_.idx, (int)nav_.partial, s.x, s.z, (int)leap.go,
+               game.playerBody.waterLevel);
+    }
+    if (leap.go) {
+        // A leap the graph proved with a bot's jump: flown the same way
+        // (a jump on the keys at running speed missed the ledges).
+        if (game.playerBody.grounded) MapNav::startLeap(game.playerBody, leap);
+    } else if ((nav_.path.empty() || nav_.partial) && fabsf(s.x - feet.x) + fabsf(s.z - feet.z) < 0.3f) {
+        // Off the graph (in a pool, on a ledge it has no node for): the
+        // steer point is where it stands. Straight for the goal, jumping:
+        // out of the water over the edge, or off the ledge.
+        move(game, goal.x - feet.x, goal.z - feet.z, true);
+        game.keys[SDL_SCANCODE_SPACE] = true;
+    } else {
+        move(game, s.x - feet.x, s.z - feet.z, true);  // steer gives the point to head for
+    }
+    // Head under water: up, or it drowns, unless the way goes on down
+    // (out through the bottom of a pool): there it lets itself sink.
+    const bool down = nav_.idx < nav_.path.size() && nav_.path[nav_.idx].y < feet.y - 0.5f;
+    if (game.playerBody.waterLevel >= 2 && !down) game.keys[SDL_SCANCODE_SPACE] = true;
+    return true;
+}
+
 void AutoPlayer::fight(Game& game, float dt) {
     const Vec3 me = game.player.pos;
     const bool ghost = game.loadout == Loadout::GHOST;
@@ -112,6 +172,7 @@ void AutoPlayer::fight(Game& game, float dt) {
         }
     }
 
+    bool walked = false;  // on a map: this frame's steps come from the nav graph
     const int t = pickTarget(game);
     if (t != target_) {
         target_ = t;
@@ -166,11 +227,30 @@ void AutoPlayer::fight(Game& game, float dt) {
         const float lo = near ? game.lightningRange * 0.45f : 13.0f;
         const float hi = near ? game.lightningRange * 0.80f : 24.0f;
         const float ux = dx / d, uz = dz / d;
+        // On a map a target out of sight or on another floor is reached
+        // along the graph; walking straight at it ran into walls.
+        if (game.mapArena && (blindT_ > 0.6f || fabsf(b.body.feet.y - game.playerBody.feet.y) > 2.0f) &&
+            healthShare >= 0.5f) {
+            walked = walkMap(game, b.body.feet, dt);
+        }
         if (d > hi || blindT_ > 1.0f) { wx += ux * 1.3f; wz += uz * 1.3f; }
         else if (d < lo) { wx -= ux; wz -= uz; }
         const float side = blindT_ > 1.0f ? 1.5f : 0.9f;  // around the cover
         wx += -uz * strafe_ * side;
         wz += ux * strafe_ * side;
+    } else if (hidden && game.mapArena) {
+        // Nobody in sight on a map: go to the nearest bot along the graph.
+        const Entity* near = nullptr;
+        float best = 1e9f;
+        for (const Entity& b : game.bots)
+            if (b.alive && (b.body.feet - game.playerBody.feet).length() < best) {
+                best = (b.body.feet - game.playerBody.feet).length();
+                near = &b;
+            }
+        if (near && healthShare >= 0.5f) {
+            walked = walkMap(game, near->body.feet, dt);
+            game.mouseX = 1.5f * dt / game.mouseSensitivity;
+        }
     } else if (hidden) {
         // Only stealth bots left: keep to the middle and turn; when none
         // comes, go and look into the corners.
@@ -191,12 +271,28 @@ void AutoPlayer::fight(Game& game, float dt) {
         wx += (pick->pos.x - me.x) / pd * w;
         wz += (pick->pos.z - me.z) / pd * w;
     }
-    // Off the walls.
-    const float lim = game.arenaSize - 5.0f;
-    if (fabsf(me.x) > lim) wx -= (me.x > 0 ? 1.0f : -1.0f) * 2.0f * fminf(1.0f, (fabsf(me.x) - lim) / 3.0f);
-    if (fabsf(me.z) > lim) wz -= (me.z > 0 ? 1.0f : -1.0f) * 2.0f * fminf(1.0f, (fabsf(me.z) - lim) / 3.0f);
-    move(game, wx, wz, nearest < 8.0f || nearest > 25.0f);
-    if (rnd(0, 1) < 0.25f * dt) game.keys[SDL_SCANCODE_SPACE] = true;
+    // On a map under half health: to the nearest health item, shooting on
+    // the way (the sim's player does the same).
+    if (game.mapArena && healthShare < 0.5f) {
+        const bool shoot = game.shootRequested;
+        const int item = MapItems::nearestIf(game.mapItems, game.playerBody.feet, [&](size_t i) {
+            return MapItems::isHealth(game.mapItems[i].kind) && game.mapItems[i].available();
+        });
+        if (item >= 0) {
+            letGo(game);  // the walk replaces the fight's steps; the trigger stays
+            game.shootRequested = shoot;
+            walked = walkMap(game, game.mapItems[(size_t)item].pos, dt);
+        }
+    }
+    if (!walked) {
+        // Off the walls (the flat arena's; a map's are its own).
+        const float lim = game.arenaSize - 5.0f;
+        if (!game.mapArena && fabsf(me.x) > lim) wx -= (me.x > 0 ? 1.0f : -1.0f) * 2.0f * fminf(1.0f, (fabsf(me.x) - lim) / 3.0f);
+        if (!game.mapArena && fabsf(me.z) > lim) wz -= (me.z > 0 ? 1.0f : -1.0f) * 2.0f * fminf(1.0f, (fabsf(me.z) - lim) / 3.0f);
+        move(game, wx, wz, nearest < 8.0f || nearest > 25.0f);
+        if (rnd(0, 1) < 0.25f * dt) game.keys[SDL_SCANCODE_SPACE] = true;
+        if (game.mapArena && game.playerBody.waterLevel >= 2) game.keys[SDL_SCANCODE_SPACE] = true;
+    }
 
     // Specials: checked about three times a second, not on the first frame.
     if (waveTime_ < 0.8f || rnd(0, 1) > 3.0f * dt) return;
@@ -275,7 +371,7 @@ int Game::runAuto(const AutoPlayer::Config& cfg) {
             lastWave = wave;
             if (inWave > cfg.stuckAfter) {  // a bot nobody can reach, or a player who does not find it
                 end = "stuck";
-                printf("AutoStuck: wave=%d you=%.1f,%.1f arena=%.1f\n", wave, player.pos.x, player.pos.z, arenaSize);
+                printf("AutoStuck: wave=%d you=%.1f,%.1f,%.1f arena=%.1f\n", wave, player.pos.x, player.pos.y, player.pos.z, arenaSize);
                 for (const Entity& b : bots)
                     if (b.alive)
                         printf("AutoStuck: bot type=%d health=%.0f/%.0f at=%.1f,%.1f,%.1f speed=%.1f state=%d sight=%d\n", b.botType, b.health,
@@ -291,8 +387,8 @@ int Game::runAuto(const AutoPlayer::Config& cfg) {
         deaths += died;
         waves += reached;
         stuck += inWave > cfg.stuckAfter;
-        printf("AutoRun: run=%d seed=%u loadout=%s style=%s end=%s wave=%d deaths=%d score=%d kills=%d cause=%s\n", i + 1, seed,
-               cfg.ghost ? "ghost" : "arena", cfg.ghost ? "sniper" : AutoPlayer::styleName(cfg.style), end, reached, died, score, kills,
+        printf("AutoRun: run=%d seed=%u map=%s loadout=%s style=%s end=%s wave=%d deaths=%d score=%d kills=%d cause=%s\n", i + 1, seed,
+               cfg.map.empty() ? "flat" : cfg.map.c_str(), cfg.ghost ? "ghost" : "arena", cfg.ghost ? "sniper" : AutoPlayer::styleName(cfg.style), end, reached, died, score, kills,
                dead ? DeathCause::causeName(lastHit.cause, false) : "-");
     }
     resetGame();
