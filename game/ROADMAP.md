@@ -78,15 +78,13 @@
    an overclock, 3 points). Next real runs: check with
    `tools/wave_stats.py` ("point sinks") that they get used. For the
    refit, leave out waves with `stakes=`.
-5. Left from the feature audit (CHANGELOG.md, "Feature audit"; all 15
-   wave modifiers are in the pool now): Surge's tougher drones, Frost's frosty drones; the glitch meter.
-6. Weapon paths in real runs: plasma has two since 2026-12-17 (PL Seeker,
+5. Weapon paths in real runs: plasma has two since 2026-12-17 (PL Seeker,
    PL Blast), lightning since 2026-12-16. With the automatic player Blast
    cuts plasma deaths from 24 to 6 in 100 runs; Seeker barely moves them
    (20), because that player already hits 92 % of its bolts. Real runs
    decide whether Seeker needs more (`tools/wave_stats.py`, "weapon path
    levels").
-7. Phase 2 balance pass and milestones 4-6 below.
+6. Phase 2 balance pass and milestones 4-6 below.
 
 **Run and check**
 - Play: `build-sdl3/neon-arena [--arena-map oa_dm7] [--ghost]`.

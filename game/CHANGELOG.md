@@ -1174,8 +1174,8 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
 | MOVE SPEED upgrade | ❌ | reset every frame by the echo code; fixed in Phase 1z9 |
 | Achievements | ⚠ | fixed in Phase 1z10. Was: lost on quit (only stored in the mid-run savegame); 6 of 25 never checked (KILL_100, KILL_1000, ALL_UPGRADES_LV5, ALL_WEAPONS, POINTS_100K, BOSS_RUSH); "100 railgun/lightning/plasma kills" unlock on the first; "3/5 kills in 1 s" count the wave's kills; Sharpshooter never; Fusion Scholar compares the current fusion's index with 11; "no damage to wave 10" means "no damage in wave 10" |
 | Echo | ❌ | fixed in Phase 1z11. Was: the recording plays only after game over, the ghost is never drawn, so its boost never happens; the bot stun was a visual effect only |
-| Wave modifiers | ⚠ | Phase 1z11 takes the four without effect out of the random pool. Work: Glass, Swarm, Double Points, Timewarp, Vampire, Frenzy, Overshield, Regen, Shield, Frost (player slow). No effect: Low Gravity, Mirror, Chaos, Mimic; Surge gives x3 points but no tougher drones; Frost has no frosty drones |
-| Overclock glitch meter | ❌ | filled on purchase, read by nothing, not shown |
+| Wave modifiers | ⚠ | Phase 1z11 takes the four without effect out of the random pool. Work: Glass, Swarm, Double Points, Timewarp, Vampire, Frenzy, Overshield, Regen, Shield, Frost (player slow). No effect: Low Gravity, Mirror, Chaos, Mimic; Surge gives x3 points but no tougher drones; Frost has no frosty drones (both done 2026-12-18) |
+| Overclock glitch meter | ❌ | filled on purchase, read by nothing, not shown; removed 2026-12-18 |
 | Coop | ❌ | no way to turn it on (CoopManager::setCoopActive is never called); removed in Phase 1z11 |
 | Tac-Nuke flash | ⚠ | the nuke works; its screen flash timer is never drawn |
 | Rival ghost | — | fields only (Milestone 5, not built) |
@@ -1977,3 +1977,24 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   from starting low; tools/wave_stats.py shows it as `[start 55/110 hp]`.
   Checked in the game (autoplay): 100/100, 150/150 after a health buy.
   Test: test_wave_stats.
+- **Surge and Frost drones (2026-12-18)**: two of the audit's leftovers.
+  Surge gave x3 points but no tougher drones, and Frost slowed the player
+  but had no frosty drones; in the OA mod, Frost's drone block was empty
+  too. Now (gameplay/mod_drones.h, applied in WaveSystem::spawnWave):
+  Surge drones have 40 % more health, as much as a wild Chaos drone, and
+  Frost drones move 20 % slower. The player is at 0.69 speed in a Frost
+  wave, so slower drones keep it fair; the default game stays easy
+  (ROADMAP item 1). Bosses and the Hive's drones keep their stats. Both
+  get a look in the OA mod's tints: amber for Surge, icy blue-white for
+  Frost, as a ground ring like Chaos's and a model tint (the tint alone
+  hardly showed in the screenshots). A Chaos temper shows first; Surge
+  wins over Frost. New scene option `--modifier N` (with `--start-wave 5`
+  or later) forces a modifier on a scripted Arena run; visual check
+  scenes arena_surge and arena_frost. Not in the sim, which has no model
+  of these modifiers. Test: test_mod_drones.
+- **Glitch meter removed (2026-12-18)**: the last audit leftover. The
+  overclock manager filled it with each purchase and kept it in the
+  savegame, but nothing read or showed it, and the OA mod has no design
+  for it. Decided with the player: removed rather than given a new
+  rule. The savegame keeps its slot (written as 0, read and dropped), so
+  saves from before still load. Test: test_savegame (restore without it).

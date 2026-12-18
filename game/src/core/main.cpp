@@ -318,6 +318,7 @@ int main(int argc, char* argv[]) {
     float lookDx = 0.0f, lookDy = 0.0f;
     int weaponNum = 0;
     int startWave = 0;
+    int forcedModifier = -1;
     int upgradeLevels = 1;
     const char* arenaMap = nullptr;
     bool upgradeShop = false;
@@ -359,6 +360,10 @@ int main(int argc, char* argv[]) {
         else if (strcmp(argv[i], "--weapon") == 0 && i + 1 < argc) weaponNum = atoi(argv[++i]);
         // --start-wave N: a scripted run jumps to wave N (boss checks).
         else if (strcmp(argv[i], "--start-wave") == 0 && i + 1 < argc) startWave = atoi(argv[++i]);
+        // --modifier N: a scripted run's waves get modifier N (modifier.h,
+        // e.g. 11 SURGE, 12 FROST); modifiers start at wave 5, so use it
+        // with --start-wave 5 or later.
+        else if (strcmp(argv[i], "--modifier") == 0 && i + 1 < argc) forcedModifier = atoi(argv[++i]);
         // --upgrade-levels N: a scripted run starts with the base upgrades
         // at level N (1-5; Mimic checks with --start-wave 9).
         else if (strcmp(argv[i], "--upgrade-levels") == 0 && i + 1 < argc) upgradeLevels = atoi(argv[++i]);
@@ -408,6 +413,7 @@ int main(int argc, char* argv[]) {
         if (tutorialStep > 1) game.tutorialSkipTo(tutorialStep);
         printf("\n=== NEON ARENA — TUTORIAL ===\n");
     } else if (arenaRun && !ghost && !arenaMap) {
+        game.forceModifier(forcedModifier);
         game.startNewRun(Loadout::ARENA);
         game.grantUpgrades(upgradeLevels);
         game.jumpToWave(startWave);

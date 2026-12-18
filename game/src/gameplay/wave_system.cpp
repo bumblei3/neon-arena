@@ -11,6 +11,7 @@
 #include "gameplay/mimic.h"
 #include "gameplay/balancing.h"
 #include "gameplay/spawn_arc.h"
+#include "gameplay/mod_drones.h"
 #include "ai/bot_ai.h"
 #include "gameplay/ghost_rules.h"
 #include "ai/bot_spawn_helpers.h"
@@ -106,6 +107,14 @@ void WaveSystem::spawnWave(Game& game) {
         }
         if (copied != Mimic::NONE) printf("Mimic: drones copy %s x%.2f\n", Mimic::name(copied), scale);
         else printf("Mimic: no upgrade to copy\n");
+    }
+    // MOD_SURGE: tougher drones; MOD_FROST: slower, frosty drones (mod_drones.h)
+    if (game.modifierState.surgeActive || game.modifierState.frostActive) {
+        for (auto& bot : game.bots) {
+            if (bot.isBoss) continue;
+            bot.health *= ModDrones::healthScale(game.modifierState.surgeActive);
+            bot.moveSpeed *= ModDrones::speedScale(game.modifierState.frostActive);
+        }
     }
     // MOD_GLASS: non-boss drones die to a single hit
     if (game.modifierState.glassActive) {
