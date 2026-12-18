@@ -2090,3 +2090,26 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   23.7 s and 26.3 -> 26.4 s. pul1duel-oa moves about between seeds either
   way (old 6-10 a run, new 1-13). Test: test_map_nav,
   `[Leap down across a gap]`.
+- **Sound: music with sections, a melee warning, enemy shots, panning
+  that follows the view (2026-12-18)**:
+  - Music: each scene looped one 4-bar chord progression. Gameplay and
+    boss now run a 32-bar arrangement: verse, verse, chorus, chorus,
+    breakdown, verse, chorus, lift. Each of the three sections has its
+    own progression; the menu has four. The breakdown drops kick, bass
+    and snare, lifts the pad, and builds back with a snare roll. A new
+    section opens with a crash, and the arp runs twice as fast in the
+    chorus when the action is up. Game over is unchanged
+    (`MusicGenerator::phraseAt`, `progression`; test_music).
+  - Panning: positional sounds (hits and kills on bots, the nuke, the
+    Juggernaut and Hive tells) panned by world x whatever the view. A
+    kill ahead of a player facing east came from the right, and facing
+    south left and right were swapped. They now pan along the view, and a
+    sound behind is up to 20 % quieter (`AudioManager::computeSpatial`
+    with the listener's yaw; test_audio).
+  - Melee bot closing in out of view: a low snarl from its side, once per
+    approach (inside 7 units, more than 60 degrees off the view, at most
+    every 0.4 s). Not for unmarked stealth bots or Hive drones. Melee
+    strikes have no wind-up, and in the last Ghost run most late damage
+    was melee.
+  - Enemy shots: shooter and detector bots fired without a sound. They
+    now make a dull zap from where they stand, under the player's weapons.

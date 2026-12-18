@@ -292,18 +292,22 @@ SoundHandle AudioManager::playSFXAt(SoundHandle sound, float x, float y, int loo
     return playOnFreeTrack(sound, loops, gain, std::clamp(x, -1.0f, 1.0f));
 }
 
-void AudioManager::computeSpatial(float dx, float dz, float& pan, float& volScale) {
+void AudioManager::computeSpatial(float dx, float dz, float& pan, float& volScale, float listenerYaw) {
     float dist = std::sqrt(dx * dx + dz * dz);
     if (dist < 1e-4f) {
         pan = 0.0f;
         volScale = 1.0f;
         return;
     }
-    // Pan from the x component of the direction (sound straight ahead
-    // pans center; to the side pans fully), volume falls off smoothly
-    // so distant bots stay audible but clearly quieter.
-    pan = std::clamp(dx / dist, -1.0f, 1.0f);
-    volScale = 1.0f / (1.0f + dist * 0.035f);
+    // Pan from the direction's share along the view's right (straight
+    // ahead or behind pans center, to the side fully); volume falls off
+    // smoothly so distant bots stay audible but clearly quieter, and a
+    // sound behind is a little quieter than one ahead.
+    const float rightX = std::cos(listenerYaw), rightZ = std::sin(listenerYaw);
+    const float fwdX = std::sin(listenerYaw), fwdZ = -std::cos(listenerYaw);
+    pan = std::clamp((dx * rightX + dz * rightZ) / dist, -1.0f, 1.0f);
+    const float ahead = (dx * fwdX + dz * fwdZ) / dist;
+    volScale = (ahead < 0.0f ? 1.0f + 0.2f * ahead : 1.0f) / (1.0f + dist * 0.035f);
 }
 
 SoundHandle AudioManager::playSFXAtWorld(SoundHandle sound, float x, float z,
@@ -314,7 +318,7 @@ SoundHandle AudioManager::playSFXAtWorld(SoundHandle sound, float x, float z,
     }
 
     float pan, volScale;
-    computeSpatial(x - listenerX, z - listenerZ, pan, volScale);
+    computeSpatial(x - listenerX, z - listenerZ, pan, volScale, listenerYaw_);
     float extraScale = std::clamp(volumeScale, 0.0f, 1.0f);
     float gain = masterVolume * sfxVolume * volScale * extraScale;
     return playOnFreeTrack(sound, loops, gain, pan);

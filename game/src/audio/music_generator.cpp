@@ -59,7 +59,50 @@ const MusicGenerator::SceneDef kGameOver = {
     pat("................"), pat("................"),
     pat("x.......x......."), pat("................"),
     4, 0.8f, 1.1f, 0.7f, 2.0f, 260.0f};
+// More progressions per scene (index 1 and 2; 0 is the SceneDef's).
+using Prog = MusicGenerator::Progression;
+const Prog kMenuProg[3] = {
+    {{45, 41, 48, 43}, {true, false, false, false}},   // Am F C G
+    {{41, 43, 40, 45}, {false, false, true, true}},    // F G Em Am
+    {{38, 41, 43, 45}, {true, false, false, true}}};   // Dm F G Am
+const Prog kGameplayProg[3] = {
+    {{38, 46, 41, 48}, {true, false, false, false}},   // Dm Bb F C
+    {{46, 48, 45, 38}, {false, false, true, true}},    // Bb C Am Dm
+    {{43, 38, 46, 45}, {true, true, false, false}}};   // Gm Dm Bb A
+const Prog kBossProg[3] = {
+    {{36, 44, 41, 43}, {true, false, true, false}},    // Cm Ab Fm G
+    {{44, 46, 36, 36}, {false, false, true, true}},    // Ab Bb Cm Cm
+    {{41, 43, 36, 44}, {true, false, true, false}}};   // Fm G Cm Ab
+const Prog kGameOverProg[1] = {
+    {{45, 41, 38, 40}, {true, false, true, false}}};   // Am F Dm E
+
+using Sec = MusicGenerator::Section;
+const MusicGenerator::Phrase kActionCycle[8] = {
+    {Sec::VERSE, 0}, {Sec::VERSE, 0}, {Sec::CHORUS, 1}, {Sec::CHORUS, 1},
+    {Sec::BREAKDOWN, 0}, {Sec::VERSE, 0}, {Sec::CHORUS, 1}, {Sec::LIFT, 2}};
+const MusicGenerator::Phrase kMenuCycle[4] = {
+    {Sec::VERSE, 0}, {Sec::VERSE, 0}, {Sec::CHORUS, 1}, {Sec::LIFT, 2}};
 }  // namespace
+
+MusicGenerator::Phrase MusicGenerator::phraseAt(MusicScene scene, int bar) {
+    const int p = (bar < 0 ? 0 : bar) / 4;
+    switch (scene) {
+        case MusicScene::GAMEPLAY:
+        case MusicScene::BOSS: return kActionCycle[p % 8];
+        case MusicScene::MENU: return kMenuCycle[p % 4];
+        case MusicScene::GAME_OVER: default: return {VERSE, 0};
+    }
+}
+
+const MusicGenerator::Progression& MusicGenerator::progression(MusicScene scene, int prog) {
+    const int i = prog < 0 ? 0 : prog > 2 ? 2 : prog;
+    switch (scene) {
+        case MusicScene::GAMEPLAY: return kGameplayProg[i];
+        case MusicScene::BOSS: return kBossProg[i];
+        case MusicScene::GAME_OVER: return kGameOverProg[0];
+        case MusicScene::MENU: default: return kMenuProg[i];
+    }
+}
 
 MusicGenerator* MusicGenerator::instance_ = nullptr;
 
@@ -142,6 +185,7 @@ void MusicGenerator::loadScene(MusicScene scene) {
     bar = 0;
     stepCounter = samplesPerStep;  // first sample triggers step 0
     arpIndex = 0;
+    phrase_ = phraseAt(scene, 0);
 }
 
 float MusicGenerator::noise() {
@@ -155,35 +199,54 @@ void MusicGenerator::triggerStep() {
     const SceneDef& d = *def_;
     const int chord = bar % 4;
     const float in = smoothIntensity;
+    const Phrase prev = phrase_;
+    phrase_ = phraseAt(activeScene, bar);
+    const Progression& pr = progression(activeScene, phrase_.prog);
+    const bool breakdown = phrase_.section == BREAKDOWN;
 
     if (step == 0) {
         // New bar: the pad moves to this bar's chord (pad octave = bass + 12/24)
-        const int root = d.chordRoot[chord] + 12;
+        const int root = pr.root[chord] + 12;
         chordNotes[0] = root + 12;
-        chordNotes[1] = root + 12 + (d.chordMinor[chord] ? 3 : 4);
+        chordNotes[1] = root + 12 + (pr.minor[chord] ? 3 : 4);
         chordNotes[2] = root + 12 + 7;
         for (int i = 0; i < 3; i++) padFreq[i] = midiHz(chordNotes[i]);
     }
 
     // The last bar of each 4-bar phrase ends in a snare fill once the
-    // action picks up.
-    const bool fill = (chord == 3) && step >= 12 && in > 0.45f && d.snare;
+    // action picks up; a breakdown's last bar builds back up with a roll
+    // of 16ths over its second half.
+    const bool fill = (chord == 3) && step >= 12 && in > 0.45f && d.snare && !breakdown;
+    const bool roll = breakdown && chord == 3 && step >= 8 && d.snare;
 
-    if (bit(d.kick, step)) { kickEnv = 1.0f; kickPitch = 1.0f; kickPhase = 0.0f; }
-    if (bit(d.snare, step) || fill) {
+    if (bit(d.kick, step) && !breakdown) { kickEnv = 1.0f; kickPitch = 1.0f; kickPhase = 0.0f; }
+    if (roll) {
+        snareEnv = 0.3f + 0.08f * (float)(step - 8);
+        snareTone = snareEnv;
+    } else if ((bit(d.snare, step) && !breakdown) || fill) {
         snareEnv = fill && !bit(d.snare, step) ? 0.55f + 0.1f * (step - 12) : 1.0f;
         snareTone = snareEnv;
     }
-    if (bit(d.openHat, step) && in > 0.35f) { hatEnv = 0.8f; hatDecay = decayCoef(0.16f, sampleRate); }
-    else if (bit(d.hat, step)) { hatEnv = (step % 4 == 2) ? 0.8f : 0.5f; hatDecay = decayCoef(0.035f, sampleRate); }
+    // A new section opens with a crash (a long noise burst on the hat voice).
+    const bool crash = step == 0 && chord == 0 && bar > 0 && phrase_.section != prev.section &&
+                       phrase_.section != BREAKDOWN && d.snare;
+    if (crash) { hatEnv = 1.0f; hatDecay = decayCoef(0.7f, sampleRate); }
+    else if (bit(d.openHat, step) && in > 0.35f && !breakdown) { hatEnv = 0.8f; hatDecay = decayCoef(0.16f, sampleRate); }
+    else if (bit(d.hat, step) && (!breakdown || step % 4 == 2)) {
+        hatEnv = (step % 4 == 2) ? 0.8f : 0.5f;
+        hatDecay = decayCoef(0.035f, sampleRate);
+    }
 
-    if (bit(d.bass, step)) {
-        bassFreq = midiHz(d.chordRoot[chord] + (bit(d.bassOctave, step) ? 12 : 0));
+    if (bit(d.bass, step) && !breakdown) {
+        bassFreq = midiHz(pr.root[chord] + (bit(d.bassOctave, step) ? 12 : 0));
         bassEnv = 1.0f;
         bassFilterEnv = 1.0f;
     }
 
-    if (d.arpEvery > 0 && step % d.arpEvery == 0) {
+    // In a chorus or lift with the action up the arp runs twice as fast.
+    const int arpEvery = d.arpEvery > 1 && (phrase_.section == CHORUS || phrase_.section == LIFT) && in > 0.6f
+                             ? d.arpEvery / 2 : d.arpEvery;
+    if (arpEvery > 0 && step % arpEvery == 0) {
         // Up through the triad and its octave; every other phrase goes down.
         static const int up[6] = {0, 1, 2, 3, 4, 5};
         static const int down[6] = {5, 4, 3, 2, 1, 0};
@@ -331,7 +394,8 @@ void MusicGenerator::synthesize(int16_t* buffer, int stereoFrames) {
         const float hatGain = d.drumLevel * (0.1f + 0.9f * in);
         const float arpGain = d.arpLevel * (0.25f + 0.75f * in);
         const float bassGain = d.bassLevel * (0.8f + 0.2f * in);
-        const float padGain = d.padLevel;
+        breakdownMix += (1.0f / (0.5f * sr)) * ((phrase_.section == BREAKDOWN ? 1.0f : 0.0f) - breakdownMix);
+        const float padGain = d.padLevel * (1.0f + 0.6f * breakdownMix);
 
         // Ping-pong delay (arp only)
         const int rp = (delayPos + (int)delayL.size() - delayLen) % (int)delayL.size();

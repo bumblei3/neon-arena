@@ -58,7 +58,7 @@ void testAudioLogic() {
     // computeSpatial: straight ahead pans center, attenuated by distance
     {
         float pan, vol;
-        AudioManager::computeSpatial(0.0f, 10.0f, pan, vol);
+        AudioManager::computeSpatial(0.0f, -10.0f, pan, vol);  // yaw 0 faces -z
         AUDIO_TEST("ahead_center_pan", near(pan, 0.0f));
         AUDIO_TEST("ahead_attenuated", vol < 1.0f && vol > 0.5f);
     }
@@ -77,6 +77,25 @@ void testAudioLogic() {
         float pan, vol;
         AudioManager::computeSpatial(10.0f, 10.0f, pan, vol);
         AUDIO_TEST("diagonal_pan_about_0707", std::abs(pan - 0.7071f) < 0.01f);
+    }
+
+    // computeSpatial follows the view: facing east (yaw pi/2) a sound
+    // east is ahead, one south is on the right, one north on the left;
+    // behind is quieter than ahead at the same distance.
+    {
+        const float east = 1.5707963f;
+        float pA, vA, pS, vS, pN, vN, pB, vB;
+        AudioManager::computeSpatial(10.0f, 0.0f, pA, vA, east);
+        AudioManager::computeSpatial(0.0f, 10.0f, pS, vS, east);
+        AudioManager::computeSpatial(0.0f, -10.0f, pN, vN, east);
+        AudioManager::computeSpatial(-10.0f, 0.0f, pB, vB, east);
+        AUDIO_TEST("facing_east_ahead_is_center", near(pA, 0.0f));
+        AUDIO_TEST("facing_east_south_is_right", near(pS, 1.0f));
+        AUDIO_TEST("facing_east_north_is_left", near(pN, -1.0f));
+        AUDIO_TEST("behind_quieter_than_ahead", vB < vA && vB > 0.7f * vA);
+        float p180, v180;
+        AudioManager::computeSpatial(10.0f, 0.0f, p180, v180, 3.14159265f);  // facing +z: east is left
+        AUDIO_TEST("facing_south_east_is_left", near(p180, -1.0f));
     }
 
     // computeSpatial: distance attenuation is monotonic and bounded

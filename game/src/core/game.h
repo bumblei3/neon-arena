@@ -107,6 +107,7 @@ struct Entity {
     bool juggBlocked = false;    // last frame's charge hit a wall
     Hive::State hive;            // Hive boss state machine
     bool hiveDrone = false;      // summoned by the Hive: dies with it
+    bool meleeWarned = false;    // its approach was heard (bots.cpp); again once it is off
     float spawnHealth = 0.0f;    // full health, modifiers included (0: split, summoned or loaded)
     float droneLife = 0.0f;      // hive drone: seconds left before it burns out
     // Mimic (mimic.h): copied damage and reach; not saved, a loaded drone has 1.
@@ -585,6 +586,7 @@ private:
     // Distance to the bot nearest the crosshair within acos(minCos) of it
     // and not behind a wall or cover, or -1.
     float aimedBotDistance(float minCos) const;
+    float meleeWarnT = 0.0f;  // seconds until the next "melee bot behind you" sound (bots.cpp)
     float lgTooFarT = 0.0f;  // HUD: "too far for the lightning" left (s), fireLightning
     // Where shots hit a bot: the middle of the drawn MD3 body (scaled per
     // bot type), or pos for the primitive fallback bots, which are drawn

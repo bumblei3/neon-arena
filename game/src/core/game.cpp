@@ -472,6 +472,7 @@ void Game::updateAudio(float dt) {
     }
     if (g_audio) {
         AudioPolish::setListenerPosition(player.pos.x, player.pos.z);
+        g_audio->setListenerYaw(player.yaw);
         AudioPolish::update(dt, aliveBots, wave, bossActive, arenaSize > ARENA_MAX_SIZE);
         if (g_music) g_music->setIntensity(AudioPolish::getIntensity());
         // Low health: a heartbeat that quickens as health drops.

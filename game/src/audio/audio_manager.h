@@ -46,7 +46,11 @@ public:
     // World-space spatial audio: pan/volScale from the sound position
     // relative to the listener. Pure math, unit-testable without SDL.
     // dx/dz are world units (sound minus listener); pan < 0 = left.
-    static void computeSpatial(float dx, float dz, float& pan, float& volScale);
+    // listenerYaw: where the player looks (Entity::yaw; 0 faces -z). The
+    // pan used to follow world x whatever the view: a kill ahead of a
+    // player facing east came from the right. Behind is a little quieter.
+    static void computeSpatial(float dx, float dz, float& pan, float& volScale, float listenerYaw = 0.0f);
+    void setListenerYaw(float yaw) { listenerYaw_ = yaw; }
     SoundHandle playSFXAtWorld(SoundHandle sound, float x, float z,
                                float listenerX, float listenerZ, int loops = 0,
                                float volumeScale = 1.0f);
@@ -103,6 +107,7 @@ private:
     SoundHandle sndAchievement = INVALID_SOUND;
 
     float masterVolume = 1.0f;
+    float listenerYaw_ = 0.0f;  // setListenerYaw, once a frame
     float sfxVolume = 1.0f;
     float musicVolume = 0.7f;
     float uiVolume = 1.0f;
