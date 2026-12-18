@@ -63,6 +63,17 @@ public:
     };
     static const SceneDef& sceneDef(MusicScene scene);
 
+    // Arrangement: the 4-bar phrases of a scene follow a cycle of sections
+    // (gameplay and boss: verse, verse, chorus, chorus, breakdown, verse,
+    // chorus, lift = 32 bars), each on its own chord progression; the
+    // breakdown drops kick, bass and snare and builds back up with a snare
+    // roll. Progression 0 is the SceneDef's. Public for the tests.
+    enum Section { VERSE, CHORUS, BREAKDOWN, LIFT };
+    struct Progression { int root[4]; bool minor[4]; };
+    struct Phrase { Section section; int prog; };
+    static Phrase phraseAt(MusicScene scene, int bar);
+    static const Progression& progression(MusicScene scene, int prog);
+
 private:
     static MusicGenerator* instance_;
 
@@ -94,6 +105,8 @@ private:
 
     // Smoothed per-sample intensity, so layer changes never click.
     float smoothIntensity = 0.5f;
+    Phrase phrase_{VERSE, 0};      // the bar's section (triggerStep)
+    float breakdownMix = 0.0f;     // 0..1, smoothed: pad up in a breakdown
 
     // Drums
     float kickPhase = 0, kickEnv = 0, kickPitch = 0;

@@ -125,6 +125,68 @@ void testMusicGenerator() {
         MUSIC_TEST("gameplay_has_backbeat", play.snare != 0 && play.kick != 0);
     }
 
+    // Arrangement: sections over 32 bars instead of one 4-bar loop
+    {
+        using MG = MusicGenerator;
+        MUSIC_TEST("gameplay_starts_on_the_verse", MG::phraseAt(MusicScene::GAMEPLAY, 0).section == MG::VERSE);
+        MUSIC_TEST("gameplay_chorus_at_bar_8", MG::phraseAt(MusicScene::GAMEPLAY, 8).section == MG::CHORUS);
+        MUSIC_TEST("gameplay_breakdown_at_bar_16", MG::phraseAt(MusicScene::GAMEPLAY, 16).section == MG::BREAKDOWN);
+        MUSIC_TEST("gameplay_lift_at_bar_28", MG::phraseAt(MusicScene::GAMEPLAY, 28).section == MG::LIFT);
+        MUSIC_TEST("cycle_repeats_after_32_bars", MG::phraseAt(MusicScene::GAMEPLAY, 32).section == MG::VERSE &&
+                                                      MG::phraseAt(MusicScene::BOSS, 48).section == MG::BREAKDOWN);
+        bool menuCalm = true, overSame = true;
+        for (int b = 0; b < 64; b++) {
+            menuCalm = menuCalm && MG::phraseAt(MusicScene::MENU, b).section != MG::BREAKDOWN;
+            overSame = overSame && MG::phraseAt(MusicScene::GAME_OVER, b).prog == 0;
+        }
+        MUSIC_TEST("menu_has_no_breakdown", menuCalm);
+        MUSIC_TEST("game_over_keeps_its_chords", overSame);
+        bool same0 = true, differ = false;
+        for (MusicScene sc : {MusicScene::MENU, MusicScene::GAMEPLAY, MusicScene::BOSS, MusicScene::GAME_OVER})
+            for (int k = 0; k < 4; k++) {
+                same0 = same0 && MG::progression(sc, 0).root[k] == MG::sceneDef(sc).chordRoot[k] &&
+                        MG::progression(sc, 0).minor[k] == MG::sceneDef(sc).chordMinor[k];
+                differ = differ || MG::progression(sc, 1).root[k] != MG::progression(sc, 0).root[k];
+            }
+        MUSIC_TEST("progression_0_is_the_scene_def", same0);
+        MUSIC_TEST("chorus_has_other_chords", differ);
+
+        // Rendered: the breakdown (bars 16-19) is quieter than the verse
+        // after it (bars 20-23), and 32 bars of boss at full blast do not clip.
+        const int sr = 44100;
+        MusicGenerator gen;
+        gen.init(sr);
+        gen.setVolume(1.0f);
+        gen.setIntensity(0.8f);
+        gen.playScene(MusicScene::GAMEPLAY);
+        const double barS = 4.0 * 60.0 / MG::sceneDef(MusicScene::GAMEPLAY).bpm, start = 0.45;
+        const int total = (int)((start + 24 * barS) * sr);
+        std::vector<int16_t> buf((size_t)total * 2, 0);
+        gen.renderSamples(buf.data(), total);
+        auto rms = [&](double fromBar, double toBar) {
+            const int a = (int)((start + fromBar * barS) * sr), b = (int)((start + toBar * barS) * sr);
+            double e = 0;
+            for (int i = a; i < b; i++) e += (double)buf[(size_t)i * 2] * buf[(size_t)i * 2];
+            return std::sqrt(e / (b - a));
+        };
+        const double down = rms(16.2, 18.8), verse = rms(20.2, 22.8);
+        printf("  breakdown rms %.0f, verse %.0f\n", down, verse);
+        MUSIC_TEST("breakdown_is_quieter", down < verse * 0.8);
+        MUSIC_TEST("breakdown_is_not_silent", down > verse * 0.1);
+
+        MusicGenerator boss;
+        boss.init(sr);
+        boss.setVolume(1.0f);
+        boss.setIntensity(1.0f);
+        boss.playScene(MusicScene::BOSS);
+        const int bossFrames = (int)((0.45 + 32 * 4.0 * 60.0 / MG::sceneDef(MusicScene::BOSS).bpm) * sr);
+        std::vector<int16_t> bb((size_t)bossFrames * 2, 0);
+        boss.renderSamples(bb.data(), bossFrames);
+        int clipped = 0;
+        for (int16_t v : bb) if (std::abs((int)v) >= 32700) clipped++;
+        MUSIC_TEST("boss_32_bars_do_not_clip", clipped == 0);
+    }
+
     // Renders: stereo, not clipping at full blast, deterministic
     {
         const int sr = 44100, frames = sr * 3;

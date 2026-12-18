@@ -28,6 +28,7 @@ static Projectile enemyShot(int botType, int botIndex, Projectile p) {
 }
 
 void updateBots(Game& game, float dt) {
+    if (game.meleeWarnT > 0.0f) game.meleeWarnT -= dt;
     // Collect bot states for swarm AI
     std::vector<BotAI::BotState*> botStates;
     for (auto& bot : game.bots) {
@@ -421,6 +422,24 @@ void updateBots(Game& game, float dt) {
             float dyAim = game.mapArena ? (game.player.pos.y - 0.4f) - muzzle.y : 0.0f;
             return Vec3(hunt.x - bot.pos.x, dyAim, hunt.z - bot.pos.z).normalized();
         };
+        // A melee bot closing in out of view: heard once, from its side
+        // (most late Ghost damage was melee; melee strikes have no
+        // wind-up to see coming). Not unmarked stealth bots (they are
+        // the ones you should not hear) nor Hive drones (a swarm of them).
+        if (bot.botType == 0 || bot.botType == 2 || bot.botType == 3 || (bot.botType == 5 && bot.ghostMarked)) {
+            const float wx = bot.pos.x - game.player.pos.x, wz = bot.pos.z - game.player.pos.z;
+            const float near = std::sqrt(wx * wx + wz * wz);
+            const bool level = !game.mapArena || std::fabs(bot.groundY - game.playerBody.feet.y) < 2.0f;
+            if (near > 11.0f) bot.meleeWarned = false;
+            else if (near < 7.0f && level && !bot.meleeWarned && !bot.hiveDrone) {
+                bot.meleeWarned = true;
+                const float view = (wx * std::sin(game.player.yaw) - wz * std::cos(game.player.yaw)) / std::fmax(near, 0.01f);
+                if (view < 0.5f && game.meleeWarnT <= 0.0f && g_audio) {  // more than 60 degrees off the view
+                    g_audio->playSFXAtWorld("melee_near", bot.pos.x, bot.pos.z, game.player.pos.x, game.player.pos.z);
+                    game.meleeWarnT = 0.4f;
+                }
+            }
+        }
         bot.attackCooldown -= dt;
         if (BotAI::shouldAttack(bot.aiState, dist / bot.reachScale, bot.botType) && bot.attackCooldown <= 0.0f) {
             // Frenzy modifier: faster fire rate
@@ -462,6 +481,7 @@ void updateBots(Game& game, float dt) {
                 game.projectiles.push_back(enemyShot(bot.botType, (int)(&bot - game.bots.data()), Projectile(muzzlePos, toPlayerDir, false, WeaponType::RAILGUN, 15.0f * bot.damageScale)));
                 bot.flashTimer = 0.12f;
                 bot.attackCooldown = 2.0f * fireRateMult;
+                if (g_audio) g_audio->playSFXAtWorld("enemy_shot", bot.pos.x, bot.pos.z, game.player.pos.x, game.player.pos.z, 0, 0.7f);
             }
             if (bot.botType == 4 && bot.bossKind == (int)BossKind::WARDEN) {
                 // Boss multi-phase behavior (the Warden; the Juggernaut
