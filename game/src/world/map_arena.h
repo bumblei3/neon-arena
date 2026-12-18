@@ -309,7 +309,10 @@ public:
     // Player start: random spawn, facing the map's spawn centroid.
     Vec3 playerSpawn(float& yawOut) const;
     // Bot spawn `index` of a wave: cycles through the spawns farthest from
-    // the player, fanning out around reused spawns.
+    // the player, fanning out around reused spawns. Spawns within
+    // kExposedSpawnDist (x/z) in sight of the player are left out while
+    // another is free; when none is, the nearest team spawns not in view.
+    static constexpr float kExposedSpawnDist = 20.0f;  // shooters' reach
     Vec3 botSpawn(const Vec3& playerPos, int index) const;
     // A bot that has stayed within kMaroonedRadius (x/z) for
     // kMaroonedTime while its goal is elsewhere and out of sight: wedged
@@ -339,7 +342,8 @@ private:
     void applyMoverOffsets();
     MapNav nav_;
     std::string name_;
-    std::vector<Vec3> spawns_;
+    std::vector<Vec3> spawns_;     // player starts (info_player_*)
+    std::vector<Vec3> teamSpawns_; // CTF team spawns, bots' fallback
     std::vector<MapTeleporter> teleporters_;
     std::vector<MapJumpPad> jumpPads_;
     std::vector<MapHurtZone> hurtZones_;

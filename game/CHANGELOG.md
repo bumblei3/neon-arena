@@ -1945,3 +1945,35 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   (skill 0.2), old -> new: damage taken 10.5 -> 9.5 a wave, shot damage
   5.0 -> 3.9, deaths 0 -> 1 (it seldom starts a wave facing a wall). Test:
   test_spawn_arc.
+- **Map waves no longer spawn in view next to the player (2026-12-18)**:
+  `MapArena::botSpawn` took the farther half of the map's deathmatch
+  spawns by distance alone, so on maps whose spawns sit close together a
+  wave could appear in plain sight a few units away. Measured with a
+  probe over all 85 OA maps (player at the map's start and at every item,
+  10-bot wave): 17 maps had places where a bot spawned within the
+  shooters' 20 u in view, worst am_lavactf (44 % of places, three or more
+  bots, some under 10 u; its 8 deathmatch spawns are all in the middle),
+  ce1m7 27 %, oa_ctf4ish 17 %, oasago2 15 %. Now spawns within 20 u in
+  sight of the player are left out while another is free; when none is,
+  bots come from the nearest CTF team spawns out of view
+  (team_CTF_red/blue spawn/player, now read from the BSP for bots only;
+  the player still starts at a deathmatch spawn). Probe after: 6 maps,
+  mean share of places 1.98 % -> 0.48 %, am_lavactf 44 % -> 15 %; the
+  real-run maps ps37ctf, oa_reptctf11 and am_thornish have none left
+  (so the early real deaths there were not spawns). Taking the farthest
+  team spawns instead was tried and dropped: waves on am_lavactf,
+  hydronex and oa_ctf4ish took 3-6 times as long and delta timed out
+  in 45 more waves. Sim over all 85 maps, 15 waves, Arena and Ghost, 2
+  seeds (`--accuracy 0.8 --reaction 1.25 --kite-speed 0`), old -> new:
+  wave timeouts 18 -> 18 and 14 -> 14, mean wave 23.7 -> 23.8 s (Arena),
+  26.3 -> 26.3 s (Ghost); am_lavactf waves 4-9 s -> 10-15 s (Ghost
+  reaches wave 8 in both seeds, was 5 and 10). Its pick note "short
+  waves" (world/map_picks.h) is from before. Tests: test_map_arena
+  (all deathmatch spawns exposed, team fallback nearest first, free
+  deathmatch spawns used as before).
+- **Start health in the wave log (2026-12-18)**: WaveStats lines carry
+  `hp_start=` and `hp_max=`, the health as the wave began (after the
+  wave-clear heal). The deaths early in a wave could not be told apart
+  from starting low; tools/wave_stats.py shows it as `[start 55/110 hp]`.
+  Checked in the game (autoplay): 100/100, 150/150 after a health buy.
+  Test: test_wave_stats.

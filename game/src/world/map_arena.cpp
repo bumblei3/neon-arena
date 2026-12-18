@@ -630,6 +630,13 @@ bool MapArena::initFromData(const BspData& data) {
         Vec3 feet = mapQToGame(p[0], p[1], p[2] - 16.0f);
         if (col_.settle(feet)) spawns_.push_back(feet);
     }
+    // A CTF map's team spawns: bots fall back on them when every
+    // deathmatch spawn is in view nearby (botSpawn).
+    teamSpawns_.clear();
+    for (const auto& p : data.teamSpawnPointsQ) {
+        Vec3 feet = mapQToGame(p[0], p[1], p[2] - 16.0f);
+        if (col_.settle(feet)) teamSpawns_.push_back(feet);
+    }
     teleporters_.clear();
     for (const auto& t : data.teleporters) {
         MapTeleporter mt;
@@ -1311,9 +1318,9 @@ bool MapArena::load(const std::string& name, const std::vector<std::string>& pk3
     }
     for (int m : world_.data().unspawnedModels) world_.setModelHidden(m, true);
     name_ = name;
-    printf("map_arena: %s: %zu brushes, %zu spawns, extent %.1f, nav %d nodes / %d edges "
+    printf("map_arena: %s: %zu brushes, %zu spawns (%zu team), extent %.1f, nav %d nodes / %d edges "
            "(%d leaps), %zu movers, %zu lifts on the graph\n",
-           name.c_str(), col_.brushCount(), spawns_.size(), extent_, nav_.nodeCount(),
+           name.c_str(), col_.brushCount(), spawns_.size(), teamSpawns_.size(), extent_, nav_.nodeCount(),
            nav_.edgeCount(), nav_.leapEdgeCount(), movers_.movers().size(), liftPortals_.size());
     if (!hurtZones_.empty()) {
         int lethal = 0, spawnsIn = 0;
@@ -1328,6 +1335,7 @@ bool MapArena::load(const std::string& name, const std::vector<std::string>& pk3
 void MapArena::shutdown() {
     world_.shutdown();
     spawns_.clear();
+    teamSpawns_.clear();
     teleporters_.clear();
     jumpPads_.clear();
     hurtZones_.clear();
@@ -1372,15 +1380,59 @@ Vec3 MapArena::playerSpawn(float& yawOut) const {
 
 Vec3 MapArena::botSpawn(const Vec3& playerPos, int index) const {
     if (spawns_.empty()) return Vec3(0, 0, 0);
-    std::vector<size_t> order(spawns_.size());
-    std::iota(order.begin(), order.end(), 0);
-    auto d2 = [&](size_t i) {
-        float dx = spawns_[i].x - playerPos.x, dz = spawns_[i].z - playerPos.z;
+    auto d2 = [&](const Vec3& p) {
+        float dx = p.x - playerPos.x, dz = p.z - playerPos.z;
         return dx * dx + dz * dz;
     };
-    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return d2(a) > d2(b); });
-    size_t far = std::max<size_t>(1, (order.size() + 1) / 2);
-    const Vec3 base = spawns_[order[(size_t)index % far]];
+    // A spawn within the shooters' reach in plain sight of the player
+    // (kExposedSpawnDist). playerPos is the eye in the game and the feet
+    // in the sim, so either sight line counts.
+    auto exposed = [&](const Vec3& p) {
+        if (d2(p) >= kExposedSpawnDist * kExposedSpawnDist) return false;
+        const Vec3 at = p + Vec3(0, 1.0f, 0);
+        return col_.trace(playerPos + Vec3(0, 0.5f, 0), at) >= 1.0f ||
+               col_.trace(playerPos + Vec3(0, 1.5f, 0), at) >= 1.0f;
+    };
+    // The deathmatch spawns farthest from the player, exposed ones last
+    // and left out while any other is free.
+    std::vector<Vec3> pool;
+    {
+        std::vector<size_t> order(spawns_.size());
+        std::iota(order.begin(), order.end(), 0);
+        std::vector<char> ex(spawns_.size());
+        size_t open = 0;
+        for (size_t i = 0; i < spawns_.size(); i++) open += (ex[i] = exposed(spawns_[i])) ? 0 : 1;
+        std::sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+            if (ex[a] != ex[b]) return ex[a] < ex[b];
+            return d2(spawns_[a]) > d2(spawns_[b]);
+        });
+        size_t far = std::max<size_t>(1, (order.size() + 1) / 2);
+        if (open > 0 && open < far) far = open;
+        if (open > 0)
+            for (size_t k = 0; k < far; k++) pool.push_back(spawns_[order[k]]);
+    }
+    // All of them in view nearby (am_lavactf: its 8 sit in the middle, 44 %
+    // of player places got three or more bots in view, some under 10 u):
+    // the nearest CTF team spawns that are not, so the wave still comes
+    // soon. Farthest-first from the 28 team spawns made waves there 3-6
+    // times as long and stuck on delta.
+    if (pool.empty()) {
+        std::vector<Vec3> team;
+        for (const Vec3& p : teamSpawns_)
+            if (!exposed(p)) team.push_back(p);
+        std::sort(team.begin(), team.end(), [&](const Vec3& a, const Vec3& b) { return d2(a) < d2(b); });
+        if (team.size() > 4) team.resize(4);
+        pool = team;
+    }
+    if (pool.empty()) {  // nothing better: the old pick
+        std::vector<size_t> order(spawns_.size());
+        std::iota(order.begin(), order.end(), 0);
+        std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return d2(spawns_[a]) > d2(spawns_[b]); });
+        size_t far = std::max<size_t>(1, (order.size() + 1) / 2);
+        for (size_t k = 0; k < far; k++) pool.push_back(spawns_[order[k]]);
+    }
+    const size_t far = pool.size();
+    const Vec3 base = pool[(size_t)index % far];
     int round = index / (int)far;
     if (round == 0) return base;
     // Reused spawn: fan out so bots do not stack inside each other.

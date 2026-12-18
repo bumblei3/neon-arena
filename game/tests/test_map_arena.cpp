@@ -165,6 +165,36 @@ int main() {
       arena.spawns().size() == 2 && near(qz(arena.spawns()[0]), 0.0f, 0.2f));
     Vec3 far = arena.botSpawn(mapQToGame(0, 0, 0), 0);
     T("bot_spawn_prefers_far", near(qx(far), -600.0f, 1.0f));
+    {
+        // Open floor, x/y -2000..2000 Q (62.5 u): the deathmatch spawns
+        // all in view within 20 u of the middle, team spawns farther out.
+        BspData o;
+        addBox(o, -2000, -2000, -64, 2000, 2000, 0);
+        addBox(o, 1100, -2000, 0, 1132, 2000, 256);      // wall: hides x > 1132
+        o.spawnPointsQ.push_back({{300, 0, 40}});        // 9.4 u, in view
+        o.spawnPointsQ.push_back({{-400, 0, 40}});       // 12.5 u, in view
+        o.teamSpawnPointsQ.push_back({{0, 900, 40}});    // 28 u, in view
+        o.teamSpawnPointsQ.push_back({{1300, 0, 40}});   // 40.6 u, behind the wall
+        o.teamSpawnPointsQ.push_back({{0, 400, 40}});    // 12.5 u, in view: never
+        o.teamSpawnPointsQ.push_back({{-1800, 0, 40}});  // 56 u
+        MapArena open;
+        T("open_map_init", open.initFromData(o));
+        const Vec3 mid = mapQToGame(0, 0, 0);
+        bool noneClose = true, usedTeam = true;
+        for (int i = 0; i < 8; i++) {
+            const Vec3 b = open.botSpawn(mid, i);
+            noneClose &= std::hypot(b.x - mid.x, b.z - mid.z) > MapArena::kExposedSpawnDist;
+            usedTeam &= std::fabs(qx(b) - 300.0f) > 64.0f && std::fabs(qx(b) + 400.0f) > 64.0f;
+        }
+        T("all_dm_spawns_exposed_uses_team_spawns", usedTeam && noneClose);
+        T("team_fallback_nearest_first", near(qy(open.botSpawn(mid, 0)), 900.0f, 1.0f));
+        // A player far east, behind the wall: the deathmatch spawns are
+        // out of view and far, so they are used as before.
+        const Vec3 east = mapQToGame(1600, 0, 0);
+        const Vec3 b0 = open.botSpawn(east, 0);
+        T("dm_spawns_when_free", near(qx(b0), -400.0f, 1.0f));
+        T("player_start_never_a_team_spawn", open.spawns().size() == 2);
+    }
     T("extent_covers_map", arena.extent() >= 1000.0f / 32.0f);
 
     printf("\n[Movement]\n");

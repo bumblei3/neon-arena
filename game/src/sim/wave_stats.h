@@ -25,6 +25,9 @@ public:
     // Stakes level of the wave (stakes.h); written as stakes= when above 0.
     void setStakes(int level) { stakes_ = level; }
     void setDaily(const std::string& rule) { daily_ = rule; }  // the daily challenge's rule (daily.h)
+    // Health and max health as the wave started (after the wave-clear
+    // heal): which deaths came from starting low. Not written if unset.
+    void setStartHealth(float hp, float maxHp) { startHp_ = hp; startMaxHp_ = maxHp; }
     bool active() const { return active_; }
     int wave() const { return wave_; }
 
@@ -69,6 +72,7 @@ private:
     bool resumed_ = false;
     std::string difficulty_ = "easy";
     int stakes_ = 0;
+    float startHp_ = -1.0f, startMaxHp_ = 0.0f;
     std::string daily_;
     int wave_ = 0;
     std::string loadout_, map_;

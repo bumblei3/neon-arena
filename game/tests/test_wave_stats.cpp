@@ -83,6 +83,14 @@ int main() {
     w.begin(5, "arena", "");
     line = w.end("cleared");
     T("begin_resets_stakes", !has(line, "stakes"));
+    T("no_start_health_not_written", !has(line, "hp_start"));
+    w.begin(6, "arena", "");
+    w.setStartHealth(55.0f, 110.0f);
+    line = w.end("failed");
+    T("start_health_written", has(line, " hp_start=55 hp_max=110"));
+    w.begin(7, "arena", "");
+    line = w.end("cleared");
+    T("begin_resets_start_health", !has(line, "hp_start"));
 
     printf("\n[Damage Kinds]\n");
     w.begin(1, "arena", "oa_dm7");
