@@ -7,7 +7,7 @@ endlose Bot-Wellen, Bosse, Upgrade-Shop und Overclocks. Gespielt wird in
 einer flachen Neon-Arena oder auf einer der 85 OpenArena-Maps (zehn davon
 empfohlen, nach Schwierigkeit sortiert). Dazu gibt es jeden Tag eine
 Tages-Challenge mit eigener Regel.
-Eigenständiges Spiel auf SDL3 + OpenGL.
+Eigenständiges Spiel auf SDL3 + OpenGL, mit KI-Hilfe entwickelt.
 
 ## Aufbau des Repos
 
