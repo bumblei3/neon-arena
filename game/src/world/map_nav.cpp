@@ -138,7 +138,12 @@ int MapNav::build(const MapCollision& col, const std::vector<Vec3>& seeds, float
             const float hx = c.x - from.x, hz = c.z - from.z;
             const float hd = std::sqrt(hx * hx + hz * hz);
             const float rise = c.y - from.y;
-            if (!(rise > 0.6f || (hd >= 1.9f && rise > -0.6f))) continue;
+            // Down across a gap counts too, when walking there does not get
+            // there (oa_dm7: from the ledge a pad lifts to, 1.5 down over the
+            // channel onto the main floor; without it the channel had no
+            // way out on the graph, for bots and the automatic player).
+            const bool across = hd >= 1.9f && (rise > -0.6f || (rise > -kLeapMaxDrop && !walkable(col, from, c)));
+            if (!(rise > 0.6f || across)) continue;
             if (teleporters && teleporterAt(*teleporters, c, kCell * 0.5f) >= 0) continue;
             if (col.waterLevel(c) > 0) continue;  // swims are walked, not leapt into
             // Aim at c: speed = distance / aim time. A body rising against a

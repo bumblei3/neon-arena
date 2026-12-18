@@ -350,6 +350,46 @@ static void testUnstickHop(const MapArena& arena) {
     T("no_hop_to_a_far_waypoint", !f.go);
 }
 
+// Down across a gap: a west floor 48 high (1.5 u) ending at x 128, the
+// east floor at 0 from x 224 (3 u over a pit). oa_dm7's channel had its
+// only way out like that, and the graph took leaps across a gap only when
+// they landed less than 0.6 lower.
+static void testDownLeap() {
+    printf("\n[Leap down across a gap]\n");
+    BspData d;
+    addBox(d, -640, -256, -64, 128, 256, 48);      // high west floor
+    addBox(d, 224, -256, -64, 640, 256, 0);        // low east floor
+    addBox(d, -672, -288, -64, 672, -256, 256);    // south wall
+    addBox(d, -672, 256, -64, 672, 288, 256);      // north wall
+    addBox(d, -672, -256, -64, -640, 256, 256);    // west wall
+    addBox(d, 640, -256, -64, 672, 256, 256);      // east wall
+    d.spawnPointsQ.push_back({{-480, 0, 88}});
+    const float vq[2][3] = {{-672, -672, -400}, {672, 672, 0}};
+    for (auto& v : vq) {
+        float row[10] = {v[0], v[2], -v[1], 0, 1, 0, 0, 0, 0, 0};
+        d.verts.insert(d.verts.end(), row, row + 10);
+    }
+    MapArena arena;
+    arena.initFromData(d);
+    const MapNav& nav = arena.nav();
+    const int west = nav.nearestNode(q(-480, 0, 48), 0.5f);
+    const int east = nav.nearestNode(q(480, 0, 0), 0.5f);
+    std::vector<Vec3> path;
+    std::vector<float> leaps;
+    const bool ok = west >= 0 && east >= 0 && nav.findPath(west, east, path, &leaps);
+    int nLeaps = 0;
+    for (float t : leaps) nLeaps += t > 0.0f;
+    T("path_down_across_the_gap", ok && nLeaps == 1);
+    MapBody b;
+    b.feet = q(-480, 0, 48);
+    b.placed = true;
+    b.grounded = true;
+    bool pad = false;
+    int n = 0;
+    T("bot_leaps_down_across_the_gap", east >= 0 && botWalk(arena, b, nav.node(east).feet, pad, 3.5f, &n) && n >= 1 &&
+                                           b.feet.y > arena.killY());
+}
+
 static void testLeaps() {
     printf("\n[Leaps]\n");
     BspData d = makeLeapMap();
@@ -816,6 +856,7 @@ int main() {
     testTeleporters();
     testJumpPads();
     testLeaps();
+    testDownLeap();
     testLowCeilingStep();
     testLiquids();
     testUnstickHop(arena);

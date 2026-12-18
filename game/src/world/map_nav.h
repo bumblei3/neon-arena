@@ -191,6 +191,8 @@ public:
     static constexpr float kLeapSpeeds[2] = {3.5f, 7.0f};
     static constexpr float kLeapMaxTime = 1.5f;
     static constexpr float kLeapCost = 1.5f;
+    // A leap across a gap may land this much lower than it starts.
+    static constexpr float kLeapMaxDrop = 3.0f;
     // Unstick hop: across in about this long (a jump comes back down to a
     // step's height after ~0.6 s).
     static constexpr float kHopTime = 0.6f;  // on top of the distance: walking wins when it can

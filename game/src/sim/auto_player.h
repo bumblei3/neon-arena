@@ -3,10 +3,12 @@
 // this one drives the game's own update with the player's inputs: movement
 // keys, mouse motion, trigger, specials and shop purchases. Its hands are
 // human-like (turning speed, aim error, reaction time), its head is not:
-// it cannot tell whether a wave is fun.
+// it cannot tell whether a wave is fun. On a map (--arena-map) it walks
+// the map's nav graph, as the bots do, to bots out of sight and to health.
 #pragma once
 #include <random>
 #include <string>
+#include "world/map_nav.h"
 
 class Game;
 struct Entity;
@@ -26,6 +28,7 @@ public:
         int spec = 0;           // weapon path to buy (weapon_spec.h); 0: as the shop offers it, -1: none
         float dt = 1.0f / 60.0f;
         float stuckAfter = 180.0f;  // seconds in one wave
+        std::string map;        // --arena-map: played there (loaded by main.cpp)
     };
     static const char* styleName(int s);
 
@@ -39,6 +42,9 @@ private:
     void letGo(Game& game);
     void move(Game& game, float wx, float wz, bool sprint);
     int pickTarget(const Game& game) const;
+    // On a map: the way to goal along the nav graph as movement keys,
+    // with a jump where the path leaps. False off a map.
+    bool walkMap(Game& game, const Vec3& goal, float dt);
     float rnd(float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(rng_); }
 
     Config c_;
@@ -50,4 +56,8 @@ private:
     float strafe_ = 1.0f, strafeT_ = 0.0f;
     float errYaw_ = 0.0f, errPitch_ = 0.0f;
     float blindT_ = 0.0f;        // no sight line to the target
+    NavAgent nav_;               // map runs: the path it walks
+    Vec3 navGoal_;
+    size_t stallIdx_ = 0;        // the waypoint it waits at, and how long
+    float stallT_ = 0.0f;
 };
