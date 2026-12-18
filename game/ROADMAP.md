@@ -48,11 +48,15 @@
    player likes it that way (decided 2026-12-11, after a run to wave 38
    with most waves cleared in 5-35 s). Do not retune the default
    against that. Harder play is the opt-in DIFFICULTY option (NORMAL /
-   HARD). Map runs since the melee fix are easy too (2-28 damage a
-   wave, no deaths; the runs ended by quitting); the map deaths in the
-   log all predate that fix. `--realistic` refit to the new runs is
-   still open (discount waves with `specials=nuke`). Runs from before the
-   melee fix (PR #17; lines without `dmg_melee`) are not usable.
+   HARD). Map runs since the melee fix are easy too (mostly 2-35 damage
+   a wave; two Arena deaths early on oa_reptctf11 and ps37ctf).
+   `--realistic` was refit to them on 2026-12-18 (accuracy 80, reaction
+   1.25, kite speed 0; CHANGELOG.md). What it still misses: the real
+   player clears waves 1-10 in 7.5 s (sim 10) and takes 20 a wave there
+   (sim about 0): they close in with the lightning gun. Four of five
+   flat Arena deaths came 0.5-2.3 s into a wave, 45-60 shot damage from
+   the 50 % health floor; worth a look. Runs from before the melee fix
+   (PR #17; lines without `dmg_melee`) are not usable.
    Waves 21 and 26 (Swarm in a shrinking arena) have 22 bots instead of 30
    since 2026-12-16; measure further changes with `--autoplay`.
 2. Rotating parts (fan maps) still static; bots do not ride trains on
@@ -110,8 +114,8 @@
   `kBossHealthMult` 1.0 and the 15-bot wave cap; the sim models
   modifiers (`--modifiers`), aim (`--accuracy`) and real-run behaviour
   (`--realistic`). Real runs (2026-12-11): flat Arena easy, which is
-  kept on purpose (the player likes it); the maps easy too; Ghost hard. Next:
-  refit `--realistic`, tune only opt-in difficulty and Ghost (see
+  kept on purpose (the player likes it); the maps easy too; Ghost hard.
+  `--realistic` refit 2026-12-18. Next: tune only opt-in difficulty and Ghost (see
   "At a glance", item 1). Full log: CHANGELOG.md, "Phase 2 — Balance pass".
 
 ### Milestone 4: Input & Controls ✅ DONE (touch deferred)
