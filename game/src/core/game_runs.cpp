@@ -139,6 +139,11 @@ void Game::endRun(bool died) {
     if (runTotals.waves > 0) saveHighScore(*this);  // was written on death only
     if (dailyKey || tutorialActive) runTotals.skip = 1;
     runWavesBefore = RunResults::wavesBefore(pastRuns, runTotals);
+    if (!runTotals.skip &&
+        Rival::record(rivals, runTotals.loadout, runTotals.difficulty, runMap, runTotals.pace, runTotals.waves)) {
+        if (!Rival::save(rivals, UserPaths::file("rival.dat"))) printf("Rival: could not write rival.dat\n");
+        else printf("Rival: new best for %s, %d waves\n", Rival::mapKey(runMap).c_str(), runTotals.waves);
+    }
     keepRun(runTotals, died);
 }
 
@@ -314,6 +319,14 @@ void Game::checkWaveComplete() {
     score += (int)(wave * 100 * ModifierPointsScale(modifierState) * Stakes::scoreScale(stakesWave) * Missions::scoreScale(missions) * dailyScoreScale());
     score += FusionBonusPoints(currentFusion); // fusion clear bonus
     raiseHighScore(*this);  // only kills did: the bonus was missing from HIGH
+    runTotals.pace.clear(wave, runTotals.time, score);
+    if (const Rival::Entry* r = rival(); r && !runTotals.skip && wave == r->waves() + 1) {
+        const std::string msg = tr("RIVAL BEATEN!", "RIVALE GESCHLAGEN!");
+        pickupMsg = pickupMsgTimer > 0.0f ? pickupMsg + "   " + msg : msg;
+        pickupMsgTimer = 3.0f;
+        if (g_audio) g_audio->playAchievement();
+        printf("Rival beaten: wave %d (rival %d)\n", wave, r->waves());
+    }
     upgradePoints += ArenaWeapons::upgradePointsForWave(wave) * ModifierPointsScale(modifierState);
     showUpgradeMenu = true;
     rollOverclockOffers();
@@ -415,6 +428,7 @@ WaveStats::Weapon weaponStat(WeaponType w) {
 void Game::beginWaveStats(bool resumed) {
     finishWaveStats("skipped");  // TAB skipped a wave that was still running
     waveStartHealth = player.health;  // after the wave-clear heal (game-over panel)
+    runMap = mapArena ? mapArena->name() : std::string();
     waveStats.begin(wave, loadout == Loadout::GHOST ? "ghost" : "arena",
                     mapArena ? mapArena->name() : std::string(), resumed);
     waveStats.setDifficulty(difficultyKey(runDifficulty()));

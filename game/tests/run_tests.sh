@@ -64,6 +64,7 @@ glyph_text      |                                                        |      
 splash          |                                                        |           |
 spawn_arc       |                                                        |           |
 mod_drones      |                                                        |           |
+rival           |                                                        |           |
 hit_direction   |                                                        |           |
 death_cause     |                                                        |           |
 tutorial        |                                                        |           |

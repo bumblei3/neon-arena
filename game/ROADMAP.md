@@ -32,6 +32,9 @@
   numbers on every hit; all ten fusions take turns from wave 9 on.
 - Results after a run: hits per weapon, worst damage, the last ten runs
   of the same kind (`runs.dat`, gameplay/run_results.h).
+- Pace rival: the best run of the same loadout, difficulty and map is
+  the yardstick; the HUD shows time and score against it at each wave,
+  RIVAL BEATEN when a run gets past it (`rival.dat`, gameplay/rival.h).
 - Flat neon arena, or any of the 85 OpenArena maps (MAP in the main
   menu, ten recommended ones on top with a level, world/map_picks.h;
   `--arena-map NAME`): BSP rendering with textures, Q3 movement
@@ -138,7 +141,9 @@
   (`--playtest`) runs the same Juggernaut and Hive state machines;
   over 8 seeds the rotation is as easy as Warden-only (see CHANGELOG).
 - [x] Wave modifier system (fusion effects)
-- [ ] Rival ghost integration (compete vs recorded runs)
+- [x] Rival ghost integration (compete vs recorded runs): a pace rival
+  (2026-12-18, gameplay/rival.h), no figure in the arena: the player chose
+  that, as the waves differ from run to run
 - [ ] ~~Full coop features~~ — coop removed 2026-12-11 (could not be
   started); a new coop would start from scratch
 

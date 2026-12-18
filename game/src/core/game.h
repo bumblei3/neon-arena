@@ -561,6 +561,12 @@ private:
     // compares it with (run_results.h).
     RunResults::Run runTotals;
     std::vector<RunResults::Past> pastRuns;
+    // Pace rival (gameplay/rival.h): best run per loadout, difficulty, map.
+    std::vector<Rival::Entry> rivals;
+    std::string runMap;  // the run's map ("" = flat), kept for when it ends
+    const Rival::Entry* rival() const {
+        return Rival::find(rivals, loadout == Loadout::GHOST ? 1 : 0, difficulty, runMap);
+    }
     std::vector<int> runWavesBefore;
     void countShot(WaveStats::Weapon w, int bin) { waveStats.shot(w, bin); if (waveStats.active()) runTotals.shot(w); }
     void countHit(WaveStats::Weapon w, int bin) { waveStats.hit(w, bin); if (waveStats.active()) runTotals.hit(w); }
@@ -851,16 +857,6 @@ private:
     int dailyBest() const;     // of the day being played, with this run
     void renderDaily();
 
-    // === Rival Ghost ===
-    struct RivalGhost {
-        bool active = false;
-        float posX = 0, posY = 0, posZ = 0;
-        float alpha = 1.0f;
-        float heartbeatTimer = 0.0f;
-        int rivalScore = 0;
-        int rivalWave = 0;
-    };
-    RivalGhost rivalGhost;
 
     // === Camera ===
 

@@ -66,7 +66,7 @@ void SavegameManager::clearError() { lastError_.clear(); }
 static const unsigned MISSION_MAGIC = 0x4e4d4931;  // "NMI1"
 static const unsigned MAP_MAGIC = 0x4e4d5031;  // "NMP1"
 static const unsigned REST_MAGIC = 0x4e525331;  // "NRS1"
-static const unsigned RUN_MAGIC = 0x314E5552;  // "RUN1"
+static const unsigned RUN_MAGIC = 0x324E5552;  // "RUN2": with the rival pace (rival.h); a RUN1 save loads without its run numbers
 
 // What a continued wave needs besides the older fields (2026-12-16). Without
 // it the copies and tempers of the bots were gone, a mission "unhurt" or

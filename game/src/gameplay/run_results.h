@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+#include "gameplay/rival.h"
 
 namespace RunResults {
 
@@ -25,6 +26,7 @@ struct Run {
     float damage[CAUSES] = {};
     int skip = 0;   // not for the list: tutorial, daily, --start-wave
     int over = 0;   // already in the list
+    Rival::Pace pace;  // time and score at each wave clear (rival.h)
 
     void shot(int w) { if (w >= 0 && w < WEAPONS) shots[w]++; }
     void hit(int w) { if (w >= 0 && w < WEAPONS) hits[w]++; }
