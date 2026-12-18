@@ -89,6 +89,7 @@ bool Game::init(SDL_Window* window) {
     loadOptions();
     dailyResults = Daily::load(UserPaths::file("daily.dat"));
     pastRuns = RunResults::load(UserPaths::file("runs.dat"));
+    rivals = Rival::load(UserPaths::file("rival.dat"));
 
     renderer_ = new Renderer();
     if (!renderer_->init(window, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)) {

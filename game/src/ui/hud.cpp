@@ -331,6 +331,21 @@ void renderHUD(Game& game) {
     game.menuText_.drawText((game.dailyKey ? std::string(game.tr("TODAY: ", "HEUTE: ")) + std::to_string(game.dailyBest())
                                            : game.tr("HIGH: ", "REKORD: ") + std::to_string(game.highScore)), -0.95f, 0.69f, 0.8f, Vec3(0.6f, 0.6f, 0.6f));
 
+    // Pace rival (rival.h): green when ahead, red when behind.
+    float comboShift = 0.0f;
+    if (!game.tutorialActive && !game.dailyKey && !game.runTotals.skip) {
+        const Rival::Entry* r = game.rival();
+        const int cleared = game.waveComplete ? game.wave : std::max(0, game.wave - 1);
+        const Rival::Gap g = Rival::gap(r, game.runTotals.pace, cleared);
+        const std::string rl = Rival::line(r, g, game.german);
+        if (!rl.empty()) {
+            const Vec3 c = g.kind == Rival::Gap::AHEAD_OF_START ? Vec3(0.6f, 0.6f, 0.6f)
+                         : Rival::ahead(g) ? Vec3(0.3f, 1.0f, 0.45f) : Vec3(1.0f, 0.4f, 0.35f);
+            game.menuText_.drawText(rl, -0.95f, 0.63f, 0.7f, c);
+            comboShift = -0.06f;
+        }
+    }
+
     game.hudGroupEnd();
     if (game.missions.kind != Missions::NONE && !game.tutorialActive && !game.waveComplete)
         game.menuText_.drawTextCentered(Missions::text(game.missions.kind, game.loadout == Loadout::GHOST, game.german) + "  " + Missions::progressText(game.missions),
@@ -341,13 +356,13 @@ void renderHUD(Game& game) {
     if (game.scoreMultiplier > 1) {
         Vec3 multColor(1.0f, 0.5f, 0.0f);
         std::string multStr = "x" + std::to_string(game.scoreMultiplier) + " COMBO!";
-        game.menuText_.drawText(multStr, -0.95f, 0.605f, 1.1f, multColor);
+        game.menuText_.drawText(multStr, -0.95f, 0.605f + comboShift, 1.1f, multColor);
         
         // Combo timer bar
         float barWidth = 0.2f;
         float barHeight = 0.01f;
         float barX = -0.95f;
-        float barY = 0.58f;
+        float barY = 0.58f + comboShift;
         float comboPct = game.multiplierTimer / game.multiplierDecay;
         
         Vertex barBg[] = {

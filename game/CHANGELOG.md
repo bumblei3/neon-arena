@@ -2012,3 +2012,20 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   13.7-15 everywhere, so Ghost decides the level. oa_dm5 had 3 wave
   timeouts in its 30 runs (none in the first pick). The map of the day
   follows the new order. Test: test_map_picks.
+- **Pace rival (2026-12-18)**: Milestone 5's "rival ghost", which was
+  fields only (Game::RivalGhost, now removed). The waves differ from run
+  to run, so a replay of the old movement would not fit; the player
+  chose a pace rival over a visible ghost. The best run of each kind
+  (loadout, difficulty, map; most waves, then the higher score) keeps the
+  run time and score at every wave it cleared (`rival.dat`,
+  gameplay/rival.h). A later run of that kind shows a line under HIGH:
+  `RIVAL: 10 WAVES, 11335` before the first clear, then `RIVAL W4
+  -0:20 +200` (time and score against the rival at the last wave cleared;
+  green when faster, red when slower), and `RIVAL BEATEN +2 WAVES` once
+  it has cleared more waves, announced with the achievement sound. When
+  such a run ends, it becomes the new rival. Tutorial, daily and
+  `--start-wave` runs never count. The pace travels in the savegame's run
+  numbers (RUN_MAGIC "RUN2"; a save from before loads without them, so
+  that one run neither shows nor sets a rival). Checked in the game: three
+  automatic runs of 6, 8 and 10 waves; each beat and replaced the one
+  before. Test: test_rival.
