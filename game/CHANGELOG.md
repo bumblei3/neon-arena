@@ -2049,3 +2049,18 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   menu takes the map from the savegame's head. Checked on a copy of the
   player's own savegame (a Ghost run of 2 waves): read with its pace, set
   as the rival.
+- **Hints from the first real session (2026-12-18)**: two things the
+  player's wave log showed.
+  - Lightning out of reach: the crosshair turns grey while the lightning
+    gun aims at a bot further off than its reach, before the first beam
+    (the run fired 24-48 beams a wave at bots out of reach in waves 2-4;
+    the old hint came only while firing). The hint while firing now also
+    names the way out: `TOO FAR FOR THE LIGHTNING - 1: RAILGUN`.
+  - Overclocks for an unused weapon: when a shop offer's weapon has not
+    fired this run, the line under the shop says so, e.g.
+    `ONLY FOR THE PLASMA RIFLE, NOT FIRED THIS RUN` (the run bought
+    Plasma Overdrive three times and fired no plasma). Not for overclocks
+    that are no weapon's. `OverclockRules::weaponOf` and
+    `unusedWeaponText`, test_overclock.
+  Checked on screenshots: the crosshair with a bot at 45 and 12 units, the
+  shop in English and German.

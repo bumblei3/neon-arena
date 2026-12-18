@@ -150,6 +150,17 @@ int main() {
     OC_TEST("phase_half_second", std::fabs(PHASE_TIME - 0.5f) < 1e-6f);
     OC_TEST("blast_25", BLAST_DAMAGE == 25.0f);
 
+    // Shop line for an offer whose weapon has not fired this run.
+    {
+        const int none[4] = {0, 0, 0, 0}, railOnly[4] = {12, 0, 0, 0}, sniper[4] = {0, 0, 0, 5};
+        OC_TEST("unused_plasma", unusedWeaponText(PLASMA, false, railOnly, false) == "ONLY FOR THE PLASMA RIFLE, NOT FIRED THIS RUN");
+        OC_TEST("unused_chain_de", unusedWeaponText(CHAIN, false, none, true) == "NUR FÜR DEN BLITZ, IN DIESEM RUN NOCH NICHT BENUTZT");
+        OC_TEST("used_rail_silent", unusedWeaponText(RAIL, false, railOnly, false).empty());
+        OC_TEST("ghost_rail_is_sniper", unusedWeaponText(RAIL, true, sniper, false).empty() &&
+                                            unusedWeaponText(RAIL, true, railOnly, false) == "ONLY FOR THE SNIPER, NOT FIRED THIS RUN");
+        OC_TEST("not_a_weapon_silent", unusedWeaponText(PHASE, false, none, false).empty() && weaponOf(SHIELD, false) == -1);
+    }
+
     printf("\n=== Results: %d passed, %d failed ===\n", passed, failed);
     return failed ? 1 : 0;
 }
