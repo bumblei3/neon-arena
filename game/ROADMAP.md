@@ -79,7 +79,8 @@
    `tools/wave_stats.py` ("point sinks") that they get used. For the
    refit, leave out waves with `stakes=`.
 5. Left from the feature audit (CHANGELOG.md, "Feature audit"; all 15
-   wave modifiers are in the pool now): Surge's tougher drones, Frost's frosty drones; the glitch meter.
+   wave modifiers are in the pool now): the glitch meter. Surge's and
+   Frost's drones are done (2026-12-18).
 6. Weapon paths in real runs: plasma has two since 2026-12-17 (PL Seeker,
    PL Blast), lightning since 2026-12-16. With the automatic player Blast
    cuts plasma deaths from 24 to 6 in 100 runs; Seeker barely moves them

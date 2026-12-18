@@ -46,6 +46,9 @@ SCENES = [
     ("arena_plasma_fire", ["--arena", "--weapon", "3", "--fire"], None, False),
     # The lightning at a bot out of its reach: grey fizzle, HUD hint.
     ("lightning_too_far", ["--arena", "--weapon", "2", "--fire", "--look", "-330", "0"], None, False),
+    # Surge (amber, tougher) and Frost (icy, slower) drones, mod_drones.h.
+    ("arena_surge", ["--arena", "--start-wave", "6", "--modifier", "11"], None, False),
+    ("arena_frost", ["--arena", "--start-wave", "6", "--modifier", "12"], None, False),
     ("ghost", ["--ghost"], None, False),
     ("look_down", ["--ghost", "--look", "0", "300"], None, False),
     ("look_up", ["--ghost", "--look", "0", "-300"], None, False),

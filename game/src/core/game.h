@@ -344,6 +344,7 @@ public:
     void startDaily(int key);      // a run of that day (YYYYMMDD)
     void grantSpec(int path, int level);  // --spec (scripted runs)
     void startSplash() { if (state == GameState::MENU) splashT = Splash::SECONDS; }  // ui/splash.h
+    void forceModifier(int m) { modifierForce1 = m; }  // --modifier (scripted runs)
     void jumpToWave(int n) { if (n > 1) { wave = n - 1; nextWave(); runTotals.skip = 1; } }  // --start-wave (scripted runs)
     void startTutorial();                  // main menu TUTORIAL
     void tutorialSkipTo(int stepNumber);   // 1-based, scene option --tutorial-step

@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include "ai/last_bots.h"
 #include "ai/steer_around.h"
+#include "gameplay/mod_drones.h"
 
 static constexpr float kBotCoverRadius = 0.8f;  // how close a bot gets to a cover block
 
@@ -614,6 +615,21 @@ void renderSolidBots(Game& game) {
             game.renderer_->drawLineLoop(ring, 24, temperColor);
             botColor = temperColor;
         }
+        // Surge (amber) and Frost (icy) drones (mod_drones.h); a Chaos
+        // temper shows first, stealth bots once scanned.
+        Vec3 modColor;
+        const bool showMod = !showTemper && !bot.isBoss && !bot.hiveDrone &&
+                             (bot.botType != 5 || bot.ghostMarked) &&
+                             ModDrones::look(game.modifierState.surgeActive, game.modifierState.frostActive, modColor);
+        if (showMod) {
+            Vertex ring[24];
+            for (int i = 0; i < 24; i++) {
+                const float a = (float)i / 24.0f * 6.28318f;
+                ring[i] = Vertex(Vec3(bot.pos.x + cosf(a) * 1.1f, bot.groundY + 0.12f, bot.pos.z + sinf(a) * 1.1f), modColor);
+            }
+            game.renderer_->drawLineLoop(ring, 24, modColor);
+            botColor = modColor;
+        }
 
         // Juggernaut tells: a line on the ground where the charge will go
         // (wind-up), a spinning ring over its head while it is stunned.
@@ -694,6 +710,7 @@ void renderSolidBots(Game& game) {
             if (bot.botType == 4 && bot.bossKind != (int)BossKind::WARDEN)
                 tint = Vec3(1.0f, 1.0f, 1.0f) * 0.30f + botColor * 0.70f;  // telegraphs must read
             if (showTemper) tint = Vec3(1.0f, 1.0f, 1.0f) * 0.30f + temperColor * 0.70f;
+            if (showMod) tint = Vec3(1.0f, 1.0f, 1.0f) * 0.35f + modColor * 0.65f;
             if (bot.hiveDrone) tint = Vec3(0.75f, 1.0f, 0.3f);  // the Hive's drones: its green
             if (bot.botType == 5 && !bot.ghostMarked)
                 tint = Vec3(0.22f, 0.22f, 0.45f); // stealth: dim silhouette
