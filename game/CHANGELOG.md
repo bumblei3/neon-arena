@@ -2039,3 +2039,13 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   0.14) so the tallest bar's number keeps clear of the new line. Checked
   on screenshots, 8 and 14 waves against a 10-wave rival. Test:
   test_rival.
+- **Fix: a run left from the menu sets its rival too (2026-12-18)**: the
+  pace rival (PR #105) was recorded in `Game::endRun`, but a run quit to
+  the menu keeps a savegame, and starting a new run from the menu ends
+  that saved run through its own path (menu_system.cpp: `keepRun` with
+  the run numbers read from the file), past endRun. That is how most runs
+  end, and the player's first real session set no rival (an Arena run of
+  6 waves, quit in wave 7). Both paths now call `Game::recordRival`; the
+  menu takes the map from the savegame's head. Checked on a copy of the
+  player's own savegame (a Ghost run of 2 waves): read with its pace, set
+  as the rival.

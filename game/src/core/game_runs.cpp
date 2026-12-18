@@ -140,12 +140,18 @@ void Game::endRun(bool died) {
     if (dailyKey || tutorialActive) runTotals.skip = 1;
     runWavesBefore = RunResults::wavesBefore(pastRuns, runTotals);
     rivalOutcome = runTotals.skip ? Rival::Outcome() : Rival::outcome(rival(), runTotals.waves, runTotals.score);
-    if (!runTotals.skip &&
-        Rival::record(rivals, runTotals.loadout, runTotals.difficulty, runMap, runTotals.pace, runTotals.waves)) {
-        if (!Rival::save(rivals, UserPaths::file("rival.dat"))) printf("Rival: could not write rival.dat\n");
-        else printf("Rival: new best for %s, %d waves\n", Rival::mapKey(runMap).c_str(), runTotals.waves);
-    }
+    if (!runTotals.skip) recordRival(runTotals, runMap);
     keepRun(runTotals, died);
+}
+
+// An ended run that counts becomes its kind's rival if it beat it. Also
+// for a saved run left from the menu for a new one (menu_system.cpp),
+// which does not pass endRun: that was how most runs ended, and none of
+// them set a rival.
+void Game::recordRival(const RunResults::Run& r, const std::string& map) {
+    if (r.skip || !Rival::record(rivals, r.loadout, r.difficulty, map, r.pace, r.waves)) return;
+    if (!Rival::save(rivals, UserPaths::file("rival.dat"))) printf("Rival: could not write rival.dat\n");
+    else printf("Rival: new best for %s, %d waves\n", Rival::mapKey(map).c_str(), r.waves);
 }
 
 void Game::keepRun(RunResults::Run& r, bool died) {

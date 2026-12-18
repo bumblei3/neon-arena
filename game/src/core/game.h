@@ -565,6 +565,7 @@ private:
     std::vector<Rival::Entry> rivals;
     std::string runMap;  // the run's map ("" = flat), kept for when it ends
     Rival::Outcome rivalOutcome;  // for the game over page, set when the run ends
+    void recordRival(const RunResults::Run& r, const std::string& map);
     const Rival::Entry* rival() const {
         return Rival::find(rivals, loadout == Loadout::GHOST ? 1 : 0, difficulty, runMap);
     }
