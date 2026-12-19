@@ -28,6 +28,12 @@
 //   where the chain ends, else loops.
 //   Both keep going and hold still while a body is in their way (Q3 would
 //   crush it); use() leaves them alone.
+// - func_rotating: turns for ever about its origin brush, "speed" (100)
+//   degrees a second (negative: the other way), about z (spawnflags 4: x,
+//   8: y; Q3 SP_func_rotating). Only the drawing turns: its brushes keep
+//   colliding as compiled (on the OA fan maps the solid part is the hub,
+//   nearly round; the blades are not solid in Q3 either). A body standing
+//   on it turns along about the axis (z only), yaw included.
 //
 // MapMovers holds the definitions and the state machine; MapArena moves
 // them each frame with collision (pushing and carrying bodies).
@@ -38,7 +44,7 @@
 #include <vector>
 
 struct MapMover {
-    enum Kind { DOOR, PLAT, BUTTON, STATIC, BOBBING, TRAIN };
+    enum Kind { DOOR, PLAT, BUTTON, STATIC, BOBBING, TRAIN, ROTATING };
     enum State { POS1, MOVING_1TO2, POS2, MOVING_2TO1 };
 
     Kind kind = STATIC;
@@ -87,8 +93,12 @@ struct MapMover {
     std::vector<Corner> path;
     int leg = 0;
     float speed = 0.0f;
-    // Keeps moving by itself (bobbing, trains).
-    bool roams() const { return kind == BOBBING || kind == TRAIN; }
+    // ROTATING: Q3 axis (0 x, 1 y, 2 z), degrees a second, angle now.
+    int rotAxis = 2;
+    float rotSpeed = 0.0f;
+    float angleDeg = 0.0f;
+    // Keeps moving by itself (bobbing, trains, rotating).
+    bool roams() const { return kind == BOBBING || kind == TRAIN || kind == ROTATING; }
     // How far it gets from where the nav graph sees it (Q3 units).
     float roamQ() const;
 

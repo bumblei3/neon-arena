@@ -269,7 +269,7 @@ void Game::updateMapMovers(float dt) {
     // are this frame. Moved bodies take their entity along: player and
     // bot moves fold any gap between pos and feet back in as a nudge.
     std::vector<MapArena::MoverBody> bodies;
-    bodies.push_back({&playerBody, true});
+    bodies.push_back({&playerBody, true, &player.yaw});
     std::vector<Entity*> owners;
     for (auto& bot : bots)
         if (bot.alive && bot.body.placed) { bodies.push_back({&bot.body, false}); owners.push_back(&bot); }
