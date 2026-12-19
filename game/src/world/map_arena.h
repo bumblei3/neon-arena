@@ -252,6 +252,7 @@ public:
     struct MoverBody {
         MapBody* body = nullptr;
         bool player = false;
+        float* yaw = nullptr;  // turned along on a rotating part (may be null)
     };
     // One frame of the movers: triggers touched by the bodies use their
     // doors and lifts, buttons the player touches are pressed (bots press

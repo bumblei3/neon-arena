@@ -102,6 +102,11 @@ void MapMovers::build(const BspData& data) {
             if (m.speed <= 0.0f) m.speed = 100.0f;
             m.target.clear();  // its target is its first corner, not something to use
             trainFirst.push_back({movers_.size(), e.value("target")});
+        } else if (e.classname == "func_rotating") {
+            m.kind = MapMover::ROTATING;
+            m.rotSpeed = keyFloat(e, "speed", 0.0f);
+            if (m.rotSpeed == 0.0f) m.rotSpeed = 100.0f;
+            m.rotAxis = (flags & 4) ? 0 : (flags & 8) ? 1 : 2;
         } else if (e.classname == "func_plat") {
             m.kind = MapMover::PLAT;
             const float speed = keyFloat(e, "speed", 200.0f);
@@ -343,6 +348,10 @@ void MapMovers::tickClocks(float dt) {
                 m.waitT -= dt;
                 if (m.waitT <= 0.0f) m.state = MapMover::MOVING_1TO2;
             }
+            continue;
+        }
+        if (m.kind == MapMover::ROTATING) {
+            m.angleDeg = std::fmod(m.angleDeg + m.rotSpeed * dt, 360.0f);
             continue;
         }
         if (m.kind == MapMover::STATIC || m.kind == MapMover::BOBBING || m.state != MapMover::POS2) continue;

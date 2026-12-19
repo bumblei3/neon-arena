@@ -142,6 +142,10 @@ public:
     // out of a pk3); label is only used in log lines.
     bool loadBytes(const std::vector<unsigned char>& bytes, const std::string& label,
                    const std::vector<std::string>& pk3Paths);
+    // Brush entities with a "model2" MD3 (func_rotating's fan on fan.bsp,
+    // decorated doors): its frame-0 surfaces become draws of the entity's
+    // brush model, so they move and turn with it. Returns the draws added.
+    static int appendModel2Meshes(BspData& data, const std::vector<std::string>& pk3Paths);
     // First pk3 (in order) holding `entry`, e.g. "maps/oa_dm1.bsp".
     static bool readPk3Entry(const std::vector<std::string>& pk3Paths,
                              const std::string& entry, std::vector<unsigned char>& out);
@@ -181,6 +185,9 @@ public:
         if (model > 0 && (size_t)model < data_.modelOffsetsQ.size())
             data_.modelOffsetsQ[(size_t)model] = {q[0], q[1], q[2]};
     }
+    // Turns submodel `model` by deg degrees about Q3 axis 0 (x), 1 (y) or
+    // 2 (z), about its origin (func_rotating; drawing only).
+    void setModelRotation(int model, int axis, float deg);
     void setModelHidden(int model, bool hidden) {
         if (model <= 0) return;
         if (hiddenModels_.size() <= (size_t)model) hiddenModels_.resize((size_t)model + 1, 0);
@@ -218,6 +225,9 @@ private:
     bool linearOutput_ = false;
     std::vector<unsigned char> visMask_;
     std::vector<unsigned char> hiddenModels_;  // per submodel, 1 = not drawn
+    // Per submodel: [0] 1 when turned, [1..16] its GL rotation
+    // (column-major; translation filled in at draw).
+    std::vector<std::array<float, 17>> modelRotGL_;
     int lastDrawn_ = 0;
 public:
     // Lazy diffuse loads since the last call (count, ns): frame-spike log.

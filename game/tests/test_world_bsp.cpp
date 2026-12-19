@@ -30,8 +30,10 @@ static void putF(std::vector<unsigned char>& b, size_t o, float f) {
 }
 
 // Minimal BSP46: 1 shader, 1 solid brush (box 0..100 x 0..100 x 0..50),
-// 1 surface triangle, 1 lightmap page, 1 deathmatch spawn.
-static std::vector<unsigned char> makeBsp(bool withTeleporter = false) {
+// 1 surface triangle, 1 lightmap page, 1 deathmatch spawn. withCurves adds
+// a 3x3 patch (verts 3..11: x/y 0..100, the middle control point at z 100)
+// and a triangle soup over verts 0..2, as surfaces 1 and 2.
+static std::vector<unsigned char> makeBsp(bool withTeleporter = false, bool withCurves = false) {
     std::vector<unsigned char> b(144, 0); // header placeholder
     uint32_t ofs[17] = {}, len[17] = {};
     auto addLump = [&](int id, const std::vector<unsigned char>& data) {
@@ -109,6 +111,16 @@ static std::vector<unsigned char> makeBsp(bool withTeleporter = false) {
         putF(v, o2 + 16, 1.0f);
         putF(v, o2 + 20, 1.0f); putF(v, o2 + 24, 1.0f);
         putF(v, o2 + 36, 1.0f);
+        if (withCurves) {
+            for (int k = 0; k < 9; k++) {
+                std::vector<unsigned char> pv(44, 0);
+                putF(pv, 0, 50.0f * (float)(k % 3));
+                putF(pv, 4, 50.0f * (float)(k / 3));
+                putF(pv, 8, k == 4 ? 100.0f : 0.0f);
+                putF(pv, 36, 1.0f);
+                v.insert(v.end(), pv.begin(), pv.end());
+            }
+        }
         addLump(10, v);
         std::vector<unsigned char> ix(12, 0);
         put32(ix, 0, 0); put32(ix, 4, 1); put32(ix, 8, 2);
@@ -123,6 +135,19 @@ static std::vector<unsigned char> makeBsp(bool withTeleporter = false) {
         put32(s, 20, 0); // firstIndex
         put32(s, 24, 3); // numIndexes
         put32(s, 28, 0); // lightmapNum
+        if (withCurves) {
+            std::vector<unsigned char> p(104, 0), t(104, 0);
+            put32(p, 8, 2);   // MST_PATCH
+            put32(p, 12, 3);  // firstVert
+            put32(p, 16, 9);
+            put32(p, 28, 0);
+            put32(p, 96, 3); put32(p, 100, 3);  // patch width, height
+            put32(t, 8, 3);   // MST_TRIANGLE_SOUP (a misc_model)
+            put32(t, 16, 3);
+            put32(t, 24, 3);
+            s.insert(s.end(), p.begin(), p.end());
+            s.insert(s.end(), t.begin(), t.end());
+        }
         addLump(13, s);
     }
     addLump(14, std::vector<unsigned char>(128 * 128 * 3, 0));
@@ -214,6 +239,27 @@ int main() {
     auto badVer = bytes;
     put32(badVer, 4, 38);
     T("reject_version_38", !WorldBsp::parse(badVer, bad, e2));
+
+    // Curved patches (Q3 type 2) are tessellated; triangle soups (type 3,
+    // misc_models such as pxlfan's fan blades) are drawn like planar faces.
+    {
+        BspData c;
+        std::string ce;
+        T("parses_with_curves", WorldBsp::parse(makeBsp(false, true), c, ce));
+        T("curves_three_draws", c.draws.size() == 3);
+        if (c.draws.size() == 3) {
+            T("patch_tessellated", c.draws[1].indexCount == 8 * 8 * 6);
+            T("soup_drawn", c.draws[2].indexCount == 3);
+            // 12 lump verts, then the patch's 9 x 9: its middle point is a
+            // quarter of the middle control point's height (B1(0.5)^2 = 1/4).
+            T("patch_verts_appended", c.verts.size() == (12 + 81) * 10);
+            if (c.verts.size() == (12 + 81) * 10) {
+                const float* mid = &c.verts[(12 + 4 * 9 + 4) * 10];
+                T("patch_middle_on_curve", std::abs(mid[0] - 50.0f) < 1e-3f && std::abs(mid[1] - 25.0f) < 1e-3f &&
+                                           std::abs(mid[2] + 50.0f) < 1e-3f);
+            }
+        }
+    }
     auto truncated = bytes;
     truncated.resize(200);
     T("reject_truncated", !WorldBsp::parse(truncated, bad, e2));

@@ -2113,3 +2113,22 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
     was melee.
   - Enemy shots: shooter and detector bots fired without a sound. They
     now make a dull zap from where they stand, under the player's weapons.
+- **Curves, map models and turning fans (2026-12-19)**: the BSP parser had
+  Q3's surface types mixed up (2 is MST_PATCH, 3 MST_TRIANGLE_SOUP; it
+  read 3 as the patch grid and 2 as an index list). So no curved surface
+  and no compiled-in misc_model was ever drawn: 78 of the 113 OA maps
+  have curves (arches, round pillars; oacmpdm1 732), 44 have such models.
+  Patches are now tessellated as Q3's biquadratic Bezier pieces (8 x 8 a
+  piece, every vertex attribute interpolated), soups drawn like planar
+  faces. Collision is unchanged: curves are not solid (they were not
+  before either). func_rotating (pxlfan, fan) now turns: "speed" degrees
+  a second (100), about z (spawnflags 4: x, 8: y). Only the drawing
+  turns; the solid part on both maps is the hub (an octagon on pxlfan, a
+  96 u box on fan), so its brushes keep colliding as compiled, and its
+  hub is now solid (it was not a mover before, so not solid at all). A
+  body on the hub turns along, the player's view too. fan.bsp's fan is
+  an MD3 ("model2"), never drawn before: brush entities with a model2
+  MD3 now draw its frame 0 as part of their brush model
+  (WorldBsp::appendModel2Meshes). Tests: test_world_bsp (patch
+  tessellation and a point on the curve, soup drawn), test_map_movers
+  (kind and axes, quarter turn, rider carried and turned, use() ignored).
