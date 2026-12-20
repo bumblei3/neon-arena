@@ -141,6 +141,9 @@ public:
     static constexpr float kHeightQ = 56.0f;
     static constexpr float kStepQ = 18.0f;
     static constexpr float kAirControl = 0.25f;  // steering share in pad flights
+    static constexpr float kPatchThicknessQ = 2.0f;  // curved surface brushes
+    // Triangle brushes made from curved surfaces (world and brush models).
+    size_t patchBrushCount() const { return patchBrushes_; }
 
 private:
     struct Plane { float n[3]; float d; };
@@ -148,9 +151,13 @@ private:
         int first = 0, count = 0;
         float mins[3], maxs[3];
         bool clip = false;
+        // kids > 0: a group of curved surface triangles (no planes of its
+        // own; mins/maxs bound them), patchKids_[first .. first + kids).
+        int kids = 0;
     };
     std::vector<Plane> planes_;
     std::vector<Brush> brushes_;
+    std::vector<Brush> patchKids_;
     // Brush models: their brushes (planes in planes_), local bounds,
     // offset and switches. Index = BSP model number.
     struct Model {
@@ -170,6 +177,14 @@ private:
     bool floatSurfaceQ(float x, float y, float zLo, float zHi, float& top) const;
     bool navView_ = false;
     bool modelUsable(const Model& m) const { return m.active && !(navView_ && m.navOpen); }
+    // A thin convex brush around triangle p0 p1 p2 (curved surfaces),
+    // appended to patchKids_. False if degenerate.
+    bool addTriangleBrush(const float p0[3], const float p1[3], const float p2[3], bool clip);
+    // Groups the patch kids from `first` on (kPatchGroup at a time) into
+    // brushes of the world (model 0) or brush model `model`.
+    void addPatchGroups(size_t first, bool clip, int model);
+    static constexpr int kPatchGroup = 16;
+    size_t patchBrushes_ = 0;
     // Box vs one brush (box center already in the brush's frame).
     bool boxInBrush(const Brush& b, const float c[3], const float h[3]) const;
     // Segment vs one brush: entry fraction (or -1 none); inside: starts in it.
@@ -189,6 +204,10 @@ private:
     // Returns false (and calls nothing) when the range is too big to be
     // worth it; the caller then scans all brushes.
     template <class Fn> bool forEachNear(const float lo[2], const float hi[2], Fn&& fn) const;
+
+    // Same for the brushes whose cells segment a->b (Q3) passes over:
+    // long traces walk the grid instead of scanning every brush.
+    template <class Fn> bool forEachAlong(const float a[3], const float b[3], Fn&& fn) const;
 
     bool feetBlockedQ(const float feetQ[3]) const;
     // Move one axis in substeps; on contact, bisect to the touching

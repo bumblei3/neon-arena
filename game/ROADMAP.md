@@ -63,11 +63,11 @@
    (PR #17; lines without `dmg_melee`) are not usable.
    Waves 21 and 26 (Swarm in a shrinking arena) have 22 bots instead of 30
    since 2026-12-16; measure further changes with `--autoplay`.
-2. Curved surfaces (Q3 patches) are drawn since 2026-12-19 but not solid:
-   where no brush backs a curve, shots and bodies pass through it. Patch
-   collision (Q3 CM_GeneratePatchCollide) would close that; worth it if
-   real map runs show it. Fans turn since 2026-12-19 (drawing only, the
-   hub collides as compiled). Bots do not ride trains on purpose.
+2. Curved surfaces (Q3 patches) are drawn since 2026-12-19 and solid
+   since 2026-12-20 (shots, bodies, bots; CHANGELOG.md). Real map runs
+   on curved maps (am_thornish, oacmpdm2) would show whether anything
+   snags on them. Fans turn since 2026-12-19 (drawing only, the hub
+   collides as compiled). Bots do not ride trains on purpose.
 3. Ghost against tanks on maps (was "bots that hang on maps"): no bot is
    stuck any more in the timeouts traced. The rest were the sim's player
    (fixed 2026-12-17) and, all Ghost, long fights: in each of the six

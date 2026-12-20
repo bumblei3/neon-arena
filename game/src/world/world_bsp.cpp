@@ -158,6 +158,87 @@ bool findEntry(const std::vector<std::string>& pk3paths, const std::string& want
 // picks them by curvature; a fixed level looks the same at game range).
 constexpr int kPatchLevel = 8;
 
+// Collision tessellation of patches: like Q3's clip model, each
+// direction of a patch gets as many subdivisions per piece as its most
+// curved row or column needs to stay within kPatchCollisionTolQ of the
+// curve (a flat patch is two triangles per piece), at most
+// kPatchCollisionMax. One count for the whole patch, so neighbouring
+// pieces share their edge points and leave no gaps.
+constexpr float kPatchCollisionTolQ = 2.0f;
+constexpr int kPatchCollisionMax = 8;
+
+// Collision triangles (9 floats each, Q3 units) of a w x h patch whose
+// control points are raw 44-byte vertex records; degenerate ones (pieces
+// where control points meet) are left out.
+void tessellatePatchQ(const unsigned char* verts, uint32_t first, int w, int h,
+                      std::vector<float>& tris) {
+    auto cp = [&](int x, int y, float out[3]) {
+        const unsigned char* v = verts + ((size_t)first + (size_t)y * w + x) * 44;
+        for (int a = 0; a < 3; a++) out[a] = rdf32(v + a * 4);
+    };
+    // A quadratic Bezier's midpoint is |p0 - 2 p1 + p2| / 4 off its
+    // chord; n chords per piece cut that by n^2.
+    auto levelFor = [&](bool alongX) {
+        float dev = 0.0f;
+        const int outer = alongX ? h : w, inner = alongX ? w : h;
+        for (int o = 0; o < outer; o++)
+            for (int i = 0; i + 2 < inner; i += 2) {
+                float p[3][3];
+                for (int k = 0; k < 3; k++) alongX ? cp(i + k, o, p[k]) : cp(o, i + k, p[k]);
+                float d2 = 0.0f;
+                for (int a = 0; a < 3; a++) {
+                    const float m = (p[0][a] - 2.0f * p[1][a] + p[2][a]) * 0.25f;
+                    d2 += m * m;
+                }
+                dev = std::max(dev, std::sqrt(d2));
+            }
+        return std::clamp((int)std::ceil(std::sqrt(dev / kPatchCollisionTolQ)), 1, kPatchCollisionMax);
+    };
+    const int lu = levelFor(true), lv = levelFor(false);
+    auto basis = [](float t, float b[3]) {
+        b[0] = (1.0f - t) * (1.0f - t);
+        b[1] = 2.0f * t * (1.0f - t);
+        b[2] = t * t;
+    };
+    std::vector<float> pts((size_t)(lu + 1) * (lv + 1) * 3);
+    for (int py = 0; py + 2 < h; py += 2) {
+        for (int px = 0; px + 2 < w; px += 2) {
+            float ctl[3][3][3];
+            for (int r = 0; r < 3; r++)
+                for (int c = 0; c < 3; c++) cp(px + c, py + r, ctl[r][c]);
+            for (int j = 0; j <= lv; j++) {
+                float bv[3];
+                basis((float)j / lv, bv);
+                for (int i = 0; i <= lu; i++) {
+                    float bu[3];
+                    basis((float)i / lu, bu);
+                    float* out = &pts[((size_t)j * (lu + 1) + i) * 3];
+                    out[0] = out[1] = out[2] = 0.0f;
+                    for (int r = 0; r < 3; r++)
+                        for (int c = 0; c < 3; c++)
+                            for (int a = 0; a < 3; a++) out[a] += ctl[r][c][a] * bv[r] * bu[c];
+                }
+            }
+            auto tri = [&](int a, int b, int c) {
+                const float* p[3] = {&pts[(size_t)a * 3], &pts[(size_t)b * 3], &pts[(size_t)c * 3]};
+                const float e1[3] = {p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]};
+                const float e2[3] = {p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]};
+                const float cx = e1[1] * e2[2] - e1[2] * e2[1], cy = e1[2] * e2[0] - e1[0] * e2[2],
+                            cz = e1[0] * e2[1] - e1[1] * e2[0];
+                if (cx * cx + cy * cy + cz * cz < 1e-4f) return;  // area under 0.005
+                for (int k = 0; k < 3; k++) tris.insert(tris.end(), p[k], p[k] + 3);
+            };
+            const int row = lu + 1;
+            for (int j = 0; j < lv; j++)
+                for (int i = 0; i < lu; i++) {
+                    const int a = j * row + i, b = a + 1, c = a + row, e = c + 1;
+                    tri(a, b, c);
+                    tri(b, e, c);
+                }
+        }
+    }
+}
+
 // MST_PATCH: a grid of w x h control points (both odd) is
 // ((w-1)/2) x ((h-1)/2) biquadratic Bezier pieces. Each piece's
 // (level+1)^2 points are appended to verts (10 floats each, every
@@ -637,6 +718,19 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
         int numIndexes = rdi32(s + 24);
         int lightmapNum = rdi32(s + 28);
         int patchW = rdi32(s + 96), patchH = rdi32(s + 100);
+        const bool patchOk = surfType == 2 && patchW >= 3 && patchH >= 3 && (patchW & 1) && (patchH & 1) &&
+                             firstVert >= 0 && numVerts >= patchW * patchH &&
+                             (int64_t)firstVert + (int64_t)patchW * patchH <= (int64_t)vertCount;
+        if (patchOk && shaderNum >= 0 && shaderNum < (int)tmp.shaderContents.size() &&
+            (tmp.shaderContents[(size_t)shaderNum] & (1 | 0x10000))) {
+            BspData::PatchSolid ps;
+            ps.firstTri = (uint32_t)(tmp.patchTrisQ.size() / 9);
+            tessellatePatchQ(verts, (uint32_t)firstVert, patchW, patchH, tmp.patchTrisQ);
+            ps.numTris = (uint32_t)(tmp.patchTrisQ.size() / 9) - ps.firstTri;
+            ps.modelIdx = surfModel[si];
+            ps.playerClip = (tmp.shaderContents[(size_t)shaderNum] & 1) == 0;
+            if (ps.numTris > 0) tmp.patchSolids.push_back(ps);
+        }
         if (shaderNum < 0 || shaderNum >= (int)tmp.shaderNames.size() ||
             shaderSkipped(tmp.shaderNames[shaderNum]))
             continue;

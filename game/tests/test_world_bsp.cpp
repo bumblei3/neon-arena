@@ -247,6 +247,21 @@ int main() {
         std::string ce;
         T("parses_with_curves", WorldBsp::parse(makeBsp(false, true), c, ce));
         T("curves_three_draws", c.draws.size() == 3);
+        // The patch's shader is solid: collision triangles in Q3 units. Its
+        // middle row bends 50 units off the chord, so each direction gets
+        // ceil(sqrt(50 / 2)) = 5 parts: 5 x 5 quads. Every point is on the
+        // curve z = 100 B1(u) B1(v) (B1(t) = 2t(1-t)).
+        T("patch_collision_tris", c.patchSolids.size() == 1 && c.patchSolids[0].numTris == 50 &&
+                                      c.patchTrisQ.size() == 50 * 9 && !c.patchSolids[0].playerClip);
+        bool onCurve = !c.patchTrisQ.empty();
+        float top = 0.0f;
+        for (size_t v = 0; v + 3 <= c.patchTrisQ.size(); v += 3) {
+            const float u = c.patchTrisQ[v] / 100.0f, w = c.patchTrisQ[v + 1] / 100.0f;
+            const float z = 100.0f * (2 * u * (1 - u)) * (2 * w * (1 - w));
+            onCurve &= std::abs(c.patchTrisQ[v + 2] - z) < 1e-3f;
+            top = std::max(top, c.patchTrisQ[v + 2]);
+        }
+        T("patch_collision_on_curve", onCurve && std::abs(top - 23.04f) < 1e-3f);
         if (c.draws.size() == 3) {
             T("patch_tessellated", c.draws[1].indexCount == 8 * 8 * 6);
             T("soup_drawn", c.draws[2].indexCount == 3);

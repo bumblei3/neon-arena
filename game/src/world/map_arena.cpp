@@ -66,6 +66,25 @@ void MapCollision::build(const BspData& data) {
         }
     }
 
+    // Curved surfaces: each collision triangle becomes a thin convex brush
+    // (front and back face kPatchThicknessQ apart, one side per edge), so
+    // bodies stand on and shots stop at curves no brush backs. Q3 builds
+    // its patch facets the same way (CM_GeneratePatchCollide).
+    // Neighbouring triangles go in groups of kPatchGroup under one bound,
+    // so the grid and a query see a few groups, not every triangle.
+    patchKids_.clear();
+    for (const auto& ps : data.patchSolids) {
+        if (ps.modelIdx < 0 || (size_t)ps.modelIdx >= models_.size()) continue;
+        const size_t first = patchKids_.size();
+        for (uint32_t t = ps.firstTri; t < ps.firstTri + ps.numTris; t++) {
+            if ((size_t)(t + 1) * 9 > data.patchTrisQ.size()) break;
+            const float* v = &data.patchTrisQ[(size_t)t * 9];
+            addTriangleBrush(v, v + 3, v + 6, ps.playerClip);
+        }
+        addPatchGroups(first, ps.playerClip, ps.modelIdx);
+    }
+    patchBrushes_ = patchKids_.size();
+
     // Liquids: world brushes only (none of the 85 OA maps moves one).
     liquids_.clear();
     liquidKind_.clear();
@@ -165,11 +184,122 @@ bool MapCollision::forEachNear(const float lo[2], const float hi[2], Fn&& fn) co
     return true;
 }
 
+template <class Fn>
+bool MapCollision::forEachAlong(const float a[3], const float b[3], Fn&& fn) const {
+    if (gridW_ == 0) return false;
+    const float lo[2] = {std::min(a[0], b[0]), std::min(a[1], b[1])};
+    const float hi[2] = {std::max(a[0], b[0]), std::max(a[1], b[1])};
+    auto cellX = [&](float x) { return std::clamp((int)std::floor((x - gridMin_[0]) / kGridQ), 0, gridW_ - 1); };
+    auto cellY = [&](float y) { return std::clamp((int)std::floor((y - gridMin_[1]) / kGridQ), 0, gridH_ - 1); };
+    const int x0 = cellX(lo[0]), x1 = cellX(hi[0]);
+    if ((long)(x1 - x0 + 1) * (cellY(hi[1]) - cellY(lo[1]) + 1) <= 64) return forEachNear(lo, hi, fn);
+    if (++stampGen_ == 0) { std::fill(stamp_.begin(), stamp_.end(), 0u); stampGen_ = 1; }
+    for (int i : wide_) { stamp_[(size_t)i] = stampGen_; if (fn(brushes_[(size_t)i])) return true; }
+    // Column by column: the y range the segment's x/y shadow covers in
+    // each column of cells (a little wider, for brushes it only touches).
+    const float dx = b[0] - a[0], dy = b[1] - a[1];
+    constexpr float kMargin = 1.0f;
+    for (int x = x0; x <= x1; x++) {
+        float cx0 = gridMin_[0] + (float)x * kGridQ - kMargin, cx1 = cx0 + kGridQ + 2.0f * kMargin;
+        cx0 = std::max(cx0, lo[0]);
+        cx1 = std::min(cx1, hi[0]);
+        float ya, yb;
+        if (std::fabs(dx) < 1e-6f) { ya = lo[1]; yb = hi[1]; }
+        else {
+            ya = a[1] + dy * (cx0 - a[0]) / dx;
+            yb = a[1] + dy * (cx1 - a[0]) / dx;
+        }
+        const int y0 = cellY(std::min(ya, yb) - kMargin), y1 = cellY(std::max(ya, yb) + kMargin);
+        for (int y = y0; y <= y1; y++) {
+            const int c = y * gridW_ + x;
+            for (int k = cellStart_[(size_t)c]; k < cellStart_[(size_t)c + 1]; k++) {
+                const int bi = cellBrushes_[(size_t)k];
+                if (stamp_[(size_t)bi] == stampGen_) continue;
+                stamp_[(size_t)bi] = stampGen_;
+                if (fn(brushes_[(size_t)bi])) return true;
+            }
+        }
+    }
+    return true;
+}
+
+bool MapCollision::addTriangleBrush(const float p0[3], const float p1[3], const float p2[3],
+                                    bool clip) {
+    const float* p[3] = {p0, p1, p2};
+    float e1[3], e2[3], n[3];
+    for (int a = 0; a < 3; a++) { e1[a] = p1[a] - p0[a]; e2[a] = p2[a] - p0[a]; }
+    n[0] = e1[1] * e2[2] - e1[2] * e2[1];
+    n[1] = e1[2] * e2[0] - e1[0] * e2[2];
+    n[2] = e1[0] * e2[1] - e1[1] * e2[0];
+    const float nl = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    if (nl < 1e-3f) return false;
+    for (float& c : n) c /= nl;
+    const float d = n[0] * p0[0] + n[1] * p0[1] + n[2] * p0[2];
+    const float half = kPatchThicknessQ * 0.5f;
+    Brush br;
+    br.first = (int)planes_.size();
+    br.clip = clip;
+    planes_.push_back({{n[0], n[1], n[2]}, d + half});
+    planes_.push_back({{-n[0], -n[1], -n[2]}, -(d - half)});
+    for (int k = 0; k < 3; k++) {
+        const float* a = p[k];
+        const float* b = p[(k + 1) % 3];
+        const float* o = p[(k + 2) % 3];
+        const float e[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+        float m[3] = {e[1] * n[2] - e[2] * n[1], e[2] * n[0] - e[0] * n[2], e[0] * n[1] - e[1] * n[0]};
+        const float ml = std::sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
+        if (ml < 1e-6f) { planes_.resize((size_t)br.first); return false; }
+        for (float& c : m) c /= ml;
+        float md = m[0] * a[0] + m[1] * a[1] + m[2] * a[2];
+        if (m[0] * o[0] + m[1] * o[1] + m[2] * o[2] > md) {  // point away from the third corner
+            for (float& c : m) c = -c;
+            md = -md;
+        }
+        planes_.push_back({{m[0], m[1], m[2]}, md});
+    }
+    br.count = (int)planes_.size() - br.first;
+    // The bounds double as Q3's axial bevels for the box test.
+    for (int a = 0; a < 3; a++) {
+        br.mins[a] = std::min({p0[a], p1[a], p2[a]}) - half;
+        br.maxs[a] = std::max({p0[a], p1[a], p2[a]}) + half;
+    }
+    patchKids_.push_back(br);
+    return true;
+}
+
+void MapCollision::addPatchGroups(size_t first, bool clip, int model) {
+    for (size_t g = first; g < patchKids_.size(); g += kPatchGroup) {
+        Brush grp;
+        grp.first = (int)g;
+        grp.kids = (int)std::min<size_t>(kPatchGroup, patchKids_.size() - g);
+        grp.clip = clip;
+        for (int a = 0; a < 3; a++) { grp.mins[a] = kBig; grp.maxs[a] = -kBig; }
+        for (int k = 0; k < grp.kids; k++)
+            for (int a = 0; a < 3; a++) {
+                grp.mins[a] = std::min(grp.mins[a], patchKids_[g + (size_t)k].mins[a]);
+                grp.maxs[a] = std::max(grp.maxs[a], patchKids_[g + (size_t)k].maxs[a]);
+            }
+        if (model == 0) {
+            brushes_.push_back(grp);
+            continue;
+        }
+        Model& m = models_[(size_t)model];
+        for (int a = 0; a < 3; a++) {
+            m.mins[a] = m.brushes.empty() ? grp.mins[a] : std::min(m.mins[a], grp.mins[a]);
+            m.maxs[a] = m.brushes.empty() ? grp.maxs[a] : std::max(m.maxs[a], grp.maxs[a]);
+        }
+        m.brushes.push_back(grp);
+    }
+}
+
 bool MapCollision::boxInBrush(const Brush& b, const float c[3], const float h[3]) const {
     if (c[0] + h[0] <= b.mins[0] || c[0] - h[0] >= b.maxs[0] ||
         c[1] + h[1] <= b.mins[1] || c[1] - h[1] >= b.maxs[1] ||
         c[2] + h[2] <= b.mins[2] || c[2] - h[2] >= b.maxs[2])
         return false;
+    for (int k = 0; k < b.kids; k++)
+        if (boxInBrush(patchKids_[(size_t)(b.first + k)], c, h)) return true;
+    if (b.kids > 0) return false;
     for (int i = b.first; i < b.first + b.count; i++) {
         const Plane& p = planes_[i];
         // Plane pushed out by the box's extent along the normal.
@@ -209,6 +339,16 @@ bool MapCollision::boxBlocked(const float c[3], const float h[3], bool includeCl
 float MapCollision::segInBrush(const Brush& b, const float a[3], const float bq[3],
                                bool& inside) const {
     inside = false;
+    if (b.kids > 0) {  // a patch group: the first entry among its triangles
+        float best = -1.0f;
+        for (int k = 0; k < b.kids; k++) {
+            bool in = false;
+            const float f = segInBrush(patchKids_[(size_t)(b.first + k)], a, bq, in);
+            if (in) { inside = true; return 0.0f; }
+            if (f >= 0.0f && (best < 0.0f || f < best)) best = f;
+        }
+        return best;
+    }
     float enter = -1.0f, exit = 1.0f;
     bool startsOutside = false;
     for (int i = b.first; i < b.first + b.count; i++) {
@@ -247,7 +387,7 @@ float MapCollision::traceQ(const float a[3], const float bq[3], int* modelHit) c
         if (f >= 0.0f && f < best) { best = f; bestModel = 0; }
         return false;
     };
-    if (!forEachNear(smin, smax, test))
+    if (!forEachAlong(a, bq, test))
         for (const auto& b : brushes_) if (test(b)) break;
     if (inside) {
         if (modelHit) *modelHit = 0;
