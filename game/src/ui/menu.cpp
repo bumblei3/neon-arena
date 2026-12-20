@@ -411,7 +411,7 @@ void Game::renderOptions() {
     menuText_.drawText(tr("INVERT Y: ", "Y UMKEHREN: "), -0.40f, 0.21f, 1.0f, invColor);
     menuText_.drawText(invertY ? tr("ON", "AN") : tr("OFF", "AUS"), valX(tr("INVERT Y: ", "Y UMKEHREN: ")), 0.21f, 1.0f, invColor);
 
-    // Ghost ADS: hold RMB or toggle on click
+    // Scope (Ghost sniper, Arena railgun): hold RMB or toggle on click
     Vec3 adsColor = (menuSelection == 6) ? selColor : normColor;
     menuText_.drawText(tr("ADS MODE: ", "ADS MODUS: "), -0.40f, 0.15f, 1.0f, adsColor);
     menuText_.drawText(adsToggle ? tr("TOGGLE", "KLICK") : tr("HOLD", "HALT"), valX(tr("ADS MODE: ", "ADS MODUS: ")), 0.15f, 1.0f, adsColor);
@@ -709,8 +709,9 @@ void Game::renderHelp() {
          std::string(tr("L-STICK MOVE - ", "L-STICK LAUFEN - ")) + pad(SPRINT) + " SPRINT", 0.12f);
     line("LMB FIRE - 1/2/3/WHEEL WEAPONS", "LMB FEUER - 1/2/3/MAUSRAD WAFFEN",
          pad(FIRE) + "/" + pad(FIRE2) + tr(" FIRE - ", " FEUER - ") + weaponLabel(padBinds, german) + tr(" WEAPONS", " WAFFEN"), 0.06f);
-    line("SPACE JUMP - CTRL CROUCH", "LEERTASTE SPRUNG - STRG DUCKEN",
-         pad(JUMP) + tr(" JUMP - ", " SPRUNG - ") + pad(CROUCH) + tr(" CROUCH", " DUCKEN"), 0.0f);
+    line("SPACE JUMP - CTRL CROUCH - RMB RAIL ZOOM", "LEERTASTE SPRUNG - STRG DUCKEN - RMT RAIL-ZOOM",
+         pad(JUMP) + tr(" JUMP - ", " SPRUNG - ") + pad(CROUCH) + tr(" CROUCH - ", " DUCKEN - ") + pad(ALT) +
+             tr(" RAIL ZOOM", " RAIL-ZOOM"), 0.0f);
     line("TAB NEXT WAVE - F11 FULLSCREEN", "TAB NÄCHSTE WELLE - F11 VOLLBILD",
          pad(SPECIAL1) + "/" + pad(SPECIAL2) + "/" + pad(SPECIAL3) + tr(" SPECIALS", " SPEZIAL") + " - START PAUSE", -0.06f);
 
