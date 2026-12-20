@@ -2155,3 +2155,8 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   (collision triangles per direction, every point on the curve),
   test_map_arena (shots stop at a curve from both sides and pass its
   edge, bodies settle on it, player clip and brush model curves).
+- **Version 0.8 (2026-12-20)**: everything since proto-v0.7: plasma weapon
+  paths, a pace rival, full health before boss waves, waves that no longer
+  spawn against a wall or in view, Surge and Frost drones, music with
+  sections and new sounds, a title card, umlauts, and on maps curved
+  surfaces that are drawn and solid, map models and turning fans.
