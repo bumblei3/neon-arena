@@ -46,6 +46,13 @@ struct BspData {
     // in that order, is kept).
     struct BrushLiquid { int firstSide = 0, numSides = 0, modelIdx = 0; int contents = 0; };
     std::vector<BrushLiquid> liquidBrushes;
+    // Curved surfaces (MST_PATCH) whose shader is solid or player clip,
+    // for collision: triangles in Q3 units (9 floats each, in patchTrisQ),
+    // tessellated by curvature (flat ones coarser than drawn). Kept
+    // even when the shader is not drawn (caulk), like Q3's clip model.
+    struct PatchSolid { uint32_t firstTri = 0, numTris = 0; int modelIdx = 0; bool playerClip = false; };
+    std::vector<PatchSolid> patchSolids;
+    std::vector<float> patchTrisQ;
     std::vector<std::array<float, 3>> modelOffsetsQ; // per submodel, entity origin
     // trigger_teleport volumes (their brush model's bounds, plus the
     // entity origin) and where each sends you: the origin and "angle" of

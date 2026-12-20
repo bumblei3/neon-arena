@@ -144,6 +144,45 @@ int main() {
     const float a5[3] = {0, -250, 32}, b5[3] = {64, -250, 32};
     T("brush_model_not_solid", c.traceQ(a5, b5) == 1.0f);
 
+    printf("\n[Curved surfaces]\n");
+    {
+        // A ramp from z 0 (x 0) to z 100 (x 200), y -100..100, as two
+        // patch triangles with nothing under it; a player clip triangle
+        // and a brush model triangle beside it.
+        BspData pd;
+        auto tri = [&](std::initializer_list<float> v) { pd.patchTrisQ.insert(pd.patchTrisQ.end(), v); };
+        tri({0, -100, 0, 200, -100, 100, 0, 100, 0});
+        tri({200, -100, 100, 200, 100, 100, 0, 100, 0});
+        pd.patchSolids.push_back({0, 2, 0, false});
+        tri({0, 300, 0, 0, 400, 0, 0, 300, 100});   // clip wall at x 0
+        pd.patchSolids.push_back({2, 1, 0, true});
+        tri({0, -400, 0, 0, -300, 0, 0, -400, 100});  // model 1 wall at x 0
+        pd.patchSolids.push_back({3, 1, 1, false});
+        pd.patchTrisQ.insert(pd.patchTrisQ.end(), {0, 0, 0, 0, 0, 0, 1, 1, 1});  // degenerate
+        pd.patchSolids.push_back({4, 1, 0, false});
+        pd.modelOffsetsQ.resize(2);
+        MapCollision pc;
+        pc.build(pd);
+        T("patch_brushes_built", pc.patchBrushCount() == 4 && pc.brushCount() == 2);
+        // Down at x 100: the ramp is at z 50 (plus half the thickness).
+        const float d0[3] = {100, 0, 200}, d1[3] = {100, 0, -100};
+        T("shot_stops_at_curve", near(200.0f - 300.0f * pc.traceQ(d0, d1), 50.0f + std::sqrt(1.25f), 0.05f));
+        const float u0[3] = {100, 0, -50}, u1[3] = {100, 0, 200};
+        T("curve_solid_from_behind", pc.traceQ(u0, u1) < 1.0f);
+        const float m0[3] = {100, 150, 200}, m1[3] = {100, 150, -100};
+        T("shot_past_curve_edge_clear", pc.traceQ(m0, m1) == 1.0f);
+        Vec3 onRamp = mapQToGame(100, 0, 150);
+        T("body_settles_on_curve", pc.settle(onRamp, 200.0f) && qz(onRamp) > 40.0f && qz(onRamp) < 70.0f);
+        T("body_in_curve_blocked", pc.bodyBlocked(mapQToGame(100, 0, 30)));
+        const float c0[3] = {-50, 350, 32}, c1[3] = {50, 350, 32};
+        T("clip_curve_lets_shots_through", pc.traceQ(c0, c1) == 1.0f);
+        T("clip_curve_blocks_bodies", pc.bodyBlocked(mapQToGame(0, 330, 0)));
+        const float k0[3] = {-50, -370, 32}, k1[3] = {50, -370, 32};
+        T("model_curve_off_until_active", pc.traceQ(k0, k1) == 1.0f);
+        pc.setModelActive(1, true);
+        T("model_curve_solid_when_active", near(pc.traceQ(k0, k1), 0.49f, 1e-3f));
+    }
+
     printf("\n[Hurt zones]\n");
     T("hurt_zones_loaded", arena.hurtZones().size() == 2);
     T("pit_is_lethal_trap_not", arena.hurtZones()[0].lethal() && !arena.hurtZones()[1].lethal() &&

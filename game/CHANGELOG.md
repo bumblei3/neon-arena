@@ -2132,3 +2132,26 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   (WorldBsp::appendModel2Meshes). Tests: test_world_bsp (patch
   tessellation and a point on the curve, soup drawn), test_map_movers
   (kind and axes, quarter turn, rider carried and turned, use() ignored).
+- **Curved surfaces are solid (2026-12-20)**: Q3 patches with a solid or
+  player clip shader now collide (shots, bodies, bots, the nav graph),
+  also where no brush backs them; before they were only drawn. The parser
+  keeps collision triangles per patch (`BspData::patchSolids`), tessellated
+  by curvature like Q3's clip model: each direction gets as many parts per
+  piece as its most bent row needs to stay within 2 units of the curve
+  (at most 8), one count per patch so pieces meet without gaps. Each
+  triangle becomes a thin convex brush (front and back 2 units apart, a
+  side per edge, its bounds as axial bevels); 16 neighbouring ones share a
+  group bound in the collision grid. 76 of the 113 maps in the pk3s have
+  solid patches, am_thornish the most (13,408 triangles; 46,084 at the
+  drawn level, which is why curvature decides). Long traces (more than 64
+  grid cells) now walk the cells under the segment instead of testing
+  every brush: same result as the full scan on 255,000 random traces over
+  all maps, 2.5x faster. Map init (-O2): am_thornish 0.75 → 1.1 s,
+  oacmpdm2 0.85 → 1.1 s, oa_dm5 and wrackdm17 unchanged within 0.1 s; nav
+  graphs within 10 % of the node count. Sim (`--playtest 15 --realistic`,
+  8 seeds on am_thornish, wrackdm17, oa_dm5, oacmpdm2): 4 deaths against 5
+  on main, damage taken alike, no timeouts; `--autoplay 3` reaches wave 30
+  on am_thornish and oacmpdm2 with nobody stuck. Tests: test_world_bsp
+  (collision triangles per direction, every point on the curve),
+  test_map_arena (shots stop at a curve from both sides and pass its
+  edge, bodies settle on it, player clip and brush model curves).
