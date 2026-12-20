@@ -291,7 +291,10 @@ compare sums over a few seeds). The sim does not know the daily rules.
 ## Known limits
 
 - A continued map run starts with doors, lifts and trains at rest.
-- Rotating map parts (fan maps) stay still; bots do not ride trains.
+- Rotating map parts (the fans on pxlfan and fan) turn, but collide as
+  compiled (their solid part is the hub); bots do not ride trains.
+- Curved surfaces are drawn but not solid (Q3 patch collision is not
+  modelled): shots and bodies pass through where no brush backs them.
 - Bots use the OpenArena MD3 models when the OA data is installed,
   primitive shapes otherwise. Menus use a baked Orbitron Bold atlas
   (assets/fonts/); HUD text uses a 5x7 bitmap font. Without the atlas

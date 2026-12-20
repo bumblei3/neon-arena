@@ -1056,6 +1056,7 @@ void MapArena::applyMoverOffsets() {
         m.offsetQ(o);
         col_.setModelOffset(m.model, o);
         world_.setModelOffset(m.model, o);
+        if (m.kind == MapMover::ROTATING) world_.setModelRotation(m.model, m.rotAxis, m.angleDeg);
     }
 }
 
@@ -1094,6 +1095,17 @@ bool MapArena::liftExit(int mi, Vec3& exit) {
     return found;
 }
 
+
+// Game point p turned by the angle with cos c, sin s about the vertical
+// line through Q3 point centerQ (Q3's counter-clockwise from above).
+static bool rotateAboutZ(const Vec3& p, const float centerQ[3], float c, float s, Vec3& out) {
+    const Vec3 ctr = mapQToGame(centerQ[0], centerQ[1], centerQ[2]);
+    // Game (x, z) is Q3 (x, -y): Q3 dx = dx, dy = -dz.
+    const float qx = p.x - ctr.x, qy = -(p.z - ctr.z);
+    const float rx = qx * c - qy * s, ry = qx * s + qy * c;
+    out = Vec3(ctr.x + rx, p.y, ctr.z - ry);
+    return true;
+}
 
 bool MapArena::updateMovers(float dt, const std::vector<MoverBody>& bodies) {
     if (movers_.movers().empty()) return false;
@@ -1148,8 +1160,28 @@ bool MapArena::updateMovers(float dt, const std::vector<MoverBody>& bodies) {
         }
     }
 
-    // Motion: carry riders, push bodies in the way, or turn around.
+    // Rotating parts (their angle moved on in tickClocks): drawn turned;
+    // a body standing on one turns along about its z axis, if it has room.
     bool movedAny = false;
+    for (size_t i = 0; i < ms.size(); i++) {
+        MapMover& m = ms[i];
+        if (m.kind != MapMover::ROTATING) continue;
+        world_.setModelRotation(m.model, m.rotAxis, m.angleDeg);
+        if (m.rotAxis != 2) continue;
+        const float turn = m.rotSpeed * dt * 0.017453293f;  // Q3 radians, counter-clockwise from above
+        const float c = std::cos(turn), sn = std::sin(turn);
+        for (const auto& mb : bodies) {
+            MapBody* body = mb.body;
+            if (!body || !body->placed || !col_.bodyOnModel(body->feet, m.model)) continue;
+            Vec3 to;
+            if (!rotateAboutZ(body->feet, m.baseQ, c, sn, to) || col_.bodyBlocked(to)) continue;
+            body->feet = to;
+            if (mb.yaw) *mb.yaw -= turn;  // game yaw runs the other way round
+            movedAny = true;
+        }
+    }
+
+    // Motion: carry riders, push bodies in the way, or turn around.
     std::vector<char> rider(bodies.size());
     std::vector<Vec3> to(bodies.size());
     std::vector<char> push(bodies.size());

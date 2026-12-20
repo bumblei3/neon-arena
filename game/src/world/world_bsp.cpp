@@ -3,6 +3,7 @@
 // (planar + patch tessellation, diffuse + lightmap), CONTENTS_SOLID
 // brush collision with box-corner sampling, axis-separated walking.
 #include "world/world_bsp.h"
+#include "render/md3.h"
 #include <cstdlib>
 #include "vendor/stb_image.h" // declarations only; stb_image_impl.cpp provides the implementation
 #include <GL/glew.h>
@@ -151,6 +152,55 @@ bool findEntry(const std::vector<std::string>& pk3paths, const std::string& want
     auto h = it->second.find(lowerStr(want));
     if (h == it->second.end()) return false;
     return extractZip(h->second.pk->bytes, h->second.pk->entries[h->second.entry], out);
+}
+
+// Subdivisions per side of each 3x3 patch piece (Q3's r_subdivisions
+// picks them by curvature; a fixed level looks the same at game range).
+constexpr int kPatchLevel = 8;
+
+// MST_PATCH: a grid of w x h control points (both odd) is
+// ((w-1)/2) x ((h-1)/2) biquadratic Bezier pieces. Each piece's
+// (level+1)^2 points are appended to verts (10 floats each, every
+// attribute interpolated, normal renormalised) and its triangles to idx.
+void tessellatePatch(std::vector<float>& verts, uint32_t first, int w, int h, int level,
+                     std::vector<uint32_t>& idx) {
+    auto basis = [](float t, float b[3]) {
+        b[0] = (1.0f - t) * (1.0f - t);
+        b[1] = 2.0f * t * (1.0f - t);
+        b[2] = t * t;
+    };
+    for (int py = 0; py + 2 < h; py += 2) {
+        for (int px = 0; px + 2 < w; px += 2) {
+            const uint32_t base = (uint32_t)(verts.size() / 10);
+            for (int j = 0; j <= level; j++) {
+                float bv[3];
+                basis((float)j / level, bv);
+                for (int i = 0; i <= level; i++) {
+                    float bu[3];
+                    basis((float)i / level, bu);
+                    float out[10] = {0};
+                    for (int r = 0; r < 3; r++)
+                        for (int c = 0; c < 3; c++) {
+                            const size_t cp = ((size_t)first + (size_t)(py + r) * w + (px + c)) * 10;
+                            const float k = bv[r] * bu[c];
+                            for (int a = 0; a < 10; a++) out[a] += verts[cp + a] * k;
+                        }
+                    const float nl = std::sqrt(out[3] * out[3] + out[4] * out[4] + out[5] * out[5]);
+                    if (nl > 1e-6f)
+                        for (int a = 3; a < 6; a++) out[a] /= nl;
+                    verts.insert(verts.end(), out, out + 10);
+                }
+            }
+            const uint32_t row = (uint32_t)level + 1;
+            for (int j = 0; j < level; j++)
+                for (int i = 0; i < level; i++) {
+                    const uint32_t a = base + (uint32_t)j * row + (uint32_t)i;
+                    const uint32_t b = a + 1, c = a + row, e = c + 1;
+                    idx.push_back(a); idx.push_back(b); idx.push_back(c);
+                    idx.push_back(b); idx.push_back(e); idx.push_back(c);
+                }
+        }
+    }
 }
 
 // Quoted entity value for "key" inside a {} block ("" when absent).
@@ -443,7 +493,7 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
             const bool brushEnt = cls == "func_door" || cls == "func_plat" ||
                                   cls == "func_button" || cls == "func_static" ||
                                   cls == "func_bobbing" || cls == "func_train" ||
-                                  cls == "trigger_multiple";
+                                  cls == "func_rotating" || cls == "trigger_multiple";
             const bool spawns = spawnsInFfa(block);
             if (mi > 0 && !spawns) tmp.unspawnedModels.push_back(mi);
             if ((brushEnt && mi > 0) || cls == "trigger_relay" || cls == "path_corner") {
@@ -558,12 +608,31 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
                l.find("/sky") != std::string::npos || l.find("fog") != std::string::npos;
     };
 
-    std::vector<uint32_t> allIndices(indices, indices + indexCount);
+    // Verts: 44-byte records -> GL (x, z, -y), 10 floats/vert (pos,
+    // normal, st, lm). Patches append their tessellated verts below.
+    tmp.verts.reserve((size_t)vertCount * 10);
+    const unsigned char* verts = lumpPtr(10);
+    for (uint32_t i = 0; i < vertCount; i++) {
+        const unsigned char* v = verts + (size_t)i * 44;
+        float x = rdf32(v + 0), y = rdf32(v + 4), z = rdf32(v + 8);
+        float nx = rdf32(v + 28), ny = rdf32(v + 32), nz = rdf32(v + 36);
+        tmp.verts.push_back(x); tmp.verts.push_back(z); tmp.verts.push_back(-y);
+        tmp.verts.push_back(nx); tmp.verts.push_back(nz); tmp.verts.push_back(-ny);
+        tmp.verts.push_back(rdf32(v + 12)); tmp.verts.push_back(rdf32(v + 16)); // st
+        tmp.verts.push_back(rdf32(v + 20)); tmp.verts.push_back(rdf32(v + 24)); // lm
+    }
+
+    // Q3 surface types: 1 MST_PLANAR, 2 MST_PATCH, 3 MST_TRIANGLE_SOUP
+    // (misc_models compiled in), 4 MST_FLARE (not drawn).
+    std::vector<uint32_t> allIndices;
+    allIndices.reserve(indexCount);
     tmp.surfToDraw.assign(surfaceCount, -1);
     for (uint32_t si = 0; si < surfaceCount; si++) {
         const unsigned char* s = lumpPtr(13) + (size_t)si * 104;
         int shaderNum = rdi32(s + 0);
         int surfType = rdi32(s + 8);
+        int firstVert = rdi32(s + 12);
+        int numVerts = rdi32(s + 16);
         int firstIndex = rdi32(s + 20);
         int numIndexes = rdi32(s + 24);
         int lightmapNum = rdi32(s + 28);
@@ -575,25 +644,18 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
         d.shaderNum = shaderNum;
         d.lightmapNum = lightmapNum;
         d.modelIdx = surfModel[si];
-        if (surfType == 3 && patchW > 0 && patchH > 0) { // MST_PATCH grid
-            int firstVert = rdi32(s + 12);
+        if (surfType == 2) {  // MST_PATCH: biquadratic Bezier pieces
+            if (patchW < 3 || patchH < 3 || (patchW & 1) == 0 || (patchH & 1) == 0 || firstVert < 0 ||
+                (int64_t)firstVert + (int64_t)patchW * patchH > (int64_t)vertCount || numVerts < patchW * patchH)
+                continue;
             d.indexOffset = (uint32_t)allIndices.size();
-            for (int y = 0; y + 1 < patchH; y++) {
-                for (int x = 0; x + 1 < patchW; x++) {
-                    uint32_t a = (uint32_t)(firstVert + y * patchW + x);
-                    uint32_t b = (uint32_t)(firstVert + y * patchW + x + 1);
-                    uint32_t c = (uint32_t)(firstVert + (y + 1) * patchW + x);
-                    uint32_t e = (uint32_t)(firstVert + (y + 1) * patchW + x + 1);
-                    allIndices.push_back(a); allIndices.push_back(b); allIndices.push_back(c);
-                    allIndices.push_back(b); allIndices.push_back(e); allIndices.push_back(c);
-                }
-            }
+            tessellatePatch(tmp.verts, (uint32_t)firstVert, patchW, patchH, kPatchLevel, allIndices);
             d.indexCount = (uint32_t)allIndices.size() - d.indexOffset;
-        } else if (surfType == 1 || surfType == 2) { // PLANAR / TRIANGLE_SOUP
+        } else if (surfType == 1 || surfType == 3) {  // PLANAR / TRIANGLE_SOUP
             if (firstIndex < 0 || numIndexes <= 0 ||
                 (uint32_t)(firstIndex + numIndexes) > indexCount)
                 continue;
-            int firstVert = rdi32(s + 12); // v46 indexes are surface-local
+            // v46 indexes are surface-local
             d.indexOffset = (uint32_t)allIndices.size();
             for (int k = 0; k < numIndexes; k++)
                 allIndices.push_back(indices[firstIndex + k] + (uint32_t)firstVert);
@@ -601,21 +663,9 @@ bool WorldBsp::parse(const std::vector<unsigned char>& bsp, BspData& out, std::s
         } else {
             continue;
         }
+        if (d.indexCount == 0) continue;
         tmp.surfToDraw[si] = (int)tmp.draws.size();
         tmp.draws.push_back(d);
-    }
-
-    // Verts: 44-byte records -> GL (x, z, -y), 10 floats/vert.
-    tmp.verts.reserve((size_t)vertCount * 10);
-    const unsigned char* verts = lumpPtr(10);
-    for (uint32_t i = 0; i < vertCount; i++) {
-        const unsigned char* v = verts + (size_t)i * 44;
-        float x = rdf32(v + 0), y = rdf32(v + 4), z = rdf32(v + 8);
-        float nx = rdf32(v + 28), ny = rdf32(v + 32), nz = rdf32(v + 36);
-        tmp.verts.push_back(x); tmp.verts.push_back(z); tmp.verts.push_back(-y);
-        tmp.verts.push_back(nx); tmp.verts.push_back(nz); tmp.verts.push_back(-ny);
-        tmp.verts.push_back(rdf32(v + 12)); tmp.verts.push_back(rdf32(v + 16)); // st
-        tmp.verts.push_back(rdf32(v + 20)); tmp.verts.push_back(rdf32(v + 24)); // lm
     }
     tmp.indices = std::move(allIndices);
 
@@ -821,6 +871,75 @@ bool WorldBsp::moveAxis(float feetQ[3], int axis, float delta) const {
     return false;
 }
 
+int WorldBsp::appendModel2Meshes(BspData& data, const std::vector<std::string>& pk3Paths) {
+    int added = 0;
+    for (const auto& e : data.moverEntities) {
+        if (e.model <= 0) continue;
+        std::string path = e.value("model2");
+        if (path.empty()) continue;
+        std::replace(path.begin(), path.end(), '\\', '/');
+        while (!path.empty() && path[0] == '/') path.erase(0, 1);
+        if (lowerStr(path).size() < 4 || lowerStr(path).compare(path.size() - 4, 4, ".md3") != 0) continue;
+        std::vector<unsigned char> bytes;
+        Md3PartData part;
+        if (!findEntry(pk3Paths, path, bytes) || !Md3Library::parsePart(bytes, part)) {
+            fprintf(stderr, "world_bsp: model2 %s not loaded\n", path.c_str());
+            continue;
+        }
+        for (const auto& surf : part.surfs) {
+            // Frame 0 only (map objects do not animate); its shader by
+            // name without the extension, as textureForShader looks it up.
+            std::string shader = surf.shaderName;
+            const size_t dot = shader.rfind('.');
+            if (dot != std::string::npos && shader.find('/', dot) == std::string::npos) shader.erase(dot);
+            if (shader.empty()) continue;
+            int shaderNum = -1;
+            for (size_t k = 0; k < data.shaderNames.size() && shaderNum < 0; k++)
+                if (data.shaderNames[k] == shader) shaderNum = (int)k;
+            if (shaderNum < 0) {
+                shaderNum = (int)data.shaderNames.size();
+                data.shaderNames.push_back(shader);
+                data.shaderContents.push_back(0);
+            }
+            const uint32_t base = (uint32_t)(data.verts.size() / 10);
+            const size_t v0 = (size_t)surf.baseVert * 10;
+            data.verts.insert(data.verts.end(), part.verts.begin() + (long)v0,
+                              part.verts.begin() + (long)(v0 + (size_t)surf.numVerts * 10));
+            BspDraw d;
+            d.shaderNum = shaderNum;
+            d.lightmapNum = -1;
+            d.modelIdx = e.model;
+            d.indexOffset = (uint32_t)data.indices.size();
+            for (uint32_t k = 0; k < surf.indexCount; k++)
+                data.indices.push_back(base + part.indices[surf.indexOffset + k]);
+            d.indexCount = surf.indexCount;
+            data.draws.push_back(d);
+            added++;
+        }
+    }
+    return added;
+}
+
+void WorldBsp::setModelRotation(int model, int axis, float deg) {
+    if (model <= 0) return;
+    if (modelRotGL_.size() <= (size_t)model) modelRotGL_.resize((size_t)model + 1, std::array<float, 17>{});
+    std::array<float, 17>& r = modelRotGL_[(size_t)model];
+    r.fill(0.0f);
+    r[0] = 1.0f;
+    float* m = r.data() + 1;
+    m[15] = 1.0f;
+    const float a = deg * 0.017453293f, c = std::cos(a), s = std::sin(a);
+    // Q3 (x, y, z) is GL (x, -z, y): about Q3 x is about GL x, about Q3 z
+    // about GL y by the same angle, about Q3 y about GL z the other way.
+    if (axis == 0) {
+        m[0] = 1; m[5] = c; m[6] = s; m[9] = -s; m[10] = c;
+    } else if (axis == 1) {
+        m[0] = c; m[1] = -s; m[4] = s; m[5] = c; m[10] = 1;
+    } else {
+        m[0] = c; m[2] = -s; m[5] = 1; m[8] = s; m[10] = c;
+    }
+}
+
 unsigned int WorldBsp::textureForShader(int shaderNum) {
     if (shaderNum < 0 || shaderNum >= (int)data_.shaderNames.size()) return whiteTex_;
     unsigned int& slot = diffuseCache_[shaderNum];
@@ -879,6 +998,7 @@ bool WorldBsp::loadBytes(const std::vector<unsigned char>& bytes, const std::str
         return false;
     }
     pk3Paths_ = pk3Paths;
+    appendModel2Meshes(data_, pk3Paths);
 
     GLuint vs = compileShaderW(GL_VERTEX_SHADER, kVertSrc);
     GLuint fs = compileShaderW(GL_FRAGMENT_SHADER, kFragSrc);
@@ -997,6 +1117,7 @@ void WorldBsp::shutdown() {
     deleteGL();
     loaded_ = false;
     hiddenModels_.clear();
+    modelRotGL_.clear();
 }
 
 void WorldBsp::draw(const float* proj, const float* view, const Vec3& camPosGL) {
@@ -1056,6 +1177,8 @@ void WorldBsp::draw(const float* proj, const float* view, const Vec3& camPosGL) 
             memcpy(mm, ident, sizeof(mm));
             if (curModel > 0 && (size_t)curModel < data_.modelOffsetsQ.size()) {
                 const auto& o = data_.modelOffsetsQ[curModel];
+                if ((size_t)curModel < modelRotGL_.size() && modelRotGL_[(size_t)curModel][0] != 0.0f)
+                    memcpy(mm, modelRotGL_[(size_t)curModel].data() + 1, 16 * sizeof(float));
                 mm[12] = o[0];
                 mm[13] = o[2];
                 mm[14] = -o[1];

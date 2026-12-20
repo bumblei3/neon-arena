@@ -84,7 +84,7 @@ echo            | gameplay/echo                                          |      
 bot_ai          | ai/bot_ai                                              |           |
 ghost           |                                                        |           |
 md3             | render/md3                                             | sdl gl    |
-world_bsp       | world/world_bsp                                        | sdl gl    |
+world_bsp       | world/world_bsp render/md3                             | sdl gl    |
 map_arena       | world/map_arena world/map_movers render/md3 world/map_nav world/world_bsp | sdl gl |
 map_nav         | world/map_arena world/map_movers render/md3 world/map_nav world/world_bsp | sdl gl |
 map_movers      | world/map_arena world/map_movers render/md3 world/map_nav world/world_bsp | sdl gl |

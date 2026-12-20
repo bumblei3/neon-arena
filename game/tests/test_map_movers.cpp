@@ -527,6 +527,49 @@ int main() {
         T("train_loops_back", std::fabs(offX(a, 2) + 300.0f) < 0.5f && M(a, 2).state == MapMover::POS1);
     }
 
+    {
+        // func_rotating: turns about its origin, drawing only; a body on
+        // its hub turns along, yaw included; use() leaves it alone.
+        BspData d = makeRoamMap();
+        d.modelOffsetsQ.assign(6, {0, 0, 0});
+        // Hub *4 compiled around its origin brush (Q3 does that), placed at
+        // (200, 200, 0) by its "origin"; *5 turns about x at the default speed.
+        addMover(d, "func_rotating", 4, 152, 152, 0, 248, 248, 32, {{"origin", "200 200 0"}, {"speed", "90"}});
+        d.solidBrushes.pop_back();
+        addBox(d, -48, -48, 0, 48, 48, 32, 4);
+        d.moverEntities.back().minsQ[0] = -48; d.moverEntities.back().minsQ[1] = -48;
+        d.moverEntities.back().maxsQ[0] = 48;  d.moverEntities.back().maxsQ[1] = 48;
+        addMover(d, "func_rotating", 5, -400, -400, 100, -380, -380, 120, {{"spawnflags", "4"}});
+        MapArena a;
+        a.initFromData(d);
+        const MapMover& hub = M(a, 4);
+        T("rotating_kind", hub.kind == MapMover::ROTATING && hub.rotAxis == 2 && hub.rotSpeed == 90.0f);
+        T("rotating_axis_default_speed", M(a, 5).rotAxis == 0 && M(a, 5).rotSpeed == 100.0f);
+        T("rotating_in_nav", !a.collision().modelNavOpen(4));
+        MapBody r;
+        r.feet = G(232, 200, 33);
+        r.placed = true;
+        T("rotating_hub_solid", a.collision().settle(r.feet, 1.0f) && a.collision().bodyOnModel(r.feet, 4));
+        float yaw = 0.0f;
+        run(a, 1.0f, {{&r, true, &yaw}});
+        float q[3];
+        mapGameToQ(r.feet, q);
+        T("rotating_quarter_turn", std::fabs(std::fmod(M(a, 4).angleDeg + 360.0f, 360.0f) - 90.0f) < 2.0f);
+        T("rotating_carries_rider", std::fabs(q[0] - 200.0f) < 2.0f && std::fabs(q[1] - 232.0f) < 2.0f);
+        T("rotating_turns_rider_yaw", std::fabs(yaw + 1.5707963f) < 0.04f);
+        MapMovers mm;
+        mm.build(d);
+        const int ri = mm.moverOfModel(4);
+        mm.use(ri);
+        T("rotating_ignores_use", mm.movers()[(size_t)ri].state == MapMover::POS1);
+        MapBody off;
+        off.feet = G(400, 400, 0);
+        off.placed = true;
+        const Vec3 o0 = off.feet;
+        run(a, 0.5f, {{&off, false}});
+        T("rotating_leaves_others", (off.feet - o0).length() < 1e-4f);
+    }
+
     printf("\n=== Map mover tests: %d passed, %d failed ===\n", passed, failed);
     return failed == 0 ? 0 : 1;
 }
