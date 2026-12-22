@@ -111,7 +111,7 @@ void renderHUD(Game& game) {
     // Simple HUD using OpenGL lines
     // Dynamic crosshair - pulses on hit
     float cx = 0.0f, cy = 0.0f;
-    float chSize = (game.loadout == Loadout::GHOST && game.adsHeld) ? 0.015f : 0.03f;
+    float chSize = game.zoomed() ? 0.015f : 0.03f;
     float chPulse = (game.hitFeedbackTimer > 0.0f) ? 1.5f + sinf(game.hitFeedbackTimer * 20.0f) * 0.3f : 1.0f;
     chSize *= chPulse;
     Vec3 chColor(0.0f, 1.0f, 0.8f);
@@ -416,7 +416,7 @@ void renderHUD(Game& game) {
     switch (game.currentWeapon) {
         case WeaponType::RAILGUN:
             weaponColor = Vec3(0.0f, 1.0f, 1.0f);
-            weaponName = "RAILGUN";
+            weaponName = game.zoomed() ? "RAILGUN [ZOOM]" : "RAILGUN";
             break;
         case WeaponType::LIGHTNING_GUN:
             weaponColor = Vec3(0.5f, 0.7f, 1.0f);
@@ -449,7 +449,7 @@ void renderHUD(Game& game) {
         const std::string ctrl = game.padHints ? PadCombat::weaponLabel(game.padBinds, game.german) + game.tr(": WEAPON  ", ": WAFFE  ") +
                                                      pad(PadCombat::SPECIAL1) + "/" + pad(PadCombat::SPECIAL2) + "/" + pad(PadCombat::SPECIAL3) +
                                                      game.tr(": SPECIALS", ": SPEZIAL")
-                                               : game.tr("1: RAIL  2: LIGHT  3: PLASMA  E/R/F: SPECIALS", "1: RAIL  2: BLITZ  3: PLASMA  E/R/F: SPEZIAL");
+                                               : game.tr("1: RAIL  2: LIGHT  3: PLASMA  RMB: ZOOM/BEAM  E/R/F: SPECIALS", "1: RAIL  2: BLITZ  3: PLASMA  RMT: ZOOM/STRAHL  E/R/F: SPEZIAL");
         game.menuText_.drawText(ctrl, 0.97f - game.menuText_.getTextWidth(ctrl, 0.7f), -0.95f, 0.7f, Vec3(0.4f, 0.4f, 0.5f));
     }
 

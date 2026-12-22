@@ -183,7 +183,7 @@ void Game::render() {
     
     eye = player.pos;
     center = eye + forward;
-    fov = ((loadout == Loadout::GHOST && adsHeld)
+    fov = (zoomed()
         ? GhostRules::ADS_FOV
         : GhostRules::HIP_FOV) * fovScale;
     

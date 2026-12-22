@@ -2160,3 +2160,13 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   spawn against a wall or in view, Surge and Frost drones, music with
   sections and new sounds, a title card, umlauts, and on maps curved
   surfaces that are drawn and solid, map models and turning fans.
+- **Railgun zoom in Arena (2026-12-20)**: the right mouse button (the
+  pad's ALT) did nothing in Arena unless the lightning gun was in hand;
+  the player expected a zoom there. Now it brings up the scope while the
+  railgun is in hand, as Ghost's sniper does (same FOV, small crosshair,
+  no viewmodel, `RAILGUN [ZOOM]`, ADS MODE hold or toggle); with the
+  lightning gun it still fires the beam, with plasma it stays free. The
+  scope is drawing only, as in Ghost, so balance and the sim are
+  unchanged. `Game::zoomed()` is the one check; switching off the railgun
+  drops the scope. HUD hint and help page name it. Checked in the game
+  (Xvfb, right button held): narrower view, viewmodel hidden.

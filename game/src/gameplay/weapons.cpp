@@ -16,7 +16,7 @@ void switchWeapon(Game& game, WeaponType w) {
 void Game::renderViewModel3D() {
     // MD3 weapon viewmodel in the scene pass (before the composite);
     // the overlay silhouette in renderViewModel() then skips itself.
-    if (loadout == Loadout::GHOST && adsHeld) return;
+    if (zoomed()) return;
     if (!md3Bots || !md3Bots->loaded()) return;
     int wi = 1;
     switch (currentWeapon) {
@@ -33,8 +33,8 @@ void Game::renderViewModel3D() {
 void Game::renderViewModel() {
     // First-person weapon silhouette, bottom-right, drawn in overlay
     // space after the HUD. Kicks back/down when fired (viewmodelKick),
-    // sways gently with game time, hidden while ghost-ADS aiming.
-    if (loadout == Loadout::GHOST && adsHeld) return;
+    // sways gently with game time, hidden while the scope is up.
+    if (zoomed()) return;
     // MD3 viewmodel already drawn in the scene pass by renderViewModel3D
     if (md3Bots && md3Bots->loaded()) {
         int wi = (currentWeapon == WeaponType::LIGHTNING_GUN) ? 3

@@ -599,6 +599,9 @@ private:
     float botHitRadiusFactor(const Entity& b) const;
     WeaponType currentWeapon = WeaponType::RAILGUN;
     bool adsHeld = false;
+    // The scope is up: Ghost's sniper, or the railgun in Arena (right
+    // mouse button / the pad's ALT; ADS MODE hold or toggle for both).
+    bool zoomed() const { return adsHeld && (loadout == Loadout::GHOST || currentWeapon == WeaponType::RAILGUN); }
     bool shootRequested = false;
     bool holdFire = false;  // --fire: trigger held for scripted scenes
     bool shootLightning = false;

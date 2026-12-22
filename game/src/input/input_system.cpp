@@ -345,10 +345,13 @@ void InputSystem::handleMouseButton(Game& game, SDL_Event& event) {
 
 void InputSystem::altFire(Game& game, bool down) {
     if (down) {
-        if (game.loadout == Loadout::GHOST) {
+        // Ghost: the scope. Arena: the lightning beam, and the scope while
+        // the railgun is in hand.
+        if (game.loadout == Loadout::GHOST || game.currentWeapon == WeaponType::RAILGUN) {
             if (game.adsToggle) game.adsHeld = !game.adsHeld;
             else game.adsHeld = true;
-        } else game.shootLightning = true;
+        }
+        if (game.loadout != Loadout::GHOST) game.shootLightning = true;
     } else {
         game.shootLightning = false;
         if (!game.adsToggle) game.adsHeld = false;

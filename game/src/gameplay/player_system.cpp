@@ -12,6 +12,9 @@
 #include <cmath>
 
 void PlayerSystem::update(Game& game, float dt) {
+    // A railgun scope (Arena) goes down with the railgun, so a toggled one
+    // is not up again when the railgun comes back.
+    if (game.loadout != Loadout::GHOST && game.currentWeapon != WeaponType::RAILGUN) game.adsHeld = false;
     // Mouse look (was Game::handleMouse). mouseX/Y hold the whole frame's
     // motion now, so a fast flick easily passes 80 counts; only drop
     // absurd spikes (pointer warp when relative mode toggles).
