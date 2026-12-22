@@ -274,6 +274,7 @@ jobs:
         Copy-Item game/build-win/vcpkg_installed/x64-windows/bin/*.dll dist-win/ -ErrorAction SilentlyContinue
         New-Item -ItemType Directory -Force dist-win/fonts | Out-Null
         Copy-Item game/assets/fonts/menu_atlas.png dist-win/fonts/
+        Copy-Item LICENSE dist-win/LICENSE.txt
         Get-ChildItem dist-win | Select-Object Name, Length
 
     - name: Upload Windows build
@@ -328,7 +329,7 @@ jobs:
         if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
         $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir" -PassThru -Wait
         if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
-        foreach ($f in @('neon-arena.exe', 'neon-tools.exe', 'neon-bsp-info.exe', 'neon-bsp-view.exe', 'SDL3.dll', 'README.txt', 'unins000.exe')) {
+        foreach ($f in @('neon-arena.exe', 'neon-tools.exe', 'neon-bsp-info.exe', 'neon-bsp-view.exe', 'SDL3.dll', 'README.txt', 'LICENSE.txt', 'unins000.exe')) {
           if (-not (Test-Path "$dir\$f")) { throw "missing after install: $f" }
         }
         $text = (& "$dir\neon-arena.exe" --playtest 20) -join "`n"

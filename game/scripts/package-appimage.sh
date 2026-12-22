@@ -33,6 +33,7 @@ mkdir -p "$APPDIR/usr/share/neon-arena/fonts"
 cp "$SRC_DIR/assets/fonts/menu_atlas.png" "$APPDIR/usr/share/neon-arena/fonts/"
 mkdir -p "$APPDIR/usr/share/doc/neon-arena"
 cp "$SRC_DIR/README-quickstart.md" "$APPDIR/usr/share/doc/neon-arena/README.md"
+cp "$SRC_DIR/../LICENSE" "$APPDIR/usr/share/doc/neon-arena/LICENSE"
 
 mkdir -p "$TOOLS_DIR"
 LD="$TOOLS_DIR/linuxdeploy-x86_64.AppImage"
