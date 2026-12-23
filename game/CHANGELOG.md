@@ -137,3 +137,8 @@ Everything up to version 0.8 (2026-12-20) is in
   - The automatic player presses the buttons of shut doors, rides lifts in
     the middle and gets off ledges the graph does not know.
   Tests: test_map_arena (Holes), test_map_movers (lift_clear_*).
+- **Version 0.8.2 (2026-12-23)**: everything since proto-v0.8.1: waves that
+  never ended on maps, stealth bots explained and really hidden from Ghost,
+  special boxes with names and a tip, shop offers for the weapons in use,
+  music that dips for a nuke, fuller bot shots, the changelog up to 0.8 in
+  its own file.
