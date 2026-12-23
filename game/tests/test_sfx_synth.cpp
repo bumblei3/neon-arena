@@ -17,7 +17,7 @@ int main() {
     std::set<std::string> uniq(names.begin(), names.end());
     TEST("names_unique", uniq.size() == names.size());
     for (const char* need : {"rail", "sniper", "plasma", "lightning", "explosion", "hit", "kill",
-                             "player_hurt", "heartbeat", "footstep", "jump", "land", "powerup",
+                             "nuke", "lightning2", "lightning3", "lightning_start", "player_hurt", "heartbeat", "footstep", "jump", "land", "powerup",
                              "boss_warning", "wave_complete", "game_over", "menu_click", "upgrade",
                              "achievement", "jugg_windup", "jugg_slam", "hive_summon"})
         if (!uniq.count(need)) { printf("  missing %s\n", need); fails++; }
@@ -37,6 +37,21 @@ int main() {
     }
     TEST("all_effects_audible_unclipped_short", allOk);
     TEST("all_effects_end_silent", allQuietEnd);
+    {
+        // Weapons, kill and nuke carry weight: over half their energy is
+        // left below a 300 Hz one-pole low-pass (plasma had 1 % there).
+        bool heavy = true;
+        for (const char* n : {"rail", "plasma", "lightning", "kill", "nuke"}) {
+            double lp = 0, low = 0, all = 0;
+            for (int16_t v : SfxSynth::render(n)) {
+                lp += 6.2831853 * 300.0 / SfxSynth::kRate * (v - lp);
+                low += lp * lp;
+                all += (double)v * v;
+            }
+            if (low < 0.5 * all) { printf("  thin: %s %.2f\n", n, low / all); heavy = false; }
+        }
+        TEST("weapons_have_body", heavy);
+    }
     TEST("render_deterministic", SfxSynth::render("rail") == SfxSynth::render("rail"));
     TEST("unknown_name_empty", SfxSynth::render("nope").empty());
     TEST("weapons_differ", SfxSynth::render("rail") != SfxSynth::render("sniper") &&

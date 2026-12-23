@@ -58,10 +58,10 @@
    wave there (sim about 0). That needs a new knob, not new values. Not
    usable for a refit: runs from before the melee fix (PR #17; lines
    without `dmg_melee`), waves with `stakes=` or `daily=`.
-2. Lightning gun on maps: 82 % of the beams of a real run on hydronex
-   (2026-12-23) found no bot in reach, with 5 more reach as well as
-   without (81 %). Since then a ring round the crosshair shows a bot in
-   reach; the next real run decides (`lg_shots`, `lg_hits`).
+2. Lightning gun on maps: with the ring round the crosshair 55 % of the
+   beams in waves 1-7 on hydronex found no bot (2026-12-23), 82 % in the
+   run before it, and the run cleared 16 waves instead of 6. One run with
+   other upgrades: watch the next ones (`lg_shots`, `lg_hits`).
 3. Railgun zoom in Arena (2026-12-20, after 0.8): not judged in a real
    run yet.
 4. Curved surfaces are solid since 2026-12-20: real runs on am_thornish

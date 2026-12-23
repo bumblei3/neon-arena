@@ -25,6 +25,7 @@ void activateNuclearBlast(Game& game) {
     if (game.nuclearBlastCooldown > 0.0f) return;
     game.specialsUsed++;
     game.waveStats.special(WaveStats::NUKE);
+    if (g_audio) g_audio->playNuke();
 
     // Unified kill path (kills/score/combo/splitters/achievements
     // all count, as with every other weapon). Snapshot the count:
@@ -450,7 +451,7 @@ void detonateTacNuke(Game& game) {
     game.flashScreen(1.0f, Vec3(1.0f, 1.0f, 1.0f), 4.0f);
     game.shake.add(1.0f);
     game.addShockRing(Vec3(game.nukeX, 0.0f, game.nukeZ), Vec3(1.0f, 0.35f, 0.1f), 14.0f);
-    if (g_audio) g_audio->playExplosionAt(game.nukeX, game.nukeZ, game.player.pos.x, game.player.pos.z);
+    if (g_audio) g_audio->playNukeAt(game.nukeX, game.nukeZ, game.player.pos.x, game.player.pos.z);
 
     if (GhostRules::inNukeRadius(game.player.pos.x, game.player.pos.z, game.nukeX, game.nukeZ)) {
         const Vec3 nukeAt(game.nukeX, 0.5f, game.nukeZ);

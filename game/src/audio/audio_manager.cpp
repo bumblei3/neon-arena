@@ -337,8 +337,12 @@ void AudioManager::generateAllSounds() {
         auto it = sfxMap.find(name);
         return it == sfxMap.end() ? INVALID_SOUND : it->second;
     };
-    sndLightning = handleOf("lightning");
+    sndLightning[0] = handleOf("lightning");
+    sndLightning[1] = handleOf("lightning2");
+    sndLightning[2] = handleOf("lightning3");
+    sndLightningStart = handleOf("lightning_start");
     sndExplosion = handleOf("explosion");
+    sndNuke = handleOf("nuke");
     sndHit = handleOf("hit");
     sndKill = handleOf("kill");
     sndPowerUp = handleOf("powerup");
@@ -350,8 +354,29 @@ void AudioManager::generateAllSounds() {
     sndAchievement = handleOf("achievement");
 }
 
-void AudioManager::playLightning() { if (sndLightning >= 0) playSFX(sndLightning); }
+// Called for every beam, 20 a second. Starting the sound each time laid six
+// copies of it over each other, which rang like a tin can.
+void AudioManager::playLightning() {
+    const uint64_t now = SDL_GetTicks(), step = (uint64_t)(SfxSynth::kBeamStep * 1000.0f);
+    const uint64_t since = now - beamAt_;
+    const bool first = beamAt_ == 0 || since > step + 100;
+    if (!first && since + 5 < step) return;
+    beamAt_ = now;
+    if (first && sndLightningStart >= 0) playSFX(sndLightningStart);
+    if (sndLightning[beamNext_] >= 0) playSFX(sndLightning[beamNext_]);
+    beamNext_ = (beamNext_ + 1) % 3;
+}
 void AudioManager::playExplosion() { if (sndExplosion >= 0) playSFX(sndExplosion); }
+// A nuke kills up to a whole wave in one frame: as many kill sounds at
+// once only clipped, so the blast mutes them for a moment.
+void AudioManager::playNuke() {
+    killsMutedUntil_ = SDL_GetTicks() + 100;
+    if (sndNuke >= 0) playSFX(sndNuke);
+}
+void AudioManager::playNukeAt(float x, float z, float listenerX, float listenerZ) {
+    killsMutedUntil_ = SDL_GetTicks() + 100;
+    if (sndNuke >= 0) playSFXAtWorld(sndNuke, x, z, listenerX, listenerZ);
+}
 void AudioManager::playHit() { if (sndHit >= 0) playSFX(sndHit); }
 void AudioManager::playPowerUp() { if (sndPowerUp >= 0) playSFX(sndPowerUp); }
 void AudioManager::playBossWarning() { if (sndBossWarning >= 0) playSFX(sndBossWarning); }
@@ -361,6 +386,7 @@ void AudioManager::playMenuClick() { if (sndMenuClick >= 0) playSFX(sndMenuClick
 void AudioManager::playUpgrade() { if (sndUpgrade >= 0) playSFX(sndUpgrade); }
 void AudioManager::playAchievement() { if (sndAchievement >= 0) playSFX(sndAchievement); }
 void AudioManager::playKillAt(float x, float z, float listenerX, float listenerZ) {
+    if (SDL_GetTicks() < killsMutedUntil_) return;
     if (sndKill >= 0) playSFXAtWorld(sndKill, x, z, listenerX, listenerZ);
 }
 void AudioManager::playExplosionAt(float x, float z, float listenerX, float listenerZ) {
