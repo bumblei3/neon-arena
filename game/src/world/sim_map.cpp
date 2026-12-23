@@ -89,6 +89,7 @@ public:
         col.move(body, stepX, stepZ, dt, false, JUMP_VELOCITY, PLAYER_GRAVITY);
         if (arena_.teleport(body)) nav = NavAgent();  // as bots.cpp: re-plan from the exit
         if (arena_.jumpPad(body, true) || (flying && !body.launched)) nav = NavAgent();
+        if (arena_.unwedge(body, true, dt)) nav = NavAgent();  // as bots.cpp: out of a hole
         const bool harmful = body.liquid == MapCollision::kLava || body.liquid == MapCollision::kSlime;
         if (body.feet.y < arena_.killY() || harmful || arena_.inLethalZone(body.feet) ||  // as bots.cpp
             arena_.marooned(body, goalIn, dt) ||

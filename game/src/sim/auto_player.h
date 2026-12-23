@@ -60,4 +60,5 @@ private:
     Vec3 navGoal_;
     size_t stallIdx_ = 0;        // the waypoint it waits at, and how long
     float stallT_ = 0.0f;
+    float offGraphT_ = 0.0f;  // seconds walking where the graph has no node
 };

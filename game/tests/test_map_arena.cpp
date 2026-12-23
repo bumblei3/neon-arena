@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include "../src/world/map_arena.h"
+#include "../src/core/config.h"
 
 static int passed = 0, failed = 0;
 
@@ -109,7 +110,7 @@ int main() {
         MapBody there;
         there.placed = true;
         there.feet = Vec3(5.7f, 0.0f, 0.0f);
-        T("marooned_not_at_goal", !run(there, Vec3(7.6f, 0.0f, 0.0f), 40.0f, still));
+        T("marooned_behind_the_wall_beside_goal", run(there, Vec3(7.6f, 0.0f, 0.0f), 40.0f, still));
         MapBody walks;
         walks.placed = true;
         T("marooned_not_while_walking",
@@ -122,6 +123,38 @@ int main() {
           }));
         MapBody fresh;
         T("marooned_not_before_placed", !run(fresh, behindWall, 40.0f, still));
+    }
+
+    printf("\n[Holes]\n");
+    {
+        // A floor 64 u thick with a hole 32 u wide (a body is 30) and as
+        // deep, more than a jump.
+        BspData d;
+        addBox(d, -640, -640, -128, 640, 640, -64);
+        addBox(d, -640, -640, -64, -16, 640, 0);
+        addBox(d, 16, -640, -64, 640, 640, 0);
+        addBox(d, -16, -640, -64, 16, -16, 0);
+        addBox(d, -16, 16, -64, 16, 640, 0);
+        d.spawnPointsQ.push_back({200, 200, 24});
+        MapArena a;
+        a.initFromData(d);
+        auto stay = [&](MapBody& b, bool trying, float seconds) {
+            for (float t = 0.0f; t < seconds; t += 1.0f / 60.0f) {
+                a.collision().move(b, 0, 0, 1.0f / 60.0f, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+                if (a.unwedge(b, trying, 1.0f / 60.0f)) return true;
+            }
+            return false;
+        };
+        MapBody in;
+        in.feet = mapQToGame(0, 0, -60);
+        in.placed = true;
+        MapBody idle = in;
+        T("hole_not_while_standing_still", !stay(idle, false, 5.0f));
+        T("hole_lifted_out", stay(in, true, 5.0f) && std::fabs(in.feet.y) < 0.1f && std::fabs(in.feet.x) + std::fabs(in.feet.z) > 0.5f);
+        MapBody open;
+        open.feet = mapQToGame(200, 200, 2);
+        open.placed = true;
+        T("open_floor_left_alone", !stay(open, true, 5.0f) && std::fabs(open.feet.x - 6.25f) < 0.01f);
     }
 
     printf("\n[Units]\n");

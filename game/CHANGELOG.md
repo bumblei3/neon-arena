@@ -120,3 +120,20 @@ Everything up to version 0.8 (2026-12-20) is in
   weapon with under 5 shots in the run now enters the draw only one time
   in four, once 20 shots are fired. Not in the daily challenge, whose
   offers are the same for every try. Tests: test_overclock.
+- **Waves that never ended on maps (2026-12-23)**: found with the automatic
+  player, seeds the same before and after. Stuck runs: hydronex 12 of 16 ->
+  0, oa_dm2 10 of 14 -> 3, oa_dm7 9 of 14 -> 5, ps37ctf 4 of 10 -> 1,
+  am_galmevish 3 of 10 as before.
+  - Glass waves: every drone has 1 HP, which the AI measured against the
+    usual maximum, so all of them fled for good. Now they fight. The flat
+    Arena is no harder: 6.0 damage a wave (6.2 before), wave 23 takes 6.5 s
+    (9.0).
+  - Lifts: whoever wanted down stood on the edge of the raised lift and kept
+    it up while a bot waited below. `liftClear` now has them wait off it.
+  - Holes as wide as a body and too deep to jump out of (oa_dm2's floor):
+    `MapArena::unwedge` puts player and bots back on the floor beside it.
+  - A bot shut in a door's pocket next to the player counted as being at
+    its goal and was never put back in (`marooned`).
+  - The automatic player presses the buttons of shut doors, rides lifts in
+    the middle and gets off ledges the graph does not know.
+  Tests: test_map_arena (Holes), test_map_movers (lift_clear_*).

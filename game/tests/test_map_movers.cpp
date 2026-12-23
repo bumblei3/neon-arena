@@ -314,11 +314,19 @@ int main() {
         const bool out = a.liftClear(under.feet, G(-320, 448, 0), to);
         T("lift_clear_out_of_the_shaft", out && std::fabs(to.x - (-10.0f)) < 0.01f && to.z > -384.0f / 32 + 15.0f / 32);
         const Vec3 outside = to;
+        Vec3 outside2;
         T("lift_clear_waits_outside", a.liftClear(outside, G(-320, 448, 0), to) && (to - outside).length() < 1e-4f);
         T("lift_clear_lets_others_pass", !a.liftClear(outside, G(-100, 300, 0), to));
         under.feet = outside;
         run(a, 3.0f, {{&rider, false}, {&under, false}});
         T("lift_comes_down_once_clear", M(a, 2).state == MapMover::POS1);
+        // At the top: who wants down waits off the lift, or it stays up.
+        rider.feet = G(-320, 448, 0);
+        run(a, 1.6f, {{&rider, false}});
+        const bool off = a.liftClear(rider.feet, G(-320, 440, 0), to);
+        T("lift_clear_off_the_top", off && to.x < -384.0f / 32 - 15.0f / 32 && !a.collision().bodyOnModel(to, M(a, 2).model));
+        T("lift_clear_waits_at_the_top", a.liftClear(to, G(-320, 448, 0), outside2) && (to - outside2).length() < 1e-4f);
+        T("lift_clear_lets_step_off", !a.liftClear(rider.feet, G(-500, 448, 256), outside2));
     }
     {
         // A bot walks from the floor to the ledge: steer + lift hold, as

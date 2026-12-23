@@ -89,8 +89,10 @@ void AutoPlayer::move(Game& game, float wx, float wz, bool sprint) {
     game.keys[SDL_SCANCODE_LSHIFT] = sprint;
 }
 
-bool AutoPlayer::walkMap(Game& game, const Vec3& goal, float dt) {
+bool AutoPlayer::walkMap(Game& game, const Vec3& to, float dt) {
     if (!game.mapArena) return false;
+    Vec3 goal = to;
+    game.mapArena->botErrand(nav_, game.playerBody.feet, goal, dt);  // as the bots: a shut door's button first
     // A new goal far from the last one: plan afresh (bots keep moving, the
     // agent re-plans by itself when its goal drifts).
     if ((goal - navGoal_).length() > 8.0f) nav_.repath = 0.0f;
@@ -98,8 +100,14 @@ bool AutoPlayer::walkMap(Game& game, const Vec3& goal, float dt) {
     const Vec3 feet = game.playerBody.feet;
     NavLeap leap;
     const Vec3 s = game.mapArena->nav().steer(game.mapArena->collision(), nav_, feet, goal, true, dt, &leap);
-    // As the bots: beside a lift's shaft until it is down.
+    // As the bots: in the middle of a lift going up, beside its shaft
+    // until it is down.
     Vec3 clear;
+    if (game.mapArena->liftHold(feet, clear)) {
+        stallT_ = 0.0f;
+        move(game, clear.x - feet.x, clear.z - feet.z, false);
+        return true;
+    }
     if (!leap.go && game.mapArena->liftClear(feet, s, clear)) {
         stallT_ = 0.0f;
         move(game, clear.x - feet.x, clear.z - feet.z, false);
@@ -118,6 +126,11 @@ bool AutoPlayer::walkMap(Game& game, const Vec3& goal, float dt) {
         if (nav_.idx < nav_.leap.size() && nav_.leap[nav_.idx] > 0.0f) {
             if (game.playerBody.grounded)
                 MapNav::startLeap(game.playerBody, NavLeap{true, (w.x - feet.x) / nav_.leap[nav_.idx], (w.z - feet.z) / nav_.leap[nav_.idx]});
+        } else if (nav_.idx + 1 < nav_.leap.size() && nav_.leap[nav_.idx + 1] > 0.0f) {
+            // At the start of a leap, never quite on it: from here.
+            const Vec3& n = nav_.path[nav_.idx + 1];
+            const float t = nav_.leap[nav_.idx + 1];
+            if (game.playerBody.grounded) MapNav::startLeap(game.playerBody, NavLeap{true, (n.x - feet.x) / t, (n.z - feet.z) / t});
         } else if (nav_.idx + 1 < nav_.path.size()) {
             nav_.idx++;
             const Vec3& n = nav_.path[nav_.idx];
@@ -141,10 +154,15 @@ bool AutoPlayer::walkMap(Game& game, const Vec3& goal, float dt) {
     } else if ((nav_.path.empty() || nav_.partial) && fabsf(s.x - feet.x) + fabsf(s.z - feet.z) < 0.3f) {
         // Off the graph (in a pool, on a ledge it has no node for): the
         // steer point is where it stands. Straight for the goal, jumping:
-        // out of the water over the edge, or off the ledge.
-        move(game, goal.x - feet.x, goal.z - feet.z, true);
+        // out of the water over the edge, or off the ledge. When that
+        // leads nowhere, the other ways in turn, a second each.
+        offGraphT_ += dt;
+        const float turn = offGraphT_ < 2.0f ? 0.0f : 1.5707963f * (float)((int)offGraphT_ % 4);
+        const float gx = goal.x - feet.x, gz = goal.z - feet.z;
+        move(game, gx * cosf(turn) - gz * sinf(turn), gx * sinf(turn) + gz * cosf(turn), true);
         game.keys[SDL_SCANCODE_SPACE] = true;
     } else {
+        offGraphT_ = 0.0f;
         move(game, s.x - feet.x, s.z - feet.z, true);  // steer gives the point to head for
     }
     // Head under water: up, or it drowns, unless the way goes on down
@@ -384,6 +402,16 @@ int Game::runAuto(const AutoPlayer::Config& cfg) {
                         printf("AutoStuck: bot type=%d health=%.0f/%.0f at=%.1f,%.1f,%.1f speed=%.1f state=%d sight=%d\n", b.botType, b.health,
                                b.spawnHealth, b.pos.x, b.pos.y, b.pos.z, b.moveSpeed, (int)b.aiState.state,
                                coverEntryT(player.pos, botHitCenter(b) - player.pos, 1.0f) < 0.0f);
+                if (mapArena)  // what moves near the player: a door that stays shut, a lift that hangs
+                    for (const MapMover& m : mapArena->movers().movers()) {
+                        float lo[3], hi[3];
+                        m.boundsQ(lo, hi);
+                        const Vec3 l = mapQToGame(lo[0], hi[1], lo[2]), h = mapQToGame(hi[0], lo[1], hi[2]);
+                        const Vec3 f = playerBody.feet;
+                        if (f.x < l.x - 5.0f || f.x > h.x + 5.0f || f.z < l.z - 5.0f || f.z > h.z + 5.0f) continue;
+                        printf("AutoStuck: mover model=%d kind=%d lift=%d state=%d frac=%.2f x=%.1f..%.1f y=%.1f..%.1f z=%.1f..%.1f\n", m.model,
+                               (int)m.kind, (int)m.lift, (int)m.state, m.frac, l.x, h.x, l.y, h.y, l.z, h.z);
+                    }
                 break;
             }
         }
