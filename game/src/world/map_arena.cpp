@@ -1061,9 +1061,7 @@ bool MapArena::buttonApproach(int b, Vec3& feet) const {
 bool MapArena::marooned(MapBody& body, const Vec3& goal, float dt) const {
     if (!body.placed) return false;
     const float cx = body.feet.x - body.campPos.x, cz = body.feet.z - body.campPos.z;
-    const float gx = goal.x - body.feet.x, gz = goal.z - body.feet.z;
-    const bool there = gx * gx + gz * gz < 2.0f * 2.0f && std::fabs(goal.y - body.feet.y) < 1.5f;
-    if (cx * cx + cz * cz > kMaroonedRadius * kMaroonedRadius || there) {
+    if (cx * cx + cz * cz > kMaroonedRadius * kMaroonedRadius) {
         body.campPos = body.feet;
         body.campT = 0.0f;
         return false;
@@ -1076,6 +1074,47 @@ bool MapArena::marooned(MapBody& body, const Vec3& goal, float dt) const {
         body.campT = 0.0f;
         return false;
     }
+    return true;
+}
+
+bool MapArena::unwedge(MapBody& body, bool trying, float dt) const {
+    const float mx = body.feet.x - body.wedgePos.x, mz = body.feet.z - body.wedgePos.z;
+    if (!body.placed || !trying || body.launched || body.waterLevel >= 2 || mx * mx + mz * mz > 0.25f * 0.25f) {
+        body.wedgePos = body.feet;
+        body.wedgeT = 0.0f;
+        return false;
+    }
+    body.wedgeT += dt;
+    if (body.wedgeT < kWedgedTime || !body.grounded) return false;
+    body.wedgeT = 0.0f;
+    // Does walking or jumping any way get it out?
+    constexpr float kStep = 1.0f / 60.0f;
+    for (int d = 0; d < 8; d++) {
+        const float a = (float)d * 0.7853982f, sx = std::cos(a) * 0.15f, sz = std::sin(a) * 0.15f;
+        MapBody b = body;
+        for (int i = 0; i < 60; i++) {
+            col_.move(b, sx, sz, kStep, i == 0, JUMP_VELOCITY, PLAYER_GRAVITY);
+            const float x = b.feet.x - body.feet.x, z = b.feet.z - body.feet.z;
+            if (x * x + z * z > 0.5f * 0.5f) return false;
+        }
+    }
+    int best = -1;
+    float bestD = 1e9f;
+    for (int i = 0; i < nav_.nodeCount(); i++) {
+        const MapNav::Node& n = nav_.node(i);
+        const float x = n.feet.x - body.feet.x, y = n.feet.y - body.feet.y, z = n.feet.z - body.feet.z;
+        const float d = x * x + z * z;
+        if (n.edgeCount == 0 || n.portal || d > 2.5f * 2.5f || d >= bestD || y < 0.5f || y > 3.0f) continue;
+        const Vec3 over(body.feet.x, n.feet.y + 1.0f, body.feet.z);
+        if (col_.trace(body.feet + Vec3(0, 0.5f, 0), over) < 1.0f || col_.trace(over, n.feet + Vec3(0, 1.0f, 0)) < 1.0f ||
+            col_.bodyBlocked(n.feet)) continue;
+        best = i;
+        bestD = d;
+    }
+    if (best < 0) return false;
+    const Vec3 out = nav_.node(best).feet;
+    body = MapBody();
+    body.feet = body.wedgePos = out;
     return true;
 }
 
@@ -1409,7 +1448,12 @@ bool MapArena::liftClear(const Vec3& feet, const Vec3& steer, Vec3& to) const {
         m.offsetAtQ(0.0f, rest);
         // On the floor it goes down to, with its top out of a step's reach.
         const float restTop = rest[2] + m.maxsQ[2];
-        if (std::fabs(f[2] - restTop) > 2.0f * MapCollision::kStepQ || hi[2] - f[2] <= MapCollision::kStepQ) continue;
+        const bool below = std::fabs(f[2] - restTop) <= 2.0f * MapCollision::kStepQ && hi[2] - f[2] > MapCollision::kStepQ;
+        // On the floor at its top end, about to go down where it stands.
+        float up[3];
+        m.offsetAtQ(1.0f, up);
+        const bool above = !below && std::fabs(f[2] - (up[2] + m.maxsQ[2])) <= MapCollision::kStepQ;
+        if (!below && !above) continue;
         auto within = [&](const float p[3], float grow) {
             return p[0] > lo[0] - grow && p[0] < hi[0] + grow && p[1] > lo[1] - grow && p[1] < hi[1] + grow;
         };
@@ -1418,6 +1462,7 @@ bool MapArena::liftClear(const Vec3& feet, const Vec3& steer, Vec3& to) const {
             to = feet;
             return true;
         }
+        if (above && (!within(s, 0.0f) || s[2] > f[2] - MapCollision::kStepQ)) continue;  // stays or steps off at the top
         float best = 1e9f;
         for (int k = 0; k < 4; k++) {
             const int a = k / 2;

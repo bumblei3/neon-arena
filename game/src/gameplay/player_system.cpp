@@ -139,6 +139,12 @@ void PlayerSystem::update(Game& game, float dt) {
             game.player.yaw = exitYaw;  // face the way the exit points, as in Q3
             game.player.pos.y = game.playerBody.feet.y + game.playerHeight;  // no eye easing
         }
+        // In a hole as wide as the player and too deep to jump out of.
+        if (game.mapArena->unwedge(game.playerBody, moveX != 0 || moveZ != 0 || jump, dt)) {
+            game.player.pos.x = game.playerBody.feet.x;
+            game.player.pos.z = game.playerBody.feet.z;
+            printf("Map: helped out of a hole\n");
+        }
         game.mapArena->jumpPad(game.playerBody);  // launch; the flight runs in move()
         // trigger_hurt: a pit's death floor puts the player back at a spawn
         // for kFallPenalty (Q3 kills; there was no way out of the pit);

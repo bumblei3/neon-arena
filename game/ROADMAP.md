@@ -67,9 +67,9 @@
    about 0). That needs a new knob, not new values. Leave out of a refit:
    lines without `dmg_melee` (before PR #17), waves with `stakes=` or
    `daily=`.
-2. oa_dm2 with the automatic player: still stuck in about a quarter of
-   the runs, at several places (three of eight at 78.5,19 below the wave-10
-   boss).
+2. Automatic player on maps: still stuck in some runs, on oa_dm7 (5 of
+   14), am_galmevish (3 of 10) and oa_dm2 (3 of 14), at different places.
+   `AutoStuck` lines name the bots and the doors and lifts nearby.
 
 **Decided, do not reopen without the player**
 - The flat Arena stays easy on purpose (2026-12-11); harder play is the

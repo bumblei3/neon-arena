@@ -59,6 +59,9 @@ struct MapBody {
     // every pad flight and landing starts that one afresh.
     Vec3 campPos{0, 0, 0};
     float campT = 0.0f;
+    // Clock of MapArena::unwedge.
+    Vec3 wedgePos{0, 0, 0};
+    float wedgeT = 0.0f;
 };
 
 class MapCollision {
@@ -292,7 +295,8 @@ public:
     // is not down: under it, `to` is the nearest way out of the shaft;
     // about to walk in, `to` is feet (wait there). False: go on. A lift
     // turns back at a body below it, so whoever waited in the shaft kept
-    // it up for good (oa_dm2).
+    // it up for good (oa_dm2). The same at the top: whoever wants to go
+    // down waits off the lift, which stays up while somebody stands on it.
     bool liftClear(const Vec3& feet, const Vec3& steer, Vec3& to) const;
     // Lifts as nav portals: standing on one at the bottom leads to the
     // floor beside its top (game units). For tests and the walk check.
@@ -348,6 +352,12 @@ public:
     static constexpr float kMaroonedRadius = 3.0f;
     static constexpr float kMaroonedTime = 12.0f;
     bool marooned(MapBody& body, const Vec3& goal, float dt) const;
+    // A body that has not got anywhere for kWedgedTime while it tries to,
+    // in a hole too deep to jump out of and as wide as itself (the lamp
+    // holes in oa_dm2's floor): lifted out onto the floor beside it, and
+    // true. The way there has to be open, and no jump may get it out.
+    static constexpr float kWedgedTime = 1.5f;
+    bool unwedge(MapBody& body, bool trying, float dt) const;
 
     void draw(const Mat4& proj, const Mat4& view, const Vec3& eye);
     void setLook(float neon, float time) { world_.setLook(neon, time); }

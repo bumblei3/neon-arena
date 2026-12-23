@@ -124,11 +124,16 @@ void updateBots(Game& game, float dt) {
             hide, game.player.pos.x, game.player.pos.z,
             game.lastKnownPlayerX, game.lastKnownPlayerZ);
 
+        // A glass drone (one hit, 1 HP) is not hurt: measured against the
+        // usual health it fled for good from the start, and on a map the
+        // wave did not end (hydronex, wave 23).
+        const bool glass = game.modifierState.glassActive && !bot.isBoss && bot.botType != 4;
+        const float aiMaxHealth = glass ? bot.health : 100.0f + game.wave * 10;
         // Update AI state machine — cloaked players are hunted at last known pos
         BotAI::update(bot.aiState, dt,
                       hunt.x, hunt.z,
                       bot.pos.x, bot.pos.z,
-                      bot.health, 100.0f + game.wave * 10,
+                      bot.health, aiMaxHealth,
                       game.arenaSize, game.wave, playerIsMoving);
 
         if (bot.aiState.state == BotAI::State::STUNNED) {
@@ -319,6 +324,7 @@ void updateBots(Game& game, float dt) {
             if (game.mapArena->teleport(bot.body)) bot.nav = NavAgent();  // re-plan from the exit
             if (game.mapArena->jumpPad(bot.body, true) || (flying && !bot.body.launched))
                 bot.nav = NavAgent();  // launched / landed: re-plan from there
+            if (game.mapArena->unwedge(bot.body, true, dt)) bot.nav = NavAgent();  // out of a hole
             // Lava and slime: put back at once (the graph keeps off them);
             // swimming under a ledge with no graph near counts as stranded.
             const bool harmful = bot.body.liquid == MapCollision::kLava || bot.body.liquid == MapCollision::kSlime;
