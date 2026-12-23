@@ -690,7 +690,13 @@ void MapCollision::move(MapBody& b, float dx, float dz, float dt, bool jump,
         if (level >= 2 && !b.launched) {
             // Swimming (Q3 PM_WaterMove): no gravity, toward swim-up or
             // sinking speed.
-            const float target = (b.swimUp ? kSwimUpQ : kSinkQ) / MAP_Q_PER_UNIT;
+            // Above the float height already (waist deep starts 11 units
+            // over it): down onto it. Pushed up from there a body bobbed at
+            // the surface for good and never floated, so it could not climb
+            // out over the edge while the jump key was held (ps37ctf).
+            float above = 0.0f;
+            const bool high = b.swimUp && floatSurfaceQ(f[0], f[1], f[2], f[2] + kFloatDepthQ - 0.01f, above);
+            const float target = (b.swimUp && !high ? kSwimUpQ : kSinkQ) / MAP_Q_PER_UNIT;
             b.vy += (target - b.vy) * std::min(1.0f, kWaterAccel * dt);
         } else {
             b.vy -= gravity * dt;
