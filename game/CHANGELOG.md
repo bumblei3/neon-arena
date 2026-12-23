@@ -2176,3 +2176,15 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   times) and Ghost waves on maps end in 24 s (median of 35 cleared, the
   longest 55 s), so tanks do not drag them out. New: most lightning beams
   on maps find no bot in reach (item 2).
+- **Lightning gun reaches further on maps (2026-12-23)**: +5 on OpenArena
+  maps (15 to 20 at level 1, `ArenaWeapons::LIGHTNING_MAP_REACH`), the flat
+  arena is unchanged. In real runs 63-84 % of the beams on maps found no
+  bot in reach (flat arena 44 %). `Game::lightningReach()` adds it when
+  read, so savegames keep their format and old ones get it too; the sim
+  uses the same number. Automatic player (`--autoplay 2 --waves 12
+  --skill 0.2`, 15 seeds), damage per wave before and after: hydronex 8.8
+  / 4.4, am_thornish 11.0 / 8.1, ps37ctf 8.8 / 6.4, oa_reptctf11 14.6 /
+  12.6. +3 and +8 were tried too; +8 was not better across the board. The
+  automatic player holds its fire out of reach, so it does not show how
+  many wasted beams this saves a person. Tests: test_playtest (reach and
+  weapon choice on maps).

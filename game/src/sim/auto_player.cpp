@@ -193,7 +193,7 @@ void AutoPlayer::fight(Game& game, float dt) {
         blindT_ = sight ? 0.0f : blindT_ + dt;
 
         if (!ghost) {
-            const bool inReach = (at - me).length() < game.lightningRange * 0.97f;
+            const bool inReach = (at - me).length() < game.lightningReach() * 0.97f;
             WeaponType w = WeaponType::LIGHTNING_GUN;
             if (c_.style == MIXED && !inReach) w = WeaponType::RAILGUN;
             if (c_.style == PLASMA) w = WeaponType::PLASMA_RIFLE;
@@ -219,13 +219,13 @@ void AutoPlayer::fight(Game& game, float dt) {
         }
         // Fires when it believes to be on the bot: its own error is unknown to it.
         const float off = fabsf(wrap(wantYaw - game.player.yaw)) * d;
-        if (lightning) game.shootRequested = ready && sight && (at - me).length() < game.lightningRange;
+        if (lightning) game.shootRequested = ready && sight && (at - me).length() < game.lightningReach();
         else game.shootRequested = ready && sight && off < 0.6f;
 
         // Distance: lightning has to stay in reach, the rest keeps away.
         const bool near = lightning || c_.style == MIXED || waveTime_ > 45.0f;  // a long wave: go and end it
-        const float lo = near ? game.lightningRange * 0.45f : 13.0f;
-        const float hi = near ? game.lightningRange * 0.80f : 24.0f;
+        const float lo = near ? game.lightningReach() * 0.45f : 13.0f;
+        const float hi = near ? game.lightningReach() * 0.80f : 24.0f;
         const float ux = dx / d, uz = dz / d;
         // On a map a target out of sight or on another floor is reached
         // along the graph; walking straight at it ran into walls.
