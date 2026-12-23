@@ -287,6 +287,7 @@ void MusicGenerator::synthesize(int16_t* buffer, int stereoFrames) {
     const float sr = (float)sampleRate;
     const float inv = 1.0f / sr;
     const float vol = volume.load();
+    if (dipAsked_.exchange(false)) dipHold_ = 0.5f;
     const float targetIn = intensity.load();
     const MusicScene wanted = (MusicScene)targetScene.load();
 
@@ -412,7 +413,13 @@ void MusicGenerator::synthesize(int16_t* buffer, int stereoFrames) {
 
         // 0.5: background level under the effects (gameplay ~-17 dBFS RMS;
         // the old generator sat around -35 dBFS and was barely audible).
-        const float g = vol * sceneFade * 0.5f;
+        if (dipHold_ > 0.0f) {
+            dipHold_ -= inv;
+            dipGain_ += (0.25f - dipGain_) * inv / 0.015f;
+        } else {
+            dipGain_ += (1.0f - dipGain_) * inv / 0.4f;
+        }
+        const float g = vol * sceneFade * 0.5f * dipGain_;
         left = softClip(left * g);
         right = softClip(right * g);
         if (left > 1.0f) left = 1.0f; else if (left < -1.0f) left = -1.0f;

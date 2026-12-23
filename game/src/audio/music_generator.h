@@ -36,6 +36,8 @@ public:
     void stop();
     void setVolume(float vol);
     void setIntensity(float intensity);
+    // A nuke goes off: down to a quarter at once, back over about a second.
+    void dip() { dipAsked_ = true; }
 
     bool isPlaying() const { return playing; }
     MusicScene getCurrentScene() const { return currentScene; }
@@ -88,6 +90,8 @@ private:
     std::atomic<float> volume{0.7f};
     std::atomic<float> intensity{0.5f};
     std::atomic<bool> playing{false};
+    std::atomic<bool> dipAsked_{false};
+    float dipHold_ = 0.0f, dipGain_ = 1.0f;  // seconds left down, smoothed gain
     SDL_AudioStream* stream_ = nullptr;
 
     static void streamCallback(void* userdata, SDL_AudioStream* stream,

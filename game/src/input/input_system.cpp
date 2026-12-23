@@ -277,6 +277,7 @@ void InputSystem::handleKeyDown(Game& game, SDL_Event& event) {
             SDL_SetWindowRelativeMouseMode(game.window_, true);
         } else if (event.key.key == SDLK_Q) {
             game.recordDaily();
+            game.finishShopStats();  // the player may quit from the menu
             game.state = GameState::MENU;
             SDL_SetWindowRelativeMouseMode(game.window_, false);
             game.updateMenuItems();
