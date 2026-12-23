@@ -19,15 +19,18 @@ open the contact sheet. The game window always goes to Xvfb
 sound goes to SDL's dummy driver, and each scene runs in a fresh
 directory so local options do not leak in.
 
-Usage: tests/visual_check.py [--binary PATH] [--out DIR] [--only NAME,...]
+Usage: tests/visual_check.py [--binary PATH] [--out DIR] [--only NAME,...] [--jobs N]
+Scenes run N at a time (default: one per four cores, at most 6).
 Needs xvfb-run and Pillow. Exit code 1 if a check fails.
 """
 import argparse
+import itertools
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -97,6 +100,11 @@ def sdl_env():
     return env
 
 
+# Each scene its own X display: xvfb-run -a alone picks the same one twice
+# when several start at once.
+DISPLAYS = itertools.count(300 + os.getpid() % 300 * 100)
+
+
 def run_scene(binary, name, args, cfg, out_dir, env, frame=FRAME):
     png = out_dir / f"{name}.png"
     png.unlink(missing_ok=True)
@@ -106,7 +114,7 @@ def run_scene(binary, name, args, cfg, out_dir, env, frame=FRAME):
         # Options, savegame and stats go to the run dir, never the
         # player's ~/.local/share/neon-arena/ (src/user_paths.h).
         env = {**env, "NEON_DATA_DIR": run_dir}
-        cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", str(binary), *args,
+        cmd = ["xvfb-run", "-a", "-n", str(next(DISPLAYS)), "-s", "-screen 0 1280x720x24", str(binary), *args,
                "--screenshot", str(png), "--screenshot-frame", str(frame)]
         try:
             p = subprocess.run(cmd, cwd=run_dir, env=env, capture_output=True, text=True, timeout=180)
@@ -127,6 +135,8 @@ def main(argv):
     ap.add_argument("--binary", default=str(PROTO / "build" / "neon-arena"))
     ap.add_argument("--out", default=str(PROTO / "build" / "visual-check"))
     ap.add_argument("--only", help="comma-separated scene names")
+    cores = os.cpu_count() or 4
+    ap.add_argument("--jobs", type=int, default=max(1, min(6, cores // 4)), help="scenes at a time")
     args = ap.parse_args(argv)
 
     try:
@@ -144,17 +154,31 @@ def main(argv):
     out_dir = Path(args.out).resolve()  # the game runs in a temp dir: no relative paths
     out_dir.mkdir(parents=True, exist_ok=True)
     env = sdl_env()
+    jobs = max(1, args.jobs)
+    if jobs > 1:
+        # The software renderer takes every core for each scene otherwise.
+        env.setdefault("LP_NUM_THREADS", str(max(1, min(16, cores // jobs))))
     have_maps = oa_maps_available()
     only = set(args.only.split(",")) if args.only else None
 
-    shots, failures = {}, []
+    pool = ThreadPoolExecutor(jobs)
+    runs, idle = {}, {}
     for name, gargs, cfg, needs_maps in SCENES:
+        if (only and name not in only) or (needs_maps and not have_maps):
+            continue
+        runs[name] = pool.submit(run_scene, binary, name, gargs, cfg, out_dir, env, SCENE_FRAME.get(name, FRAME))
+    for page in [] if only else IDLE_PAGES:
+        name = "idle" + page.replace("--", "_").replace("-", "_")
+        idle[name] = pool.submit(run_scene, binary, name, [page], None, out_dir, env, IDLE_FRAME)
+
+    shots, failures = {}, []
+    for name, _, _, needs_maps in SCENES:
         if only and name not in only:
             continue
         if needs_maps and not have_maps:
             print(f"  skip  {name} (no OpenArena pk3s)")
             continue
-        png = run_scene(binary, name, gargs, cfg, out_dir, env, SCENE_FRAME.get(name, FRAME))
+        png = runs[name].result()
         if not png:
             failures.append(f"{name}: no screenshot (see {out_dir / (name + '.log')})")
             print(f"  FAIL  {name}: no screenshot")
@@ -184,16 +208,14 @@ def main(argv):
         if diff < 3.0:
             failures.append(f"look_right: frame barely changed (mean diff {diff:.1f})")
 
-    if not only:
-        for page in IDLE_PAGES:
-            name = "idle" + page.replace("--", "_").replace("-", "_")
-            png = run_scene(binary, name, [page], None, out_dir, env, IDLE_FRAME)
-            log = (out_dir / f"{name}.log").read_text()
-            if not png or "Wave 1:" in log or "WaveStats:" in log:
-                failures.append(f"{name}: " + ("a wave started behind the page" if png else "no screenshot"))
-                print(f"  FAIL  {name}")
-            else:
-                print(f"  ok    {name}")
+    for name, run in idle.items():
+        png = run.result()
+        log = (out_dir / f"{name}.log").read_text()
+        if not png or "Wave 1:" in log or "WaveStats:" in log:
+            failures.append(f"{name}: " + ("a wave started behind the page" if png else "no screenshot"))
+            print(f"  FAIL  {name}")
+        else:
+            print(f"  ok    {name}")
 
     # Contact sheet: 3 columns, half size, labelled.
     if shots:
