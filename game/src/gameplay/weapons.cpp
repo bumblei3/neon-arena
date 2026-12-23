@@ -401,7 +401,7 @@ void findLightningTargets(Vec3 pos, Game& game, std::vector<Entity*>& targets) {
     for (auto& bot : game.bots) {
         if (!bot.alive) continue;
         float d = (pos - bot.pos).length();
-        if (d < game.lightningRange) {
+        if (d < game.lightningReach()) {
             sortedBots.push_back({d, &bot});
         }
     }
@@ -509,12 +509,12 @@ void fireLightning(Game& game) {
                 registerBotKill(game, game.bots[idx], WeaponType::LIGHTNING_GUN, false);
         }
     } else {
-        Vec3 end = game.player.pos + forward * game.lightningRange;
+        Vec3 end = game.player.pos + forward * game.lightningReach();
         // A bot in the crosshair but out of reach: the beam fizzles grey
         // into sparks and the HUD says so (a player on oa_reptctf11 fired
         // 57 beams at the wave-5 boss out of reach and died to it).
         const float aimed = game.aimedBotDistance(ArenaWeapons::LIGHTNING_AIM_COS);
-        if (ArenaWeapons::lightningTooFar(aimed, game.lightningRange)) {
+        if (ArenaWeapons::lightningTooFar(aimed, game.lightningReach())) {
             game.lightningArcs.push_back(LightningArc(game.player.pos + forward * 0.5f, end, Vec3(0.45f, 0.45f, 0.5f), 0.08f, 10));
             // Sparks at most every 0.25 s: the beam fires ~20 times a second.
             if (game.lgTooFarT < 1.2f - 0.25f) spawnExplosion(game, end, Vec3(0.55f, 0.55f, 0.65f), 3);

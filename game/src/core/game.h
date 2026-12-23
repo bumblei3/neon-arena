@@ -612,7 +612,9 @@ private:
     const float railgunFireRate = ArenaWeapons::RAIL_COOLDOWN;
     float lightningCooldown = 0.0f;
     const float lightningFireRate = ArenaWeapons::LIGHTNING_COOLDOWN;
-    float lightningRange = ArenaWeapons::LIGHTNING_RANGE;  // grows with lightningLevel
+    float lightningRange = ArenaWeapons::LIGHTNING_RANGE;  // grows with lightningLevel; saved, without the map's part
+    // How far the beam reaches here: further on a map.
+    float lightningReach() const { return lightningRange + (mapArena ? ArenaWeapons::LIGHTNING_MAP_REACH : 0.0f); }
     int lightningChainCount = ArenaWeapons::LIGHTNING_CHAINS;  // overclock can add chains
     float plasmaCooldown = 0.0f;
     float plasmaFireRate = ArenaWeapons::PLASMA_COOLDOWN;  // overclock shortens it

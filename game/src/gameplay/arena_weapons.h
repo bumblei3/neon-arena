@@ -13,13 +13,17 @@ constexpr float LIGHTNING_DAMAGE_PER_LEVEL = 5.0f;
 constexpr float LIGHTNING_COOLDOWN = 0.05f;  // seconds between shots (20/s)
 constexpr float LIGHTNING_RANGE = 15.0f;
 constexpr float LIGHTNING_RANGE_PER_LEVEL = 2.0f;
+// More reach on an OpenArena map, whose halls are wider than the flat
+// arena: in real runs 63-84 % of the beams on maps found no bot in reach,
+// on the flat arena 44 %.
+constexpr float LIGHTNING_MAP_REACH = 5.0f;
 constexpr int LIGHTNING_CHAINS = 3;
 
 inline float lightningDamage(int level) {
     return LIGHTNING_DAMAGE + (level - 1) * LIGHTNING_DAMAGE_PER_LEVEL;
 }
-inline float lightningRange(int level) {
-    return LIGHTNING_RANGE + (level - 1) * LIGHTNING_RANGE_PER_LEVEL;
+inline float lightningRange(int level, bool onMap = false) {
+    return LIGHTNING_RANGE + (level - 1) * LIGHTNING_RANGE_PER_LEVEL + (onMap ? LIGHTNING_MAP_REACH : 0.0f);
 }
 // "Too far for the lightning": a beam with no bot in reach while one is
 // in the crosshair (within ~16 degrees, in sight) further off than reach.
@@ -79,8 +83,8 @@ enum class Weapon { Railgun, Lightning, Plasma };
 // lightning while a bot is in its range (it never misses there),
 // otherwise the aimed weapon with the higher damage per second.
 // nearestDist < 0: no bot alive.
-inline Weapon chooseWeapon(float nearestDist, int railLevel, int lightningLevel) {
-    if (nearestDist >= 0.0f && nearestDist < lightningRange(lightningLevel)) return Weapon::Lightning;
+inline Weapon chooseWeapon(float nearestDist, int railLevel, int lightningLevel, bool onMap = false) {
+    if (nearestDist >= 0.0f && nearestDist < lightningRange(lightningLevel, onMap)) return Weapon::Lightning;
     float railDps = railDamage(railLevel) / RAIL_COOLDOWN;
     float plasmaDps = PLASMA_DAMAGE / PLASMA_COOLDOWN;
     return plasmaDps > railDps ? Weapon::Plasma : Weapon::Railgun;

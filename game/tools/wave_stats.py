@@ -26,6 +26,7 @@ game writes it, src/user_paths.h), else the working directory.
 import argparse
 import os
 import sys
+from collections import Counter
 from pathlib import Path
 
 
@@ -79,6 +80,11 @@ def parse_shop(line):
     return rec
 
 
+def tally(names):
+    """"A 3, B 1": each name once with its count, most frequent first."""
+    return ", ".join(f"{n} {c}" for n, c in Counter(names).most_common())
+
+
 def print_shop(shops):
     print(f"\nshop visits: {len(shops)}")
     if not shops:
@@ -89,7 +95,7 @@ def print_shop(shops):
     sinks = [b for r in shops for b in r["bought"] if b in ("heal", "reroll", "stakes") or b.startswith("drop:")]
     paths = [b[5:] for r in shops for b in r["bought"] if b.startswith("spec:")]
     base = [b for r in shops for b in r["bought"] if not b.startswith(("oc:", "spec:")) and b not in sinks]
-    print(f"  overclocks offered in {offered} visits, bought {len(oc)}" + (f": {', '.join(oc)}" if oc else ""))
+    print(f"  overclocks offered in {offered} visits, bought {len(oc)}" + (f": {tally(oc)}" if oc else ""))
     counts = {b: base.count(b) for b in sorted(set(base))}
     print("  base upgrades bought: " + (", ".join(f"{k} {v}" for k, v in counts.items()) or "none"))
     if paths:
@@ -99,7 +105,7 @@ def print_shop(shops):
               f"stakes {sinks.count('stakes')}")
         drops = [b[5:] for b in sinks if b.startswith("drop:")]
         if drops:
-            print(f"  overclocks dropped: {', '.join(drops)}")
+            print(f"  overclocks dropped: {tally(drops)}")
     unspent = sum(1 for r in shops if r["left"] > 0)
     print(f"  visits that left points unspent: {unspent}; average time in the shop {sum(r['time'] for r in shops) / len(shops):.1f} s")
 

@@ -59,12 +59,11 @@
    usable for a refit: runs from before the melee fix (PR #17; lines
    without `dmg_melee`), waves with `stakes=` or `daily=`.
 2. Lightning gun on maps. In real Arena runs 63-84 % of the beams on
-   maps find no bot in reach (flat arena: 44 %), in spite of the TOO FAR
-   hint. On hydronex (one run, 2026-12-20) waves 5-7 cost 81-94 damage
-   each with only the lightning gun fired; 78 of the 258 were neither
-   melee nor shots, in steps of 6 like Backlash (Lightning Chain+ at
-   level 3: 6 HP every 1.3 s on target). Nothing points at the map
-   itself. To decide: a clearer hint, more reach on maps, or leave it.
+   maps found no bot in reach (flat arena: 44 %), in spite of the TOO FAR
+   hint. Since 2026-12-23 it reaches 5 further on maps (20 instead of
+   15); real runs decide whether that is enough (`lg_shots`, `lg_hits`).
+   Also open: on ps37ctf the automatic player gets stuck below bots one
+   floor up in about a third of the runs, with and without the change.
 3. Railgun zoom in Arena (2026-12-20, after 0.8): not judged in a real
    run yet.
 4. Curved surfaces are solid since 2026-12-20: real runs on am_thornish
