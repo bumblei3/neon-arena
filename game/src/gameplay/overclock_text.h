@@ -30,14 +30,6 @@ inline std::string bugNameText(int id, const std::string& english, bool german) 
     return german && id >= 0 && id < COUNT ? de[id] : english;
 }
 
-// The weapon an overclock makes stronger, as a WaveStats::Weapon index
-// (rail 0, lightning 1, plasma 2, sniper 3); -1 when it is not a weapon's.
-inline int weaponOf(int id, bool ghost) {
-    if (id == RAIL) return ghost ? 3 : 0;
-    if (id == PLASMA) return 2;
-    if (id == CHAIN) return 1;
-    return -1;
-}
 // A shop line for an offer whose weapon has not fired this run, "" when
 // it has (a real run bought Plasma Overdrive three times and fired no
 // plasma). shots: the run's shots by weapon index.

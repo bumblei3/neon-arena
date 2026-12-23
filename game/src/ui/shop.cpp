@@ -499,6 +499,11 @@ void Game::rollOverclockOffers() {
     findEligibleOverclocks(eligible);
     Daily::Rng rnd = drawRng(100 + dailyDraws++);
     const int r1 = rnd(), r2 = rnd();
+    if (!dailyKey) {  // the daily challenge offers everyone the same
+        int rolls[OverclockRules::COUNT];
+        for (int& r : rolls) r = rnd();
+        OverclockRules::preferUsedWeapons(eligible, loadout == Loadout::GHOST, runTotals.shots, rolls);
+    }
     OverclockRules::rollOffers(eligible, r1, r2, ocOffers);
     stepDropChoice(0);
     if ((upgradeSelection == 4 || upgradeSelection == 5) && ocOffers[upgradeSelection - 4] < 0)
