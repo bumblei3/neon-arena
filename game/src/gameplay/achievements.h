@@ -151,7 +151,6 @@ public:
     
     // Get newly unlocked since last check (consumes the list)
     static int consumeNewlyUnlocked(ID* outArray, int maxCount);
-    static void clearNewlyUnlocked();
 
 private:
     static Achievement achievements[(int)ID::COUNT];

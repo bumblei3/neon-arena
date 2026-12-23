@@ -584,7 +584,7 @@ void Renderer::setupVBOs() {
     glGenBuffers(1, &instanceVBO);
     glBindVertexArray(particleVAO);
     glBindBuffer(GL_ARRAY_BUFFER, instanceVBO);
-    // Attributes werden in drawParticlesInstanced gesetzt
+    // Attributes werden in drawParticlesECS gesetzt
     glBindVertexArray(0);
 }
 
@@ -875,38 +875,6 @@ void Renderer::drawSceneQuad(const Vertex* verts) {
     glBindVertexArray(0);
 }
 
-void Renderer::drawParticles(const Particle* particles, int count) {
-    if (count == 0) return;
-
-    int maxCount = count;
-    if (maxCount > 2048) maxCount = 2048;
-
-    std::vector<Vertex> verts(maxCount);
-    for (int i = 0; i < maxCount; i++) {
-        const Particle& p = particles[i];
-        verts[i] = Vertex(p.pos, p.color);
-    }
-
-    lineShader->use();
-    Mat4 model(true);
-    lineShader->setMat4("proj", projection.ptr());
-    lineShader->setMat4("view", view.ptr());
-    lineShader->setMat4("model", model.ptr());
-
-    glEnable(GL_PROGRAM_POINT_SIZE);
-    glEnable(GL_POINT_SPRITE);
-
-    glBindVertexArray(VAOVertex);
-    glBindBuffer(GL_ARRAY_BUFFER, VBOVertex);
-    glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(Vertex) * maxCount, verts.data());
-    glDrawArrays(GL_POINTS, 0, maxCount);
-    PerfProfiler::addDrawCalls(1, 0);
-
-    glDisable(GL_PROGRAM_POINT_SIZE);
-    glDisable(GL_POINT_SPRITE);
-    glBindVertexArray(0);
-}
-
 void Renderer::drawParticlesECS(const float* data, int count) {
     if (count == 0) return;
 
@@ -951,62 +919,6 @@ void Renderer::drawParticlesECS(const float* data, int count) {
     glDepthMask(GL_TRUE);
     glBlendFunc(src, dst);
     if (!blend) glDisable(GL_BLEND);
-    PerfProfiler::addDrawCalls(1, 0);
-
-    glBindVertexArray(0);
-}
-
-void Renderer::drawParticlesInstanced(const Particle* particles, int count) {
-    if (count == 0) return;
-
-    int maxCount = count;
-    if (maxCount > 4096) maxCount = 4096;
-
-    // Instanced rendering: 1 Draw-Call für alle Partikel
-    struct InstanceData {
-        Vec3 pos;
-        Vec3 color;
-        float size;
-    };
-
-    std::vector<InstanceData> instances(maxCount);
-    for (int i = 0; i < maxCount; i++) {
-        instances[i].pos = particles[i].pos;
-        instances[i].color = particles[i].color;
-        instances[i].size = particles[i].size;
-    }
-
-    // Upload instance data
-    glBindBuffer(GL_ARRAY_BUFFER, instanceVBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(InstanceData) * maxCount, instances.data(), GL_DYNAMIC_DRAW);
-
-    // Set up instanced attributes
-    glBindVertexArray(particleVAO);
-
-    // Position attribute
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(InstanceData), (void*)0);
-    glVertexAttribDivisor(0, 1);
-
-    // Color attribute
-    glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(InstanceData), (void*)offsetof(InstanceData, color));
-    glVertexAttribDivisor(1, 1);
-
-    // Size attribute
-    glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, sizeof(InstanceData), (void*)offsetof(InstanceData, size));
-    glVertexAttribDivisor(2, 1);
-
-    // Draw instanced
-    lineShader->use();
-    Mat4 model(true);
-    lineShader->setMat4("proj", projection.ptr());
-    lineShader->setMat4("view", view.ptr());
-    lineShader->setMat4("model", model.ptr());
-
-    glEnable(GL_PROGRAM_POINT_SIZE);
-    glDrawArraysInstanced(GL_POINTS, 0, 1, maxCount);
     PerfProfiler::addDrawCalls(1, 0);
 
     glBindVertexArray(0);

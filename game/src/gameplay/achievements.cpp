@@ -268,6 +268,3 @@ int AchievementSystem::consumeNewlyUnlocked(ID* outArray, int maxCount) {
     return count;
 }
 
-void AchievementSystem::clearNewlyUnlocked() {
-    newlyUnlocked_.clear();
-}

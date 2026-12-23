@@ -590,9 +590,8 @@ private:
     float lgTooFarT = 0.0f;  // HUD: "too far for the lightning" left (s), fireLightning
     // Where shots hit a bot: the middle of the drawn MD3 body (scaled per
     // bot type), or pos for the primitive fallback bots, which are drawn
-    // around pos. botHitScale scales hit radii the same way.
+    // around pos.
     Vec3 botHitCenter(const Entity& b) const;
-    float botHitScale(const Entity& b) const;
     // Half height of the hit capsule (0 for primitive bots: one sphere)
     // and the factor on a weapon's hit radius that goes with it.
     float botHitHalfHeight(const Entity& b) const;

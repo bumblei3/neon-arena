@@ -82,7 +82,6 @@ private:
     static const char* parseString(const char* p, std::string& out);
     static const char* parseNumber(const char* p, float& out);
     static const char* parseInt(const char* p, int& out);
-    static std::string escapeString(const char* s);
     
     // Modifier names
     static const char* MODIFIER_NAMES[];

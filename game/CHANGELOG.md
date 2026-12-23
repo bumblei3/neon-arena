@@ -2170,6 +2170,13 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   unchanged. `Game::zoomed()` is the one check; switching off the railgun
   drops the scope. HUD hint and help page name it. Checked in the game
   (Xvfb, right button held): narrower view, viewmodel hidden.
+- **Dead code removed (2026-12-23)**: 56 constants in core/config.h that
+  nothing read (some repeated numbers from arena_weapons.h, with no effect
+  when changed), ten functions without a caller (two old particle paths in
+  the renderer, five in the audio manager, `Game::botHitScale`,
+  `clearNewlyUnlocked`, the game's `escapeString`) and tools/src/common.h.
+  Found with the linker's `--print-gc-sections`; functions only tests use
+  stayed. Same seeds give the same `--autoplay` waves as before.
 - **ROADMAP trimmed (2026-12-23)**: finished milestones 4-6 and settled
   items removed; decisions kept in their own list. Closed by the real-run
   log: point sinks get used (heal 22, RAISE THE STAKES 10, new offers 3
