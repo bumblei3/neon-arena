@@ -1,6 +1,6 @@
 # NeonArena — ROADMAP
 
-> **Last updated:** 2026-12-16
+> **Last updated:** 2026-12-23
 > **Status:** NeonArena is developed here, in `game/` (until 2026-12-11
 > `prototypes/sdl2-gl3`; releases are the `proto-v*` tags, version in `VERSION`). The OpenArena
 > mod in `../mod/` has stayed at v0.91.
@@ -48,49 +48,43 @@
 
 **Open, by value**
 1. Wave difficulty. **The flat Arena stays easy on purpose**: the
-   player likes it that way (decided 2026-12-11, after a run to wave 38
-   with most waves cleared in 5-35 s). Do not retune the default
-   against that. Harder play is the opt-in DIFFICULTY option (NORMAL /
-   HARD). Map runs since the melee fix are easy too (mostly 2-35 damage
-   a wave; two Arena deaths early on oa_reptctf11 and ps37ctf).
-   `--realistic` was refit to them on 2026-12-18 (accuracy 80, reaction
-   1.25, kite speed 0; CHANGELOG.md). What it still misses: the real
-   player clears waves 1-10 in 7.5 s (sim 10) and takes 20 a wave there
-   (sim about 0): they close in with the lightning gun. Four of five
-   flat Arena deaths came 0.5-2.3 s into a wave: two before the bots'
-   first-attack delay, the rest from waves spawning against a near wall
-   (fixed 2026-12-18, gameplay/spawn_arc.h). Runs from before the melee fix
-   (PR #17; lines without `dmg_melee`) are not usable.
-   Waves 21 and 26 (Swarm in a shrinking arena) have 22 bots instead of 30
-   since 2026-12-16; measure further changes with `--autoplay`.
-2. Curved surfaces (Q3 patches) are drawn since 2026-12-19 and solid
-   since 2026-12-20 (shots, bodies, bots; CHANGELOG.md). Real map runs
-   on curved maps (am_thornish, oacmpdm2) would show whether anything
-   snags on them. Fans turn since 2026-12-19 (drawing only, the hub
-   collides as compiled). Bots do not ride trains on purpose.
-3. Ghost against tanks on maps (was "bots that hang on maps"): no bot is
-   stuck any more in the timeouts traced. The rest were the sim's player
-   (fixed 2026-12-17) and, all Ghost, long fights: in each of the six
-   Ghost timeouts left the player spent 40-74 of the 120 s running to
-   health items under half health, with one tank (type 2, a few hundred
-   HP) left that the sniper wears down slowly. Whether that is too long
-   for a person: real Ghost runs on maps. Not to be tuned on the sim's
-   health policy. A bot cut off for 12 s comes back in at another spawn
-   (`MapArena::marooned`).
-4. Upgrade points: a real run (2026-12-12, wave 32) had everything bought
-   by wave 9 and ended with 278 points left; FULL HEAL and NEW OFFERS
-   were not enough. Since then the shop also has RAISE THE STAKES (a
-   harder next wave for more score, price +1 each time) and DROP (remove
-   an overclock, 3 points). Next real runs: check with
-   `tools/wave_stats.py` ("point sinks") that they get used. For the
-   refit, leave out waves with `stakes=`.
-5. Weapon paths in real runs: plasma has two since 2026-12-17 (PL Seeker,
-   PL Blast), lightning since 2026-12-16. With the automatic player Blast
-   cuts plasma deaths from 24 to 6 in 100 runs; Seeker barely moves them
-   (20), because that player already hits 92 % of its bolts. Real runs
-   decide whether Seeker needs more (`tools/wave_stats.py`, "weapon path
-   levels").
-6. Phase 2 balance pass and milestones 4-6 below.
+   player likes it that way (decided 2026-12-11). Do not retune the
+   default against that; harder play is the opt-in DIFFICULTY option
+   (NORMAL / HARD). Tune only that and Ghost, one knob per pass, checked
+   with `--playtest` per loadout, `--autoplay` and real runs (log so far:
+   CHANGELOG.md, "Phase 2 — Balance pass"). What `--realistic` still
+   misses: the real player closes in with the lightning gun, so they
+   clear waves 1-10 faster (7.5 s, sim 10) and take about 20 damage a
+   wave there (sim about 0). That needs a new knob, not new values. Not
+   usable for a refit: runs from before the melee fix (PR #17; lines
+   without `dmg_melee`), waves with `stakes=` or `daily=`.
+2. Lightning gun on maps. In real Arena runs 63-84 % of the beams on
+   maps find no bot in reach (flat arena: 44 %), in spite of the TOO FAR
+   hint. On hydronex (one run, 2026-12-20) waves 5-7 cost 81-94 damage
+   each with only the lightning gun fired; 78 of the 258 were neither
+   melee nor shots, in steps of 6 like Backlash (Lightning Chain+ at
+   level 3: 6 HP every 1.3 s on target). Nothing points at the map
+   itself. To decide: a clearer hint, more reach on maps, or leave it.
+3. Railgun zoom in Arena (2026-12-20, after 0.8): not judged in a real
+   run yet.
+4. Curved surfaces are solid since 2026-12-20: real runs on am_thornish
+   or oacmpdm2 would show whether anything snags on them.
+5. Weapon paths: Pierce, Fork and Hunter were bought in real runs, the
+   plasma paths and Focus not yet. With the automatic player Seeker
+   barely helps (20 plasma deaths in 100 runs against 24 without, Blast
+   6); real runs decide whether it needs more (`tools/wave_stats.py`,
+   "weapon path levels").
+
+**Decided, do not reopen without the player**
+- No permanent stat boosts across runs (2026-12-11): they would skew the
+  real runs used for tuning. Overclock unlocks carry over instead.
+- No coop (removed 2026-12-11, it could not be started); a new one would
+  start from scratch.
+- The pace rival has no figure in the arena: waves differ from run to run.
+- Bots do not ride trains.
+
+**Ideas, not planned**: touch input (only with a mobile port), a full
+weapon unlock system, procedurally generated arenas.
 
 **Run and check**
 - Play: `build-sdl3/neon-arena [--arena-map oa_dm7] [--ghost]`.
@@ -112,58 +106,3 @@
 - Headless: xvfb-run with `SDL_VIDEO_DRIVER=x11`, `WAYLAND_DISPLAY`
   unset, `NEON_DATA_DIR` pointing elsewhere so tests do not touch the
   user's options, scores and log.
-
-## Open work
-
-- [ ] **Phase 2 — Balance pass**: one knob per pass, checked with
-  `--playtest` per loadout and against real runs. Where it stands:
-  game and sim share one HP curve (`botHealthMultiplier`, 6 %/wave),
-  `kBossHealthMult` 1.0 and the 15-bot wave cap; the sim models
-  modifiers (`--modifiers`), aim (`--accuracy`) and real-run behaviour
-  (`--realistic`). Real runs (2026-12-11): flat Arena easy, which is
-  kept on purpose (the player likes it); the maps easy too; Ghost hard.
-  `--realistic` refit 2026-12-18. Next: tune only opt-in difficulty and Ghost (see
-  "At a glance", item 1). Full log: CHANGELOG.md, "Phase 2 — Balance pass".
-
-### Milestone 4: Input & Controls ✅ DONE (touch deferred)
-- [x] Gamepad detection (SDL3 Gamepad API)
-- [x] Gamepad input mapping (sticks/buttons)
-- [x] Aim assist for controllers
-- [x] Haptic feedback (rumble on fire)
-- [x] Menus on the pad (input/pad_menu.h, 2026-12-16)
-- [x] Pad buttons can be rebound (input/pad_combat.h, 2026-12-16)
-- [ ] Touch input (future: mobile port consideration)
-
-### Milestone 5: Content & Progression 📋 PLANNED
-- [ ] Full weapon unlock system
-- [x] ~~Perk/upgrade persistence across sessions~~: replaced by overclock
-  unlocks across runs (Phase 1z12); permanent stat boosts ruled out
-  2026-12-11, they would skew the real runs used for tuning
-- [ ] Multiple arena maps (procedural generation)
-- [x] Boss variety: boss waves take turns (`bossKindForWave`, ai/juggernaut.h).
-  Done: Warden (the old four-phase shooter, wave 5, 20, ...), Juggernaut
-  (charger, wave 10, 25, ...), Hive (summoner, wave 15, 30, ...). The sim
-  (`--playtest`) runs the same Juggernaut and Hive state machines;
-  over 8 seeds the rotation is as easy as Warden-only (see CHANGELOG).
-- [x] Wave modifier system (fusion effects)
-- [x] Rival ghost integration (compete vs recorded runs): a pace rival
-  (2026-12-18, gameplay/rival.h), no figure in the arena: the player chose
-  that, as the waves differ from run to run
-- [ ] ~~Full coop features~~ — coop removed 2026-12-11 (could not be
-  started); a new coop would start from scratch
-
-### Milestone 6: Polish & Release 📋 PLANNED
-- [x] Proper menu system: options, help/credits (Phase 3b), map select
-  (map mode stage 4), achievements page (Phase 1z13)
-- [x] Options: accessibility done: reduced effects, color aid, HUD size; also: audio volumes (Phase 1g),
-  bloom (1b), fullscreen, key and pad bindings (1w, 1v)
-- [x] Localization DE/EN for menus, HUD, shop and announcements, with
-  umlauts since 2026-12-17 (logs stay English)
-- [x] Fusions: every one has its effect, all ten take turns (wave_config.h)
-- [x] Missions per run and a score bonus to buy (missions.h)
-- [x] Main menu background (animated arena preview)
-- [x] Splash screen: a title card at start (2026-12-17, ui/splash.h), any
-  key skips it; the intro to the game is the tutorial
-- [x] Icon + desktop integration (`neon-arena.desktop`, icons in
-  `assets/`, used by the AppImage and the Windows installer)
-- [x] Packaging: AppImage, Windows installer (Setup.exe)
