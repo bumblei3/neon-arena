@@ -26,12 +26,19 @@ enum Id {
 
 // Railgun Overclock: railgun and Ghost sniper damage x1.3 per level
 // (Game::railDamageMult). Feedback Loop: a shot that hits no bot costs
-// 5 / 8 / 10 HP at level 1 / 2 / 3 (Game::railMissDamage). It was 5 per
-// level: 15 HP a miss, a sixth of a Ghost's health with Fragile.
+// 3 / 5 / 7 HP at level 1 / 2 / 3 (Game::railMissDamage), and never takes
+// health under RAIL_MISS_FLOOR of the maximum: at 5 / 8 / 10 down to 1 HP a
+// player lost 148 of 208 HP to it in two waves and died (2026-12-23), the
+// third run it ended. Before that it was 5 per level: 15 HP a miss.
 constexpr float RAIL_DAMAGE_STEP = 1.3f;
 inline float railMissDamageAt(int level) {
     if (level <= 0) return 0.0f;
-    return level == 1 ? 5.0f : level == 2 ? 8.0f : 10.0f;
+    return level == 1 ? 3.0f : level == 2 ? 5.0f : 7.0f;
+}
+constexpr float RAIL_MISS_FLOOR = 0.25f;
+inline float railMissCost(float health, float maxHealth, float damage) {
+    const float most = health - RAIL_MISS_FLOOR * maxHealth;
+    return most <= 0.0f ? 0.0f : damage < most ? damage : most;
 }
 
 // The next hit gives back what the last miss took, up to max health: one

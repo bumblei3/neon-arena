@@ -98,7 +98,10 @@ void Game::renderViewModel() {
 void railMissFeedback(Game& game) {
     if (game.railMissDamage <= 0.0f) return;
     const float before = game.player.health;
-    notifyPlayerHit(game, game.railMissDamage, nullptr, DeathCause::HitCause::Overclock);
+    const float cost = OverclockRules::railMissCost(before, game.maxHealth, game.railMissDamage);
+    game.railMissOwed = 0.0f;
+    if (cost <= 0.0f) return;
+    notifyPlayerHit(game, cost, nullptr, DeathCause::HitCause::Overclock);
     game.railMissOwed = before - game.player.health;
     printf("Overclock: Feedback Loop -%.0f HP (health %.0f)\n", game.railMissOwed, game.player.health);
 }

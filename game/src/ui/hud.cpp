@@ -125,6 +125,25 @@ void renderHUD(Game& game) {
                               ArenaWeapons::lightningTooFar(game.aimedBotDistance(ArenaWeapons::LIGHTNING_AIM_COS),
                                                             game.lightningReach());
     if (lgOutOfReach) chColor = Vec3(0.55f, 0.55f, 0.6f);
+    // A bot the beam would hit now, wherever it is aimed: a ring round the
+    // crosshair. The grey alone left 82 % of a real run's beams on
+    // hydronex without a target.
+    if (game.currentWeapon == WeaponType::LIGHTNING_GUN && game.state == GameState::PLAYING) {
+        std::vector<Entity*> inReach;
+        findLightningTargets(game.player.pos, game, inReach);
+        if (!inReach.empty()) {
+            chColor = Vec3(0.8f, 0.92f, 1.0f);
+            constexpr int kSegs = 24;
+            for (const float r : {0.060f, 0.064f}) {
+                Vertex ring[kSegs];
+                for (int i = 0; i < kSegs; i++) {
+                    const float a = 6.2831853f * (float)i / kSegs;
+                    ring[i] = Vertex(Vec3(cx + cosf(a) * r * 9.0f / 16.0f, cy + sinf(a) * r, 0), chColor);
+                }
+                game.renderer_->drawLineLoop(ring, kSegs, chColor);
+            }
+        }
+    }
     if (game.hitFeedbackTimer > 0.0f) {
         chColor = Vec3(1.0f, 0.3f, 0.0f);  // Flash red on hit
     }

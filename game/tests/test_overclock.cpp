@@ -37,12 +37,14 @@ int main() {
         OC_TEST("drawback_full_when_healthy", drawbackDamage(80.0f, 15.0f) == 15.0f);
         OC_TEST("drawback_leaves_one_hp", drawbackDamage(15.0f, 15.0f) == 14.0f);
         OC_TEST("drawback_none_at_one_hp", drawbackDamage(1.0f, 15.0f) == 0.0f && drawbackDamage(0.4f, 5.0f) == 0.0f);
-        OC_TEST("text_rail_1", bugText(RAIL, 1) == "miss -5 HP, next hit +5" && buffText(RAIL, 1) == "30% more rail/sniper damage");
-        OC_TEST("rail_miss_levels", railMissDamageAt(0) == 0.0f && railMissDamageAt(1) == 5.0f &&
-                                    railMissDamageAt(2) == 8.0f && railMissDamageAt(3) == 10.0f);
+        OC_TEST("text_rail_1", bugText(RAIL, 1) == "miss -3 HP, next hit +3" && buffText(RAIL, 1) == "30% more rail/sniper damage");
+        OC_TEST("rail_miss_levels", railMissDamageAt(0) == 0.0f && railMissDamageAt(1) == 3.0f &&
+                                    railMissDamageAt(2) == 5.0f && railMissDamageAt(3) == 7.0f);
+        OC_TEST("rail_miss_floor", railMissCost(90.0f, 100.0f, 7.0f) == 7.0f && railMissCost(28.0f, 100.0f, 7.0f) == 3.0f &&
+                                   railMissCost(25.0f, 100.0f, 7.0f) == 0.0f && railMissCost(1.0f, 100.0f, 7.0f) == 0.0f);
         OC_TEST("miss_refund", railMissRefund(50.0f, 90.0f, 10.0f) == 10.0f && railMissRefund(85.0f, 90.0f, 10.0f) == 5.0f);
         OC_TEST("miss_refund_none", railMissRefund(50.0f, 90.0f, 0.0f) == 0.0f && railMissRefund(140.0f, 90.0f, 10.0f) == 0.0f);
-        OC_TEST("text_rail_3", bugText(RAIL, 3) == "miss -10 HP, next hit +10" && buffText(RAIL, 3) == "120% more rail/sniper damage");
+        OC_TEST("text_rail_3", bugText(RAIL, 3) == "miss -7 HP, next hit +7" && buffText(RAIL, 3) == "120% more rail/sniper damage");
         OC_TEST("text_plasma", bugText(PLASMA, 1) == "6s of fire locks it for 1s" && bugText(PLASMA, 3) == "4s of fire locks it for 3s");
         OC_TEST("text_german", buffText(RAIL, 3, true) == "120% mehr Rail-/Sniper-Schaden" && buffText(CHAIN, 1, true) == "Blitz springt auf 1 Bot mehr" &&
                                    nameText(BLAST, "x", true) == "Kettenreaktion" && nameText(BLAST, "x", false) == "x" && bugNameText(PHASE, "x", true) == "Phasensperre");
