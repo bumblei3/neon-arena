@@ -227,27 +227,8 @@ SoundHandle AudioManager::playSFX(const std::string& name, int loops) {
     return playSFX(it->second, loops);
 }
 
-void AudioManager::playMusic(SoundHandle music, int loops) {
-    if (!initialized || music < 0 || music >= (int)musicTracks.size()) return;
-
-    if (!musicTrack_) musicTrack_ = MIX_CreateTrack(mixer_);
-    if (!musicTrack_) return;
-
-    MIX_SetTrackAudio(musicTrack_, musicTracks[music]);
-    MIX_SetTrackGain(musicTrack_, masterVolume * musicVolume);
-    MIX_SetTrackLoops(musicTrack_, loops);
-    MIX_PlayTrack(musicTrack_, 0);
-}
-
 void AudioManager::stopMusic() {
     if (musicTrack_) MIX_StopTrack(musicTrack_, 0);
-}
-
-void AudioManager::stopChannel(SoundHandle channel) {
-    if (channel < 0 || channel >= (int)tracks_.size() || !tracks_[channel]) return;
-    MIX_StopTrack(tracks_[channel], 0);
-    auto it = std::find(activeChannels.begin(), activeChannels.end(), channel);
-    if (it != activeChannels.end()) activeChannels.erase(it);
 }
 
 void AudioManager::stopAllSFX() {
@@ -279,17 +260,6 @@ float AudioManager::getCategoryVolume(AudioCategory category) const {
         case AudioCategory::UI: return uiVolume;
     }
     return 1.0f;
-}
-
-SoundHandle AudioManager::playSFXAt(SoundHandle sound, float x, float y, int loops) {
-    if (!initialized || sound < 0 || sound >= (int)sfxChunks.size()) {
-        return INVALID_SOUND;
-    }
-
-    // Vertical position affects volume
-    float vertAttn = 1.0f - std::max(0.0f, y) * 0.3f;
-    float gain = masterVolume * sfxVolume * std::clamp(vertAttn, 0.0f, 1.0f);
-    return playOnFreeTrack(sound, loops, gain, std::clamp(x, -1.0f, 1.0f));
 }
 
 void AudioManager::computeSpatial(float dx, float dz, float& pan, float& volScale, float listenerYaw) {
@@ -367,7 +337,6 @@ void AudioManager::generateAllSounds() {
         auto it = sfxMap.find(name);
         return it == sfxMap.end() ? INVALID_SOUND : it->second;
     };
-    sndShoot = handleOf("rail");
     sndLightning = handleOf("lightning");
     sndExplosion = handleOf("explosion");
     sndHit = handleOf("hit");
@@ -381,11 +350,9 @@ void AudioManager::generateAllSounds() {
     sndAchievement = handleOf("achievement");
 }
 
-void AudioManager::playShoot() { if (sndShoot >= 0) playSFX(sndShoot); }
 void AudioManager::playLightning() { if (sndLightning >= 0) playSFX(sndLightning); }
 void AudioManager::playExplosion() { if (sndExplosion >= 0) playSFX(sndExplosion); }
 void AudioManager::playHit() { if (sndHit >= 0) playSFX(sndHit); }
-void AudioManager::playKill() { if (sndKill >= 0) playSFX(sndKill); }
 void AudioManager::playPowerUp() { if (sndPowerUp >= 0) playSFX(sndPowerUp); }
 void AudioManager::playBossWarning() { if (sndBossWarning >= 0) playSFX(sndBossWarning); }
 void AudioManager::playWaveComplete() { if (sndWaveComplete >= 0) playSFX(sndWaveComplete); }

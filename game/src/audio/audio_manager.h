@@ -29,9 +29,7 @@ public:
     // Playback
     SoundHandle playSFX(SoundHandle sound, int loops = 0);
     SoundHandle playSFX(const std::string& name, int loops = 0);
-    void playMusic(SoundHandle music, int loops = -1);
     void stopMusic();
-    void stopChannel(SoundHandle channel);
     void stopAllSFX();
 
     // Volume control (0.0 to 1.0)
@@ -41,7 +39,6 @@ public:
     float getCategoryVolume(AudioCategory category) const;
 
     // Spatial audio - pan based on relative position (-1 to 1)
-    SoundHandle playSFXAt(SoundHandle sound, float x, float y, int loops = 0);
 
     // World-space spatial audio: pan/volScale from the sound position
     // relative to the listener. Pure math, unit-testable without SDL.
@@ -66,11 +63,9 @@ public:
     void generateAllSounds();
 
     // Convenience play methods for procedural sounds
-    void playShoot();
     void playLightning();
     void playExplosion();
     void playHit();
-    void playKill();
     void playPowerUp();
     void playBossWarning();
     void playWaveComplete();
@@ -93,7 +88,6 @@ private:
     MIX_Track* musicTrack_ = nullptr;
 
     // Procedural sound handles
-    SoundHandle sndShoot = INVALID_SOUND;
     SoundHandle sndLightning = INVALID_SOUND;
     SoundHandle sndExplosion = INVALID_SOUND;
     SoundHandle sndHit = INVALID_SOUND;

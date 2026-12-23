@@ -757,10 +757,6 @@ Vec3 Game::botHitCenter(const Entity& b) const {
     return Vec3(b.pos.x, botModelCenterY(b.pos.y, b.groundY, b.botType), b.pos.z);
 }
 
-float Game::botHitScale(const Entity& b) const {
-    return (md3Bots && md3Bots->loaded()) ? botModelScale(b.botType) : 1.0f;
-}
-
 float Game::botHitHalfHeight(const Entity& b) const {
     return (md3Bots && md3Bots->loaded()) ? BOT_HIT_HALF_HEIGHT * botModelScale(b.botType) : 0.0f;
 }

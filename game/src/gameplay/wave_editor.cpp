@@ -205,20 +205,6 @@ const char* WaveEditor::parseInt(const char* p, int& out) {
     return end;
 }
 
-std::string WaveEditor::escapeString(const char* s) {
-    std::string out;
-    for (const char* p = s; *p; p++) {
-        switch (*p) {
-            case '"': out += "\\\""; break;
-            case '\\': out += "\\\\"; break;
-            case '\n': out += "\\n"; break;
-            case '\t': out += "\\t"; break;
-            default: out += *p; break;
-        }
-    }
-    return out;
-}
-
 std::string WaveEditor::modifierFlagsToString(uint32_t flags) {
     if (flags == 0) return "NONE";
     std::string result;
