@@ -71,6 +71,9 @@
    barely helps (20 plasma deaths in 100 runs against 24 without, Blast
    6); real runs decide whether it needs more (`tools/wave_stats.py`,
    "weapon path levels").
+6. oa_dm2 with the automatic player: still stuck in about a quarter of
+   the runs, at several places (three of eight at 78.5,19 below the wave-10
+   boss).
 
 **Decided, do not reopen without the player**
 - No permanent stat boosts across runs (2026-12-11): they would skew the

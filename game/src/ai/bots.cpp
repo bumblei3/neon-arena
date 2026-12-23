@@ -232,6 +232,8 @@ void updateBots(Game& game, float dt) {
                 // Riding a lift up: stay in its middle until it is at the top.
                 steer = hold;
                 liftRide = true;
+            } else if (!leap.go && game.mapArena->liftClear(feet, steer, hold)) {
+                steer = hold;  // the lift is up: wait beside its shaft
             }
             steerX = steer.x;
             steerZ = steer.z;

@@ -288,6 +288,12 @@ public:
     // exit would put it over the edge, against the floor above): true and
     // the lift's middle (feet height) while `feet` stands on one.
     bool liftHold(const Vec3& feet, Vec3& middle) const;
+    // Keeps a body at feet, heading for steer, out from under a lift that
+    // is not down: under it, `to` is the nearest way out of the shaft;
+    // about to walk in, `to` is feet (wait there). False: go on. A lift
+    // turns back at a body below it, so whoever waited in the shaft kept
+    // it up for good (oa_dm2).
+    bool liftClear(const Vec3& feet, const Vec3& steer, Vec3& to) const;
     // Lifts as nav portals: standing on one at the bottom leads to the
     // floor beside its top (game units). For tests and the walk check.
     const std::vector<MapTeleporter>& liftPortals() const { return liftPortals_; }

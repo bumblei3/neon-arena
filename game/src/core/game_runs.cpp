@@ -369,6 +369,9 @@ void Game::checkPlayerDeath() {
         player.health = maxHealth;
         shieldTimer = 2.0f;  // not into the same pile again
         hasShield = true;
+        // Out of a lava pool too deep to climb out of: it died there for
+        // each of its lives (oa_dm2).
+        if (mapArena && (playerBody.liquid == MapCollision::kLava || playerBody.liquid == MapCollision::kSlime)) placePlayerOnMap();
         return;
     }
     bool wasGameOver = gameOver;

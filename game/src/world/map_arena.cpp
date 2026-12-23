@@ -1397,6 +1397,43 @@ bool MapArena::liftHold(const Vec3& feet, Vec3& middle) const {
     return false;
 }
 
+bool MapArena::liftClear(const Vec3& feet, const Vec3& steer, Vec3& to) const {
+    constexpr float kHalf = kTeleBodyHalf * MAP_Q_PER_UNIT;
+    float f[3], s[3];
+    mapGameToQ(feet, f);
+    mapGameToQ(steer, s);
+    for (const auto& m : movers_.movers()) {
+        if (!m.lift || m.state == MapMover::POS1) continue;
+        float lo[3], hi[3], rest[3];
+        m.boundsQ(lo, hi);
+        m.offsetAtQ(0.0f, rest);
+        // On the floor it goes down to, with its top out of a step's reach.
+        const float restTop = rest[2] + m.maxsQ[2];
+        if (std::fabs(f[2] - restTop) > 2.0f * MapCollision::kStepQ || hi[2] - f[2] <= MapCollision::kStepQ) continue;
+        auto within = [&](const float p[3], float grow) {
+            return p[0] > lo[0] - grow && p[0] < hi[0] + grow && p[1] > lo[1] - grow && p[1] < hi[1] + grow;
+        };
+        if (!within(f, kHalf)) {
+            if (!within(s, 0.0f) || !within(f, kHalf + MAP_Q_PER_UNIT)) continue;
+            to = feet;
+            return true;
+        }
+        float best = 1e9f;
+        for (int k = 0; k < 4; k++) {
+            const int a = k / 2;
+            float p[3] = {f[0], f[1], f[2]};
+            p[a] = k % 2 ? hi[a] + kHalf + 6.0f : lo[a] - kHalf - 6.0f;
+            const float d = std::fabs(p[a] - f[a]);
+            const Vec3 out = mapQToGame(p[0], p[1], p[2]);
+            if (d >= best || !MapNav::walkable(col_, feet, out)) continue;
+            best = d;
+            to = out;
+        }
+        if (best < 1e9f) return true;
+    }
+    return false;
+}
+
 void MapArena::shootModel(int model) {
     if (model <= 0) return;
     movers_.shoot(movers_.moverOfModel(model));
