@@ -293,6 +293,34 @@ int main() {
         T("lift_returns_down", M(a, 2).state == MapMover::POS1);
     }
     {
+        // A body under the raised lift keeps it up (it turns back at it):
+        // liftClear leads it out of the shaft, and stops one about to
+        // walk in, until the lift is down (oa_dm2).
+        BspData d = makeMap();
+        MapArena a;
+        a.initFromData(d);
+        MapBody rider, under;
+        rider.feet = G(-320, 448, 0);
+        rider.placed = rider.grounded = true;
+        Vec3 to;
+        T("lift_clear_not_at_rest", !a.liftClear(G(-320, 360, 0), G(-320, 448, 0), to));
+        run(a, 1.6f, {{&rider, false}});
+        T("lift_clear_not_for_the_rider", !a.liftClear(rider.feet, G(-320, 448, 256), to));
+        rider.feet = G(-500, 448, 256);
+        under.feet = G(-320, 410, 0);
+        under.placed = under.grounded = true;
+        run(a, 6.0f, {{&rider, false}, {&under, false}});
+        T("lift_kept_up_by_body_below", M(a, 2).state != MapMover::POS1);
+        const bool out = a.liftClear(under.feet, G(-320, 448, 0), to);
+        T("lift_clear_out_of_the_shaft", out && std::fabs(to.x - (-10.0f)) < 0.01f && to.z > -384.0f / 32 + 15.0f / 32);
+        const Vec3 outside = to;
+        T("lift_clear_waits_outside", a.liftClear(outside, G(-320, 448, 0), to) && (to - outside).length() < 1e-4f);
+        T("lift_clear_lets_others_pass", !a.liftClear(outside, G(-100, 300, 0), to));
+        under.feet = outside;
+        run(a, 3.0f, {{&rider, false}, {&under, false}});
+        T("lift_comes_down_once_clear", M(a, 2).state == MapMover::POS1);
+    }
+    {
         // A bot walks from the floor to the ledge: steer + lift hold, as
         // bots.cpp does.
         BspData d = makeMap();

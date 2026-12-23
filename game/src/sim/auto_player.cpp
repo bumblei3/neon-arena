@@ -98,6 +98,13 @@ bool AutoPlayer::walkMap(Game& game, const Vec3& goal, float dt) {
     const Vec3 feet = game.playerBody.feet;
     NavLeap leap;
     const Vec3 s = game.mapArena->nav().steer(game.mapArena->collision(), nav_, feet, goal, true, dt, &leap);
+    // As the bots: beside a lift's shaft until it is down.
+    Vec3 clear;
+    if (!leap.go && game.mapArena->liftClear(feet, s, clear)) {
+        stallT_ = 0.0f;
+        move(game, clear.x - feet.x, clear.z - feet.z, false);
+        return true;
+    }
     // The graph waits for a body right on a waypoint (0.08) or a leap's
     // start (0.15), as a bot stops there; keys move the player 0.17 a
     // frame, so it rocked about the point for good. Close by for 0.7 s:

@@ -2205,3 +2205,14 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   (that one on a ledge); oa_dm7 6 of 6 before, 2 after. Damage per wave on
   the other maps as before; oa_dm2 still ends stuck in most runs, with and
   without this. Test: test_map_nav (settles down to the float height).
+- **Lifts kept up by who waits below (2026-12-23)**: a lift turns back at a
+  body under it, and bots waiting for one walked into its open shaft, so it
+  never came down and they never came up (oa_dm2). `MapArena::liftClear`
+  leads them out of the shaft and has them wait beside it until it is down;
+  bots, the sim and the automatic player use it. The automatic player also
+  gets up at a spawn after dying in lava or slime (`--lives`): it used to
+  get up in the pool and die there for each of its lives. 16 seeds, 32
+  runs on oa_dm2: 14 stuck and 13 dead for good before, 8 and 0 after;
+  oa_dm7 2 stuck of 12 before, none after; am_thornish, hydronex,
+  oa_reptctf11, ps37ctf and the flat arena play the same waves as before.
+  Tests: test_map_movers (lift_clear_*).

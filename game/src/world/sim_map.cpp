@@ -64,6 +64,8 @@ public:
         if (liftRide) {  // as bots.cpp: ride in the middle
             steer = hold;
             dist = std::max(dist, 1.0f);
+        } else if (!leap.go && arena_.liftClear(body.feet, steer, hold)) {
+            steer = hold;
         }
         float sx = steer.x - body.feet.x, sz = steer.z - body.feet.z;
         float sdist = std::sqrt(sx * sx + sz * sz);
