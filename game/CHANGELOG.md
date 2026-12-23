@@ -2216,6 +2216,12 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   oa_dm7 2 stuck of 12 before, none after; am_thornish, hydronex,
   oa_reptctf11, ps37ctf and the flat arena play the same waves as before.
   Tests: test_map_movers (lift_clear_*).
+- **Nuke over the music, bot shots, shop log (2026-12-23, after 0.8.1)**:
+  the music drops to a quarter for half a second when a nuke goes off and
+  comes back over about a second (`MusicGenerator::dip`). Bot shots have 72 % of
+  their energy below 300 Hz (2 % before) and stay quieter than the player's
+  weapons. Leaving through the pause menu logs the open shop visit. Tests:
+  test_music (nuke_dips_music, music_comes_back_after_nuke).
 - **Sounds with weight (2026-12-23)**: the player found the sound weak.
   Railgun, plasma and kill had 34 / 1 / 36 % of their energy below 300 Hz,
   now 92 / 97 / 88 %. The lightning started its 0.3 s sound anew for every

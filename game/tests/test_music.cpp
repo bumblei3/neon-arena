@@ -217,6 +217,33 @@ void testMusicGenerator() {
         MUSIC_TEST("volume_zero_is_silent", allZero);
     }
 
+    // A nuke dips the music and lets it come back: against the same seconds
+    // of a generator that was not dipped.
+    {
+        const int sr = 44100;
+        auto play = [&](bool dip) {
+            MusicGenerator gen;
+            gen.init(sr);
+            gen.setVolume(0.5f);
+            gen.playScene(MusicScene::GAMEPLAY);
+            std::vector<int16_t> a(sr * 4 * 2, 0), b(sr * 4 * 2, 0);
+            gen.renderSamples(a.data(), sr * 4);
+            if (dip) gen.dip();
+            gen.renderSamples(b.data(), sr * 4);
+            return b;
+        };
+        const auto plain = play(false), dipped = play(true);
+        auto energy = [](const std::vector<int16_t>& v, int from, int n) {
+            double e = 0;
+            for (int i = from * 2; i < (from + n) * 2; i++) e += (double)v[i] * v[i];
+            return std::sqrt(e);
+        };
+        const double down = energy(dipped, sr / 10, sr * 3 / 10) / energy(plain, sr / 10, sr * 3 / 10);
+        const double back = energy(dipped, sr * 3, sr) / energy(plain, sr * 3, sr);
+        MUSIC_TEST("nuke_dips_music", down > 0.1 && down < 0.4);
+        MUSIC_TEST("music_comes_back_after_nuke", back > 0.95 && back < 1.05);
+    }
+
     // Scene changes fade through silence instead of cutting
     {
         const int sr = 44100;

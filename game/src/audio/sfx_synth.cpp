@@ -290,10 +290,11 @@ const std::vector<Def>& defs() {
             noise(b, 0, 400, 1600, 0.35f, 0.35f, 0.3f, false, 0.08f);
             return finish(b, 0.7f);
         }},
-        {"enemy_shot", [] {  // a bot fires: a dull, distant zap, under the player's weapons
-            Buf b(0.25f, 42);
-            tone(b, 0, 900, 300, 0.12f, 0.5f, 0.08f, 2, 0.001f);
-            noise(b, 0, 2500, 600, 0.15f, 0.3f, 0.06f);
+        {"enemy_shot", [] {  // a bot fires: a dull, distant thump, under the player's weapons
+            Buf b(0.28f, 42);
+            tone(b, 0, 340, 95, 0.1f, 0.8f, 0.07f, 0, 0.001f);
+            tone(b, 0, 900, 300, 0.12f, 0.3f, 0.05f, 2, 0.001f);
+            noise(b, 0, 1500, 350, 0.15f, 0.4f, 0.05f);
             return finish(b, 0.45f);
         }},
         {"wave_complete", [] {  // major arpeggio up with sparkle
