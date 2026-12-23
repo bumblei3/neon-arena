@@ -504,7 +504,7 @@ locally.
   (`defaults.run.working-directory`). `VERSION` is 0.1 (tag
   `proto-v0.1`); `scripts/package-linux.sh` bundles SDL3 / SDL3_mixer in
   `lib/` and adds `run.sh`, so the tarball runs without a local SDL3.
-- **Phase 2 — Balance pass, log so far** (open item in ROADMAP.md):
+- **Phase 2 — Balance pass, log so far** (ROADMAP.md, "At a glance", item 1):
   (Sim fidelity fixed 2026-12-07: revive works, player kites and buys
   health upgrades like the real menu; plasma now actually fires in the
   sim — it was leveled but unused, 43% of sim damage at a wave-20 clear,
@@ -2170,3 +2170,9 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   unchanged. `Game::zoomed()` is the one check; switching off the railgun
   drops the scope. HUD hint and help page name it. Checked in the game
   (Xvfb, right button held): narrower view, viewmodel hidden.
+- **ROADMAP trimmed (2026-12-23)**: finished milestones 4-6 and settled
+  items removed; decisions kept in their own list. Closed by the real-run
+  log: point sinks get used (heal 22, RAISE THE STAKES 10, new offers 3
+  times) and Ghost waves on maps end in 24 s (median of 35 cleared, the
+  longest 55 s), so tanks do not drag them out. New: most lightning beams
+  on maps find no bot in reach (item 2).
