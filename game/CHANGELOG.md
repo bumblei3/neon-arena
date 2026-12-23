@@ -2216,3 +2216,7 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   oa_dm7 2 stuck of 12 before, none after; am_thornish, hydronex,
   oa_reptctf11, ps37ctf and the flat arena play the same waves as before.
   Tests: test_map_movers (lift_clear_*).
+- **Version 0.8.1 (2026-12-23)**: everything since proto-v0.8: railgun zoom
+  in Arena, more lightning reach on maps, no more getting stuck at the
+  surface of a pool, bots that wait beside a lift instead of under it, the
+  licence in every package, dead code removed.
