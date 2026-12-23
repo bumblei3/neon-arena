@@ -152,6 +152,29 @@ int main() {
     OC_TEST("phase_half_second", std::fabs(PHASE_TIME - 0.5f) < 1e-6f);
     OC_TEST("blast_25", BLAST_DAMAGE == 25.0f);
 
+    // Offers for weapons the run does not use are rarer.
+    {
+        const int lightning[4] = {0, 200, 2, 0}, early[4] = {0, 10, 0, 0}, both[4] = {5, 200, 5, 0}, sniper[4] = {0, 0, 0, 40};
+        const auto pool = [](const int shots[4], bool ghost, int roll, int allowed = COUNT) {
+            bool e[COUNT];
+            int rolls[COUNT];
+            for (int i = 0; i < COUNT; i++) { e[i] = i < allowed; rolls[i] = roll; }
+            preferUsedWeapons(e, ghost, shots, rolls);
+            int mask = 0;
+            for (int i = 0; i < COUNT; i++) mask |= e[i] << i;
+            return mask;
+        };
+        const int all = (1 << COUNT) - 1;
+        OC_TEST("unused_weapons_leave_pool", pool(lightning, false, 1) == (all & ~(1 << PLASMA) & ~(1 << RAIL)));
+        OC_TEST("unused_weapons_stay_sometimes", pool(lightning, false, OFFER_UNUSED_ONE_IN) == all);
+        OC_TEST("used_weapons_stay", pool(both, false, 1) == all);
+        OC_TEST("not_before_the_run_is_known", pool(early, false, 1) == all);
+        OC_TEST("ghost_sniper_keeps_rail", (pool(sniper, true, 1) & (1 << RAIL)) != 0);
+        int left = 0;
+        for (int m = pool(lightning, false, 1, 3); m; m >>= 1) left += m & 1;
+        OC_TEST("two_offers_remain", left >= 2);
+    }
+
     // Shop line for an offer whose weapon has not fired this run.
     {
         const int none[4] = {0, 0, 0, 0}, railOnly[4] = {12, 0, 0, 0}, sniper[4] = {0, 0, 0, 5};

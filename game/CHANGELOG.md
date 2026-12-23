@@ -2259,3 +2259,9 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   crowd or at low health the HUD names the one that helps, 2.5 s at a time
   and at most every 20 s (gameplay/special_tips.h). Tests: test_special_tips,
   visual_check (specials_tip, specials_large).
+- **Offers for the weapons you use (2026-12-23)**: Plasma Overdrive was
+  bought 33 times in the player's log, with 14 plasma shots fired; the shop
+  line saying so (2026-12-18) did not change that. An overclock for a
+  weapon with under 5 shots in the run now enters the draw only one time
+  in four, once 20 shots are fired. Not in the daily challenge, whose
+  offers are the same for every try. Tests: test_overclock.

@@ -156,4 +156,33 @@ inline void rollOffers(const bool eligible[COUNT], int r1, int r2, int out[2]) {
     out[1] = pool[b];
 }
 
+// The weapon an overclock makes stronger, as a WaveStats::Weapon index
+// (rail 0, lightning 1, plasma 2, sniper 3); -1 when it is not a weapon's.
+inline int weaponOf(int id, bool ghost) {
+    if (id == RAIL) return ghost ? 3 : 0;
+    if (id == PLASMA) return 2;
+    if (id == CHAIN) return 1;
+    return -1;
+}
+
+// Offers for a weapon the run hardly uses come up less often: the player
+// bought Plasma Overdrive 33 times (log of 2026-12-23) with 14 plasma shots
+// fired. Once OFFER_KNOWN_SHOTS tell what the run plays with, such an
+// overclock stays in the pool only one time in OFFER_UNUSED_ONE_IN; two
+// offers always remain if there were two. rolls: a random int per overclock.
+constexpr int OFFER_KNOWN_SHOTS = 20;
+constexpr int OFFER_UNUSED_SHOTS = 5;  // fewer: not in use
+constexpr int OFFER_UNUSED_ONE_IN = 4;
+inline void preferUsedWeapons(bool eligible[COUNT], bool ghost, const int shots[4], const int rolls[COUNT]) {
+    if (shots[0] + shots[1] + shots[2] + shots[3] < OFFER_KNOWN_SHOTS) return;
+    int left = 0;
+    for (int i = 0; i < COUNT; i++) left += eligible[i];
+    for (int i = 0; i < COUNT && left > 2; i++) {
+        const int w = weaponOf(i, ghost);
+        if (!eligible[i] || w < 0 || shots[w] >= OFFER_UNUSED_SHOTS || rolls[i] % OFFER_UNUSED_ONE_IN == 0) continue;
+        eligible[i] = false;
+        left--;
+    }
+}
+
 }  // namespace OverclockRules
