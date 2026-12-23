@@ -65,6 +65,7 @@ public:
     // Convenience play methods for procedural sounds
     void playLightning();
     void playExplosion();
+    void playNuke();  // call before the kills: it stands in for their sounds
     void playHit();
     void playPowerUp();
     void playBossWarning();
@@ -76,6 +77,7 @@ public:
     // Positional variants (world position + listener position)
     void playKillAt(float x, float z, float listenerX, float listenerZ);
     void playExplosionAt(float x, float z, float listenerX, float listenerZ);
+    void playNukeAt(float x, float z, float listenerX, float listenerZ);
     void playHitAt(float x, float z, float listenerX, float listenerZ);
 
 private:
@@ -88,8 +90,13 @@ private:
     MIX_Track* musicTrack_ = nullptr;
 
     // Procedural sound handles
-    SoundHandle sndLightning = INVALID_SOUND;
+    SoundHandle sndLightning[3] = {INVALID_SOUND, INVALID_SOUND, INVALID_SOUND};
+    SoundHandle sndLightningStart = INVALID_SOUND;
+    uint64_t beamAt_ = 0;  // SDL_GetTicks of the last lightning stretch
+    int beamNext_ = 0;
     SoundHandle sndExplosion = INVALID_SOUND;
+    SoundHandle sndNuke = INVALID_SOUND;
+    uint64_t killsMutedUntil_ = 0;  // SDL_GetTicks
     SoundHandle sndHit = INVALID_SOUND;
     SoundHandle sndKill = INVALID_SOUND;
     SoundHandle sndPowerUp = INVALID_SOUND;

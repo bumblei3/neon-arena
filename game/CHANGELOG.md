@@ -2216,6 +2216,14 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   oa_dm7 2 stuck of 12 before, none after; am_thornish, hydronex,
   oa_reptctf11, ps37ctf and the flat arena play the same waves as before.
   Tests: test_map_movers (lift_clear_*).
+- **Sounds with weight (2026-12-23)**: the player found the sound weak.
+  Railgun, plasma and kill had 34 / 1 / 36 % of their energy below 300 Hz,
+  now 92 / 97 / 88 %. The lightning started its 0.3 s sound anew for every
+  beam, 20 a second, six copies over each other: now one steady beam of
+  overlapping stretches (`kBeamStep`) with a thump when it strikes. The
+  Nuclear Blast had no sound of its own, only the kills of a whole wave at
+  once, clipping: `nuke` (2 s) for it and the Tac Nuke, which mutes the
+  kill sounds for 0.1 s. Tests: test_sfx_synth (weapons_have_body).
 - **Feedback Loop softened, lightning ring (2026-12-23)**: from a real run
   on hydronex (6 waves). Railgun Overclock's drawback took 148 of the 208
   HP lost in waves 6-7 and left the player at 1 HP: a miss now costs 3 / 5
@@ -2227,6 +2235,7 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   CONTINUE). Tests: test_overclock (rail_miss_floor).
 - **Version 0.8.1 (2026-12-23)**: everything since proto-v0.8: railgun zoom
   in Arena, more lightning reach on maps and a
-  ring when a bot is in it, a milder Feedback Loop, no more getting stuck at the
+  ring when a bot is in it, a milder Feedback Loop, deeper weapon
+  sounds and a real blast for the nuke, no more getting stuck at the
   surface of a pool, bots that wait beside a lift instead of under it, the
   licence in every package, dead code removed.

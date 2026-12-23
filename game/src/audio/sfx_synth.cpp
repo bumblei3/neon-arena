@@ -93,6 +93,43 @@ std::vector<int16_t> finish(Buf& b, float peak) {
     return out;
 }
 
+// Soft saturation: evens out the peaks, so the body sounds denser and
+// louder at the same peak level.
+void drive(Buf& b, float amount) {
+    float m = 0.0f;
+    for (float v : b.s) m = std::fmax(m, std::fabs(v));
+    if (m <= 0.0f) return;
+    for (float& v : b.s) v = std::tanh(v / m * amount);
+}
+
+// One stretch of the lightning beam. AudioManager starts one every
+// kBeamStep seconds while the gun fires; the fades of neighbours overlap
+// and the hum (60 / 120 Hz) fits kBeamStep in whole cycles, so a held
+// trigger is one steady beam. The seeds differ: no repeating pattern.
+std::vector<int16_t> beam(uint32_t seed) {
+    constexpr float fade = 0.08f;
+    Buf b(kBeamStep + fade, seed);
+    tone(b, 0, 60, 60, 0, 0.55f, 100.0f, 1);
+    tone(b, 0, 120, 120, 0, 0.3f, 100.0f, 2);
+    noise(b, 0, 260, 260, 0, 1.6f, 100.0f);
+    Buf c(kBeamStep + fade, seed + 100);
+    noise(c, 0, 1400, 1400, 0, 1.0f, 100.0f);
+    noise(c, 0, 5000, 5000, 0, 0.35f, 100.0f, true);
+    float gate = 0.0f, level = 0.0f;
+    int hold = 0;
+    for (int i = 0; i < b.n(); i++) {
+        if (hold-- <= 0) {
+            gate = c.noise() > 0.1f ? 1.0f : 0.1f;
+            hold = 200 + (int)((c.noise() + 1.0f) * 500);
+        }
+        level += (gate - level) * 0.03f;
+        const float t = (float)i / kRate;
+        const float win = std::fmin(1.0f, std::fmin(t, kBeamStep + fade - t) / fade);
+        b.s[(size_t)i] = std::tanh((b.s[(size_t)i] + c.s[(size_t)i] * level * 0.8f) * 0.9f) * win;
+    }
+    return finish(b, 0.6f);
+}
+
 struct Def {
     const char* name;
     std::function<std::vector<int16_t>()> make;
@@ -101,14 +138,16 @@ struct Def {
 const std::vector<Def>& defs() {
     static const std::vector<Def> d = {
         // --- Weapons ---
-        {"rail", [] {   // Arena railgun: bright crack, falling zap, metallic ring
-            Buf b(0.55f, 11);
-            noise(b, 0, 9000, 2000, 0.03f, 0.9f, 0.012f, true);
-            tone(b, 0, 2600, 180, 0.22f, 0.7f, 0.16f, 1);
-            tone(b, 0, 1180, 1180, 0, 0.18f, 0.22f);
-            tone(b, 0, 1730, 1730, 0, 0.12f, 0.18f);
-            tone(b, 0, 70, 45, 0.1f, 0.5f, 0.08f);
-            return finish(b, 0.8f);
+        {"rail", [] {   // Arena railgun: crack, deep punch, short zap, low tail
+            Buf b(0.8f, 11);
+            noise(b, 0, 9000, 2000, 0.03f, 0.7f, 0.010f, true);
+            tone(b, 0, 190, 52, 0.09f, 1.3f, 0.15f);
+            tone(b, 0, 95, 46, 0.2f, 0.5f, 0.22f);
+            noise(b, 0, 2600, 180, 0.25f, 0.7f, 0.14f);
+            tone(b, 0, 1500, 140, 0.16f, 0.35f, 0.08f, 1);
+            tone(b, 0, 590, 590, 0, 0.06f, 0.2f);
+            drive(b, 1.8f);
+            return finish(b, 0.85f);
         }},
         {"sniper", [] {  // Ghost sniper: hard crack, deep thump, rolling tail
             Buf b(0.7f, 12);
@@ -117,25 +156,23 @@ const std::vector<Def>& defs() {
             noise(b, 0.01f, 1800, 250, 0.5f, 0.45f, 0.22f);
             return finish(b, 0.85f);
         }},
-        {"plasma", [] {  // plasma: short bubbly pew
-            Buf b(0.2f, 13);
-            tone(b, 0, 1400, 380, 0.12f, 0.8f, 0.07f, 2);
-            tone(b, 0, 700, 190, 0.12f, 0.4f, 0.06f, 3);
-            noise(b, 0, 4000, 1000, 0.05f, 0.2f, 0.02f, true);
-            return finish(b, 0.6f);
+        {"plasma", [] {  // plasma: a round, low "whump" with a little fizz
+            Buf b(0.34f, 13);
+            tone(b, 0, 260, 62, 0.09f, 1.2f, 0.10f);
+            tone(b, 0, 620, 150, 0.09f, 0.35f, 0.05f, 3);
+            noise(b, 0, 1800, 250, 0.12f, 0.5f, 0.06f);
+            noise(b, 0, 5000, 2500, 0.05f, 0.15f, 0.02f, true);
+            drive(b, 1.6f);
+            return finish(b, 0.7f);
         }},
-        {"lightning", [] {  // lightning gun: crackling buzz
-            Buf b(0.32f, 14);
-            tone(b, 0, 118, 112, 0.3f, 0.6f, 0.2f, 1);
-            tone(b, 0, 236, 224, 0.3f, 0.3f, 0.15f, 2);
-            Buf c(0.32f, 15);
-            noise(c, 0, 6000, 3000, 0.3f, 1.0f, 0.18f, true);
-            // gate the crackle into random sparks
-            float gate = 0.0f; int hold = 0;
-            for (int i = 0; i < c.n(); i++) {
-                if (hold-- <= 0) { gate = c.noise() > 0.2f ? 1.0f : 0.15f; hold = 120 + (int)((c.noise() + 1.0f) * 300); }
-                b.s[(size_t)i] += c.s[(size_t)i] * gate * 0.7f;
-            }
+        {"lightning", [] { return beam(14); }},  // lightning gun: see beam()
+        {"lightning2", [] { return beam(15); }},
+        {"lightning3", [] { return beam(17); }},
+        {"lightning_start", [] {  // the beam strikes: snap and thump over its fade-in
+            Buf b(0.22f, 43);
+            noise(b, 0, 7000, 2500, 0.03f, 0.6f, 0.012f, true);
+            tone(b, 0, 170, 58, 0.07f, 1.0f, 0.07f);
+            noise(b, 0, 2000, 300, 0.1f, 0.5f, 0.05f);
             return finish(b, 0.6f);
         }},
         {"explosion", [] {  // boom: sub drop, low-passed rumble, debris crackle
@@ -146,6 +183,19 @@ const std::vector<Def>& defs() {
             noise(b, 0.08f, 2500, 800, 0.4f, 0.15f, 0.25f, true);
             return finish(b, 0.9f);
         }},
+        {"nuke", [] {  // Nuclear Blast, Tac Nuke: crack, a deep double punch, long rumble
+            Buf b(1.95f, 44);
+            noise(b, 0, 9000, 1500, 0.05f, 0.8f, 0.025f, true);
+            tone(b, 0, 210, 44, 0.16f, 1.4f, 0.35f);
+            tone(b, 0.09f, 120, 40, 0.5f, 1.2f, 0.65f, 0, 0.02f);
+            tone(b, 0.09f, 180, 62, 0.6f, 0.35f, 0.5f, 1, 0.02f);
+            noise(b, 0, 3000, 140, 0.7f, 1.1f, 0.45f);
+            noise(b, 0.12f, 500, 110, 1.2f, 1.3f, 0.7f, false, 0.05f);
+            drive(b, 2.2f);
+            for (int i = 0; i < b.n(); i++)  // the drive lifts the tail: fade it out
+                b.s[(size_t)i] *= std::fmin(1.0f, (float)(b.n() - i) / (0.7f * kRate));
+            return finish(b, 0.97f);
+        }},
         // --- Hits and kills ---
         {"hit", [] {  // hit marker: short bright tick
             Buf b(0.07f, 17);
@@ -153,13 +203,14 @@ const std::vector<Def>& defs() {
             noise(b, 0, 8000, 5000, 0.02f, 0.3f, 0.006f, true);
             return finish(b, 0.5f);
         }},
-        {"kill", [] {  // kill: crunch plus a rising two-note confirm
-            Buf b(0.38f, 18);
-            noise(b, 0, 5000, 600, 0.12f, 0.8f, 0.05f);
-            tone(b, 0, 160, 60, 0.1f, 0.6f, 0.07f);
-            tone(b, 0.04f, midiHz(84), midiHz(84), 0, 0.3f, 0.09f, 3);
-            tone(b, 0.11f, midiHz(91), midiHz(91), 0, 0.3f, 0.14f, 3);
-            return finish(b, 0.7f);
+        {"kill", [] {  // kill: heavy crunch, then a low two-note confirm
+            Buf b(0.5f, 18);
+            tone(b, 0, 180, 48, 0.1f, 1.3f, 0.13f);
+            noise(b, 0, 4000, 300, 0.15f, 0.9f, 0.07f);
+            tone(b, 0.05f, midiHz(72), midiHz(72), 0, 0.16f, 0.09f, 3);
+            tone(b, 0.12f, midiHz(79), midiHz(79), 0, 0.18f, 0.14f, 3);
+            drive(b, 1.7f);
+            return finish(b, 0.8f);
         }},
         {"player_hurt", [] {  // taking damage: dull punch and a buzz
             Buf b(0.28f, 19);

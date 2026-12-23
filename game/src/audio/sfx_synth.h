@@ -12,6 +12,7 @@
 namespace SfxSynth {
 
 constexpr int kRate = 44100;
+constexpr float kBeamStep = 0.2f;  // seconds between two starts of a lightning stretch
 
 // Every effect render() knows, in load order.
 const std::vector<std::string>& names();
