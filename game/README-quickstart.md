@@ -277,7 +277,7 @@ has Mimic in single waves).
 `--arena-map <name>` runs the sim on an OpenArena map (walls, sight
 lines, bot paths; `--realistic` for the human-like aim and reaction
 preset: `--accuracy 80 --reaction 1.25 --kite-speed 0`, refit
-2026-12-18 to real runs (CHANGELOG.md), any of them given
+2026-12-18 to real runs (CHANGELOG-archive.md), any of them given
 as well overrides it; `--reaction S` is the time to line up each new
 target, `--kite-speed V` how fast the player backs away from close bots,
 `--spec 1|2` buys that weapon path as soon as it can,
@@ -301,4 +301,5 @@ compare sums over a few seeds). The sim does not know the daily rules.
   primitive shapes otherwise. Menus use a baked Orbitron Bold atlas
   (assets/fonts/); HUD text uses a 5x7 bitmap font. Without the atlas
   next to the binary the menus fall back to the bitmap font.
-- Status and plans: ROADMAP.md; what was done and why: CHANGELOG.md.
+- Status and plans: ROADMAP.md; what was done and why: CHANGELOG.md
+  (up to version 0.8: CHANGELOG-archive.md).

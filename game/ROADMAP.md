@@ -5,7 +5,8 @@
 > `prototypes/sdl2-gl3`; releases are the `proto-v*` tags, version in `VERSION`). The OpenArena
 > mod in `../mod/` has stayed at v0.91.
 > This file holds only the current state and what is open. Everything
-> done, with its numbers and reasons, is in [CHANGELOG.md](CHANGELOG.md);
+> done, with its numbers and reasons, is in [CHANGELOG.md](CHANGELOG.md)
+> (up to 0.8: [CHANGELOG-archive.md](CHANGELOG-archive.md));
 > design notes (architecture, Ghost kit numbers) in
 > [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -46,36 +47,33 @@
   puts you back at a spawn for 25 HP), help finding the last bots of
   a wave.
 
-**Open, by value**
-1. Wave difficulty. **The flat Arena stays easy on purpose**: the
-   player likes it that way (decided 2026-12-11). Do not retune the
-   default against that; harder play is the opt-in DIFFICULTY option
-   (NORMAL / HARD). Tune only that and Ghost, one knob per pass, checked
+**Watch in the next real runs** (`tools/wave_stats.py`)
+1. Specials: 8 uses in 227 Arena waves, none in 64 Ghost waves before the
+   named boxes and tips of 2026-12-23. Do they get used now (`specials=`)?
+2. Lightning gun on maps: 55 % of the beams in waves 1-7 on hydronex found
+   no bot with the ring round the crosshair, 82 % the run before
+   (`lg_shots`, `lg_hits`).
+3. Not judged in a real run yet: railgun zoom in Arena, solid curves
+   (am_thornish, oacmpdm2), the plasma paths and Focus. With the automatic
+   player Seeker barely helps (20 plasma deaths in 100 runs, 24 without,
+   Blast 6).
+
+**Open**
+1. Wave difficulty, only for HARD and Ghost: one knob per pass, checked
    with `--playtest` per loadout, `--autoplay` and real runs (log so far:
-   CHANGELOG.md, "Phase 2 — Balance pass"). What `--realistic` still
-   misses: the real player closes in with the lightning gun, so they
-   clear waves 1-10 faster (7.5 s, sim 10) and take about 20 damage a
-   wave there (sim about 0). That needs a new knob, not new values. Not
-   usable for a refit: runs from before the melee fix (PR #17; lines
-   without `dmg_melee`), waves with `stakes=` or `daily=`.
-2. Lightning gun on maps: with the ring round the crosshair 55 % of the
-   beams in waves 1-7 on hydronex found no bot (2026-12-23), 82 % in the
-   run before it, and the run cleared 16 waves instead of 6. One run with
-   other upgrades: watch the next ones (`lg_shots`, `lg_hits`).
-3. Railgun zoom in Arena (2026-12-20, after 0.8): not judged in a real
-   run yet.
-4. Curved surfaces are solid since 2026-12-20: real runs on am_thornish
-   or oacmpdm2 would show whether anything snags on them.
-5. Weapon paths: Pierce, Fork and Hunter were bought in real runs, the
-   plasma paths and Focus not yet. With the automatic player Seeker
-   barely helps (20 plasma deaths in 100 runs against 24 without, Blast
-   6); real runs decide whether it needs more (`tools/wave_stats.py`,
-   "weapon path levels").
-6. oa_dm2 with the automatic player: still stuck in about a quarter of
+   CHANGELOG-archive.md, "Phase 2 — Balance pass"). `--realistic` misses
+   that the real player closes in with the lightning gun: they clear waves
+   1-10 faster (7.5 s, sim 10) and take about 20 damage a wave there (sim
+   about 0). That needs a new knob, not new values. Leave out of a refit:
+   lines without `dmg_melee` (before PR #17), waves with `stakes=` or
+   `daily=`.
+2. oa_dm2 with the automatic player: still stuck in about a quarter of
    the runs, at several places (three of eight at 78.5,19 below the wave-10
    boss).
 
 **Decided, do not reopen without the player**
+- The flat Arena stays easy on purpose (2026-12-11); harder play is the
+  opt-in DIFFICULTY option (NORMAL / HARD).
 - No permanent stat boosts across runs (2026-12-11): they would skew the
   real runs used for tuning. Overclock unlocks carry over instead.
 - No coop (removed 2026-12-11, it could not be started); a new one would
