@@ -742,36 +742,86 @@ void renderSpecialEffects(Game& game) {
     }
 }
 
+static constexpr float kReadyFlash = 0.7f;  // s
+
+// The specials of the kit in HUD order (also PadCombat::SPECIAL1..4).
+struct SpecialBox {
+    std::string key;
+    const char* name;
+    float wait;  // 0 ready .. 1 just used (or no energy)
+};
+
+int specialBoxes(const Game& game, SpecialBox out[4]) {
+    const auto wait = [](float cooldown, float most) { return cooldown > 0.0f ? fminf(1.0f, cooldown / most) : 0.0f; };
+    // Ghost's also need energy: they used to look ready without it.
+    const auto ghost = [&](float cooldown, float most, float cost) {
+        return fmaxf(wait(cooldown, most), fmaxf(0.0f, 1.0f - game.ghostEnergy / cost));
+    };
+    int n;
+    int bind;
+    if (game.loadout == Loadout::GHOST) {
+        out[0] = {"", "SCAN", ghost(game.scannerCooldown, game.scannerMaxCooldown, game.SCANNER_COST)};
+        out[1] = {"", "EMP", ghost(game.empCooldown, game.empMaxCooldown, game.EMP_COST)};
+        out[2] = {"", "NUKE", ghost(game.nukeCooldown, game.nukeMaxCooldown, game.NUKE_COST)};
+        out[3] = {"", game.tr("CLOAK", "TARNUNG"), ghost(game.cloakCooldown, game.cloakMaxCooldown, game.CLOAK_COST)};
+        n = 4;
+        bind = Game::BIND_SCAN;
+    } else {
+        out[0] = {"", game.tr("BLAST", "EXPLOSION"), wait(game.nuclearBlastCooldown, game.nuclearBlastMaxCooldown)};
+        out[1] = {"", game.tr("SLOW", "ZEITLUPE"), wait(game.timeSlowCooldown, game.timeSlowMaxCooldown)};
+        out[2] = {"", game.tr("SHIELD", "SCHILD"), wait(game.shieldCooldown, game.shieldMaxCooldown)};
+        n = 3;
+        bind = Game::BIND_BLAST;
+    }
+    for (int i = 0; i < n; i++) {
+        const SDL_Scancode sc = game.binds[bind + i];
+        if (game.padHints) out[i].key = game.padLabel(PadCombat::SPECIAL1 + i);
+        else if (sc == SDL_SCANCODE_I && bind + i == Game::BIND_NUKE) out[i].key = "N";  // both work, N is the one to remember
+        else out[i].key = SDL_GetScancodeName(sc);
+        if (out[i].key.empty()) out[i].key = "?";
+    }
+    return n;
+}
+
+void updateSpecialsHUD(Game& game, float dt) {
+    SpecialBox box[4];
+    const int n = specialBoxes(game, box);
+    for (int i = 0; i < n; i++) {
+        const bool ready = box[i].wait <= 0.0f;
+        if (game.specialFlash[i] > 0.0f) game.specialFlash[i] -= dt;
+        if (ready && !game.specialWasReady[i]) game.specialFlash[i] = kReadyFlash;
+        game.specialWasReady[i] = ready;
+    }
+
+    const bool ghost = game.loadout == Loadout::GHOST;
+    SpecialTips::Tip now = SpecialTips::NONE;
+    if (!game.tutorialActive && !game.waveComplete && !game.gameOver && game.stealthHintTimer <= 0.0f &&
+        !game.hasShield && game.cloakTimer <= 0.0f && game.empStunTimer <= 0.0f) {
+        int nearBots = 0;
+        for (const auto& b : game.bots)
+            if (b.alive && (b.pos - game.player.pos).length() < SpecialTips::kNear) nearBots++;
+        now = SpecialTips::pick(ghost, nearBots, game.player.health / game.maxHealth,
+                                box[ghost ? 1 : 0].wait <= 0.0f, box[ghost ? 3 : 2].wait <= 0.0f);
+    }
+    game.specialTip.update(now, dt);
+}
+
 void renderSpecialsHUD(Game& game) {
     game.hudGroup(-0.97f, 0.97f);
     renderGhostEnergyBar(game);
     game.hudGroup(-0.63f, -1.3f);  // clear of the health bar, which grows toward it
 
-    struct Box { const char* key; float cooldown; float maxCooldown; };
-    Box boxes[7];
-    int numBoxes = 0;
-
-    if (game.loadout == Loadout::GHOST) {
-        boxes[numBoxes++] = {"G", game.scannerCooldown, game.scannerMaxCooldown};
-        boxes[numBoxes++] = {"H", game.empCooldown, game.empMaxCooldown};
-        boxes[numBoxes++] = {"N", game.nukeCooldown, game.nukeMaxCooldown};
-        boxes[numBoxes++] = {"J", game.cloakCooldown, game.cloakMaxCooldown};
-    } else {
-        boxes[numBoxes++] = {"E", game.nuclearBlastCooldown, game.nuclearBlastMaxCooldown};
-        boxes[numBoxes++] = {"R", game.timeSlowCooldown, game.timeSlowMaxCooldown};
-        boxes[numBoxes++] = {"F", game.shieldCooldown, game.shieldMaxCooldown};
-    }
-
-    if (game.padHints)
-        for (int i = 0; i < numBoxes; i++) boxes[i].key = game.padLabel(PadCombat::SPECIAL1 + i);
+    SpecialBox box[4];
+    const int n = specialBoxes(game, box);
+    const SpecialTips::Tip tip = game.specialTip.tip;
+    const int tipped = tip == SpecialTips::NONE ? -1
+                     : tip == SpecialTips::BLAST ? 0 : tip == SpecialTips::EMP ? 1 : tip == SpecialTips::SHIELD ? 2 : 3;
 
     // NDC layout along the bottom edge, clear of the health bar (left,
     // x -0.8..-0.4 at y -0.85) and the right-aligned weapon text.
-    // (Old code: glBegin with pixel coordinates — dead in GL3 core.)
-    float boxSize = 0.09f;
-    float pitch = boxSize + 0.02f;
-    float startX = -0.30f;
-    float y = -0.80f; // bottom edge
+    // Three boxes stand wider: EXPLOSION and ZEITLUPE side by side.
+    const float boxSize = 0.09f, pitch = n > 3 ? 0.17f : 0.23f, startX = n > 3 ? -0.33f : -0.31f;
+    const float y = -0.80f; // bottom edge
 
     auto quad = [&](float x0, float y0, float x1, float y1, Vec3 c) {
         Vertex q[] = {
@@ -781,23 +831,39 @@ void renderSpecialsHUD(Game& game) {
         game.renderer_->drawQuad(q);
     };
 
-    for (int i = 0; i < numBoxes; i++) {
-        float x = startX + i * pitch;
+    for (int i = 0; i < n; i++) {
+        const float x = startX + i * pitch;
+        const bool ready = box[i].wait <= 0.0f;
+        // Ready: bright frame, white for a moment when it gets ready,
+        // pulsing while the tip names it. Not ready: grey, filling up.
+        float glow = ready ? fmaxf(0.0f, game.specialFlash[i] / kReadyFlash) : 0.0f;
+        if (ready && i == tipped) glow = 0.5f + 0.5f * sinf(game.gameTime * 10.0f);
+        const Vec3 on = Vec3(0.0f, 0.8f, 0.75f) * (1.0f - glow) + Vec3(1.0f, 1.0f, 0.9f) * glow;
+        const float b = 0.005f + 0.007f * glow, bx = b * 0.5625f;  // frame, as wide as high
+        quad(x - bx, y - b, x + boxSize + bx, y + boxSize + b, ready ? on : Vec3(0.18f, 0.19f, 0.24f));
+        quad(x, y, x + boxSize, y + boxSize, ready ? Vec3(0.04f, 0.18f, 0.20f) : Vec3(0.08f, 0.09f, 0.14f));
+        if (!ready) quad(x, y, x + boxSize, y + boxSize * (1.0f - box[i].wait), Vec3(0.20f, 0.22f, 0.29f));
 
-        quad(x, y, x + boxSize, y + boxSize, Vec3(0.08f, 0.09f, 0.14f));
-
-        if (boxes[i].cooldown > 0.0f) {
-            float ratio = boxes[i].cooldown / boxes[i].maxCooldown;
-            quad(x, y, x + boxSize, y + boxSize * ratio, Vec3(0.25f, 0.27f, 0.34f));
-        }
-
-        // "RB" and "D-L" have to fit too.
-        const float scale = !boxes[i].key[1] ? 0.9f : !boxes[i].key[2] ? 0.7f : 0.5f;
-        float tw = game.menuText_.getTextWidth(boxes[i].key, scale);
+        // "RB", "D-L" and "Left Shift" have to fit too.
+        const float scale = fminf(0.9f, 0.9f * (boxSize - 0.012f) / game.menuText_.getTextWidth(box[i].key, 0.9f));
+        const float tw = game.menuText_.getTextWidth(box[i].key, scale);
         // Orbitron at scale 0.9: caps run from 0.022 to 0.065 above y,
         // so y = box middle - 0.0435 centres the letter in the box.
-        game.menuText_.drawText(boxes[i].key, x + boxSize * 0.5f - tw * 0.5f,
-                            y + boxSize * 0.5f - 0.0483f * scale, scale, Vec3(1.0f, 1.0f, 0.8f));
+        game.menuText_.drawText(box[i].key, x + boxSize * 0.5f - tw * 0.5f, y + boxSize * 0.5f - 0.0483f * scale, scale,
+                                ready ? Vec3(1.0f, 1.0f, 0.8f) : Vec3(0.5f, 0.5f, 0.5f));
+        const float nw = game.menuText_.getTextWidth(box[i].name, 0.5f);
+        game.menuText_.drawText(box[i].name, x + boxSize * 0.5f - nw * 0.5f, y - 0.058f, 0.5f,
+                                ready ? on : Vec3(0.45f, 0.46f, 0.5f));
     }
     game.hudGroupEnd();
+
+    if (tipped >= 0 && tipped < n) {
+        const char* why = tip == SpecialTips::BLAST    ? game.tr("CLEARS THEM ALL", "RÄUMT ALLE WEG")
+                          : tip == SpecialTips::SHIELD ? game.tr("5 S WITHOUT DAMAGE", "5 S KEIN SCHADEN")
+                          : tip == SpecialTips::EMP    ? game.tr("STUNS THEM", "BETÄUBT SIE")
+                                                       : game.tr("THEY LOSE YOU", "SIE VERLIEREN DICH");
+        const float fade = fminf(1.0f, game.specialTip.show / 0.4f);
+        game.menuText_.drawTextCentered(box[tipped].key + ": " + box[tipped].name + " - " + why, -0.52f, 1.0f,
+                                    Vec3(1.0f, 0.9f, 0.35f) * fade);
+    }
 }

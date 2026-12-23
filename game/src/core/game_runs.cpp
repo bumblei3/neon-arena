@@ -274,6 +274,8 @@ void Game::resetGame() {
     lightningArcs.clear();
     mirrorHits.clear();
     killFeed.clear();
+    specialTip = SpecialTips::State();
+    for (int i = 0; i < 4; i++) { specialFlash[i] = 0.0f; specialWasReady[i] = true; }
     damageNumbers.clear();
     hitFeedbackTimer = hitmarkerTimer = lastBotsT = stealthHintTimer = 0.0f;
     scoreLeakCarry = 0.0f;

@@ -12,6 +12,7 @@
 #include "world/spatial_hash.h"
 #include "core/savegame.h"
 #include "ui/hit_direction.h"
+#include "gameplay/special_tips.h"
 #include "gameplay/hit_feel.h"
 #include "gameplay/missions.h"
 #include "gameplay/damage_numbers.h"
@@ -418,6 +419,8 @@ public:
     friend void updateSpecials(float dt, Game& game);
     friend void renderSpecialEffects(Game& game);
     friend void renderSpecialsHUD(Game& game);
+    friend void updateSpecialsHUD(Game& game, float dt);
+    friend int specialBoxes(const Game& game, struct SpecialBox out[4]);
     friend void renderGhostEnergyBar(Game& game);
     friend void addGhostEnergy(Game& game, float amount);
     friend bool spendGhostEnergy(Game& game, float amount);
@@ -697,6 +700,9 @@ private:
     int killStreak = 0;
     float hitFeedbackTimer = 0;
     float waveAnnounceTimer = 0;
+    SpecialTips::State specialTip;      // the special that helps right now
+    float specialFlash[4] = {0, 0, 0, 0};  // s left of the flash when one gets ready
+    bool specialWasReady[4] = {true, true, true, true};
     float stealthHintTimer = 0;       // HUD line explaining stealth bots
     int stealthHintsShown[2] = {0, 0};  // Arena, Ghost (options.cfg)
     float multiplierTimer = 0.0f;
