@@ -198,6 +198,7 @@ const char* kMd3FragSrc = R"(
     in float vDist;
     uniform sampler2D uDiffuse;
     uniform vec3 uTint;
+    uniform float uAlpha;
     out vec4 frag;
     void main() {
         vec3 diffLin = pow(texture(uDiffuse, vST).rgb, vec3(2.2));
@@ -207,7 +208,7 @@ const char* kMd3FragSrc = R"(
         vec3 col = diffLin * uTint * (0.42 + 0.58 * ndl);
         vec3 fogColor = vec3(0.02, 0.02, 0.05);
         col = mix(col, fogColor, smoothstep(60.0, 160.0, vDist));
-        frag = vec4(col, 1.0);
+        frag = vec4(col, uAlpha);
     }
 )";
 
@@ -369,6 +370,7 @@ bool Md3Library::ensureShader() {
     locModel_ = glGetUniformLocation(shaderProgram_, "uModel");
     locTint_ = glGetUniformLocation(shaderProgram_, "uTint");
     locCamPos_ = glGetUniformLocation(shaderProgram_, "uCamPos");
+    locAlpha_ = glGetUniformLocation(shaderProgram_, "uAlpha");
     // White fallback texture for surfaces without a skin image
     unsigned char px[16] = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
     // Soft round glow for muzzle flashes: OA draws those with shaders, not
@@ -806,8 +808,23 @@ void Md3Library::drawFlash(const Md3PartData& fp, const float m[16], const Vec3&
 void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
                       const float model[16], float animTime, float seed, const Vec3& tint,
                       int weaponIdx, int deathKind, float deathElapsed, float flashTimer,
-                      int modelIdx) {
+                      int modelIdx, float alpha) {
     if (!loaded_ || !shaderProgram_) return;
+    if (alpha < 1.0f) {
+        // Depth only first, so the far side of the body does not shine
+        // through the near one; no muzzle flash in that pass.
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        draw(proj, view, viewPos, model, animTime, seed, tint, weaponIdx, deathKind, deathElapsed, 0.0f, modelIdx);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    }
+    GLint depthFunc = GL_LESS;
+    const GLboolean blendWasOn = glIsEnabled(GL_BLEND);
+    if (alpha < 1.0f) {
+        glGetIntegerv(GL_DEPTH_FUNC, &depthFunc);
+        glDepthFunc(GL_LEQUAL);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    }
     const Md3Model& mdl = (modelIdx >= 0 && modelIdx < modelCount_ && models_[modelIdx].loaded)
                               ? models_[modelIdx]
                               : models_[0];
@@ -817,6 +834,7 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
     glUniformMatrix4fv(locModel_, 1, GL_FALSE, model);
     glUniform3f(locTint_, tint.x, tint.y, tint.z);
     glUniform3f(locCamPos_, viewPos.x, viewPos.y, viewPos.z);
+    glUniform1f(locAlpha_, alpha);
     glActiveTexture(GL_TEXTURE0);
     int upperFrame = -1;
     // Each part hangs on the tag of the one below. All three used to be
@@ -883,6 +901,11 @@ void Md3Library::draw(const float* proj, const float* view, const Vec3& viewPos,
         glUniformMatrix4fv(locModel_, 1, GL_FALSE, model);
     }
     glBindVertexArray(0);
+    if (alpha < 1.0f) {
+        glUniform1f(locAlpha_, 1.0f);
+        glDepthFunc((GLenum)depthFunc);
+        if (!blendWasOn) glDisable(GL_BLEND);
+    }
 }
 
 bool Md3Library::drawViewmodel(const float* proj, const float* view, const Vec3& camPos,
@@ -915,6 +938,7 @@ bool Md3Library::drawViewmodel(const float* proj, const float* view, const Vec3&
     glUniformMatrix4fv(locModel_, 1, GL_FALSE, vm);
     glUniform3f(locTint_, 1.0f, 1.0f, 1.0f);
     glUniform3f(locCamPos_, camPos.x, camPos.y, camPos.z);
+    glUniform1f(locAlpha_, 1.0f);
     const Md3PartData& wp = weaponParts_[weaponIdx];
     glBindVertexArray(wp.vao);
     glActiveTexture(GL_TEXTURE0);

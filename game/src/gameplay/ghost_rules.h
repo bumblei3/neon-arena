@@ -112,6 +112,22 @@ inline float energyFromKill(bool stealthBot) {
     return stealthBot ? ENERGY_STEALTH_KILL : ENERGY_KILL;
 }
 
+// Stealth bots (type 5) are only really hidden from Ghost, who has the
+// Scanner to find them: see-through, no health bar, not on the minimap.
+constexpr int STEALTH_BOT = 5;
+constexpr float STEALTH_ALPHA = 0.4f;
+inline bool stealthHidden(bool ghostKit, int botType, bool marked) {
+    return ghostKit && botType == STEALTH_BOT && !marked;
+}
+
+// The HUD explains stealth bots in the first waves that have one, for
+// each kit (options.cfg keeps the count).
+constexpr int STEALTH_HINTS = 3;
+constexpr float STEALTH_HINT_TIME = 6.0f;
+inline bool stealthHintDue(bool stealthInWave, int shown) {
+    return stealthInWave && shown < STEALTH_HINTS;
+}
+
 struct HuntPos { float x, z; };
 
 inline HuntPos huntPosition(bool cloaked, float playerX, float playerZ,

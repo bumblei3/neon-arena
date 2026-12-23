@@ -50,6 +50,9 @@ SCENES = [
     ("arena_surge", ["--arena", "--start-wave", "6", "--modifier", "11"], None, False),
     ("arena_frost", ["--arena", "--start-wave", "6", "--modifier", "12"], None, False),
     ("ghost", ["--ghost"], None, False),
+    # Stealth bot (wave 6+): explained on the HUD, see-through for Ghost only.
+    ("stealth_arena", ["--arena", "--start-wave", "6"], ["lang_de 1"], False),
+    ("stealth_ghost", ["--ghost", "--start-wave", "6"], ["lang_de 1"], False),
     ("look_down", ["--ghost", "--look", "0", "300"], None, False),
     ("look_up", ["--ghost", "--look", "0", "-300"], None, False),
     ("look_right", ["--ghost", "--look", "400", "0"], None, False),
@@ -63,8 +66,9 @@ SCENES = [
     ("splash", ["--splash"], None, False),
 ]
 FRAME = 150
-# Scenes saved at another frame: the title card is shut by frame 150.
-SCENE_FRAME = {"splash": 90}
+# Scenes saved at another frame: the title card is shut by frame 150, the
+# stealth bot has run past the player.
+SCENE_FRAME = {"splash": 90, "stealth_arena": 70, "stealth_ghost": 70}
 # Menu pages left open for 6 s: the break before a wave is 3 s.
 IDLE_PAGES = ["--options", "--achievements", "--daily-page", "--map-select"]
 IDLE_FRAME = 360

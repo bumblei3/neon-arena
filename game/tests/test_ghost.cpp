@@ -14,6 +14,15 @@ static int passed = 0, failed = 0;
 } while (0)
 
 int main() {
+    printf("\n[Stealth Bots]\n");
+    T("stealth_hidden_from_ghost_until_marked",
+        GhostRules::stealthHidden(true, 5, false) && !GhostRules::stealthHidden(true, 5, true));
+    T("stealth_not_hidden_in_arena", !GhostRules::stealthHidden(false, 5, false));
+    T("other_bots_never_hidden", !GhostRules::stealthHidden(true, 0, false));
+    T("stealth_hint_only_with_one_and_three_times",
+        !GhostRules::stealthHintDue(false, 0) && GhostRules::stealthHintDue(true, 0) &&
+        GhostRules::stealthHintDue(true, 2) && !GhostRules::stealthHintDue(true, 3));
+
     printf("\n[Ghost Energy]\n");
     T("cannot_spend_on_cooldown",
         !GhostRules::canActivate(100.0f, GhostRules::SCANNER_COST, 1.0f));

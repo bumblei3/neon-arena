@@ -71,6 +71,10 @@ void Game::loadOptions() {
                 fullscreen = value > 0.5f;
             } else if (strcmp(key, "fps_cap") == 0) {
                 fpsCap = sanitizeFpsCap((int)value);
+            } else if (strcmp(key, "stealth_hints_arena") == 0) {
+                stealthHintsShown[0] = (int)value;
+            } else if (strcmp(key, "stealth_hints_ghost") == 0) {
+                stealthHintsShown[1] = (int)value;
             } else if (strcmp(key, "difficulty") == 0) {
                 difficulty = (int)difficultyFromInt((int)value);
             } else {
@@ -122,6 +126,8 @@ void Game::saveOptions() {
     fprintf(f, "fullscreen %.0f\n", fullscreen ? 1.0f : 0.0f);
     fprintf(f, "fps_cap %d\n", fpsCap);
     fprintf(f, "difficulty %d\n", difficulty);
+    fprintf(f, "stealth_hints_arena %d\n", stealthHintsShown[0]);
+    fprintf(f, "stealth_hints_ghost %d\n", stealthHintsShown[1]);
     fprintf(f, "arena_map %s\n", chosenMap.empty() ? "-" : chosenMap.c_str());
     fprintf(f, "color_aid %d\n", colorAid);
     fprintf(f, "large_hud %.0f\n", largeHud ? 1.0f : 0.0f);

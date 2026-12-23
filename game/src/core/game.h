@@ -697,6 +697,8 @@ private:
     int killStreak = 0;
     float hitFeedbackTimer = 0;
     float waveAnnounceTimer = 0;
+    float stealthHintTimer = 0;       // HUD line explaining stealth bots
+    int stealthHintsShown[2] = {0, 0};  // Arena, Ghost (options.cfg)
     float multiplierTimer = 0.0f;
     const float multiplierDecay = 5.0f;
     int comboCount = 0;

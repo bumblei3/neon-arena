@@ -2245,3 +2245,10 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   sounds and a real blast for the nuke, no more getting stuck at the
   surface of a pool, bots that wait beside a lift instead of under it, the
   licence in every package, dead code removed.
+- **Stealth bots explained (2026-12-23)**: the player did not know they
+  exist (every normal wave from 6 on has some), nor what Ghost's Scanner is
+  for. The HUD now says what they are in the first three waves that have
+  one, per kit, with the Scan key for Ghost. For Ghost they are really
+  hidden until scanned: see-through (alpha 0.4) and without health bar,
+  before they were only tinted dark. Arena plays as before. Tests:
+  test_ghost (Stealth Bots), visual_check (stealth_arena, stealth_ghost).

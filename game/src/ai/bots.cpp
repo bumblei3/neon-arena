@@ -744,7 +744,9 @@ void renderSolidBots(Game& game) {
                                game.renderer_->getViewPos(), m,
                                game.gameTime, bot.pos.x * 3.1f, tint, weaponIdx,
                                -1, 0.0f, bot.flashTimer,
-                               md3ModelIdxForBotType(bot.botType));
+                               md3ModelIdxForBotType(bot.botType),
+                               GhostRules::stealthHidden(game.loadout == Loadout::GHOST, bot.botType, bot.ghostMarked != 0)
+                                   ? GhostRules::STEALTH_ALPHA : 1.0f);
             continue;
         }
 
@@ -789,6 +791,8 @@ void renderBots(Game& game) {
 
     for (auto& bot : game.bots) {
         if (!bot.alive) continue;
+        // No bright outline or health bar over a bot Ghost has to scan for.
+        if (GhostRules::stealthHidden(game.loadout == Loadout::GHOST, bot.botType, bot.ghostMarked != 0)) continue;
 
         float pulse = 1.0f + sinf(game.gameTime * 4.0f + bot.pos.x * 0.5f) * 0.15f;
         float sizeMult = 1.0f;
