@@ -65,11 +65,12 @@ public:
     // animTime is game time in seconds; seed phases the cycle per bot.
     // weaponIdx: -1 none, 0 gauntlet, 1 railgun, 2 rocket launcher,
     // 3 lightning, 4 plasma (attached via the upper part's tag_weapon,
-    // frame-matched).
+    // frame-matched). alpha < 1: see-through, only the nearest surface
+    // shows (depth first, then colour).
     void draw(const float* proj, const float* view, const Vec3& viewPos,
               const float model[16], float animTime, float seed, const Vec3& tint,
               int weaponIdx = -1, int deathKind = -1, float deathElapsed = 0.0f,
-              float flashTimer = 0.0f, int modelIdx = 0);
+              float flashTimer = 0.0f, int modelIdx = 0, float alpha = 1.0f);
 
     // Seconds the death animation for kind 0..2 plays (0 if not loaded)
     float deathDuration(int kind) const {
@@ -129,5 +130,5 @@ private:
     GLuint whiteTex_ = 0;
     GLuint glowTex_ = 0;  // muzzle flash surfaces without an image
     // Cached uniform locations
-    int locProj_ = -1, locView_ = -1, locModel_ = -1, locTint_ = -1, locCamPos_ = -1;
+    int locProj_ = -1, locView_ = -1, locModel_ = -1, locTint_ = -1, locCamPos_ = -1, locAlpha_ = -1;
 };

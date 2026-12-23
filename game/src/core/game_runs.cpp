@@ -275,7 +275,7 @@ void Game::resetGame() {
     mirrorHits.clear();
     killFeed.clear();
     damageNumbers.clear();
-    hitFeedbackTimer = hitmarkerTimer = lastBotsT = 0.0f;
+    hitFeedbackTimer = hitmarkerTimer = lastBotsT = stealthHintTimer = 0.0f;
     scoreLeakCarry = 0.0f;
     ocOffers[0] = ocOffers[1] = -1;
     ocUnlockedAtRunStart = Unlocks::unlockedMask(achievementProgress);
@@ -397,6 +397,15 @@ void Game::nextWave() {
     finishShopStats();
     showUpgradeMenu = false;
     waveSystem.nextWave(*this);
+    // Nothing else tells the player what the dark, silent bots are.
+    int& hintsShown = stealthHintsShown[loadout == Loadout::GHOST];
+    stealthHintTimer = 0.0f;
+    if (GhostRules::stealthHintDue(std::any_of(bots.begin(), bots.end(), [](const Entity& b) {
+            return b.botType == GhostRules::STEALTH_BOT; }), hintsShown)) {
+        stealthHintTimer = GhostRules::STEALTH_HINT_TIME;
+        hintsShown++;
+        saveOptions();
+    }
     beginWaveStats(false);
 
     // Detect wave fusion (same config the spawner used, editor overrides included)

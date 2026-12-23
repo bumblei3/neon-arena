@@ -492,6 +492,7 @@ void Game::updateAudio(float dt) {
 void Game::updateHudTimers(float dt) {
     if (hitFeedbackTimer > 0.0f) { hitFeedbackTimer -= dt; if (hitFeedbackTimer < 0.0f) hitFeedbackTimer = 0.0f; }
     if (waveAnnounceTimer > 0.0f) { waveAnnounceTimer -= dt; if (waveAnnounceTimer < 0.0f) waveAnnounceTimer = 0.0f; }
+    if (stealthHintTimer > 0.0f) stealthHintTimer = fmaxf(0.0f, stealthHintTimer - dt);
     if (fusionDisplayTimer > 0.0f) { fusionDisplayTimer -= dt; if (fusionDisplayTimer < 0.0f) fusionDisplayTimer = 0.0f; }
     // Was a fixed -0.016 per rendered frame: at 200 FPS the 3 s popup
     // vanished in under a second.

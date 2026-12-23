@@ -57,7 +57,7 @@ void renderMinimap(Game& game) {
         float bx = mapX + (bot.pos.x + game.arenaSize) * scaleX;
         float by = mapY + (bot.pos.z + game.arenaSize) * scaleY;
         float bsx = 12.0f / W, bsy = 12.0f / H;
-        if (game.loadout == Loadout::GHOST && bot.botType == 5 && !bot.ghostMarked) continue;
+        if (GhostRules::stealthHidden(game.loadout == Loadout::GHOST, bot.botType, bot.ghostMarked != 0)) continue;
         Vec3 botColor = (bot.botType == 4) ? Vec3(1.0f, 0.8f, 0.0f)
             : (bot.botType == 6) ? Vec3(1.0f, 0.15f, 0.1f)
             : (bot.ghostMarked ? Vec3(1.0f, 0.3f, 0.8f) : Vec3(1.0f, 0.3f, 0.0f));
@@ -542,6 +542,20 @@ void renderHUD(Game& game) {
                 : Vec3(1.0f, 0.8f, 0.4f) * alpha;
             game.menuText_.drawTextCentered(synName, -0.35f, 1.5f, synColor);
         }
+    }
+
+    // What a stealth bot is, in the first waves that have one
+    if (game.stealthHintTimer > 0.0f && !game.waveComplete && !game.gameOver) {
+        const float alpha = fminf(1.0f, game.stealthHintTimer);
+        std::string how = game.tr("DARK, FAST, NO WARNING SOUND", "DUNKEL, SCHNELL, OHNE WARNTON");
+        if (game.loadout == Loadout::GHOST) {
+            const std::string key = game.padHints ? game.padLabel(PadCombat::SPECIAL1)
+                                                  : SDL_GetScancodeName(game.binds[Game::BIND_SCAN]);
+            how = game.tr("SEE-THROUGH, FAST - ", "DURCHSICHTIG, SCHNELL - ") + key +
+                  game.tr(": SCAN SHOWS THEM", ": SCAN ZEIGT SIE");
+        }
+        game.menuText_.drawTextCentered(game.tr("STEALTH BOT", "TARN-BOT"), -0.50f, 1.2f, Vec3(0.55f, 0.6f, 1.0f) * alpha);
+        game.menuText_.drawTextCentered(how, -0.58f, 0.8f, Vec3(0.75f, 0.78f, 0.9f) * alpha);
     }
 
     // Fusion announcement (timer set in Game::nextWave on detection).
