@@ -480,6 +480,8 @@ void testArenaWeapons() {
                              ArenaWeapons::lightningRange(1) == 15.0f);
     TEST("lightning_level3", ArenaWeapons::lightningDamage(3) == 35.0f &&
                              ArenaWeapons::lightningRange(3) == 19.0f);
+    TEST("lightning_reaches_further_on_maps", ArenaWeapons::lightningRange(1, true) == 20.0f &&
+                             ArenaWeapons::lightningRange(3, true) == 24.0f);
     TEST("lightning_rate_20_per_s", ArenaWeapons::LIGHTNING_COOLDOWN == 0.05f);
     TEST("rail_levels", ArenaWeapons::railDamage(1) == 50.0f && ArenaWeapons::railDamage(5) == 110.0f);
 
@@ -489,6 +491,8 @@ void testArenaWeapons() {
     TEST("choose_lightning_in_range", ArenaWeapons::chooseWeapon(10.0f, 1, 1) == W::Lightning);
     TEST("choose_rail_out_of_range", ArenaWeapons::chooseWeapon(20.0f, 1, 1) == W::Railgun);
     TEST("choose_range_grows_with_level", ArenaWeapons::chooseWeapon(20.0f, 1, 4) == W::Lightning);
+    TEST("choose_lightning_further_on_maps", ArenaWeapons::chooseWeapon(18.0f, 1, 1) == W::Railgun &&
+                             ArenaWeapons::chooseWeapon(18.0f, 1, 1, true) == W::Lightning);
     TEST("choose_rail_without_bots", ArenaWeapons::chooseWeapon(-1.0f, 1, 1) == W::Railgun);
 
     // Shop: points per wave and the level cap, as in the game.

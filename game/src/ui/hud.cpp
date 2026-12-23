@@ -123,7 +123,7 @@ void renderHUD(Game& game) {
     // out of reach in waves 2-4; the hint came only while firing).
     const bool lgOutOfReach = game.currentWeapon == WeaponType::LIGHTNING_GUN && !game.tutorialActive &&
                               ArenaWeapons::lightningTooFar(game.aimedBotDistance(ArenaWeapons::LIGHTNING_AIM_COS),
-                                                            game.lightningRange);
+                                                            game.lightningReach());
     if (lgOutOfReach) chColor = Vec3(0.55f, 0.55f, 0.6f);
     if (game.hitFeedbackTimer > 0.0f) {
         chColor = Vec3(1.0f, 0.3f, 0.0f);  // Flash red on hit

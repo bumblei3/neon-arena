@@ -991,7 +991,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // costs nothing.
                 const ArenaWeapons::Weapon held = ArenaWeapons::chooseWeapon(
                     target && target->alive ? nearestDist : -1.0f,
-                    result.railgunLevel, result.lightningLevel);
+                    result.railgunLevel, result.lightningLevel, map != nullptr);
                 if (held == ArenaWeapons::Weapon::Railgun) result.railgunTime += dt;
                 else if (held == ArenaWeapons::Weapon::Lightning) result.lightningTime += dt;
                 else result.plasmaTime += dt;
@@ -1039,7 +1039,7 @@ PlaytestSimulator::SimulationResult PlaytestSimulator::run(int numWaves, int sta
                 // range of the player, full damage each. (The sim has
                 // no cover to block the beam.)
                 player.lightningCooldown -= dt;
-                const float lgRange = ArenaWeapons::lightningRange(result.lightningLevel);
+                const float lgRange = ArenaWeapons::lightningRange(result.lightningLevel, map != nullptr);
                 if (held == ArenaWeapons::Weapon::Lightning &&
                     aimed && player.lightningCooldown <= 0.0f && target && target->alive && nearestDist < lgRange) {
                     float dmg = ArenaWeapons::lightningDamage(result.lightningLevel) * playerDmgScale;
