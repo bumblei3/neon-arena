@@ -70,8 +70,9 @@ SCENES = [
 ]
 FRAME = 150
 # Scenes saved at another frame: the title card is shut by frame 150, the
-# stealth bot has run past the player.
-SCENE_FRAME = {"splash": 90, "stealth_arena": 70, "stealth_ghost": 70}
+# stealth bot has run past the player and a crowd has killed them.
+SCENE_FRAME = {"splash": 90, "stealth_arena": 70, "stealth_ghost": 70,
+               "specials_tip": 80, "specials_large": 80}
 # Menu pages left open for 6 s: the break before a wave is 3 s.
 IDLE_PAGES = ["--options", "--achievements", "--daily-page", "--map-select"]
 IDLE_FRAME = 360
