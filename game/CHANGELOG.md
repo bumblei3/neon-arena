@@ -2216,7 +2216,17 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   oa_dm7 2 stuck of 12 before, none after; am_thornish, hydronex,
   oa_reptctf11, ps37ctf and the flat arena play the same waves as before.
   Tests: test_map_movers (lift_clear_*).
+- **Feedback Loop softened, lightning ring (2026-12-23)**: from a real run
+  on hydronex (6 waves). Railgun Overclock's drawback took 148 of the 208
+  HP lost in waves 6-7 and left the player at 1 HP: a miss now costs 3 / 5
+  / 7 HP (was 5 / 8 / 10) and never takes health under a quarter of the
+  maximum (`railMissCost`). More lightning reach had not helped, 82 % of
+  the beams still found no bot (81 % before): a ring round the crosshair
+  now shows when one is in reach, wherever it stands. Shop purchases before
+  leaving through the menu are logged (the open visit was dropped on
+  CONTINUE). Tests: test_overclock (rail_miss_floor).
 - **Version 0.8.1 (2026-12-23)**: everything since proto-v0.8: railgun zoom
-  in Arena, more lightning reach on maps, no more getting stuck at the
+  in Arena, more lightning reach on maps and a
+  ring when a bot is in it, a milder Feedback Loop, no more getting stuck at the
   surface of a pool, bots that wait beside a lift instead of under it, the
   licence in every package, dead code removed.

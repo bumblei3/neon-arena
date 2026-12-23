@@ -37,6 +37,7 @@ void InputSystem::pollEvents(Game& game) {
                 !game.tutorialActive) {  // a tutorial must not replace a real run's save
                 game.recordDaily();  // a daily run ends here, it is not saved
                 SavegameManager::save(game);
+                game.finishShopStats();
             }
             game.running = false;
         } else if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {

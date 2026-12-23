@@ -170,6 +170,7 @@ void Game::recordDaily() {
 }
 
 void Game::resetGame() {
+    finishShopStats();  // left through the menu with the shop open: its purchases still get logged
     missions = Missions::State();
     missionDoneShown = false;
     waveShots0 = waveHits0 = 0;

@@ -149,6 +149,8 @@ Arena:
 - WASD/arrows move, mouse aim, LMB fire, 1/2/3 or wheel weapons
   (Railgun/Lightning/Plasma; Q also picks Lightning), SHIFT sprint,
   CTRL crouch, SPACE jump
+- Lightning needs no aim: it hits the nearest bots in reach. A ring round
+  the crosshair shows that one is, grey that the one aimed at is too far
 - Specials: E Nuclear Blast (every 30 s; drones die, a boss takes 400),
   R Time Slow, F Shield
 - Wave-clear shop: UP/DOWN select, ENTER buy, TAB next wave. It stays
