@@ -1,6 +1,6 @@
 // mod_drones.h - what Surge and Frost do to a wave's drones (pure, testable)
 //
-// Both were advertised and only half there (CHANGELOG "Feature audit"):
+// Both were advertised and only half there (CHANGELOG-archive "Feature audit"):
 // Surge gave x3 points but no tougher drones, Frost slowed the player but
 // had no frosty drones. Now Surge drones have 40 % more health (as a wild
 // Chaos drone) and an amber look, and Frost drones move 20 % slower with
