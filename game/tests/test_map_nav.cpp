@@ -274,6 +274,14 @@ static void testLiquids() {
     fall.placed = true;
     for (int i = 0; i < 60 * 3; i++) col.move(fall, 0, 0, 1.0f / 60.0f, false, JUMP_VELOCITY, PLAYER_GRAVITY);
     T("falls_in_and_floats", fall.floating && std::fabs(fall.feet.y * 32.0f + 52.0f) < 0.5f);
+    // Swim-up pressed waist deep, above the float height (feet 30 under the
+    // surface, not 36): settles onto it instead of bobbing over it, so
+    // it can climb out with the key still held (ps37ctf's pools).
+    MapBody bob;
+    bob.placed = true;
+    bob.feet = q(0, 0, -46);
+    for (int i = 0; i < 180; i++) col.move(bob, 0, 0, 1.0f / 60.0f, false, JUMP_VELOCITY, PLAYER_GRAVITY);
+    T("settles_down_to_float_height", bob.floating && std::fabs(bob.feet.y * 32.0f + 52.0f) < 0.5f);
     // Floating against the trench wall: climbs out onto the east floor.
     MapBody out = fall;
     for (int i = 0; i < 60 * 4; i++) col.move(out, 3.0f / 60.0f, 0, 1.0f / 60.0f, false, JUMP_VELOCITY, PLAYER_GRAVITY);

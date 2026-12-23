@@ -2195,3 +2195,13 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   automatic player holds its fire out of reach, so it does not show how
   many wasted beams this saves a person. Tests: test_playtest (reach and
   weapon choice on maps).
+- **Stuck at the surface of a pool (2026-12-23)**: with the jump key held a
+  body just above its float height (feet 25-36 units under the surface) was
+  pushed up instead of down onto it. It bobbed there for good, never
+  floated, and only a floating body climbs out over the edge, so holding
+  the key kept a player in the pool. Now it sinks onto the float height
+  (`MapCollision::move`). Found with the automatic player, which hung in
+  ps37ctf's pools below bots a floor up: 10 of 30 seeds before, 1 after
+  (that one on a ledge); oa_dm7 6 of 6 before, 2 after. Damage per wave on
+  the other maps as before; oa_dm2 still ends stuck in most runs, with and
+  without this. Test: test_map_nav (settles down to the float height).

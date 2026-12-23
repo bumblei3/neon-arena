@@ -62,8 +62,6 @@
    maps found no bot in reach (flat arena: 44 %), in spite of the TOO FAR
    hint. Since 2026-12-23 it reaches 5 further on maps (20 instead of
    15); real runs decide whether that is enough (`lg_shots`, `lg_hits`).
-   Also open: on ps37ctf the automatic player gets stuck below bots one
-   floor up in about a third of the runs, with and without the change.
 3. Railgun zoom in Arena (2026-12-20, after 0.8): not judged in a real
    run yet.
 4. Curved surfaces are solid since 2026-12-20: real runs on am_thornish
