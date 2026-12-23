@@ -50,6 +50,9 @@ SCENES = [
     ("arena_surge", ["--arena", "--start-wave", "6", "--modifier", "11"], None, False),
     ("arena_frost", ["--arena", "--start-wave", "6", "--modifier", "12"], None, False),
     ("ghost", ["--ghost"], None, False),
+    # Special boxes and the tip naming one (crowd close by).
+    ("specials_tip", ["--arena", "--start-wave", "9"], ["lang_de 1", "stealth_hints_arena 3"], False),
+    ("specials_large", ["--ghost", "--start-wave", "9"], ["lang_de 1", "large_hud 1", "stealth_hints_ghost 3"], False),
     # Stealth bot (wave 6+): explained on the HUD, see-through for Ghost only.
     ("stealth_arena", ["--arena", "--start-wave", "6"], ["lang_de 1"], False),
     ("stealth_ghost", ["--ghost", "--start-wave", "6"], ["lang_de 1"], False),

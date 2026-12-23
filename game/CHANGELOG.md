@@ -2252,3 +2252,10 @@ where each system's state is read, not only set. ✅ works, ⚠ partly,
   hidden until scanned: see-through (alpha 0.4) and without health bar,
   before they were only tinted dark. Arena plays as before. Tests:
   test_ghost (Stealth Bots), visual_check (stealth_arena, stealth_ghost).
+- **Specials you can see (2026-12-23)**: the player's log had 8 specials in
+  227 Arena waves and none in 64 Ghost waves. The boxes now carry names and
+  the keys really bound, glow when ready, flash when they get ready, and
+  Ghost's are grey without the energy for them (they looked ready). In a
+  crowd or at low health the HUD names the one that helps, 2.5 s at a time
+  and at most every 20 s (gameplay/special_tips.h). Tests: test_special_tips,
+  visual_check (specials_tip, specials_large).

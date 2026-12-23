@@ -42,5 +42,6 @@ void updateSpecials(float dt, Game& game);
 // --- Rendering ---
 void renderSpecialEffects(Game& game);
 void renderSpecialsHUD(Game& game);
+void updateSpecialsHUD(Game& game, float dt);  // ready flashes and the tip
 
 #endif // SPECIALS_H
