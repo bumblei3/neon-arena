@@ -244,7 +244,7 @@ public:
     const std::vector<MapJumpPad>& jumpPads() const { return jumpPads_; }
     // trigger_hurt volumes; hurtZoneAt: the zone a body at `feet` touches
     // (-1: none; a lethal one first). Falling into a pit's death floor
-    // costs the player kFallPenalty and puts it back at a spawn.
+    // costs the player kFallPenalty and puts it back on safe ground.
     const std::vector<MapHurtZone>& hurtZones() const { return hurtZones_; }
     int hurtZoneAt(const Vec3& feet) const;
     bool inLethalZone(const Vec3& feet) const {
@@ -252,6 +252,17 @@ public:
         return i >= 0 && hurtZones_[(size_t)i].lethal();
     }
     static constexpr float kFallPenalty = 25.0f;
+    // A body with its feet here drops into a pit or out of the map: no
+    // floor below, or a lethal zone at or above it. A lower floor is fine.
+    bool overPit(const Vec3& feet) const;
+    // Walking stops at the edge of a pit: shortens the step (dx, dz) of a
+    // grounded body, sliding along the edge if one axis is safe. Callers
+    // skip it for a jump, so jumping off stays possible. steppedOff: the
+    // body walked down off a ledge and is still falling; it stays over
+    // the lower floor.
+    void guardEdge(const MapBody& body, float& dx, float& dz, bool steppedOff = false) const;
+    // Safe to come back to after a fall: a floor with some room around it.
+    bool safeGround(const MapBody& body) const;
     // Pickups (map_items.h) as the map places them, all available: a run
     // copies them and tracks its own respawn clocks.
     const std::vector<MapItems::Item>& items() const { return items_; }

@@ -142,3 +142,14 @@ Everything up to version 0.8 (2026-12-20) is in
   special boxes with names and a tip, shop offers for the weapons in use,
   music that dips for a nuke, fuller bot shots, the changelog up to 0.8 in
   its own file.
+- **Fewer falls on maps with pits (2026-12-26)**: the player kept falling
+  off wrackdm17; in wave 14, with four MOVE SPEED levels and three of
+  Adrenaline Rush (2.4 times the starting speed), 74 of 108 damage was
+  neither melee nor shots. Walking now stops at the edge of a pit and
+  slides along it (`MapArena::guardEdge`), also while dropping onto a
+  lower platform; a jump still goes over. Speed upgrades no longer steer a
+  jump pad's flight past its ledge. A fall still costs 25 HP but puts the
+  player back on the last safe ground, facing the same way, instead of at
+  a spawn. Automatic player on wrackdm17 (12 runs of 14 waves): 207 falls
+  before, 80 after; off an edge 139 -> 23, pads 40 -> 17, jumps 28 -> 40.
+  Not judged in a real run yet.
