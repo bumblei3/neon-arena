@@ -126,14 +126,23 @@ void PlayerSystem::update(Game& game, float dt) {
         const float swim = game.playerBody.waterLevel >= 2 ? MapCollision::kSwimScale : 1.0f;
         if (moveX != 0 || moveZ != 0) {
             Vec3 moveDir = Vec3(moveX, 0, moveZ).normalized();
-            dx += moveDir.x * game.playerSpeed * dt * speedMult * swim;
-            dz += moveDir.z * game.playerSpeed * dt * speedMult * swim;
+            float speed = game.playerSpeed * speedMult * swim;
+            // A jump pad's flight is aimed at its ledge; speed upgrades
+            // steered it past that, so they do not count in the air there.
+            if (game.playerBody.launched) speed = fminf(speed, DEFAULT_PLAYER_SPEED * SPRINT_MULTIPLIER);
+            dx += moveDir.x * speed * dt;
+            dz += moveDir.z * speed * dt;
         }
         bool jump = game.keys[SDL_SCANCODE_SPACE] && !game.showUpgradeMenu;
         game.playerBody.swimUp = jump;  // in a liquid: jump swims up, else it sinks
+        // Walking (however fast) does not go over the edge of a pit; a jump does.
+        const bool wasGrounded = game.playerBody.grounded;
+        if (!(jump && wasGrounded)) game.mapArena->guardEdge(game.playerBody, dx, dz, game.steppedOff);
         game.mapArena->collision().move(game.playerBody, dx, dz, dt, jump,
                                         JUMP_VELOCITY, gravity);
-        if (game.playerBody.feet.y < game.mapArena->killY()) game.placePlayerOnMap();
+        if (game.playerBody.grounded || game.playerBody.launched) game.steppedOff = false;
+        else if (wasGrounded) game.steppedOff = !jump;
+        if (game.playerBody.feet.y < game.mapArena->killY()) game.returnFromPit();
         float exitYaw = 0.0f;
         if (game.mapArena->teleport(game.playerBody, &exitYaw)) {
             game.player.yaw = exitYaw;  // face the way the exit points, as in Q3
@@ -146,15 +155,15 @@ void PlayerSystem::update(Game& game, float dt) {
             printf("Map: helped out of a hole\n");
         }
         game.mapArena->jumpPad(game.playerBody);  // launch; the flight runs in move()
-        // trigger_hurt: a pit's death floor puts the player back at a spawn
-        // for kFallPenalty (Q3 kills; there was no way out of the pit);
+        // trigger_hurt: a pit's death floor puts the player back on the last
+        // safe ground for kFallPenalty (Q3 kills; there was no way out of the pit);
         // a trap hurts every 100 ms, or once a second if slow, as Q3.
         const int hz = game.mapArena->hurtZoneAt(game.playerBody.feet);
         if (hz >= 0 && game.mapArena->hurtZones()[(size_t)hz].lethal()) {
-            game.placePlayerOnMap();
+            game.returnFromPit();
             game.hurtZoneT = 0.0f;
             addKillFeed(game, game.tr("FELL", "ABGESTÜRZT"), Vec3(1.0f, 0.4f, 0.2f));
-            printf("Map: fell into a pit, back at a spawn (-%.0f HP)\n", MapArena::kFallPenalty);
+            printf("Map: fell into a pit, back on safe ground (-%.0f HP)\n", MapArena::kFallPenalty);
             notifyPlayerHit(game, MapArena::kFallPenalty, nullptr, DeathCause::HitCause::Fall);
         } else if (hz >= 0) {
             game.hurtZoneT -= dt;
@@ -165,6 +174,14 @@ void PlayerSystem::update(Game& game, float dt) {
             }
         } else {
             game.hurtZoneT = 0.0f;
+        }
+        game.safeFeetT -= dt;
+        if (game.safeFeetT <= 0.0f && game.playerBody.grounded) {
+            game.safeFeetT = 0.25f;  // found or not: the look is not free
+            if (game.mapArena->safeGround(game.playerBody)) {
+                game.safeFeet = game.playerBody.feet;
+                game.haveSafeFeet = true;
+            }
         }
         // Lava and slime hurt once a second while in them (Q3: 30 / 10
         // per water level).

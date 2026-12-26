@@ -21,10 +21,11 @@ item N for screenshots). Doors open when you (or a bot) come near,
 lifts rise when you step on them, buttons open their doors when you
 walk into them, and some doors and buttons open when shot; bots ride
 lifts and walk through doors that open by themselves. Pits and traps
-(the map's trigger_hurt) work: falling onto a pit's death floor puts
-you back at a spawn for 25 HP instead of leaving you stuck, and bots
-keep off them. A bot that is cut off from you for 12 s and out of sight
-comes back in at another spawn. A run on a map is saved
+(the map's trigger_hurt) work: walking stops at the edge of a pit (a
+jump still goes over it), and falling onto a pit's death floor costs
+25 HP and puts you back on the last safe ground; bots keep off them.
+A bot that is cut off from you for 12 s and out of sight comes back in
+at another spawn. A run on a map is saved
 like one in the flat arena; Continue names the map and loads it.
 
 The main menu also has Tutorial, Options (incl. key bindings) and

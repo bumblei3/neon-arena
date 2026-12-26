@@ -230,6 +230,73 @@ int main() {
         navInPit |= c.inDeathZone(arena.nav().node(i).feet);
     T("nav_keeps_off_death_floor", arena.nav().nodeCount() > 0 && !navInPit);
 
+    printf("\n[Edge guard]\n");
+    {
+        // As the player walks: guarded, 36 units/s (every speed upgrade).
+        auto guarded = [&](MapBody& b, float dirX, float dirZ, float seconds) {
+            const float dt = 1.0f / 60.0f;
+            for (float t = 0; t < seconds; t += dt) {
+                float dx = dirX * 36.0f * dt, dz = dirZ * 36.0f * dt;
+                arena.guardEdge(b, dx, dz);
+                c.move(b, dx, dz, dt, false, 7.5f, 20.0f);
+            }
+        };
+        T("over_pit", arena.overPit(mapQToGame(550, 0, 0)) && arena.overPit(mapQToGame(-1100, 0, 0)) &&
+                          !arena.overPit(mapQToGame(0, 0, 0)));
+        MapBody pitWalk;
+        pitWalk.feet = mapQToGame(300, 0, 0);
+        guarded(pitWalk, 1, 0, 2.0f);
+        T("stops_before_pit", !arena.inLethalZone(pitWalk.feet) && qx(pitWalk.feet) > 440.0f && qx(pitWalk.feet) < 500.0f);
+        MapBody rim;
+        rim.feet = mapQToGame(-900, 0, 0);
+        guarded(rim, -1, 0, 2.0f);
+        T("stops_at_map_edge", rim.grounded && qx(rim.feet) < -980.0f && near(qz(rim.feet), 0.0f, 0.2f));
+        const float y0 = qy(rim.feet);
+        guarded(rim, -0.7f, 0.7f, 0.5f);
+        T("slides_along_edge", rim.grounded && qy(rim.feet) < y0 - 200.0f);
+        MapBody free;
+        free.feet = mapQToGame(-900, 0, 0);
+        walk(c, free, -1, 0, 2.0f);
+        T("unguarded_falls", !free.grounded && qz(free.feet) < -100.0f);
+        MapBody ledge;
+        ledge.feet = mapQToGame(-150, 150, 40);
+        guarded(ledge, 0, 1, 0.5f);
+        T("steps_down_to_lower_floor", near(qz(ledge.feet), 0.0f, 0.2f) && qy(ledge.feet) < 90.0f);
+        // Down onto a 100 u wide step in the void, far too fast for it.
+        {
+            BspData sd;
+            addBox(sd, -200, -100, 0, 0, 100, 64);
+            addBox(sd, 0, -100, -300, 100, 100, -200);
+            sd.spawnPointsQ.push_back({{-100, 0, 100}});
+            const float vq[2][3] = {{-200, -100, -300}, {100, 100, 64}};
+            for (auto& v : vq) {
+                float row[10] = {v[0], v[2], -v[1], 0, 1, 0, 0, 0, 0, 0};
+                sd.verts.insert(sd.verts.end(), row, row + 10);
+            }
+            MapArena step;
+            step.initFromData(sd);
+            auto fall = [&](bool guard) {
+                MapBody b;
+                b.feet = mapQToGame(-100, 0, 64);
+                bool off = false;
+                for (int i = 0; i < 120; i++) {
+                    float dx = 36.0f / 60.0f, dz = 0.0f;
+                    const bool was = b.grounded;
+                    if (guard) step.guardEdge(b, dx, dz, off);
+                    step.collision().move(b, dx, dz, 1.0f / 60.0f, false, 7.5f, 20.0f);
+                    off = !b.grounded && (off || was);
+                }
+                return b;
+            };
+            T("falls_onto_lower_step", fall(true).grounded && near(qz(fall(true).feet), -200.0f, 0.3f));
+            T("unguarded_flies_past_step", !fall(false).grounded);
+        }
+        MapBody mid;
+        mid.feet = mapQToGame(0, 0, 0);
+        walk(c, mid, 0, 0, 0.1f);
+        T("safe_ground_not_at_edge", arena.safeGround(mid) && !arena.safeGround(rim) && !arena.safeGround(free));
+    }
+
     printf("\n[Settle / Spawns]\n");
     Vec3 f = mapQToGame(0, 0, 70);
     T("settle_drops_to_floor", c.settle(f) && near(qz(f), 0.0f, 0.2f));

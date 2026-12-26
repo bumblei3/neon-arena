@@ -579,6 +579,33 @@ bool MapCollision::inDeathZone(const Vec3& feet) const {
     return false;
 }
 
+bool MapArena::overPit(const Vec3& feet) const {
+    if (col_.bodyBlocked(feet + Vec3(0, 0.05f, 0))) return false;  // a wall or a step up, not a hole
+    Vec3 f = feet;
+    if (col_.settle(f, 0.6f)) return inLethalZone(f);  // the usual case: floor within a step
+    f = feet;
+    if (!col_.settle(f, std::max(1.0f, feet.y - killY()))) return true;
+    for (float y = feet.y; y > f.y; y -= 0.5f)
+        if (inLethalZone(Vec3(feet.x, y, feet.z))) return true;
+    return inLethalZone(f);
+}
+
+void MapArena::guardEdge(const MapBody& body, float& dx, float& dz, bool steppedOff) const {
+    if (!body.placed || !(body.grounded || steppedOff) || body.launched || body.floating) return;
+    if ((dx == 0.0f && dz == 0.0f) || !overPit(body.feet + Vec3(dx, 0, dz))) return;
+    if (dx != 0.0f && !overPit(body.feet + Vec3(dx, 0, 0))) { dz = 0.0f; return; }
+    if (dz != 0.0f && !overPit(body.feet + Vec3(0, 0, dz))) { dx = 0.0f; return; }
+    dx = dz = 0.0f;
+}
+
+bool MapArena::safeGround(const MapBody& body) const {
+    if (!body.grounded || body.launched || body.floating || body.waterLevel > 0) return false;
+    if (hurtZoneAt(body.feet) >= 0) return false;
+    for (const Vec3& o : {Vec3(1, 0, 0), Vec3(-1, 0, 0), Vec3(0, 0, 1), Vec3(0, 0, -1)})
+        if (overPit(body.feet + o)) return false;
+    return true;
+}
+
 int MapArena::hurtZoneAt(const Vec3& feet) const {
     int found = -1;
     for (size_t i = 0; i < hurtZones_.size(); i++) {

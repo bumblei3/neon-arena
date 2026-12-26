@@ -256,6 +256,13 @@ public:
     bool loadMap(const std::string& name);
     void unloadMap();   // back to the flat arena
     void placePlayerOnMap();
+    // After a fall: back to the last safe ground, still facing the same way
+    // (a spawn if there is none, or a lift there has moved on).
+    void returnFromPit();
+    bool steppedOff = false;  // map mode: falling after walking off a ledge, no jump
+    Vec3 safeFeet{0, 0, 0};
+    bool haveSafeFeet = false;
+    float safeFeetT = 0.0f;  // seconds to the next look for safe ground
     // Scale on the player's weapon damage: wave modifiers, the fusion,
     // and the DMG BOOST drop (config.h).
     float playerDamageScale() const {

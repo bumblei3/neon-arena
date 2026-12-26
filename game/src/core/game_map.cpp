@@ -110,12 +110,32 @@ void Game::placePlayerOnMap() {
     if (!mapArena) return;
     float yaw = 0.0f;
     playerBody = MapBody();
+    steppedOff = false;
     underwater = Underwater::State();
     eyeLiquid = 0;
     playerBody.feet = mapArena->playerSpawn(yaw);
     player.pos = playerBody.feet + Vec3(0, playerHeight, 0);
     player.yaw = yaw;
     player.pitch = 0.0f;
+    playerVy = 0.0f;
+    playerGrounded = true;
+    haveSafeFeet = false;
+    safeFeetT = 0.0f;
+}
+
+void Game::returnFromPit() {
+    if (!mapArena) return;
+    const Vec3 at = safeFeet;
+    if (!haveSafeFeet || mapArena->collision().bodyBlocked(at + Vec3(0, 0.05f, 0)) || mapArena->overPit(at)) {
+        placePlayerOnMap();
+        return;
+    }
+    playerBody = MapBody();
+    steppedOff = false;
+    underwater = Underwater::State();
+    eyeLiquid = 0;
+    playerBody.feet = at;
+    player.pos = at + Vec3(0, playerHeight, 0);
     playerVy = 0.0f;
     playerGrounded = true;
 }
@@ -161,6 +181,7 @@ bool Game::viewMapItem(int n, bool onIt) {
     }
     if (!found) return false;
     playerBody = MapBody();
+    steppedOff = false;
     playerBody.feet = feet;
     playerBody.placed = true;
     playerBody.grounded = true;
@@ -177,6 +198,7 @@ bool Game::dropIntoHurtZone(int n) {
     if (!mapArena || n < 0 || (size_t)n >= mapArena->hurtZones().size()) return false;
     const MapHurtZone& z = mapArena->hurtZones()[(size_t)n];
     playerBody = MapBody();
+    steppedOff = false;
     playerBody.feet = Vec3((z.lo.x + z.hi.x) * 0.5f, z.hi.y + 1.0f, (z.lo.z + z.hi.z) * 0.5f);
     playerBody.placed = true;
     player.pos = playerBody.feet + Vec3(0, playerHeight, 0);
@@ -211,6 +233,7 @@ bool Game::viewMapLiquid(int n, bool inIt) {
     }
     if (!found) return false;
     playerBody = MapBody();
+    steppedOff = false;
     playerBody.feet = feet;
     playerBody.placed = true;
     playerBody.grounded = true;
@@ -254,6 +277,7 @@ bool Game::viewMapMover(int n, bool onIt) {
     }
     if (!found) return false;
     playerBody = MapBody();
+    steppedOff = false;
     playerBody.feet = feet;
     playerBody.placed = true;
     playerBody.grounded = true;
