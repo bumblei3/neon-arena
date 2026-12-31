@@ -23,6 +23,17 @@ int main() {
     TEST("unhurt", worstCause(r, &pc) == -1 && pc == 0);
     r.hurt(1, 30.0f); r.hurt(2, 60.0f); r.hurt(1, 10.0f); r.hurt(3, -5.0f);
     TEST("worst_cause", worstCause(r, &pc) == 2 && pc == 60);
+    {
+        using HC = DeathCause::HitCause;
+        Run d;
+        TEST("split_unhurt", splitText(damageSplit(d), false).empty());
+        d.hurt((int)HC::Shooter, 10); d.hurt((int)HC::Detector, 10); d.hurt((int)HC::Fall, 20); d.hurt((int)HC::Overclock, 20);
+        const Split s = damageSplit(d);  // three thirds
+        TEST("split_adds_up", s.percent[BOTS] + s.percent[FALLS] + s.percent[OVERCLOCKS] == 100 && s.percent[FALLS] == 33 && s.percent[REST] == 0);
+        d.hurt((int)HC::Lava, 40);
+        TEST("split_text", splitText(damageSplit(d), true) == "BOTS 20%   STÜRZE 20%   OVERCLOCKS 20%   SONSTIGES 40%");
+        TEST("own_nuke_is_no_bot", sourceOf((int)HC::Nuke) == REST && sourceOf((int)HC::Hazard) == REST && sourceOf(0) == REST && sourceOf((int)HC::Boss) == BOTS);
+    }
     TEST("time", timeText(0) == "0:00" && timeText(65.9f) == "1:05" && timeText(3725) == "1:02:05");
 
     printf("\n[List]\n");

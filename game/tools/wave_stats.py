@@ -57,7 +57,7 @@ def parse_line(line):
             rec[k] = [int(x) for x in v.split(",")]
         elif k in ("wave", "kills", "downs", "resumed", "kills_noshot", "stakes"):
             rec[k] = int(v)
-        elif k in ("time", "dmg_taken", "hp_start", "hp_max"):
+        elif k in ("time", "dmg_taken", "dmg_fall", "dmg_oc", "hp_start", "hp_max"):
             rec[k] = float(v)
         else:
             rec[k] = v
@@ -159,6 +159,8 @@ def main(argv):
               + "  " + r.get("specials", "")
               + (f" [daily {r['daily']}]" if r.get("daily") else "")
               + (f" [stakes {r['stakes']}]" if r.get("stakes") else "")
+              + (f" [falls {r['dmg_fall']:.0f}]" if r.get("dmg_fall") else "")
+              + (f" [overclocks {r['dmg_oc']:.0f}]" if r.get("dmg_oc") else "")
               + (f" [start {r['hp_start']:.0f}/{r.get('hp_max', 0):.0f} hp]" if "hp_start" in r else ""))
 
     tot = {w: ([0, 0, 0], [0, 0, 0]) for w in WEAPONS}

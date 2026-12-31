@@ -580,15 +580,18 @@ void Game::renderGameOver() {
             const int pc = RunResults::accuracy(runTotals, w);
             if (pc >= 0) acc += std::string(acc.empty() ? "" : "   ") + names[w] + " " + std::to_string(pc) + "%";
         }
-        menuText_.drawTextCentered(std::string(tr("HITS: ", "TREFFER: ")) + (acc.empty() ? "-" : acc), 0.06f, 0.55f,
+        menuText_.drawTextCentered(std::string(tr("HITS: ", "TREFFER: ")) + (acc.empty() ? "-" : acc), 0.08f, 0.55f,
                                    Vec3(0.35f, 0.85f, 1.0f));
         int share = 0;
         const int worst = RunResults::worstCause(runTotals, &share);
-        if (worst >= 0)
+        if (worst >= 0) {
             menuText_.drawTextCentered(std::string(tr("MOST DAMAGE: ", "AM MEISTEN SCHADEN: ")) +
                                            DeathCause::causeName((DeathCause::HitCause)worst, german) + " " +
                                            std::to_string(share) + "%",
-                                       0.005f, 0.55f, warm);
+                                       0.028f, 0.55f, warm);
+            menuText_.drawTextCentered(tr("DAMAGE BY: ", "SCHADEN DURCH: ") + RunResults::splitText(RunResults::damageSplit(runTotals), german),
+                                       -0.022f, 0.5f, warm);
+        }
     }
     // The last runs of the same kind as bars, this one bright at the end.
     // A daily run has its own list.
