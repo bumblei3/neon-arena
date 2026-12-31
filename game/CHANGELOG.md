@@ -169,3 +169,14 @@ Everything up to version 0.8 (2026-12-20) is in
   without, 6698 s with the storm. Ghost from wave 9 with 6 lives, 160 runs
   to wave 25: 409 deaths without, 300 with SECOND CHANCE, 329 with both
   sniper paths. Real runs still have to show whether the prices fit.
+- **Late Arena waves in two surges (2026-12-31)**: waves stop growing at 15
+  bots, the player does not. In a real run from wave 11 to 44 a wave took
+  8 s on average, some 2 s, nearly as long as the shop after it. From wave
+  20 on a normal wave now sends as many bots again once three are left
+  (`gameplay/surge.h`, "SECOND SURGE!"). The bots stay as easy as they were.
+  Not for bosses, swarm and splitter waves, a shrinking arena, waves set in
+  waves.json, and not in Ghost, whose waves take over a minute already (with
+  it 12 of 15 automatic runs got stuck). Points for the shop stay the same.
+  Automatic player, flat arena, 15 runs to wave 44: normal waves from 20 on
+  14.7 s instead of 9.3 (median), 26 damage instead of 14, no deaths either
+  way. Kept in the savegame. The `--playtest` sim does not know it.

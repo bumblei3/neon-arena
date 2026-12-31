@@ -798,6 +798,8 @@ private:
     int waveShots0 = 0, waveHits0 = 0;  // aimed shots of the run when the wave began
     void offerMission(int nextWave);
     void missionDone();
+    int surgesLeft = 0;  // of this wave, still to come (surge.h)
+    int surgeBots = 0;   // how many bots each brings
     int stakesNext = 0;
     int stakesWave = 0;
     int stakesBought = 0;

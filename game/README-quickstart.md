@@ -165,6 +165,8 @@ Arena:
 - Missions: from wave 2 on the shop and a line at the top name a task for
   the run. Each one done pays 10 % more score for the rest of the run;
   SCORE BONUS in the shop sells the same for 5, 10, 15, ... points.
+- From wave 20 on most Arena waves come in two surges: with three bots
+  left, as many again arrive.
 - Masterpiece: from the shop after wave 11 on, up to three in a
   run for 15, 30 and 45 points, LEFT/RIGHT picks: THUNDERSTORM (lightning kills discharge into the bots
   around), SECOND CHANCE (one deadly hit leaves half health) or a PATH

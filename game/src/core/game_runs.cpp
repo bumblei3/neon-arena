@@ -2,6 +2,7 @@
 #include "world/map_picks.h"
 #include "core/game.h"
 #include "core/savegame.h"
+#include "gameplay/surge.h"
 #include "gameplay/unlocks.h"
 #include <cstring>
 #include <cmath>
@@ -206,6 +207,7 @@ void Game::resetGame() {
     playerGrounded = true;
     if (mapArena) placePlayerOnMap();
     waveComplete = true;
+    surgesLeft = 0;
     waveBreak = 0;
     projectiles.clear();
     particles.clear();
@@ -301,11 +303,16 @@ void Game::missionDone() {
 }
 
 void Game::checkWaveComplete() {
-    bool anyAlive = false;
-    for (auto& bot : bots) {
-        if (bot.alive) { anyAlive = true; break; }
+    int alive = 0;
+    for (auto& bot : bots) alive += bot.alive ? 1 : 0;
+    if (!waveComplete && !gameOver && !bots.empty() && Surge::due(surgesLeft, alive)) {
+        waveSystem.spawnSurge(*this);
+        pickupMsg = tr("SECOND SURGE!", "ZWEITER SCHUB!");
+        pickupMsgTimer = 2.0f;
+        if (g_audio) g_audio->playExplosion();
+        return;
     }
-    if (anyAlive || bots.empty()) return;
+    if (alive > 0 || bots.empty()) return;
 
     waveComplete = true;
     if (!tutorialActive) {

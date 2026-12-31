@@ -68,6 +68,7 @@ static const unsigned MAP_MAGIC = 0x4e4d5031;  // "NMP1"
 static const unsigned REST_MAGIC = 0x4e525331;  // "NRS1"
 static const unsigned MASTER_MAGIC = 0x4e4d5333;  // "NMS3": the bit set
 static const unsigned MASTER_ONE_MAGIC = 0x4e4d5332;  // "NMS2": only one (test builds of 2026-12-31)
+static const unsigned SURGE_MAGIC = 0x4e535531;  // "NSU1"
 static const unsigned RUN_MAGIC = 0x324E5552;  // "RUN2": with the rival pace (rival.h); a RUN1 save loads without its run numbers
 
 // What a continued wave needs besides the older fields (2026-12-16). Without
@@ -329,6 +330,10 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
     writeVal(f, MASTER_MAGIC);
     writeVal(f, game.masters);
     writeVal(f, (int)game.masterUsed);
+    // The surge still to come (surge.h), appended 2026-12-31.
+    writeVal(f, SURGE_MAGIC);
+    writeVal(f, game.surgesLeft);
+    writeVal(f, game.surgeBots);
     // The run's numbers, always last: readRun() finds them from the end.
     RunResults::Run run = game.runTotals;
     run.loadout = loadoutIdx;
@@ -623,6 +628,7 @@ bool SavegameManager::load(Game& game, const std::string& path) {
         }
     }
 
+    game.surgesLeft = 0;
     game.masters = 0;
     game.masterUsed = false;
     game.masterChoice = 1;
@@ -636,6 +642,12 @@ bool SavegameManager::load(Game& game, const std::string& path) {
                     game.masters = Masterpiece::with(game.masters, k);
             game.masterUsed = used != 0;
             game.stepMasterChoice(0);
+            int left = 0, count = 0;
+            if (mark == MASTER_MAGIC && readVal(f, mark) && mark == SURGE_MAGIC && readVal(f, left) && readVal(f, count) &&
+                left >= 0 && left <= 1 && count > 0 && count <= 200 && !game.waveComplete) {
+                game.surgesLeft = left;
+                game.surgeBots = count;
+            }
         }
     }
 
