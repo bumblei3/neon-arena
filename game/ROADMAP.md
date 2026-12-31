@@ -1,6 +1,6 @@
 # NeonArena — ROADMAP
 
-> **Last updated:** 2026-12-31
+> **Last updated:** 2027-01-01
 > **Status:** NeonArena is developed here, in `game/` (until 2026-12-11
 > `prototypes/sdl2-gl3`; releases are the `proto-v*` tags, version in `VERSION`). The OpenArena
 > mod in `../mod/` has stayed at v0.91.
