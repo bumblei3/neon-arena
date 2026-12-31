@@ -128,18 +128,19 @@ bool Game::buySpec() {
 }
 
 bool Game::buyMaster() {
-    if (!masterOffered() || !Masterpiece::canBuy(upgradePoints, master)) return false;
+    if (!masterOffered() || !Masterpiece::canBuy(upgradePoints, masters)) return false;
     stepMasterChoice(0);  // a choice this run cannot take moves on
-    upgradePoints -= Masterpiece::COST;
+    if (!masterOpen()) return false;
+    upgradePoints -= Masterpiece::cost(masters);
+    shopStats.bought("master:" + Masterpiece::logName(masterChoice));
     grantMaster(masterChoice);
-    shopStats.bought("master:" + Masterpiece::logName(master));
     return true;
 }
 
 void Game::grantMaster(int m) {
     if (!Masterpiece::valid(m, hasLightning(), specCount(), specPath)) return;
-    master = masterChoice = m;
-    masterUsed = false;
+    masters = Masterpiece::with(masters, m);
+    stepMasterChoice(0);
     printf("Masterpiece: %s\n", Masterpiece::name(m, loadout == Loadout::GHOST, false).c_str());
 }
 
@@ -557,7 +558,7 @@ void fireLightning(Game& game) {
                 registerBotKill(game, game.bots[idx], WeaponType::LIGHTNING_GUN, false);
             }
         }
-        if (game.master == Masterpiece::STORM)
+        if (Masterpiece::has(game.masters, Masterpiece::STORM))
             for (const Vec3& at : storms) game.stormDischarge(at);
     } else {
         Vec3 end = game.player.pos + forward * game.lightningReach();

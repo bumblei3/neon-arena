@@ -19,7 +19,7 @@
   runs (achievements page in the menu), weapon paths (one per
   run: railgun Pierce / Arc, lightning Fork / Focus or plasma Seeker /
   Blast after wave 9,
-  sniper Hunter / Saboteur after wave 3), a masterpiece to save for from
+  sniper Hunter / Saboteur after wave 3), up to three masterpieces to save for from
   wave 11 on (gameplay/masterpiece.h), echo, savegame (also on
   maps), achievements,
   tutorial. Arena specials E/R/F (Nuclear Blast: drones die, a boss

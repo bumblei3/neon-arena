@@ -313,7 +313,7 @@ public:
         waveComplete = true;
         waveBreak = 0;
         showUpgradeMenu = true;
-        upgradePoints = masterOffered() ? 20 : 12;
+        upgradePoints = masterOffered() ? 50 : 12;
         rollOverclockOffers();
         openShopStats();
     }
@@ -818,17 +818,18 @@ private:
     float focusLast = 0.0f;  // gameTime of the last beam on it
     bool specOffered() const;
     int specCount() const { return hasLightning() ? WeaponSpec::count(loadout == Loadout::GHOST) : 2; }
-    // Masterpiece (masterpiece.h): the one taken (0 none), whether the
-    // second chance is used up, and the one the shop row shows.
-    int master = 0;
+    // Masterpieces (masterpiece.h): the ones taken (a bit set), whether the
+    // second chance is used up, and the one the shop row shows (0: none left).
+    int masters = 0;
     bool masterUsed = false;
     int masterChoice = 1;
     bool masterOffered() const { return Masterpiece::offered(wave); }
-    void stepMasterChoice(int dir) { masterChoice = Masterpiece::step(masterChoice, dir, hasLightning(), specCount(), specPath); }
+    void stepMasterChoice(int dir) { masterChoice = Masterpiece::step(masterChoice, dir, masters, hasLightning(), specCount(), specPath); }
+    bool masterOpen() const { return Masterpiece::count(masters) < Masterpiece::MAX && masterChoice != Masterpiece::NONE; }
     bool buyMaster();
     void stormDischarge(const Vec3& at);  // after a lightning kill at `at`
     // Level of a weapon path, first or second (0: not taken).
-    int pathLevel(int path) const { return Masterpiece::pathLevel(path, specPath, specLevel, master); }
+    int pathLevel(int path) const { return Masterpiece::pathLevel(path, specPath, specLevel, masters); }
     bool buySpec();          // the shop row: takes the path or its next level
     // Bots a rail hit on bots[hitIdx] also reaches (path 1: pierce, 2: arc).
     std::vector<int> railSpecTargets(int hitIdx, const Vec3& at, const Vec3& dir, float range, int path);

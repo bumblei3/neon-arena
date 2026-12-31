@@ -76,7 +76,7 @@ Plays the real game on the flat arena, without sound or a visible window,
 30 waves in about half a second to two seconds. Options: `--ghost`, `--waves N`, `--start-wave N`,
 `--lives N` (gets up again, so that late waves are measured too),
 `--seed N` (the same seed plays the same run), `--style
-lightning|mixed|plasma`, `--spec N` (weapon path to buy, -1 none), `--masterpiece N` (save for it, 0 none), `--skill F` (1 is very good; 0.2 is close to a
+lightning|mixed|plasma`, `--spec N` (weapon path to buy, -1 none), `--masterpiece N` (save for it, 0 none, 99 all it can), `--skill F` (1 is very good; 0.2 is close to a
 real player with lightning), `--arena-map NAME` (plays on an OpenArena
 map and walks its nav graph, as the bots do, to bots out of sight and to
 health under half; `NEON_AUTO_DEBUG=1` prints its path once a second).
@@ -165,9 +165,9 @@ Arena:
 - Missions: from wave 2 on the shop and a line at the top name a task for
   the run. Each one done pays 10 % more score for the rest of the run;
   SCORE BONUS in the shop sells the same for 5, 10, 15, ... points.
-- Masterpiece: from the shop after wave 11 on, one per run for 15 points,
-  LEFT/RIGHT picks: THUNDERSTORM (lightning kills discharge into the bots
-  around), SECOND CHANCE (one deadly hit leaves half health) or a 2ND PATH
+- Masterpiece: from the shop after wave 11 on, up to three in a
+  run for 15, 30 and 45 points, LEFT/RIGHT picks: THUNDERSTORM (lightning kills discharge into the bots
+  around), SECOND CHANCE (one deadly hit leaves half health) or a PATH
   (another weapon path at full level).
 - Weapon path: one per run, three levels for 2, 4 and 6 points.
   Lightning after wave 9: LG Fork (jumps on to 1-3 more bots, half

@@ -70,7 +70,7 @@ SCENES = [
     ("upgrades_de", ["--arena", "--upgrades"], ["lang_de 1"], False),
     # Late shop: weapon path and masterpiece (masterpiece.h), six rows.
     ("masterpiece", ["--arena", "--start-wave", "11", "--spec", "3,3", "--upgrades"], None, False),
-    ("masterpiece_de", ["--arena", "--start-wave", "11", "--overclock", "0,5", "--spec", "3,3", "--masterpiece", "7", "--upgrades"], ["lang_de 1"], False),
+    ("masterpiece_de", ["--arena", "--start-wave", "11", "--overclock", "0,5", "--spec", "3,3", "--masterpiece", "7", "--masterpiece", "2", "--upgrades"], ["lang_de 1"], False),
     # Title card (ui/splash.h), about halfway: band open, title and subtitle.
     ("splash", ["--splash"], None, False),
 ]

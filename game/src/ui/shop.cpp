@@ -31,7 +31,7 @@ void resetUpgrades(Game& game) {
     game.stakesNext = game.stakesWave = game.stakesBought = 0;
     game.specPath = game.specLevel = 0;
     game.specChoice = 1;
-    game.master = 0;
+    game.masters = 0;
     game.masterUsed = false;
     game.masterChoice = 1;
     game.dropChoice = -1;
@@ -167,7 +167,7 @@ void moveUpgradeSelection(Game& game, int dir) {
 void stepUpgradeChoice(Game& game, int dir) {
     if (game.upgradeSelection == ShopRows::DROP) game.stepDropChoice(dir);
     if (game.upgradeSelection == ShopRows::SPEC && game.specPath == 0) game.specChoice = WeaponSpec::step(game.specCount(), game.specChoice, dir);
-    if (game.upgradeSelection == ShopRows::MASTER && game.master == 0) game.stepMasterChoice(dir);
+    if (game.upgradeSelection == ShopRows::MASTER) game.stepMasterChoice(dir);
 }
 
 void Game::leaveShop() {
@@ -241,13 +241,13 @@ void renderUpgradeMenu(Game& game) {
     // The weapon path makes it five rows in the same space, the masterpiece six.
     const bool spec = game.specOffered();
     const bool master = game.masterOffered();
-    if (master && game.master == 0) game.stepMasterChoice(0);  // a path bought just now can close the choice
+    if (master) game.stepMasterChoice(0);  // a path bought just now can open or close the choice
     const float baseStep = master ? 0.064f : spec ? 0.078f : 0.10f;
     const float baseScale = master ? 0.85f : 1.0f;  // capitals stay centred on the arrow
     const float baseDrop = 0.049f * baseScale;
     if (master) {
         const bool sel = game.upgradeSelection == ShopRows::MASTER;
-        const bool affordable = game.master || Masterpiece::canBuy(game.upgradePoints, game.master);
+        const bool affordable = !game.masterOpen() || Masterpiece::canBuy(game.upgradePoints, game.masters);
         Vec3 c = sel ? Vec3(1.0f, 0.75f, 0.3f) : Vec3(0.8f, 0.55f, 0.2f);
         if (!affordable) c = c * 0.7f;
         const float yPos = 0.44f - 5 * baseStep;
@@ -259,9 +259,10 @@ void renderUpgradeMenu(Game& game) {
             };
             game.renderer_->drawLineLoop(arrow, 3, c);
         }
-        std::string name = Masterpiece::name(game.master ? game.master : game.masterChoice, ghost, game.german);
-        if (!game.master) name = (game.german ? "MEISTERSTÜCK: " : "MASTERPIECE: ") + name;
-        const std::string price = !game.master ? std::to_string(Masterpiece::COST) + " PT" : game.masterUsed ? game.tr("USED", "VERBRAUCHT") : game.tr("ACTIVE", "AKTIV");
+        const int have = Masterpiece::count(game.masters);
+        std::string name = game.german ? "MEISTERSTÜCK" : "MASTERPIECE";
+        name += game.masterOpen() ? ": " + Masterpiece::name(game.masterChoice, ghost, game.german) : " X" + std::to_string(have);
+        const std::string price = game.masterOpen() ? std::to_string(Masterpiece::cost(game.masters)) + " PT" : std::string("MAX");
         const float priceX = 0.62f - game.menuText_.getTextWidth(price, baseScale);
         const float room = priceX - 0.04f + 0.33f, width = game.menuText_.getTextWidth(name, baseScale);
         const float scale = width > room ? baseScale * room / width : baseScale;
@@ -405,8 +406,8 @@ void renderUpgradeMenu(Game& game) {
             hintColor = Vec3(0.4f, 0.8f, 1.0f);
         }
         if (master && game.upgradeSelection == ShopRows::MASTER) {
-            hint = (game.master ? std::string() : std::string(de ? "LINKS/RECHTS: WAHL   " : "LEFT/RIGHT: CHOOSE   ")) +
-                   Masterpiece::text(game.master ? game.master : game.masterChoice, ghost, de);
+            hint = game.masterOpen() ? (de ? "LINKS/RECHTS: WAHL   " : "LEFT/RIGHT: CHOOSE   ") + Masterpiece::text(game.masterChoice, ghost, de)
+                                     : Masterpiece::list(game.masters, game.masterUsed, ghost, de);
             hintColor = Vec3(1.0f, 0.75f, 0.3f);
         }
         if (warnHealth && game.healReminded && game.upgradeSelection == ShopRows::HEAL) {
@@ -423,10 +424,11 @@ void renderUpgradeMenu(Game& game) {
             hint = OverclockRules::unusedWeaponText(id, ghost, game.runTotals.shots, de);
             hintColor = Vec3(1.0f, 0.65f, 0.2f);
         }
-        if (hint.empty() && master && game.master == 0) {
-            hint = game.upgradePoints >= Masterpiece::COST
-                       ? (de ? "NEU: EIN MEISTERSTÜCK, NUR EINS PRO RUN" : "NEW: A MASTERPIECE, ONLY ONE PER RUN")
-                       : (de ? "SPAREN LOHNT SICH: MEISTERSTÜCK FÜR 15 PUNKTE" : "WORTH SAVING FOR: A MASTERPIECE FOR 15 POINTS");
+        if (hint.empty() && master && game.masterOpen()) {
+            const std::string price = std::to_string(Masterpiece::cost(game.masters));
+            hint = Masterpiece::canBuy(game.upgradePoints, game.masters)
+                       ? (de ? "GENUG PUNKTE FÜR EIN MEISTERSTÜCK" : "ENOUGH POINTS FOR A MASTERPIECE")
+                       : (de ? "SPAREN LOHNT SICH: MEISTERSTÜCK FÜR " + price + " PUNKTE" : "WORTH SAVING FOR: A MASTERPIECE FOR " + price + " POINTS");
             hintColor = Vec3(1.0f, 0.75f, 0.3f);
         }
         if (hint.empty() && spec && game.specPath == 0 && WeaponSpec::canBuy(game.upgradePoints, 0)) {
@@ -434,7 +436,7 @@ void renderUpgradeMenu(Game& game) {
             hintColor = Vec3(0.4f, 0.8f, 1.0f);
         }
         if (!hint.empty())
-            game.menuText_.drawTextCentered(hint, -0.80f, 0.5f, hintColor);
+            game.menuText_.drawTextCentered(hint, -0.80f, fminf(0.5f, 0.5f * 1.34f / game.menuText_.getTextWidth(hint, 0.5f)), hintColor);
     }
 
     // Overclock offers: a buff with a drawback, one point a level.

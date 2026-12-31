@@ -1,4 +1,5 @@
 // main.cpp - NeonArena entry point (SDL3 + OpenGL 4.3 Core Profile)
+#include <vector>
 #include <SDL3/SDL.h>
 #include <GL/glew.h>
 #include "render/gl_loader.h"
@@ -145,7 +146,7 @@ int main(int argc, char* argv[]) {
     // (xvfb-run). One AutoRun line per run, WaveStats per wave as always.
     //   --ghost --waves N --start-wave N --lives N --seed N
     //   --style lightning|mixed|plasma --skill F --spec N (weapon path, -1: none)
-    //   --masterpiece N (masterpiece.h: saves for it; 0, the default: none)
+    //   --masterpiece N (masterpiece.h: saves for it; 0, the default: none; 99: all it can)
     //   --arena-map NAME (plays there; walks the map's nav graph)
     AutoPlayer::Config autoCfg;
     for (int i = 1; i < argc; i++) {
@@ -335,7 +336,7 @@ int main(int argc, char* argv[]) {
     bool upgradeShop = false;
     const char* overclockList = nullptr;
     const char* specArg = nullptr;
-    int masterArg = 0;
+    std::vector<int> masterArgs;
     int dailyArg = -1;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--ghost") == 0) ghost = true;
@@ -382,8 +383,8 @@ int main(int argc, char* argv[]) {
         else if (strcmp(argv[i], "--fire") == 0) holdFire = true;
         // --spec PATH[,LEVEL]: start with that weapon path (weapon_spec.h).
         else if (strcmp(argv[i], "--spec") == 0 && i + 1 < argc) specArg = argv[++i];
-        // --masterpiece N: start with it (masterpiece.h: 1 storm, 2 chance, 2 + path).
-        else if (strcmp(argv[i], "--masterpiece") == 0 && i + 1 < argc) masterArg = atoi(argv[++i]);
+        // --masterpiece N: start with it (masterpiece.h: 1 storm, 2 chance, 2 + path); can be given again.
+        else if (strcmp(argv[i], "--masterpiece") == 0 && i + 1 < argc) masterArgs.push_back(atoi(argv[++i]));
         // --overclock 0,0,5: buy these overclocks at the start, one level
         // per entry (ids: overclock_rules.h; checks and quick tries).
         else if (strcmp(argv[i], "--overclock") == 0 && i + 1 < argc) overclockList = argv[++i];
@@ -471,7 +472,7 @@ int main(int argc, char* argv[]) {
         sscanf(specArg, "%d,%d", &path, &level);
         game.grantSpec(path, level);
     }
-    if (masterArg) game.grantMaster(masterArg);
+    for (int m : masterArgs) game.grantMaster(m);
     if (upgradeShop) game.openUpgradeShop();
     // The title card (ui/splash.h): on a plain start only, never in a
     // scripted run (--screenshot, scenes, tests); --splash forces it.

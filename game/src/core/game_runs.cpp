@@ -366,7 +366,7 @@ void Game::checkWaveComplete() {
 
 void Game::checkPlayerDeath() {
     if (player.health > 0) return;
-    if (Masterpiece::saves(master, masterUsed) && !gameOver) {
+    if (Masterpiece::saves(masters, masterUsed) && !gameOver) {
         masterUsed = true;
         waveStats.down();
         player.health = maxHealth * Masterpiece::CHANCE_HEALTH;
