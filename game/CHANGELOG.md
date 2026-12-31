@@ -153,3 +153,17 @@ Everything up to version 0.8 (2026-12-20) is in
   a spawn. Automatic player on wrackdm17 (12 runs of 14 waves): 207 falls
   before, 80 after; off an edge 139 -> 23, pads 40 -> 17, jumps 28 -> 40.
   Not judged in a real run yet.
+- **Masterpiece in the late shop (2026-12-31)**: on 2026-12-26 the player
+  had 8-14 points left over in the shops after wave 11: everything was
+  bought. From the shop after wave 11 on there is now one big buy to save
+  for (`gameplay/masterpiece.h`): 15 points, one per run, LEFT/RIGHT picks.
+  THUNDERSTORM: each kill with the lightning gun discharges into the bots
+  within 9 m (120 damage; its own kills do not set off another). SECOND
+  CHANCE: one deadly hit leaves half health and a 2 s shield. 2ND PATH: a
+  second weapon path at full level. Kept in the savegame (older saves load
+  without one), logged as `master:` in the `ShopStats:` lines,
+  `--masterpiece N` starts with one or has the automatic player save for
+  it. Automatic player, flat arena, skill 0.2, 20 runs to wave 40: 8145 s
+  without, 6698 s with the storm. Ghost from wave 9 with 6 lives, 160 runs
+  to wave 25: 409 deaths without, 300 with SECOND CHANCE, 329 with both
+  sniper paths. Not judged in a real run yet.

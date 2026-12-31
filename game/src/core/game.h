@@ -12,6 +12,7 @@
 #include "world/spatial_hash.h"
 #include "core/savegame.h"
 #include "ui/hit_direction.h"
+#include "gameplay/masterpiece.h"
 #include "gameplay/special_tips.h"
 #include "gameplay/hit_feel.h"
 #include "gameplay/missions.h"
@@ -312,7 +313,7 @@ public:
         waveComplete = true;
         waveBreak = 0;
         showUpgradeMenu = true;
-        upgradePoints = 12;
+        upgradePoints = masterOffered() ? 20 : 12;
         rollOverclockOffers();
         openShopStats();
     }
@@ -352,6 +353,7 @@ public:
     void openDaily();              // menu page; looks up today
     void startDaily(int key);      // a run of that day (YYYYMMDD)
     void grantSpec(int path, int level);  // --spec (scripted runs)
+    void grantMaster(int m);              // --masterpiece (scripted runs)
     void startSplash() { if (state == GameState::MENU) splashT = Splash::SECONDS; }  // ui/splash.h
     void forceModifier(int m) { modifierForce1 = m; }  // --modifier (scripted runs)
     void jumpToWave(int n) { if (n > 1) { wave = n - 1; nextWave(); runTotals.skip = 1; } }  // --start-wave (scripted runs)
@@ -816,10 +818,21 @@ private:
     float focusLast = 0.0f;  // gameTime of the last beam on it
     bool specOffered() const;
     int specCount() const { return hasLightning() ? WeaponSpec::count(loadout == Loadout::GHOST) : 2; }
+    // Masterpiece (masterpiece.h): the one taken (0 none), whether the
+    // second chance is used up, and the one the shop row shows.
+    int master = 0;
+    bool masterUsed = false;
+    int masterChoice = 1;
+    bool masterOffered() const { return Masterpiece::offered(wave); }
+    void stepMasterChoice(int dir) { masterChoice = Masterpiece::step(masterChoice, dir, hasLightning(), specCount(), specPath); }
+    bool buyMaster();
+    void stormDischarge(const Vec3& at);  // after a lightning kill at `at`
+    // Level of a weapon path, first or second (0: not taken).
+    int pathLevel(int path) const { return Masterpiece::pathLevel(path, specPath, specLevel, master); }
     bool buySpec();          // the shop row: takes the path or its next level
-    // Bots a rail hit on bots[hitIdx] also reaches (pierce or arc).
-    std::vector<int> railSpecTargets(int hitIdx, const Vec3& at, const Vec3& dir, float range);
-    void hitRailSpecTargets(const std::vector<int>& targets, const Vec3& at, float damage);
+    // Bots a rail hit on bots[hitIdx] also reaches (path 1: pierce, 2: arc).
+    std::vector<int> railSpecTargets(int hitIdx, const Vec3& at, const Vec3& dir, float range, int path);
+    void hitRailSpecTargets(const std::vector<int>& targets, int path, const Vec3& at, float damage);
     // Plasma paths (weapon_spec.h): Seeker steers a bolt, Blast bursts it.
     void steerPlasma(Projectile& bolt, float dt);
     std::vector<int> plasmaBlastTargets(int hitIdx, const Vec3& at);

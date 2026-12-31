@@ -127,6 +127,49 @@ bool Game::buySpec() {
     return true;
 }
 
+bool Game::buyMaster() {
+    if (!masterOffered() || !Masterpiece::canBuy(upgradePoints, master)) return false;
+    stepMasterChoice(0);  // a choice this run cannot take moves on
+    upgradePoints -= Masterpiece::COST;
+    grantMaster(masterChoice);
+    shopStats.bought("master:" + Masterpiece::logName(master));
+    return true;
+}
+
+void Game::grantMaster(int m) {
+    if (!Masterpiece::valid(m, hasLightning(), specCount(), specPath)) return;
+    master = masterChoice = m;
+    masterUsed = false;
+    printf("Masterpiece: %s\n", Masterpiece::name(m, loadout == Loadout::GHOST, false).c_str());
+}
+
+// Thunderstorm (masterpiece.h): a lightning kill discharges into the bots
+// around it. Damage pass by index first, then the kills, as in chainBlast.
+// Its own kills come from here, not from fireLightning: no storm on them.
+void Game::stormDischarge(const Vec3& at) {
+    std::vector<int> killIdx;
+    int hits = 0;
+    for (int i = 0; i < (int)bots.size(); i++) {
+        Entity& b = bots[(size_t)i];
+        if (!b.alive) continue;
+        const Vec3 c = botHitCenter(b);
+        if ((c - at).length() > Masterpiece::STORM_RADIUS || coverEntryT(at, c - at, 1.0f) >= 0.0f) continue;
+        LightningArc bolt(at, c, Vec3(0.75f, 0.85f, 1.0f), 0.35f, 10);
+        bolt.strands = 4;
+        lightningArcs.push_back(bolt);
+        spawnExplosion(*this, c, Vec3(0.6f, 0.75f, 1.0f), 10);
+        hurtBot(*this, b, Masterpiece::STORM_DAMAGE * playerDamageScale() * bossDamageTakenScale(b));
+        hits++;
+        if (b.health <= 0.0f) killIdx.push_back(i);
+    }
+    if (hits == 0) return;
+    addShockRing(at, Vec3(0.6f, 0.75f, 1.0f), Masterpiece::STORM_RADIUS);
+    if (g_audio) g_audio->playExplosionAt(at.x, at.z, player.pos.x, player.pos.z);
+    for (int i : killIdx)
+        if (bots[(size_t)i].alive) registerBotKill(*this, bots[(size_t)i], WeaponType::LIGHTNING_GUN, false, tr("STORM KILL", "GEWITTER-KILL"));
+    printf("Masterpiece: storm hit %d, %d killed\n", hits, (int)killIdx.size());
+}
+
 void Game::grantSpec(int path, int level) {
     if (!WeaponSpec::validState(loadout == Loadout::GHOST, path, level)) return;
     specPath = specChoice = path;
@@ -134,9 +177,9 @@ void Game::grantSpec(int path, int level) {
     printf("Weapon path: %s LV %d\n", WeaponSpec::name(loadout == Loadout::GHOST, path, false), level);
 }
 
-std::vector<int> Game::railSpecTargets(int hitIdx, const Vec3& at, const Vec3& dir, float range) {
-    const int pierce = WeaponSpec::pierceBots(specPath, specLevel);
-    const int arcs = WeaponSpec::arcBots(specPath, specLevel);
+std::vector<int> Game::railSpecTargets(int hitIdx, const Vec3& at, const Vec3& dir, float range, int path) {
+    const int pierce = WeaponSpec::pierceBots(path, pathLevel(path));
+    const int arcs = WeaponSpec::arcBots(path, pathLevel(path));
     std::vector<int> out;
     if (pierce + arcs == 0 || loadout == Loadout::GHOST) return out;
     if (pierce > 0) {  // the shot ends at the first wall or cover block
@@ -173,8 +216,8 @@ std::vector<int> Game::railSpecTargets(int hitIdx, const Vec3& at, const Vec3& d
 
 // By index, and alive checked each time: a kill can add splitters to
 // bots or set off Chain Reaction.
-void Game::hitRailSpecTargets(const std::vector<int>& targets, const Vec3& at, float damage) {
-    const bool arc = specPath == 2;
+void Game::hitRailSpecTargets(const std::vector<int>& targets, int path, const Vec3& at, float damage) {
+    const bool arc = path == 2;
     if (arc) damage *= WeaponSpec::ARC_DAMAGE;
     int killed = 0;
     for (int i : targets) {
@@ -198,7 +241,7 @@ void Game::hitRailSpecTargets(const std::vector<int>& targets, const Vec3& at, f
 // Seeker: turn the bolt towards the nearest bot ahead of it, by at most
 // seekTurn * dt radians.
 void Game::steerPlasma(Projectile& bolt, float dt) {
-    const float turn = WeaponSpec::seekTurn(specPath, specLevel) * dt;
+    const float turn = WeaponSpec::seekTurn(5, pathLevel(5)) * dt;
     if (turn <= 0.0f || loadout == Loadout::GHOST) return;
     const Entity* best = nullptr;
     float bestD = WeaponSpec::SEEK_RANGE;
@@ -225,7 +268,7 @@ void Game::steerPlasma(Projectile& bolt, float dt) {
 // Blast: the bots around an impact, nearest first, not through cover.
 std::vector<int> Game::plasmaBlastTargets(int hitIdx, const Vec3& at) {
     std::vector<int> out;
-    if (WeaponSpec::blastShare(specPath, specLevel) <= 0.0f || loadout == Loadout::GHOST) return out;
+    if (WeaponSpec::blastShare(6, pathLevel(6)) <= 0.0f || loadout == Loadout::GHOST) return out;
     for (int i = 0; i < (int)bots.size(); i++) {
         const Entity& b = bots[(size_t)i];
         if (!b.alive || i == hitIdx) continue;
@@ -239,7 +282,7 @@ std::vector<int> Game::plasmaBlastTargets(int hitIdx, const Vec3& at) {
 
 // By index, and alive checked each time, as in hitRailSpecTargets.
 void Game::hitPlasmaBlast(const std::vector<int>& targets, const Vec3& at, float damage) {
-    const float share = WeaponSpec::blastShare(specPath, specLevel);
+    const float share = WeaponSpec::blastShare(6, pathLevel(6));
     if (share <= 0.0f) return;
     spawnExplosion(*this, at, Vec3(0.8f, 0.4f, 1.0f), 18);
     int hits = 0, killed = 0;
@@ -257,7 +300,7 @@ void Game::hitPlasmaBlast(const std::vector<int>& targets, const Vec3& at, float
 }
 
 void stunAroundKill(Game& game, const Vec3& at) {
-    const float secs = WeaponSpec::killStun(game.specPath, game.specLevel);
+    const float secs = WeaponSpec::killStun(2, game.pathLevel(2));
     if (secs <= 0.0f) return;
     int n = 0;
     for (auto& bot : game.bots) {
@@ -391,7 +434,7 @@ void fireGhost(Game& game) {
     game.hitmarkerTimer = 0.25f;
     bool killed = hit->health <= 0.0f;
     if (!killed) spawnExplosion(game, impact, weaponSparkColor(WeaponType::GHOST_SNIPER), 8);
-    game.ghostCooldown = WeaponSpec::sniperLockout(true, killed, game.specPath, game.specLevel);
+    game.ghostCooldown = WeaponSpec::sniperLockout(true, killed, 1, game.pathLevel(1));
     if (killed) {
         const Vec3 at = hit->pos;  // the kill can move game.bots
         registerBotKill(game, *hit, WeaponType::GHOST_SNIPER, ambush);
@@ -434,7 +477,7 @@ void fireLightning(Game& game) {
     findLightningTargets(game.player.pos, game, targets);
     // Focus: the beam stays on the bot it was on while that one is in reach.
     float focus = 1.0f;
-    if (WeaponSpec::focusMax(game.specPath, game.specLevel) > 0.0f && !targets.empty()) {
+    if (WeaponSpec::focusMax(4, game.pathLevel(4)) > 0.0f && !targets.empty()) {
         const bool on = game.focusBot >= 0 && game.gameTime >= game.focusLast && game.gameTime - game.focusLast < WeaponSpec::FOCUS_GAP;
         auto it = targets.begin();
         while (on && it != targets.end() && *it - &game.bots[0] != game.focusBot) ++it;
@@ -446,7 +489,7 @@ void fireLightning(Game& game) {
             game.focusTime = 0.0f;
         }
         game.focusLast = game.gameTime;
-        focus = WeaponSpec::focusScale(game.specPath, game.specLevel, game.focusTime);
+        focus = WeaponSpec::focusScale(4, game.pathLevel(4), game.focusTime);
     }
     // The beam locks onto the nearest bot in range: a shot "hits" when
     // it found a target, binned by that target's distance.
@@ -486,7 +529,7 @@ void fireLightning(Game& game) {
             }
         }
         // Fork: on from the first bot to the nearest ones not hit yet.
-        if (const int forks = WeaponSpec::forkBots(game.specPath, game.specLevel)) {
+        if (const int forks = WeaponSpec::forkBots(3, game.pathLevel(3))) {
             const Vec3 at = game.botHitCenter(*targets[0]);
             std::vector<std::pair<float, int>> near;
             for (int i = 0; i < (int)game.bots.size(); i++) {
@@ -507,10 +550,15 @@ void fireLightning(Game& game) {
                 if (b.health <= 0.0f) killIdx.push_back(near[(size_t)k].second);
             }
         }
+        std::vector<Vec3> storms;
         for (int idx : killIdx) {
-            if (idx >= 0 && idx < (int)game.bots.size() && game.bots[idx].alive)
+            if (idx >= 0 && idx < (int)game.bots.size() && game.bots[idx].alive) {
+                storms.push_back(game.botHitCenter(game.bots[idx]));
                 registerBotKill(game, game.bots[idx], WeaponType::LIGHTNING_GUN, false);
+            }
         }
+        if (game.master == Masterpiece::STORM)
+            for (const Vec3& at : storms) game.stormDischarge(at);
     } else {
         Vec3 end = game.player.pos + forward * game.lightningReach();
         // A bot in the crosshair but out of reach: the beam fizzles grey

@@ -366,6 +366,20 @@ void Game::checkWaveComplete() {
 
 void Game::checkPlayerDeath() {
     if (player.health > 0) return;
+    if (Masterpiece::saves(master, masterUsed) && !gameOver) {
+        masterUsed = true;
+        waveStats.down();
+        player.health = maxHealth * Masterpiece::CHANCE_HEALTH;
+        shieldTimer = Masterpiece::CHANCE_SHIELD;
+        hasShield = true;
+        if (mapArena && (playerBody.liquid == MapCollision::kLava || playerBody.liquid == MapCollision::kSlime)) placePlayerOnMap();
+        flashScreen(0.6f, Vec3(1.0f, 0.85f, 0.3f), 0.0f);
+        addShockRing(player.pos, Vec3(1.0f, 0.85f, 0.3f), 9.0f);
+        addKillFeed(*this, tr("SECOND CHANCE!", "ZWEITE CHANCE!"), Vec3(1.0f, 0.85f, 0.3f));
+        if (g_audio) g_audio->playPowerUp();
+        printf("Masterpiece: second chance used (health %.0f)\n", player.health);
+        return;
+    }
     if (autoLives > 0 && !gameOver) {  // --autoplay --lives: the wave goes on
         autoLives--;
         waveStats.down();

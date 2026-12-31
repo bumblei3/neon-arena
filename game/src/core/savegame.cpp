@@ -66,6 +66,7 @@ void SavegameManager::clearError() { lastError_.clear(); }
 static const unsigned MISSION_MAGIC = 0x4e4d4931;  // "NMI1"
 static const unsigned MAP_MAGIC = 0x4e4d5031;  // "NMP1"
 static const unsigned REST_MAGIC = 0x4e525331;  // "NRS1"
+static const unsigned MASTER_MAGIC = 0x4e4d5332;  // "NMS2"
 static const unsigned RUN_MAGIC = 0x324E5552;  // "RUN2": with the rival pace (rival.h); a RUN1 save loads without its run numbers
 
 // What a continued wave needs besides the older fields (2026-12-16). Without
@@ -322,6 +323,11 @@ bool SavegameManager::save(const Game& game, const std::string& path) {
         for (const auto& it : game.mapItems) writeVal(f, it.respawn);
         for (const auto& bot : game.bots) writeVal(f, bot.groundY);
     }
+    // Masterpiece (masterpiece.h), appended 2026-12-31: in older saves the
+    // run's numbers follow here.
+    writeVal(f, MASTER_MAGIC);
+    writeVal(f, game.master);
+    writeVal(f, (int)game.masterUsed);
     // The run's numbers, always last: readRun() finds them from the end.
     RunResults::Run run = game.runTotals;
     run.loadout = loadoutIdx;
@@ -613,6 +619,19 @@ bool SavegameManager::load(Game& game, const std::string& path) {
                 for (size_t i = 0; i < ground.size(); i++) game.bots[i].groundY = ground[i];
                 game.savedGround = true;
             }
+        }
+    }
+
+    game.master = 0;
+    game.masterUsed = false;
+    game.masterChoice = 1;
+    if (haveRest && (!game.mapArena || game.savedGround)) {
+        unsigned mark = 0;
+        int m = 0, used = 0;
+        if (readVal(f, mark) && mark == MASTER_MAGIC && readVal(f, m) && readVal(f, used) &&
+            Masterpiece::valid(m, game.hasLightning(), game.specCount(), game.specPath)) {
+            game.master = game.masterChoice = m;
+            game.masterUsed = used != 0;
         }
     }
 
