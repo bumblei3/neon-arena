@@ -18,15 +18,17 @@ constexpr int STAKES = 8;
 constexpr int DROP = 9;
 constexpr int SPEC = 10;  // the weapon path (gameplay/weapon_spec.h), below the base rows
 constexpr int BONUS = 11;  // 10 % more score for the run (gameplay/missions.h)
-constexpr int MAX_ROWS = 12;
+constexpr int MASTER = 12;  // the masterpiece (gameplay/masterpiece.h), below the weapon path
+constexpr int MAX_ROWS = 13;
 constexpr int SINK_COST = 1;
 constexpr int DROP_COST = 3;
 
 // Rows in navigation order; returns how many.
-inline int visible(bool offerA, bool offerB, bool canDrop, int out[MAX_ROWS], bool spec = false) {
+inline int visible(bool offerA, bool offerB, bool canDrop, int out[MAX_ROWS], bool spec = false, bool master = false) {
     int n = 0;
     for (int i = 0; i < 4; i++) out[n++] = i;
     if (spec) out[n++] = SPEC;
+    if (master) out[n++] = MASTER;
     if (offerA) out[n++] = 4;
     if (offerB) out[n++] = 5;
     out[n++] = HEAL;
@@ -39,9 +41,9 @@ inline int visible(bool offerA, bool offerB, bool canDrop, int out[MAX_ROWS], bo
 
 // The row dir steps from current, wrapping; a row that vanished (an offer
 // bought out) continues from the top.
-inline int move(int current, int dir, bool offerA, bool offerB, bool canDrop, bool spec = false) {
+inline int move(int current, int dir, bool offerA, bool offerB, bool canDrop, bool spec = false, bool master = false) {
     int rows[MAX_ROWS];
-    const int n = visible(offerA, offerB, canDrop, rows, spec);
+    const int n = visible(offerA, offerB, canDrop, rows, spec, master);
     int at = -1;
     for (int i = 0; i < n; i++) if (rows[i] == current) at = i;
     if (at < 0) return rows[0];

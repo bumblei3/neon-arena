@@ -657,9 +657,10 @@ void Game::checkCollisions() {
                     if (it->railMissCosts) railHitRefund(*this);
                     // Weapon path (weapon_spec.h): found before the kill,
                     // which can move `bots`, and hit after it.
-                    std::vector<int> more;
+                    std::vector<int> more[2];  // pierce, arc: both with a double path
                     if (it->weapon == WeaponType::RAILGUN)
-                        more = railSpecTargets((int)(&bot - bots.data()), it->pos, it->dir, it->life * it->speed);
+                        for (int p : {1, 2})
+                            more[p - 1] = railSpecTargets((int)(&bot - bots.data()), it->pos, it->dir, it->life * it->speed, p);
                     std::vector<int> blast;
                     if (it->weapon == WeaponType::PLASMA_RIFLE) blast = plasmaBlastTargets((int)(&bot - bots.data()), it->pos);
                     if (bot.health <= 0) {
@@ -668,7 +669,7 @@ void Game::checkCollisions() {
                     } else if (g_audio) {
                         g_audio->playHitAt(bot.pos.x, bot.pos.z, player.pos.x, player.pos.z);
                     }
-                    hitRailSpecTargets(more, it->pos, it->damage);
+                    for (int p : {1, 2}) hitRailSpecTargets(more[p - 1], p, it->pos, it->damage);
                     hitPlasmaBlast(blast, it->pos, it->damage);
                     hit = true;
                     hitBot = true;

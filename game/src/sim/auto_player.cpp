@@ -346,6 +346,12 @@ void AutoPlayer::shop(Game& game) {
     for (int guard = 0; guard < 200 && game.upgradePoints > 0; guard++) {
         if (c_.spec > 0 && game.specPath == 0) game.specChoice = c_.spec;
         if (c_.spec >= 0 && game.specOffered() && buy(ShopRows::SPEC)) continue;
+        const bool all = c_.master == Config::ALL_MASTERS;
+        if (c_.master > 0 && game.masterOffered() && (all ? game.masterOpen() : game.masters == 0)) {
+            if (!all) game.masterChoice = c_.master;
+            if (buy(ShopRows::MASTER)) continue;
+            break;  // saves for it
+        }
         struct Row { int row, level; };
         const bool lg = game.hasLightning() && c_.style != PLASMA;
         const Row rows[] = {{2, game.healthLevel}, {lg ? 1 : 0, lg ? game.lightningLevel : game.railgunLevel}, {0, game.railgunLevel}, {3, game.speedLevel}};

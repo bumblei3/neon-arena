@@ -1,6 +1,6 @@
 # NeonArena — ROADMAP
 
-> **Last updated:** 2026-12-23
+> **Last updated:** 2026-12-31
 > **Status:** NeonArena is developed here, in `game/` (until 2026-12-11
 > `prototypes/sdl2-gl3`; releases are the `proto-v*` tags, version in `VERSION`). The OpenArena
 > mod in `../mod/` has stayed at v0.91.
@@ -19,7 +19,8 @@
   runs (achievements page in the menu), weapon paths (one per
   run: railgun Pierce / Arc, lightning Fork / Focus or plasma Seeker /
   Blast after wave 9,
-  sniper Hunter / Saboteur after wave 3), echo, savegame (also on
+  sniper Hunter / Saboteur after wave 3), up to three masterpieces to save for from
+  wave 11 on (gameplay/masterpiece.h), echo, savegame (also on
   maps), achievements,
   tutorial. Arena specials E/R/F (Nuclear Blast: drones die, a boss
   takes 400), Ghost specials G/H/N/J. All of it
@@ -57,6 +58,8 @@
    (am_thornish, oacmpdm2), the plasma paths and Focus. With the automatic
    player Seeker barely helps (20 plasma deaths in 100 runs, 24 without,
    Blast 6).
+4. The masterpiece (`master:` in the ShopStats lines): is it bought, which
+   one, and are there still points left over after it?
 
 **Open**
 1. Wave difficulty, only for HARD and Ghost: one knob per pass, checked
