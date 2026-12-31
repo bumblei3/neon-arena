@@ -60,6 +60,8 @@
    Blast 6).
 4. The masterpiece (`master:` in the ShopStats lines): is it bought, which
    one, and are there still points left over after it?
+5. The second surge from wave 20 on (gameplay/surge.h): more fight per shop
+   visit, or a drag?
 
 **Open**
 1. Wave difficulty, only for HARD and Ghost: one knob per pass, checked

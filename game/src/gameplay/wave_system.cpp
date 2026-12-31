@@ -11,6 +11,7 @@
 #include "gameplay/mimic.h"
 #include "gameplay/balancing.h"
 #include "gameplay/spawn_arc.h"
+#include "gameplay/surge.h"
 #include "gameplay/mod_drones.h"
 #include "ai/bot_ai.h"
 #include "gameplay/ghost_rules.h"
@@ -63,6 +64,7 @@ void WaveSystem::spawnWave(Game& game) {
     game.bots.clear();
     generateCoverBlocks(game);
 
+    game.surgesLeft = 0;
     WaveConfig config = WaveEditor::configWithOverrides(game.wave);
 
     if (config.isBossWave) {
@@ -75,14 +77,37 @@ void WaveSystem::spawnWave(Game& game) {
         int count = game.modifierState.swarmActive ? swarmBotCount(config.baseBotCount, shrinks) : config.baseBotCount;
         count = scaledBotCount(count, game.runDifficulty());  // opt-in difficulty
         spawnNormalWave(game, game.wave, count);
+        game.surgesLeft = Surge::after(game.wave, game.loadout == Loadout::GHOST, false, game.modifierState.swarmActive, (config.modifiers & EnemyModifier::SPLITTER) != 0, shrinks,
+                                       WaveEditor::overridden(game.wave));
+        game.surgeBots = count;
     }
+    applyWaveRules(game, 0);
+    game.waveComplete = false;
+}
+
+// The second surge (surge.h): as many bots again, behind the ones left
+// (indices into game.bots stay good), with the same rules.
+void WaveSystem::spawnSurge(Game& game) {
+    game.surgesLeft--;
+    const size_t from = game.bots.size();
+    spawnNormalWave(game, game.wave, game.surgeBots);
+    applyWaveRules(game, from);
+    const float botSpeed = FusionBotSpeedScale(game.currentFusion);
+    for (size_t i = from; i < game.bots.size(); i++) game.bots[i].moveSpeed *= botSpeed;
+    printf("Wave %d: second surge\n", game.wave);
+}
+
+// What the wave's modifiers do to the bots from index `from` on (0: the
+// start of the wave).
+void WaveSystem::applyWaveRules(Game& game, size_t from) {
     // MOD_CHAOS: every non-boss drone gets its own temper (chaos.h)
     if (game.modifierState.chaosActive) {
         int drones = 0, wild = 0, dull = 0;
-        for (const auto& bot : game.bots) if (!bot.isBoss) drones++;
-        const std::vector<int> hand = Chaos::deal(drones, game.drawRng(1));
+        for (size_t i = from; i < game.bots.size(); i++) if (!game.bots[i].isBoss) drones++;
+        const std::vector<int> hand = Chaos::deal(drones, game.drawRng(from ? 3 : 1));
         int next = 0;
-        for (auto& bot : game.bots) {
+        for (size_t i = from; i < game.bots.size(); i++) {
+            Entity& bot = game.bots[i];
             if (bot.isBoss) continue;
             bot.temper = hand[next++];
             bot.health *= Chaos::healthScale(bot.temper);
@@ -95,10 +120,12 @@ void WaveSystem::spawnWave(Game& game) {
     // MOD_MIMIC: the non-boss drones copy one of the player's upgrades (mimic.h)
     if (game.modifierState.mimicActive) {
         const Mimic::Levels levels = game.mimicLevels();
-        const int copied = Mimic::pick(levels, game.modifierState.glassActive, game.drawRng(2)());
+        // A second surge copies the same one.
+        const int copied = from ? game.modifierState.mimicUpgrade : Mimic::pick(levels, game.modifierState.glassActive, game.drawRng(2)());
         const float scale = Mimic::scale(copied, levels.of(copied));
         game.modifierState.mimicUpgrade = copied;
-        for (auto& bot : game.bots) {
+        for (size_t i = from; i < game.bots.size(); i++) {
+            Entity& bot = game.bots[i];
             if (bot.isBoss) continue;
             if (copied == Mimic::DAMAGE) bot.damageScale = scale;
             if (copied == Mimic::RANGE) bot.reachScale = scale;
@@ -110,7 +137,8 @@ void WaveSystem::spawnWave(Game& game) {
     }
     // MOD_SURGE: tougher drones; MOD_FROST: slower, frosty drones (mod_drones.h)
     if (game.modifierState.surgeActive || game.modifierState.frostActive) {
-        for (auto& bot : game.bots) {
+        for (size_t i = from; i < game.bots.size(); i++) {
+            Entity& bot = game.bots[i];
             if (bot.isBoss) continue;
             bot.health *= ModDrones::healthScale(game.modifierState.surgeActive);
             bot.moveSpeed *= ModDrones::speedScale(game.modifierState.frostActive);
@@ -118,12 +146,12 @@ void WaveSystem::spawnWave(Game& game) {
     }
     // MOD_GLASS: non-boss drones die to a single hit
     if (game.modifierState.glassActive) {
-        for (auto& bot : game.bots) {
+        for (size_t i = from; i < game.bots.size(); i++) {
+            Entity& bot = game.bots[i];
             if (!bot.isBoss) bot.health = 1.0f;
         }
     }
-    for (auto& bot : game.bots) bot.spawnHealth = bot.health;  // Mirror takes a share of it
-    game.waveComplete = false;
+    for (size_t i = from; i < game.bots.size(); i++) game.bots[i].spawnHealth = game.bots[i].health;  // Mirror takes a share of it
 }
 
 void WaveSystem::spawnBossWave(Game& game, int wave_num, int boss_count, int minion_count) {

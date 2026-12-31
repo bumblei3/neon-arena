@@ -56,6 +56,7 @@ public:
     // entry when that entry is marked overridden. This is what the game
     // actually spawns from; waves without an override are unchanged.
     static WaveConfig configWithOverrides(int wave);
+    static bool overridden(int wave) { const int i = findEntry(wave); return i >= 0 && entries[(size_t)i].overridden; }
     
     // Editing API (tests; waves.json comes from neon-tools)
     static void cmdSet(int wave, const char* field, const char* value);

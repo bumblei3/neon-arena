@@ -1,5 +1,6 @@
 // wave_system.h - Wave spawning and progression (extracted from bots.cpp/game.cpp)
 #pragma once
+#include <cstddef>
 
 class Game;
 
@@ -13,7 +14,10 @@ public:
     void init(Game& game);
     void nextWave(Game& game);
 
+    void spawnSurge(Game& game);  // the second one (surge.h)
+
 private:
+    void applyWaveRules(Game& game, std::size_t from);
     void spawnWave(Game& game);
     void spawnBossWave(Game& game, int wave_num, int boss_count, int minion_count);
     void spawnNormalWave(Game& game, int wave_num, int bot_count);

@@ -113,6 +113,7 @@ hive            |                                                        |      
 shop_rows       |                                                        |           |
 weapon_spec     |                                                        |           |
 masterpiece     |                                                        |           |
+surge           |                                                        |           |
 daily           |                                                        |           |
 map_picks       |                                                        |           |
 achievements    | gameplay/achievements                                  |           |
