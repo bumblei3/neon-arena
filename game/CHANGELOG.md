@@ -187,3 +187,7 @@ Everything up to version 0.8 (2026-12-20) is in
   worst single cause. The wave log names the two as `dmg_fall` and `dmg_oc`;
   they stay part of `dmg_other`, so older lines compare as before. New scene
   `game_over` in the visual check: the page had none.
+- **Version 0.9 (2027-01-01)**: everything since proto-v0.8.2: walking
+  stops at the edges of pits, up to three masterpieces in the late shop,
+  Arena waves in two surges from wave 20 on, and lost health split into
+  bots, falls and overclocks.
