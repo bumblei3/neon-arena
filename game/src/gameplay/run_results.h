@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+#include "gameplay/death_cause.h"
 #include "gameplay/rival.h"
 
 namespace RunResults {
@@ -59,6 +60,41 @@ inline int worstCause(const Run& r, int* percent) {
     }
     if (percent) *percent = best < 0 ? 0 : (int)std::lround(100.0f * r.damage[best] / all);
     return best;
+}
+
+// Where the lost health went, in percent (adding up to 100; all 0 if unhurt).
+enum Source { BOTS, FALLS, OVERCLOCKS, REST, SOURCES };  // REST: lava, traps, the own nuke ...
+inline Source sourceOf(int cause) {
+    using HC = DeathCause::HitCause;
+    if (cause >= (int)HC::Melee && cause <= (int)HC::Detector) return BOTS;
+    if (cause == (int)HC::Fall) return FALLS;
+    return cause == (int)HC::Overclock ? OVERCLOCKS : REST;
+}
+struct Split { int percent[SOURCES] = {}; };
+inline Split damageSplit(const Run& r) {
+    Split s;
+    float sum[SOURCES] = {}, all = 0.0f;
+    for (int c = 0; c < CAUSES; c++) {
+        sum[sourceOf(c)] += r.damage[c];
+        all += r.damage[c];
+    }
+    if (all <= 0.0f) return s;
+    int left = 100, most = 0;
+    for (int k = 0; k < SOURCES; k++) {
+        s.percent[k] = (int)std::lround(100.0f * sum[k] / all);
+        left -= s.percent[k];
+        if (sum[k] > sum[most]) most = k;
+    }
+    s.percent[most] += left;  // rounding
+    return s;
+}
+inline std::string splitText(const Split& s, bool german) {
+    static const char* const en[SOURCES] = {"BOTS", "FALLS", "OVERCLOCKS", "OTHER"};
+    static const char* const de[SOURCES] = {"BOTS", "STÜRZE", "OVERCLOCKS", "SONSTIGES"};
+    std::string out;
+    for (int k = 0; k < SOURCES; k++)
+        if (s.percent[k] > 0) out += (out.empty() ? "" : "   ") + std::string((german ? de : en)[k]) + " " + std::to_string(s.percent[k]) + "%";
+    return out;
 }
 
 inline std::string timeText(float seconds) {

@@ -100,6 +100,13 @@ int main() {
     w.damageTaken(5.0f, WaveStats::MELEE);
     line = w.end("failed");
     T("kinds_add_up", has(line, " dmg_taken=52 dmg_melee=15 dmg_shot=7 dmg_other=30"));
+    T("no_fall_no_overclock", !has(line, "dmg_fall") && !has(line, "dmg_oc"));
+    w.begin(2, "arena", "wrackdm17");
+    w.damageTaken(25.0f, WaveStats::FALL);
+    w.damageTaken(8.0f, WaveStats::OVERCLOCK);
+    w.damageTaken(2.0f, WaveStats::OTHER);
+    line = w.end("quit");
+    T("falls_and_overclocks_named", has(line, " dmg_other=35 dmg_fall=25 dmg_oc=8"));
 
     printf("\n[Specials and kills without a shot]\n");
     w.begin(4, "arena", "am_galmevish");

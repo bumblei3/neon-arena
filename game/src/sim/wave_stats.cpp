@@ -53,8 +53,16 @@ std::string WaveStats::end(const char* result) {
     line += sp;
     if (damage_ > 0.0f) {
         snprintf(buf, sizeof(buf), " dmg_melee=%.0f dmg_shot=%.0f dmg_other=%.0f", byKind_[MELEE], byKind_[SHOT],
-                 byKind_[OTHER]);
+                 byKind_[OTHER] + byKind_[FALL] + byKind_[OVERCLOCK]);
         line += buf;
+        if (byKind_[FALL] > 0.0f) {
+            snprintf(buf, sizeof(buf), " dmg_fall=%.0f", byKind_[FALL]);
+            line += buf;
+        }
+        if (byKind_[OVERCLOCK] > 0.0f) {
+            snprintf(buf, sizeof(buf), " dmg_oc=%.0f", byKind_[OVERCLOCK]);
+            line += buf;
+        }
     }
     // Per weapon: shots and hits per band near,mid,far; weapons never
     // fired this wave are left out.

@@ -71,13 +71,15 @@ SCENES = [
     # Late shop: weapon path and masterpiece (masterpiece.h), six rows.
     ("masterpiece", ["--arena", "--start-wave", "11", "--spec", "3,3", "--upgrades"], None, False),
     ("masterpiece_de", ["--arena", "--start-wave", "11", "--overclock", "0,5", "--spec", "3,3", "--masterpiece", "7", "--masterpiece", "2", "--upgrades"], ["lang_de 1"], False),
+    # Killed by a crowd and by the Feedback Loop of shots into the sky.
+    ("game_over", ["--arena", "--start-wave", "12", "--overclock", "0,0,0", "--weapon", "1", "--fire", "--look", "0", "-300"], ["lang_de 1"], False),
     # Title card (ui/splash.h), about halfway: band open, title and subtitle.
     ("splash", ["--splash"], None, False),
 ]
 FRAME = 150
 # Scenes saved at another frame: the title card is shut by frame 150, the
 # stealth bot has run past the player and a crowd has killed them.
-SCENE_FRAME = {"splash": 90, "stealth_arena": 70, "stealth_ghost": 70,
+SCENE_FRAME = {"splash": 90, "game_over": 600, "stealth_arena": 70, "stealth_ghost": 70,
                "specials_tip": 80, "specials_large": 80}
 # Menu pages left open for 6 s: the break before a wave is 3 s.
 IDLE_PAGES = ["--options", "--achievements", "--daily-page", "--map-select"]

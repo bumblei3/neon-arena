@@ -180,3 +180,10 @@ Everything up to version 0.8 (2026-12-20) is in
   Automatic player, flat arena, 15 runs to wave 44: normal waves from 20 on
   14.7 s instead of 9.3 (median), 26 damage instead of 14, no deaths either
   way. Kept in the savegame. The `--playtest` sim does not know it.
+- **Where the damage came from (2027-01-01)**: in the run of 2026-12-26 on
+  wrackdm17, 74 of 108 damage was "other", and only guessing told falls from
+  overclocks. The results page now splits the lost health of the run into
+  bots, falls, overclocks and other (`RunResults::damageSplit`), below the
+  worst single cause. The wave log names the two as `dmg_fall` and `dmg_oc`;
+  they stay part of `dmg_other`, so older lines compare as before. New scene
+  `game_over` in the visual check: the page had none.

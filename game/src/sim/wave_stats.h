@@ -48,8 +48,9 @@ public:
     void special(Special s) { if (active_ && s >= 0 && s < NUM_SPECIALS) specials_[s]++; }
     int specialCount(Special s) const { return specials_[s]; }
     // Damage by kind, logged as dmg_melee/dmg_shot/dmg_other when some was
-    // taken: where real play loses health the sim may not.
-    enum DamageKind { MELEE, SHOT, OTHER, NUM_DAMAGE_KINDS };
+    // taken: where real play loses health the sim may not. FALL and OVERCLOCK
+    // are part of dmg_other, and named as dmg_fall/dmg_oc when there were any.
+    enum DamageKind { MELEE, SHOT, OTHER, FALL, OVERCLOCK, NUM_DAMAGE_KINDS };
     void damageTaken(float d, DamageKind k = OTHER) {
         if (!active_ || d <= 0.0f) return;
         damage_ += d;
